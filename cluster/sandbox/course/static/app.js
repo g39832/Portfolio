@@ -172,6 +172,7 @@
     if (e.kind === "quiz") return `Quiz: ${name}`;
     if (e.kind === "read") return `Read: ${name}`;
     if (e.kind === "review") return `Review question`;
+    if (e.kind === "card") { const c = (COURSE.cards || []).find((c) => c.id === e.ref); return c ? `Feed: ${c.title || c.q}` : "Feed card"; }
     return null;
   };
 
@@ -190,6 +191,8 @@
         <span class="muted">${nx.l.minutes || 15} min · ${nx.l.tasks.length} task${nx.l.tasks.length === 1 ? "" : "s"} · ${nx.l.quiz.length} questions</span>
         <span class="btn">${lessonState(nx.key).read ? "Pick up where you left off" : "Start lesson"} →</span></a>`
         : `<div class="continue"><h2>You finished the whole course. 🎉</h2><span class="muted">Keep your streak going in Review, or head to the capstone projects again.</span></div>`}
+      <a class="card row feedcard" href="#/feed">
+        <span style="flex:1"><b>Scroll the Feed</b><br><small class="muted">Short cards and quick questions, made for your phone. No terminal needed. ${st.feed_learned}/${st.feed_total} learned${st.feed_due ? ` · ${st.feed_due} back for review` : ""}</small></span><span>→</span></a>
       <div class="stats">
         <div class="card stat"><div class="n">Level ${st.level}</div><div class="l">${st.level_xp} / ${st.level_need} XP to the next · ${st.xp} total</div><div class="bar"><i style="width:${Math.round((100 * st.level_xp) / st.level_need)}%"></i></div></div>
         <div class="card stat"><div class="n">${st.streak} day${st.streak === 1 ? "" : "s"}</div><div class="l">streak · best ${st.best_streak}</div></div>
@@ -437,8 +440,13 @@
 
   const route = async () => {
     const h = location.hash.replace(/^#\/?/, "");
+    if (!/^(feed|saved)/.test(h)) { window.Feed.leave(); }
+    window.Feed.closeSheet();
     try {
       if (!h) home();
+      else if (h === "feed" || h.startsWith("feed/")) await window.Feed.feed(decodeURIComponent(h.slice(5)) || null);
+      else if (h === "saved") window.Feed.saved();
+      else if (h.startsWith("saved/")) { const [f, id] = h.slice(6).split("/"); window.Feed.saved(decodeURIComponent(f), id === undefined ? undefined : decodeURIComponent(id)); }
       else if (h === "map") map();
       else if (h === "review") await review(false);
       else if (h === "practice") await review(true);
@@ -447,6 +455,7 @@
       else notFound();
     } catch (e) { console.error(e); view.innerHTML = `<div class="card"><p>Something went wrong loading this page. <a href="">Reload</a></p></div>`; }
     if (!h.startsWith("l/")) window.scrollTo(0, 0);
+    if (/^(feed|saved\/[^/]+\/)/.test(h)) { const r = document.getElementById("reel"); if (r) r.focus({ preventScroll: true }); }
   };
 
   window.addEventListener("hashchange", async () => { await refresh().catch(() => {}); route(); });
@@ -455,6 +464,7 @@
   (async () => {
     try {
       [COURSE] = await Promise.all([api("course"), refresh()]);
+      window.Feed.mount({ api, refresh, toast, esc, inline, md, setNav, lessonPage, view, state: () => S, course: () => COURSE });
       if (COURSE.problems && COURSE.problems.length) console.warn("course problems:", COURSE.problems);
       route();
     } catch (e) {

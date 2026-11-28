@@ -1,0 +1,170 @@
+module: linux
+cards:
+  - id: linux-everything-file
+    type: concept
+    title: Everything is a file
+    lesson: around
+    body: |
+      Linux shows almost everything as a file. Settings live in `/etc`, logs in `/var/log`, and devices like the SD card in your Pi are `/dev/mmcblk0`.
+
+      Even running programs show up as folders: `/proc/1234` is process 1234, and `/proc/meminfo` is your memory, worked out fresh each time you read it.
+
+      So `cat`, `less` and `grep` work on nearly everything.
+    deep: |
+      ### The folders worth knowing
+      - `/etc`: config files (`/etc/hostname`, `/etc/ssh/sshd_config`)
+      - `/var`: things that change: logs, caches, databases (k3s keeps its data in `/var/lib/rancher/k3s`)
+      - `/home/grayson`: your stuff
+      - `/tmp`: scratch space, wiped on reboot
+      - `/proc` and `/sys`: the kernel talking to you, not real files on the disk
+    try: cat /proc/meminfo | head -5
+
+  - id: linux-ls-cmd
+    type: command
+    title: Look before you touch
+    cmd: ls -lah /var/log
+    parts:
+      - [ls, "list what's in a folder"]
+      - [-l, "long format: permissions, owner, size, date"]
+      - [-a, "all: include hidden files (names starting with a dot)"]
+      - [-h, "human sizes: 4.0K and 12M instead of 4096 and 12582912"]
+      - [/var/log, "the folder to list: where most logs live"]
+    body: Tap each part to see what it does.
+    try: ls -lah /var/log
+
+  - id: linux-perms
+    type: concept
+    title: Reading rwxr-x---
+    lesson: perms
+    body: |
+      Every file has three sets of permissions: **owner**, **group** and **everyone else**. Each set is `r` (read), `w` (write) and `x` (execute, or "enter" for a folder).
+
+      `-rwxr-x---` means the owner can do anything, the group can read and run it, and others get nothing.
+
+      The numbers are a shorthand: r=4, w=2, x=1. So `750` = rwx (7), r-x (5), --- (0).
+    deep: |
+      Common ones you'll see:
+      - `644`: a normal file (you write, everyone reads)
+      - `755`: a script or folder everyone can use
+      - `600`: private, like `~/.ssh/id_ed25519`
+      - `777`: everyone can do everything. Almost always a mistake.
+
+  - id: linux-perms-quiz
+    type: quiz
+    level: 1
+    needs: [linux-perms]
+    q: "After `chmod 640 notes.txt`, what can the file's **group** do?"
+    choices: ["Read it only", "Read and write it", "Nothing", "Read, write and run it"]
+    answer: 0
+    why: 6 = rw- for the owner, 4 = r-- for the group, 0 = --- for everyone else.
+
+  - id: linux-pipes
+    type: concept
+    title: Pipes and redirects
+    lesson: pipes
+    body: |
+      Every program has three streams: **stdin** (input), **stdout** (normal output) and **stderr** (errors).
+
+      - `a | b` sends a's stdout into b's stdin
+      - `> file` writes stdout to a file (replacing it), `>> file` adds to the end
+      - `2>&1` sends stderr wherever stdout is going right now
+
+      Small tools chained with pipes is the Unix way: `grep`, `sort`, `uniq -c`, `head`.
+    try: "ls /etc | sort | head -5"
+
+  - id: linux-redirect-quiz
+    type: quiz
+    needs: [linux-pipes]
+    q: Which line saves **both** normal output and errors into `log.txt`?
+    choices: ["`./build.sh > log.txt 2>&1`", "`./build.sh 2>&1 > log.txt`", "`./build.sh | log.txt`", "`./build.sh >> 2 log.txt`"]
+    answer: 0
+    why: "Order matters: `> log.txt` points stdout at the file first, then `2>&1` points stderr at the same place. The other way round, stderr is copied to the terminal before stdout moves."
+
+  - id: linux-signals
+    type: concept
+    level: 2
+    title: Asking a program to stop
+    body: |
+      `kill` sends a **signal** to a process (it doesn't always kill it).
+
+      - **SIGTERM (15)**: "please stop". The program can save its work and close cleanly. This is the default.
+      - **SIGKILL (9)**: the kernel ends it right now. No cleanup, so files can be left half-written.
+      - **SIGINT (2)**: what Ctrl+C sends.
+
+      Always try SIGTERM first. Kubernetes does exactly this: SIGTERM, wait 30 seconds, then SIGKILL.
+    deep: |
+      Find a process and stop it:
+      ```
+      $ pgrep -a nginx
+      $ kill 1234
+      $ kill -9 1234
+      ```
+      Use the last one only when the first didn't work. `ps aux --sort=-%mem | head` shows what's using the most memory.
+
+  - id: linux-signals-quiz
+    type: quiz
+    level: 2
+    needs: [linux-signals]
+    q: Why send SIGTERM before SIGKILL?
+    choices: ["SIGTERM lets the program finish writes and clean up first", "SIGKILL only works as root", "SIGTERM is faster", "SIGKILL restarts the program"]
+    answer: 0
+    why: A program can catch SIGTERM and shut down cleanly. SIGKILL can't be caught, so a database could be stopped halfway through writing.
+
+  - id: linux-journal-cmd
+    type: command
+    level: 2
+    title: Read a service's logs
+    body: Run this on the Pi itself (the lab terminal has no systemd).
+    cmd: journalctl -u k3s --since "1 hour ago" -p warning
+    parts:
+      - [journalctl, "read systemd's log (the journal)"]
+      - [-u k3s, "only the k3s unit (service)"]
+      - ["--since \"1 hour ago\"", "only the last hour"]
+      - [-p warning, "priority warning or worse: skips the chatty info lines"]
+
+  - id: linux-disk-order
+    type: order
+    level: 2
+    title: The disk is full. What do you run, in order?
+    steps:
+      - "`df -h`: which filesystem is full?"
+      - "`du -xh -d1 /var | sort -h`: which folder is big?"
+      - "Go one folder deeper and run `du` again until you find it"
+      - "Clean up or move the big thing, then run `df -h` again"
+    why: Work from big to small. `df` tells you which disk, `du` tells you which folder. `-x` keeps `du` on one filesystem so it doesn't wander into `/proc` or mounts.
+
+  - id: linux-deleted-scenario
+    type: scenario
+    level: 3
+    needs: [linux-signals]
+    setup: "`df -h` says `/` is 100% full. You deleted a 6 GB log file, but `df` still says 100%, and `du` adds up to far less than the disk."
+    q: What's going on?
+    choices: ["A running program still has the deleted file open, so its space isn't freed yet", "df caches its numbers for an hour", "The file went to a trash folder", "The SD card is broken"]
+    answer: 0
+    why: "A file's space is only freed when the last program holding it open closes it. Find it with `lsof +L1` (or `ls -l /proc/*/fd | grep deleted`), then restart that program. Next time, empty the file with `truncate -s 0 file` instead of deleting it."
+
+  - id: linux-ssh-bug
+    type: bug
+    level: 3
+    needs: [linux-perms]
+    title: SSH now refuses this key. Tap the line that broke it.
+    code: |
+      mkdir -p ~/.ssh
+      cp /mnt/usb/id_ed25519 ~/.ssh/
+      chmod 777 ~/.ssh/id_ed25519
+      ssh -i ~/.ssh/id_ed25519 grayson@192.168.1.35
+    bad: 3
+    why: "SSH won't use a private key that other users can read (\"UNPROTECTED PRIVATE KEY FILE\"). It must be `chmod 600`: only you can read and write it."
+
+  - id: linux-sd-logs
+    type: concept
+    level: 4
+    title: "Design: logs on a Raspberry Pi"
+    body: |
+      SD cards wear out from writing, and logs write all day. On your Pis:
+
+      - Apps in the cluster log to **stdout**. Kubernetes keeps them in rotated files, and you read them with `kubectl logs`.
+      - Cap the journal: `SystemMaxUse=200M` in `/etc/systemd/journald.conf`.
+      - Anything you need to keep long term should go off the card (Loki, or a USB SSD).
+
+      Design question to ask about any system: where do the logs go, and what stops them filling the disk?

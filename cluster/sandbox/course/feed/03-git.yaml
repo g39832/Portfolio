@@ -1,0 +1,129 @@
+module: git
+cards:
+  - id: git-three-areas
+    type: concept
+    title: Three places your code lives
+    lesson: commits
+    body: |
+      - **Working folder**: the files as you're editing them
+      - **Staging area**: what will go in the next commit (`git add` puts things here)
+      - **History**: commits, which are snapshots that never change
+
+      `git status` tells you what's in each. `git diff` shows unstaged changes, and `git diff --staged` shows what you're about to commit.
+    try: git status
+
+  - id: git-add-quiz
+    type: quiz
+    needs: [git-three-areas]
+    q: "You edit `app.py`, run `git add app.py`, then edit it again. What does `git commit` save?"
+    choices: ["The version from when you ran `git add`", "The newest version", "Both versions", "Nothing, because the file changed"]
+    answer: 0
+    why: "`git add` copies the file into staging as it was at that moment. Run `git add` again to stage the newer edits."
+
+  - id: git-log-cmd
+    type: command
+    title: See the whole picture
+    cmd: git log --oneline --graph --all -15
+    parts:
+      - [git log, "show commit history"]
+      - [--oneline, "one line per commit: short id and message"]
+      - [--graph, "draw the branch lines down the left"]
+      - [--all, "every branch, not only the one you're on"]
+      - [-15, "just the last 15"]
+    try: git log --oneline --graph --all -15
+
+  - id: git-remotes
+    type: concept
+    title: Fetch is safe, pull changes things
+    lesson: commits
+    body: |
+      `origin` is a nickname for the copy on GitHub.
+
+      - `git fetch` downloads new commits but **doesn't touch** your files or branch
+      - `git pull` = fetch, then merge them into your branch
+      - `git push` sends your commits up
+
+      When you `git pull` on the Pi before a deploy, you're updating its copy of the Portfolio repo to match GitHub.
+
+  - id: git-fetch-quiz
+    type: quiz
+    needs: [git-remotes]
+    q: You want to see what changed on GitHub without changing your work. Which command?
+    choices: ["`git fetch`, then `git log origin/main`", "`git pull`", "`git push --dry-run`", "`git reset origin/main`"]
+    answer: 0
+    why: Fetch only updates `origin/main`, your local view of GitHub's copy. Your branch and files stay as they are.
+
+  - id: git-branches
+    type: concept
+    level: 2
+    title: A branch is just a sticky note
+    lesson: branches
+    body: |
+      A branch is a name pointing at one commit. When you commit, the name moves forward. `HEAD` is "where you are now".
+
+      That's why branches are cheap: making one copies nothing. `git switch -c fix-login` makes a new note and moves you onto it.
+
+      **Merge** joins two lines of history with a merge commit. **Rebase** replays your commits on top of the other branch, for a straight line.
+
+  - id: git-conflict-bug
+    type: bug
+    level: 2
+    needs: [git-branches]
+    title: You "fixed" a merge conflict and pushed. The deploy fails. Tap the bad line.
+    code: |
+      replicas: 2
+      image: ghcr.io/g39832/portfolio-web:3f9c2a1
+      =======
+      resources:
+        requests:
+          memory: 64Mi
+    bad: 3
+    why: "A conflict marker was left behind. Git marks conflicts with `<<<<<<<`, `=======` and `>>>>>>>`, and every one has to go. `git diff --check` or `grep -n '^=======' -r .` catches them before you commit."
+
+  - id: git-revert-quiz
+    type: quiz
+    level: 3
+    needs: [git-branches]
+    q: A bad commit is already pushed to `main`, and others have pulled it. What's the safe undo?
+    choices: ["`git revert <commit>`: a new commit that undoes it", "`git reset --hard HEAD~1` then force push", "Delete the repo and push again", "`git checkout <commit>`"]
+    answer: 0
+    why: Revert adds history instead of rewriting it, so everyone else's copy still lines up. Only rewrite history that nobody else has.
+
+  - id: git-reflog
+    type: concept
+    level: 3
+    title: The undo for your undo
+    lesson: undo
+    body: |
+      Ran `git reset --hard` and lost commits? They're probably still there.
+
+      `git reflog` lists every place `HEAD` has been for the last ~90 days, even commits no branch points to anymore.
+      ```
+      $ git reflog
+      $ git switch -c rescue <id-from-reflog>
+      ```
+      Committed work is very hard to lose in Git. Work you **never committed** is the kind that really disappears.
+
+  - id: git-secret-scenario
+    type: scenario
+    level: 3
+    needs: [git-remotes]
+    setup: You pushed a commit with your Cloudflare API token in a config file. The repo is public.
+    q: What do you do **first**?
+    choices: ["Revoke the token in Cloudflare and make a new one", "Delete the file and push again", "Rewrite history with git filter-repo", "Make the repo private"]
+    answer: 0
+    why: "Bots scan public GitHub for keys within minutes, so assume it's already copied. Deleting it now doesn't help: it's still in the history. Revoke first, then clean up the history and turn on secret scanning."
+
+  - id: git-trunk
+    type: concept
+    level: 4
+    title: "Design: how teams keep main deployable"
+    body: |
+      Most teams use **trunk-based** development:
+
+      - short branches (hours or days, not weeks), so merges stay small
+      - every pull request runs CI and is reviewed
+      - `main` is protected: no direct pushes, no force pushes
+      - `main` is always deployable, and often deploys itself
+
+      With GitOps, the repo **is** the cluster: what's on `main` is what should be running.

@@ -11,12 +11,14 @@
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon.svg">
 <link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/feed.css">
 </head>
 <body>
 <header class="top">
   <a class="brand" href="#/"><span class="mark" aria-hidden="true"></span><span>DevOps Path</span></a>
   <nav>
     <a href="#/" data-nav="home">Home</a>
+    <a href="#/feed" data-nav="feed">Feed</a>
     <a href="#/map" data-nav="map">Course</a>
     <a href="#/review" data-nav="review">Review<span class="pill" id="due" hidden></span></a>
   </nav>
@@ -37,6 +39,7 @@
   <button type="button" data-tab="term" aria-pressed="false">Terminal</button>
 </nav>
 <div id="toast" role="status" aria-live="polite"></div>
+<script src="/feed.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

@@ -53,6 +53,45 @@ Lessons open one at a time unless "Open every lesson" is on (Home → Settings).
 - Quick test, from this folder: `SANDBOX=.. python -c "import runpy; print(runpy.run_path('server.py')['PROBLEMS'])"`
   prints problems like a mission title that doesn't exist or an answer out of range (`[]` is good).
 
+## The Feed (`feed/*.yaml`)
+
+Phone-first cards you swipe through like Reels, with no terminal needed. One file per course module.
+Inside a level, cards are shown in file order, so put an idea before the question about it.
+
+```yaml
+module: k8s                 # a course module id; the card's lab and lesson links come from it
+cards:
+  - id: k8s-probes          # unique across every file: likes, saves and progress use it
+    type: concept           # concept | command | bug | quiz | scenario | order
+    level: 2                # 1 Basics, 2 Working, 3 Troubleshooting, 4 Design
+    needs: [k8s-service]    # optional: cards (any module) to learn first. Needs that reach into
+                            # other modules are how later cards build on earlier ones
+    title: Ready vs alive
+    body: |                 # Markdown, short: it has to fit a phone screen
+      ...
+    deep: |                 # optional: the sideways "deep dive" pane
+      ...
+    lesson: rollouts        # optional: a "Lesson" button to the full course lesson
+    try: kubectl get pods   # optional: a "Try it" button that opens the lab terminal with this typed in
+```
+
+By type:
+- `command`: `cmd`, plus `parts: [[piece, "what it does"], ...]` that you tap one at a time
+- `bug`: `code: |` and `bad:` (the 1-based line number to tap), plus `why`
+- `quiz`: `q`, `choices`, `answer` (index), `why`. A `scenario` is the same plus `setup:` (Markdown)
+- `order`: `steps` in the right order (the page mixes them up), plus `why`
+
+Bug, quiz, scenario and order cards stop the feed until you answer. Idea and command cards count as
+learned after they've been on screen for a moment, and questions count once you get them right. The
+next level of a module opens at 60% of the level before, and the next module opens at 60% of this
+one's Basics. "Open every card", on the last card, turns that rule off. Missed questions come back
+after 10 minutes, then 1, 3 and 7 days. Each batch is mostly new cards, with review cards at
+positions 4 and 8 and one "stretch" card from the level above at the end. The quick test above
+checks the feed files too.
+
+Feed progress lives under `feed` in the same progress.json: `learned`, `seen`, `answers`, `review`,
+`likes`, `folders` ("Saved" and "Try on the Pi" to start with) and `open_all`.
+
 ## Progress
 
 `/work/.course/progress.json` on the labs' volume: per-lesson read/quiz/tasks, an event log (XP,

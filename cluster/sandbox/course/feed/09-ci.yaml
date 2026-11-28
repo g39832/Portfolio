@@ -1,0 +1,121 @@
+module: ci
+cards:
+  - id: ci-what
+    type: concept
+    title: CI and CD in one breath
+    lesson: actions
+    body: |
+      **CI** (continuous integration): every push is built and tested automatically, so mistakes are caught in minutes instead of at deploy time.
+
+      **CD** (continuous delivery or deployment): what passes is packaged and delivered, or even deployed, automatically.
+
+      Your `cluster-images` workflow is CI: every push to main builds the arm64 images and pushes them to GHCR.
+
+  - id: ci-yaml
+    type: concept
+    title: YAML in 60 seconds
+    lesson: yaml
+    body: |
+      - `key: value` is a map entry, and indentation (spaces only, never tabs) shows what's inside what
+      - `- item` is a list entry
+      - `|` keeps line breaks (good for scripts), `>` folds them into one line
+      - quote strings that look like something else: `"yes"`, `"3.10"`, `"0755"`, `"on"`
+
+      Almost every DevOps tool is configured in YAML: Kubernetes, Compose, GitHub Actions, Ansible.
+
+  - id: ci-yaml-quiz
+    type: quiz
+    needs: [ci-yaml]
+    q: "In a YAML file, `python: 3.10` becomes what?"
+    choices: ["The number 3.1", "The text \"3.10\"", "An error", "The number 310"]
+    answer: 0
+    why: "Unquoted, it's read as a number, and 3.10 = 3.1. That's a real CI bug: it installs Python 3.1. Write `python: \"3.10\"`."
+
+  - id: ci-anatomy
+    type: concept
+    level: 2
+    title: Inside a GitHub Actions workflow
+    lesson: actions
+    body: |
+      ```
+      on: push                  # when it runs
+      jobs:
+        test:                   # a job runs on its own fresh machine
+          runs-on: ubuntu-latest
+          steps:
+            - uses: actions/checkout@v5   # use someone's action
+            - run: pytest                 # or run your own command
+      ```
+      Jobs run **at the same time** unless you add `needs: other-job`. Steps in a job run in order, and the job stops at the first one that fails.
+
+  - id: ci-permissions-bug
+    type: bug
+    level: 2
+    needs: [ci-anatomy]
+    title: "The push to GHCR fails with `denied: permission_denied`. Tap the line."
+    code: |
+      name: images
+      on:
+        push:
+          branches: [main]
+      permissions:
+        contents: read
+        packages: read
+      jobs:
+        build:
+          runs-on: ubuntu-latest
+    bad: 7
+    why: "The built-in `GITHUB_TOKEN` only gets what `permissions:` grants. Pushing an image needs `packages: write`. Keep everything else as tight as possible."
+
+  - id: ci-cache-quiz
+    type: quiz
+    level: 2
+    needs: [ci-anatomy]
+    q: Your CI spends 4 minutes installing the same packages on every run. What's the usual fix?
+    choices: ["Cache them, keyed on a hash of the lockfile", "Run fewer tests", "Use a bigger runner", "Install them in the last step"]
+    answer: 0
+    why: "With a key like `hashFiles('package-lock.json')`, the cache is reused until your dependencies really change. Most setup actions do this for you with `cache: npm` (or pip)."
+
+  - id: ci-pipeline-order
+    type: order
+    level: 3
+    needs: [ci-what]
+    title: "Put a sensible pipeline in order:"
+    steps:
+      - Lint (fast checks like shellcheck, hadolint, actionlint)
+      - Unit tests
+      - Build the image
+      - Scan the image for vulnerabilities
+      - Push it to the registry
+      - Deploy
+    why: Cheap, fast checks come first so you fail quickly. You only build what passed the tests, only push what passed the scan, and only deploy what's in the registry.
+
+  - id: ci-flaky-scenario
+    type: scenario
+    level: 3
+    needs: [ci-what]
+    setup: "A Campaign Ledger test passes on your PC but fails about 1 run in 5 in CI. The test rolls a random Perception check."
+    q: What's the right fix?
+    choices: ["Make the test deterministic: seed or mock the dice roll", "Re-run CI until it's green", "Delete the test", "Mark CI as allowed to fail"]
+    answer: 0
+    why: "A flaky test is a test with a bug in it. Teams learn to ignore red builds, and then real failures slip through. Control the randomness (a seed, or a fake roll) so the test checks the same thing every time."
+
+  - id: ci-secrets-quiz
+    type: quiz
+    level: 3
+    needs: [ci-anatomy]
+    q: "Can a pull request from a stranger's fork read your repo's secrets in `on: pull_request` workflows?"
+    choices: ["No. Fork PRs don't get secrets, by design", "Yes, all of them", "Only secrets with \"public\" in the name", "Yes, if the PR passes the tests"]
+    answer: 0
+    why: "Otherwise anyone could open a PR that prints your secrets. `pull_request_target` does give secrets, which is why it's dangerous to use with code from forks."
+
+  - id: ci-gitops
+    type: concept
+    level: 4
+    title: "Design: push or pull deploys?"
+    body: |
+      **Push**: CI runs `kubectl apply` at the end. Easy, but CI needs a key to your cluster, and someone running `kubectl edit` quietly drifts it.
+
+      **Pull (GitOps)**: an agent *in* the cluster (Argo CD, Flux) watches the Git repo and makes the cluster match it, all the time.
+
+      With pull, CI only builds and bumps an image tag in Git. No cluster credentials ever leave home, every change is a commit, and rolling back is `git revert`.

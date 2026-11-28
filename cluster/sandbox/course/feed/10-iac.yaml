@@ -1,0 +1,121 @@
+module: iac
+cards:
+  - id: iac-why
+    type: concept
+    title: Servers you could rebuild with your eyes closed
+    lesson: ansible
+    body: |
+      **Infrastructure as Code** means your setup lives in files in Git, not in your memory or a pile of commands you once typed.
+
+      - Rebuild a dead Pi by running the code again
+      - See every change in a pull request
+      - Catch **drift**, when the real thing no longer matches the code
+
+      Ansible configures machines (packages, files, services). OpenTofu or Terraform creates cloud things (DNS records, buckets, tunnels).
+
+  - id: iac-idempotent
+    type: concept
+    title: Run it twice, get the same result
+    lesson: ansible
+    body: |
+      **Idempotent** means running something again changes nothing if it's already right.
+
+      - `echo "line" >> file`: NOT idempotent. Every run adds another copy.
+      - Ansible `lineinfile: line=...`: idempotent. It adds the line only if it's missing.
+
+      Ansible reports `ok` (already right) or `changed` (fixed it). A second run that says `changed=0` is a good sign.
+
+  - id: iac-idem-quiz
+    type: quiz
+    needs: [iac-idempotent]
+    q: Which of these is idempotent?
+    choices: ["`mkdir -p /opt/media`", "`echo 'vm.swappiness=10' >> /etc/sysctl.conf`", "`useradd grayson`", "`curl -X POST /api/users`"]
+    answer: 0
+    why: "`mkdir -p` succeeds and does nothing if the folder already exists. The `>>` adds a duplicate line, `useradd` fails the second time, and a POST usually makes a second user."
+
+  - id: iac-ansible-cmd
+    type: command
+    level: 2
+    title: Is every machine answering?
+    lesson: ansible
+    cmd: ansible pis -i inventory.ini -m ping
+    parts:
+      - [ansible, "run one quick task (a playbook runs many)"]
+      - [pis, "the group of hosts to target, from the inventory"]
+      - [-i inventory.ini, "the inventory: the list of machines and groups"]
+      - [-m ping, "the ping module: logs in with SSH and checks Python is there (not a network ping)"]
+
+  - id: iac-command-bug
+    type: bug
+    level: 2
+    needs: [iac-idempotent, linux-pipes]
+    title: This task "succeeds" but the file never changes. Tap the line.
+    code: |
+      - hosts: pis
+        become: true
+        tasks:
+          - name: Add a hosts entry
+            command: echo "192.168.1.35 pi5" >> /etc/hosts
+    bad: 5
+    why: "The `command` module runs the program directly, with no shell, so `>>` isn't a redirect: echo just prints it. The `shell` module would run it, but it adds the line again on every run. Use `lineinfile`, which is idempotent."
+
+  - id: iac-plan
+    type: concept
+    level: 2
+    title: Plan, then apply
+    lesson: tofu
+    body: |
+      OpenTofu compares three things: your **code**, its **state file** (what it made last time) and the **real world**.
+
+      - `tofu plan` shows what it *would* do: `+` create, `~` change, `-` destroy
+      - `tofu apply` does it
+
+      Always read the plan. A `-/+` (destroy, then create again) on a database or DNS record is how outages start.
+
+  - id: iac-state-quiz
+    type: quiz
+    level: 2
+    needs: [iac-plan]
+    q: What's in OpenTofu's state file, and why guard it?
+    choices: ["The real IDs and settings of what it made, often with secrets, so keep it private and backed up", "Only your code, so it doesn't matter", "Logs of each run", "Just the provider versions"]
+    answer: 0
+    why: "Lose the state and Tofu forgets what it owns. It may try to make duplicates. State can hold passwords and keys in plain text, so teams keep it in a private, locked, remote backend."
+
+  - id: iac-drift-scenario
+    type: scenario
+    level: 3
+    needs: [iac-plan]
+    setup: "You changed a DNS record by hand in the Cloudflare dashboard. Now `tofu plan` wants to change it back."
+    q: What's the right move?
+    choices: ["Decide which is right, and put that value in the code so they match", "Apply anyway, the code always wins", "Delete the state file", "Never run tofu again for DNS"]
+    answer: 0
+    why: "That's **drift**. If the hand edit was right, copy it into the code (then the plan says no changes). If it wasn't, apply to put things back. Either way the code and reality match again, and the next person isn't surprised."
+
+  - id: iac-rebuild-order
+    type: order
+    level: 3
+    needs: [iac-why]
+    title: "Rebuild a dead Pi from scratch, in order:"
+    steps:
+      - Flash the OS and get SSH working
+      - Run Ansible for packages, users and settings
+      - Install k3s and join the cluster
+      - Let the apps come back from Git (manifests or GitOps)
+      - Restore the data from backups
+    why: "Each layer sits on the one below it. Apps need the cluster, the cluster needs a configured host, and data goes in last, into apps that are ready for it."
+
+  - id: iac-rebuild-design
+    type: concept
+    level: 4
+    title: "Design: the one-hour rebuild test"
+    body: |
+      Ask: "if both Pis died tonight, could I get everything back in an hour from Git plus backups?"
+
+      Write down every step that's only in your head. Each one is a gap:
+
+      - typed-in commands → a script or playbook
+      - hand-made secrets → a documented setup script (or Sealed Secrets)
+      - dashboard clicks → OpenTofu
+
+      Then actually try it on a spare SD card. A plan you've never run doesn't count.
+    needs: [iac-idempotent]

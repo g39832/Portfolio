@@ -6,6 +6,7 @@ asks for the login and sends /term/ to the terminals (ttyd).
 
   course/modules/*.yaml   the course itself (one file per module, in order)
   envs/<lab>/missions.md  missions a task can point at with `mission: <title>` (same checks as `learn`)
+  course/feed/*.yaml      the Feed: short cards to scroll on a phone (see README.md)
   /work/.course/progress.json   what you've done (on the lab volume, so it survives restarts)
 
 Checks and "on your cluster" panels only run commands written in the course files, never
@@ -15,7 +16,7 @@ so they can't do anything you couldn't do in that lab's terminal.
 import glob, hashlib, json, os, random, subprocess, threading, time
 from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 import yaml
 
@@ -93,6 +94,94 @@ COURSE, PROBLEMS = load_course()
 LESSONS = {l["key"]: (m, l) for m in COURSE for l in m["lessons"]}
 
 
+# ---------- the Feed: short cards to scroll, like and save (feed/*.yaml) ----------
+
+CARD_TYPES = {"concept", "command", "bug", "quiz", "scenario", "order"}
+ANSWERABLE = {"bug", "quiz", "scenario", "order"}     # these stop the feed until you answer
+LEVEL_NAMES = {1: "Basics", 2: "Working", 3: "Troubleshooting", 4: "Design"}
+LEVEL_GATE = 0.6                    # share of a level you need before the next level (or module) opens
+FEED_GAPS = [600, 86400, 3 * 86400, 7 * 86400]   # a missed card comes back after 10 min, 1, 3, 7 days
+
+
+def load_feed():
+    mods = {m["id"]: (i, m) for i, m in enumerate(COURSE)}
+    cards, problems, seen = [], [], set()
+    for path in sorted(glob.glob(os.path.join(HERE, "feed", "*.yaml"))):
+        doc = yaml.safe_load(open(path, encoding="utf-8"))
+        mid = doc.get("module")
+        if mid not in mods:
+            problems.append(f"{os.path.basename(path)}: no course module {mid!r}")
+            continue
+        mi, mod = mods[mid]
+        lessons = {l["id"] for l in mod["lessons"]}
+        for pos, c in enumerate(doc.get("cards", [])):
+            cid = c.get("id", f"?{pos}")
+            where = f"feed {mid}/{cid}"
+            if cid in seen:
+                problems.append(f"{where}: id used twice")
+            seen.add(cid)
+            c.update(module=mid, mi=mi, pos=pos, lab=c.get("lab", mod["lab"]))
+            c.setdefault("level", 1)
+            if c.get("type") not in CARD_TYPES:
+                problems.append(f"{where}: type must be one of {sorted(CARD_TYPES)}")
+                continue
+            if c["level"] not in LEVEL_NAMES:
+                problems.append(f"{where}: level must be 1-4")
+            if c.get("lesson") and c["lesson"] not in lessons:
+                problems.append(f"{where}: no lesson {c['lesson']!r} in {mid}")
+            t = c["type"]
+            if t in ("quiz", "scenario"):
+                if not (c.get("q") and c.get("choices")) or not 0 <= c.get("answer", -1) < len(c["choices"]):
+                    problems.append(f"{where}: needs q, choices and an answer in range")
+                    continue
+                right = c["choices"][c["answer"]]
+                order = list(c["choices"])
+                random.Random(hashlib.sha256(cid.encode()).digest()).shuffle(order)
+                c["choices"], c["answer"] = order, order.index(right)
+            elif t == "bug":
+                lines = str(c.get("code", "")).rstrip("\n").split("\n")
+                c["lines"] = lines
+                if not 1 <= c.get("bad", 0) <= len(lines):
+                    problems.append(f"{where}: bad must be a line number in code")
+            elif t == "order":
+                steps = c.get("steps") or []
+                if len(steps) < 3:
+                    problems.append(f"{where}: needs 3+ steps")
+                    continue
+                shown = list(range(len(steps)))
+                rnd = random.Random(hashlib.sha256(cid.encode()).digest())
+                while shown == sorted(shown):
+                    rnd.shuffle(shown)
+                c["shown"] = [steps[i] for i in shown]                       # what the page shows, mixed up
+                c["correct"] = [shown.index(i) for i in range(len(steps))]  # positions in `shown`, in the right order
+            elif t == "command":
+                if not c.get("cmd") or not c.get("parts"):
+                    problems.append(f"{where}: needs cmd and parts")
+            if not c.get("title") and t not in ("quiz", "scenario"):
+                problems.append(f"{where}: needs a title")
+            if t in ANSWERABLE and not c.get("why"):
+                problems.append(f"{where}: needs a why")
+            cards.append(c)
+    ids = {c["id"] for c in cards}
+    for c in cards:
+        for n in c.get("needs", []):
+            if n not in ids:
+                problems.append(f"feed {c['module']}/{c['id']}: needs unknown card {n!r}")
+    return cards, problems
+
+
+FEED, FEED_PROBLEMS = load_feed()
+PROBLEMS += FEED_PROBLEMS
+CARDS = {c["id"]: c for c in FEED}
+PUBLIC_KEYS = ("id", "type", "level", "module", "lab", "title", "body", "deep", "lesson", "try", "cmd", "parts",
+               "lines", "q", "choices", "shown", "setup", "needs")
+
+
+def public_cards():
+    """The cards without their answers (the page asks the server whether you're right)."""
+    return [{k: c[k] for k in PUBLIC_KEYS if k in c} | {"answerable": c["type"] in ANSWERABLE} for c in FEED]
+
+
 def public_course():
     """The course without the check commands (the page never needs them)."""
     out = []
@@ -112,7 +201,13 @@ def public_course():
 # ---------- progress ----------
 
 def blank():
-    return {"lessons": {}, "events": [], "review": {}, "last": None, "unlock_all": False, "imported": False}
+    return {"lessons": {}, "events": [], "review": {}, "last": None, "unlock_all": False, "imported": False,
+            "feed": blank_feed()}
+
+
+def blank_feed():
+    return {"learned": {}, "seen": {}, "answers": {}, "review": {}, "likes": {},
+            "folders": {"Saved": [], "Try on the Pi": []}, "open_all": False}
 
 
 def load_progress():
@@ -122,6 +217,8 @@ def load_progress():
         p = blank()
     for k, v in blank().items():
         p.setdefault(k, v)
+    for k, v in blank_feed().items():
+        p["feed"].setdefault(k, v)
     return p
 
 
@@ -229,9 +326,12 @@ def stats(p):
     total_tasks = sum(len(l.get("tasks", [])) for _, l in LESSONS.values())
     done_tasks = sum(len(s.get("tasks", {})) for s in p["lessons"].values())
     due = sum(1 for r in p["review"].values() if r["due"] <= time.time())
+    f = p["feed"]
     return {"xp": xp, "level": level, "level_xp": rest, "level_need": need, "streak": streak, "best_streak": best,
             "days": days, "lessons_done": sum(1 for k in LESSONS if (p["lessons"].get(k) or {}).get("done")),
-            "lessons_total": len(LESSONS), "tasks_done": done_tasks, "tasks_total": total_tasks, "review_due": due}
+            "lessons_total": len(LESSONS), "tasks_done": done_tasks, "tasks_total": total_tasks, "review_due": due,
+            "feed_learned": sum(1 for c in FEED if c["id"] in f["learned"]), "feed_total": len(FEED),
+            "feed_due": sum(1 for r in f["review"].values() if r["due"] <= time.time()), "feed_levels": feed_levels(p)}
 
 
 def state():
@@ -243,6 +343,106 @@ def state():
                 settle(p, k)
             save_progress(p)
         return {"progress": p, "unlocked": unlocked(p), "stats": stats(p)}
+
+
+# ---------- the Feed: what's open, what comes next ----------
+
+def feed_status(p, learned=None):
+    """card id -> "open" (yours to learn now), "stretch" (one step ahead, shown now and then) or None.
+
+    Modules open in course order: the next one opens when 60% of this one's Basics are learned (or when
+    you've finished its lessons in the course). Inside a module each level opens at 60% of the one
+    before. A card's `needs` (cards from any module) must be learned first."""
+    f = p["feed"]
+    learned = f["learned"] if learned is None else learned
+    if f.get("open_all"):
+        return {c["id"]: "open" for c in FEED}
+    frac = lambda cs: (sum(c["id"] in learned for c in cs) / len(cs)) if cs else 1.0
+    out, prev_ok, peeked = {}, True, False
+    for m in COURSE:
+        cards = [c for c in FEED if c["module"] == m["id"]]
+        is_open = prev_ok or m["id"] in p.get("modules_done", {})
+        top = 1
+        for lvl in (2, 3, 4):
+            if frac([c for c in cards if c["level"] == lvl - 1]) >= LEVEL_GATE:
+                top = lvl
+            else:
+                break
+        for c in cards:
+            needs_ok = all(n in learned for n in c.get("needs", []))
+            if is_open and needs_ok and c["level"] <= top:
+                out[c["id"]] = "open"
+            elif needs_ok and ((is_open and c["level"] == top + 1) or (not is_open and not peeked and c["level"] == 1)):
+                out[c["id"]] = "stretch"
+            else:
+                out[c["id"]] = None
+        if not is_open and cards:
+            peeked = True            # only the first closed module peeks through
+        prev_ok = is_open and frac([c for c in cards if c["level"] == 1]) >= LEVEL_GATE
+    return out
+
+
+def feed_levels(p):
+    """Per module: the highest open level, how many cards you've learned, and whether it's open."""
+    st, learned = feed_status(p), p["feed"]["learned"]
+    out = {}
+    for m in COURSE:
+        cards = [c for c in FEED if c["module"] == m["id"]]
+        if not cards:
+            continue
+        open_lv = [c["level"] for c in cards if st[c["id"]] == "open"]
+        out[m["id"]] = {"level": max(open_lv) if open_lv else 0, "learned": sum(c["id"] in learned for c in cards),
+                        "total": len(cards), "open": bool(open_lv)}
+    return out
+
+
+def feed_batch(p, n=10, skip=(), module=None):
+    """The next cards to scroll. Mostly new ones at your level, in file order so an idea comes before
+    its question. Missed cards come back (and old ones you got right, after a few days), and the last
+    one is sometimes a "stretch" card from the level above."""
+    f, now = p["feed"], time.time()
+    learned, review, seen = f["learned"], f["review"], f["seen"]
+    used = set(skip)
+    pool = [c for c in FEED if not module or c["module"] == module]
+    order = lambda c: (c["mi"] + 2 * (c["level"] - 1), c["mi"], c["pos"])
+    fresh = lambda c: c["id"] not in learned and c["id"] not in review and c["id"] not in used
+    due = sorted((c for c in pool if c["id"] in review and review[c["id"]]["due"] <= now and c["id"] not in used),
+                 key=lambda c: review[c["id"]]["due"])
+    stale = [c for c in pool if c["id"] in learned and c["id"] not in review and c["id"] not in used
+             and c["type"] in ANSWERABLE and now - seen.get(c["id"], 0) > 3 * 86400]
+    random.shuffle(stale)
+    back = due + stale[:3]
+    # Cards picked for this batch count as learned when working out what opens next (an idea card is
+    # learned by scrolling past it), so a question can come right after the idea it needs.
+    sim, out, stretched = dict(learned), [], False
+    for i in range(n):
+        st = feed_status(p, sim)
+        frontier = sorted((c for c in pool if st[c["id"]] == "open" and fresh(c)), key=order)
+        stretch = [] if stretched else sorted((c for c in pool if st[c["id"]] == "stretch" and fresh(c)), key=order)
+        if i in (3, 7) and back:
+            pick = (back.pop(0), "review")
+        elif i == n - 1 and stretch:
+            pick = (stretch[0], "stretch")
+        elif frontier:
+            pick = (frontier[0], "new")
+        elif back:
+            pick = (back.pop(0), "review")
+        elif stretch:
+            pick = (stretch[0], "stretch")
+        else:
+            break
+        c = pick[0]
+        stretched = stretched or pick[1] == "stretch"
+        used.add(c["id"])
+        if c["type"] not in ANSWERABLE:
+            sim[c["id"]] = 1
+        out.append(pick)
+    return [{"id": c["id"], "slot": slot} for c, slot in out]
+
+
+def feed_next_due(p):
+    r = [v["due"] for v in p["feed"]["review"].values()]
+    return min(r) if r else None
 
 
 # ---------- running checks ----------
@@ -428,8 +628,131 @@ def act_reset_lesson(body):
     return {"ok": True}
 
 
+# ---------- Feed actions ----------
+
+def act_feed_seen(body):
+    cid = body["id"]
+    c = CARDS[cid]
+    with LOCK:
+        p = load_progress()
+        f = p["feed"]
+        f["seen"][cid] = int(time.time())
+        gained = 0
+        if c["type"] not in ANSWERABLE and cid not in f["learned"]:
+            f["learned"][cid] = int(time.time())
+            gained = 1
+            event(p, "card", cid, gained)
+        save_progress(p)
+    return {"ok": True, "xp": gained}
+
+
+def card_right(c, a):
+    if c["type"] in ("quiz", "scenario"):
+        return a == c["answer"], c["answer"]
+    if c["type"] == "bug":
+        return a == c["bad"], c["bad"]
+    if c["type"] == "order":
+        return list(a or []) == c["correct"], c["correct"]
+    raise ValueError("not a question")
+
+
+def act_feed_answer(body):
+    cid = body["id"]
+    c = CARDS[cid]
+    right, answer = card_right(c, body.get("answer"))
+    with LOCK:
+        p = load_progress()
+        f, now = p["feed"], time.time()
+        f["seen"][cid] = int(now)
+        a = f["answers"].setdefault(cid, {"right": 0, "wrong": 0})
+        first_try = a["right"] + a["wrong"] == 0
+        a["right" if right else "wrong"] += 1
+        gained = 0
+        if right:
+            if cid not in f["learned"]:
+                f["learned"][cid] = int(now)
+                gained = 4 if first_try else 2
+            r = f["review"].get(cid)
+            if r:
+                r["box"] += 1
+                if r["box"] >= len(FEED_GAPS):
+                    del f["review"][cid]
+                else:
+                    r["due"] = now + FEED_GAPS[r["box"]] - 3600
+                gained = max(gained, 2)
+        else:
+            f["review"][cid] = {"box": 0, "due": now + FEED_GAPS[0]}
+        event(p, "card", cid, gained)
+        save_progress(p)
+    return {"right": right, "answer": answer, "why": c.get("why", ""), "xp": gained}
+
+
+def act_feed_like(body):
+    cid = body["id"]
+    CARDS[cid]
+    with LOCK:
+        p = load_progress()
+        if body.get("on"):
+            p["feed"]["likes"][cid] = int(time.time())
+        else:
+            p["feed"]["likes"].pop(cid, None)
+        save_progress(p)
+    return {"ok": True}
+
+
+def clean_folder(name):
+    name = " ".join(str(name).split())[:40]
+    if not name:
+        raise ValueError("empty folder name")
+    return name
+
+
+def act_feed_save(body):
+    cid, name = body["id"], clean_folder(body["folder"])
+    CARDS[cid]
+    with LOCK:
+        p = load_progress()
+        folder = p["feed"]["folders"].setdefault(name, [])
+        if body.get("on") and cid not in folder:
+            folder.insert(0, cid)
+        elif not body.get("on") and cid in folder:
+            folder.remove(cid)
+        save_progress(p)
+    return {"ok": True}
+
+
+def act_feed_folder(body):
+    name, what = clean_folder(body["name"]), body["action"]
+    with LOCK:
+        p = load_progress()
+        folders = p["feed"]["folders"]
+        if what == "add":
+            folders.setdefault(name, [])
+        elif what == "delete":
+            folders.pop(name, None)
+        elif what == "rename":
+            to = clean_folder(body["to"])
+            if name in folders and to not in folders:
+                folders[to] = folders.pop(name)
+        else:
+            raise ValueError("unknown folder action")
+        save_progress(p)
+    return {"ok": True}
+
+
+def act_feed_settings(body):
+    with LOCK:
+        p = load_progress()
+        if "open_all" in body:
+            p["feed"]["open_all"] = bool(body["open_all"])
+        save_progress(p)
+    return {"ok": True}
+
+
 ACTIONS = {"read": act_read, "open": act_open, "check": act_check, "quiz": act_quiz,
-           "review-answer": act_review_answer, "settings": act_settings, "reset-lesson": act_reset_lesson}
+           "review-answer": act_review_answer, "settings": act_settings, "reset-lesson": act_reset_lesson,
+           "feed-seen": act_feed_seen, "feed-answer": act_feed_answer, "feed-like": act_feed_like,
+           "feed-save": act_feed_save, "feed-folder": act_feed_folder, "feed-settings": act_feed_settings}
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json"}
 
@@ -453,7 +776,16 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         try:
             if path == "/api/course":
-                return self.send(200, {"modules": public_course(), "problems": PROBLEMS})
+                return self.send(200, {"modules": public_course(), "problems": PROBLEMS, "cards": public_cards(),
+                                       "levels": LEVEL_NAMES})
+            if path == "/api/feed":
+                q = parse_qs(urlparse(self.path).query)
+                with LOCK:
+                    p = load_progress()
+                skip = [x for x in q.get("skip", [""])[0].split(",") if x]
+                n = max(1, min(30, int(q.get("n", ["10"])[0])))
+                return self.send(200, {"cards": feed_batch(p, n, skip, q.get("module", [""])[0] or None),
+                                       "next_due": feed_next_due(p)})
             if path == "/api/state":
                 return self.send(200, state())
             if path.startswith("/api/live/"):
@@ -490,5 +822,5 @@ if __name__ == "__main__":
         print("course problem:", msg, flush=True)
     addr = os.environ.get("COURSE_ADDR", "127.0.0.1")
     port = int(os.environ.get("COURSE_PORT", "7700"))
-    print(f"course on {addr}:{port}: {len(COURSE)} modules, {len(LESSONS)} lessons", flush=True)
+    print(f"course on {addr}:{port}: {len(COURSE)} modules, {len(LESSONS)} lessons, {len(FEED)} feed cards", flush=True)
     ThreadingHTTPServer((addr, port), Handler).serve_forever()

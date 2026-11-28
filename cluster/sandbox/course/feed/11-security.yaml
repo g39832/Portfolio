@@ -1,0 +1,120 @@
+module: security
+cards:
+  - id: sec-least
+    type: concept
+    title: Least privilege
+    lesson: least
+    body: |
+      Give every person, program and key **only** what it needs, and nothing more.
+
+      Your lab terminal is an example: its Kubernetes account can *read* the whole cluster but only *change* the `playground` namespace. A mistake (or an attacker) there can't touch your website or the Ledger.
+
+      The question to ask: "if this key leaks, what can someone do with it?"
+
+  - id: sec-secrets
+    type: concept
+    title: Kubernetes Secrets aren't encrypted
+    lesson: secrets
+    body: |
+      A Kubernetes Secret is just **base64**: an encoding, not encryption. Anyone who can read the Secret can decode it in one command:
+      ```
+      $ kubectl get secret x -o jsonpath='{.data.token}' | base64 -d
+      ```
+      What protects Secrets is **RBAC** (who's allowed to read them). That's why your lab account can view everything except Secrets.
+
+  - id: sec-b64-quiz
+    type: quiz
+    needs: [sec-secrets]
+    q: "Is it safe to commit a Secret's YAML to a public repo, since the values are base64?"
+    choices: ["No: base64 decodes instantly, so it's the same as plain text", "Yes, base64 is encryption", "Yes, if the repo has a license", "Only for tokens shorter than 32 characters"]
+    answer: 0
+    why: "Base64 just makes bytes safe to put in text. To keep secrets in Git, encrypt them first (Sealed Secrets or SOPS)."
+
+  - id: sec-hash
+    type: concept
+    title: Hashing isn't encrypting
+    lesson: keys
+    body: |
+      - **Encryption** can be undone with the key.
+      - A **hash** is one-way: you can't get the input back, only check whether a guess gives the same hash.
+
+      Passwords are stored as hashes. Use slow ones (bcrypt, argon2) with a random **salt** each, so one stolen database can't be cracked all at once with precomputed tables.
+
+      Hashes also check files: `sha256sum` tells you if a download is exactly what was published.
+    try: echo hello | sha256sum
+
+  - id: sec-hash-quiz
+    type: quiz
+    needs: [sec-hash]
+    q: Why use bcrypt for passwords instead of SHA-256?
+    choices: ["It's slow on purpose, so guessing billions of passwords takes far too long", "SHA-256 can be decrypted", "bcrypt hashes are shorter", "SHA-256 is too slow"]
+    answer: 0
+    why: "SHA-256 is built to be fast, so a graphics card can try billions of guesses a second. bcrypt and argon2 make each guess expensive."
+
+  - id: sec-ssh-cmd
+    type: command
+    level: 2
+    title: Make an SSH key
+    lesson: keys
+    cmd: ssh-keygen -t ed25519 -C "phone to pi5"
+    parts:
+      - [ssh-keygen, "makes a key pair: a private key (yours only) and a public key (to share)"]
+      - [-t ed25519, "the key type: modern, small and fast"]
+      - ["-C \"phone to pi5\"", "a comment, so you remember later what this key is for"]
+    deep: |
+      Then put the **public** key on the Pi with `ssh-copy-id grayson@192.168.1.35`. When keys work, turn off password logins in `/etc/ssh/sshd_config` (`PasswordAuthentication no`). That stops password guessing completely.
+
+  - id: sec-rbac-bug
+    type: bug
+    level: 2
+    needs: [sec-least]
+    title: This Role is for a backup job that only reads ConfigMaps. Tap the line that's dangerous.
+    code: |
+      kind: Role
+      metadata: {name: backup-reader, namespace: ledger}
+      rules:
+        - apiGroups: [""]
+          resources: ["configmaps"]
+          verbs: ["*"]
+    bad: 6
+    why: "`*` allows every verb, including delete and update. The job only needs `[\"get\", \"list\"]`. Wildcards in RBAC are how one leaked token becomes a disaster."
+
+  - id: sec-realip-scenario
+    type: scenario
+    level: 3
+    needs: [net-tunnel-design]
+    setup: "CrowdSec reads your nginx logs to ban attackers. Imagine nginx **didn't** trust the `CF-Connecting-IP` header, so it logged the address of the cloudflared pod for every visitor."
+    q: What would go wrong?
+    choices: ["The first ban would hit the tunnel's address, which is everyone", "Nothing, bans would still work", "Cloudflare would block CrowdSec", "Logs would stop"]
+    answer: 0
+    why: "Every request would seem to come from the same place, so banning one attacker bans every visitor. That's why your nginx takes the real IP from Cloudflare's header, and only trusts it from pod addresses (10.42.0.0/16)."
+
+  - id: sec-leak-order
+    type: order
+    level: 3
+    needs: [sec-least]
+    title: "A token leaked. Respond in order:"
+    steps:
+      - Revoke the leaked token
+      - Make a new one and put it where it's used
+      - Check logs for anything done with the old one
+      - Remove it from Git history and add secret scanning
+      - Write down what happened and what will stop it next time
+    why: "Stop the damage first, then get things working again, then find out what happened, then make it less likely to happen again. Cleaning up history before revoking leaves the door open the whole time."
+
+  - id: sec-depth
+    type: concept
+    level: 4
+    title: "Design: defense in depth on your cluster"
+    needs: [sec-least]
+    body: |
+      No one layer is perfect, so stack them. A request to your site passes:
+
+      1. **Cloudflare**: DDoS protection and a captcha for banned IPs
+      2. **The tunnel**: no open ports at home
+      3. **CrowdSec**: spots attack patterns in your logs
+      4. **nginx**: only serves what it should
+      5. **Pod Security + RBAC**: a broken app can't take over the node
+      6. **Off-site backups**: if all of that fails, you can still recover
+
+      Layer you could add next: NetworkPolicies, so pods only talk to the pods they need.

@@ -1,0 +1,113 @@
+module: observe
+cards:
+  - id: obs-three
+    type: concept
+    title: Logs, metrics, traces
+    lesson: signals
+    body: |
+      - **Logs**: events, as text. "User 42 logged in." Great for *why*.
+      - **Metrics**: numbers over time. "Requests per second, CPU, errors." Cheap to keep, great for *how much* and for alerts.
+      - **Traces**: one request's path through many services, with timing for each step. Great for *where it's slow*.
+
+      You start with metrics (something's wrong), go to logs (here's why), and use traces when lots of services are involved.
+
+  - id: obs-which-quiz
+    type: quiz
+    needs: [obs-three]
+    q: "\"How many 500 errors per minute did the blog have last night?\" Which signal answers this best?"
+    choices: ["Metrics", "Logs", "Traces", "Backups"]
+    answer: 0
+    why: It's a count over time, which is exactly what metrics are for. You could count log lines too, but it's slower and costs more storage.
+
+  - id: obs-logs-cmd
+    type: command
+    title: Logs from every pod at once
+    lesson: signals
+    cmd: kubectl logs -n graysoncodes deploy/web --since=1h --prefix | tail -20
+    parts:
+      - [kubectl logs, "what a pod's containers printed"]
+      - [-n graysoncodes, "the namespace your website runs in"]
+      - [deploy/web, "a pod from the web Deployment (kubectl picks one)"]
+      - [--since=1h, "only the last hour"]
+      - [--prefix, "start each line with which pod and container it came from"]
+      - ["| tail -20", "just the newest 20 lines"]
+    try: kubectl logs -n graysoncodes deploy/web --since=1h --prefix | tail -20
+
+  - id: obs-prometheus
+    type: concept
+    level: 2
+    title: How Prometheus gets its numbers
+    lesson: signals
+    body: |
+      Apps show their numbers at an HTTP page, usually `/metrics`. Prometheus **scrapes** (fetches) it every 15-30 seconds and stores each value with a timestamp.
+
+      Most metrics are **counters**: they only go up (`http_requests_total`). On their own they're not useful, so you ask how fast they grow:
+      ```
+      rate(http_requests_total[5m])
+      ```
+      That's requests per second, averaged over the last 5 minutes.
+
+  - id: obs-rate-quiz
+    type: quiz
+    level: 2
+    needs: [obs-prometheus]
+    q: "Why graph `rate(errors_total[5m])` instead of `errors_total`?"
+    choices: ["The raw counter only climbs; rate shows how fast errors happen now", "rate() makes the query cheaper", "Counters are in the wrong units", "Prometheus can't graph counters"]
+    answer: 0
+    why: A counter at 12,000 tells you nothing about right now. `rate()` turns it into errors per second, and it handles the counter resetting to 0 when a pod restarts.
+
+  - id: obs-golden
+    type: concept
+    level: 2
+    title: The four golden signals
+    lesson: alerts
+    body: |
+      Google's SRE book says that if you can only watch four things about a service, watch these:
+
+      - **Latency**: how long requests take (watch the slow ones, p95/p99, not the average)
+      - **Traffic**: how many requests
+      - **Errors**: how many fail
+      - **Saturation**: how full it is (CPU, memory, disk, queue length)
+
+  - id: obs-for-quiz
+    type: quiz
+    level: 3
+    needs: [obs-prometheus]
+    q: "An alert rule has `for: 10m`. What does that do?"
+    choices: ["It only fires if the condition stays true for 10 minutes straight", "It checks every 10 minutes", "It stays on for 10 minutes", "It stops alerting after 10 minutes"]
+    answer: 0
+    why: "Short spikes then don't page anyone. Pick the time based on how long users could put up with the problem."
+
+  - id: obs-symptom-scenario
+    type: scenario
+    level: 3
+    needs: [obs-golden]
+    setup: "Your phone buzzes every night at 4:30: \"CPU over 80% on raspberrypi\". It's the backup job, and the site is fine every time."
+    q: What's the better alert?
+    choices: ["Alert on what users feel (site down, errors, slow pages) and just graph CPU", "Raise the CPU alert to 95%", "Mute alerts at night", "Stop running backups"]
+    answer: 0
+    why: "Page on **symptoms**, not causes. High CPU during a backup isn't a problem. An alert that's always ignored teaches you to ignore alerts. Keep the CPU on a dashboard for when you're digging into a symptom."
+
+  - id: obs-debug-order
+    type: order
+    level: 3
+    needs: [obs-three]
+    title: "\"The site feels slow.\" Investigate in order:"
+    steps:
+      - "Metrics: is latency really up, and since when?"
+      - "Metrics: did something else change then (traffic, errors, CPU, a deploy)?"
+      - "Logs: look at the slow or failing requests from that time"
+      - "Traces (if you have them): which step in the request is slow?"
+    why: Start wide with numbers, find the time and what changed, then zoom into logs. Reading logs first, without a time window, is looking for a needle without knowing which haystack.
+
+  - id: obs-slo
+    type: concept
+    level: 4
+    title: "Design: how reliable is reliable enough?"
+    needs: [obs-golden]
+    body: |
+      - **SLI**: something you measure, like "share of requests that succeed in under 500 ms"
+      - **SLO**: your target, like "99.5% each month"
+      - **Error budget**: what's left. 99.5% of 30 days lets you be down about **3.6 hours**.
+
+      Budget left? Ship features and try risky changes. Budget used up? Slow down and fix reliability. That's how teams argue about speed vs stability with numbers instead of opinions.

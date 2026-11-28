@@ -1,0 +1,108 @@
+module: backups
+cards:
+  - id: bk-321
+    type: concept
+    title: The 3-2-1 rule
+    lesson: restic
+    body: |
+      - **3** copies of your data
+      - on **2** different kinds of storage
+      - **1** of them somewhere else (off-site)
+
+      Your Ledger: the live database on the Pi 5's SD card, plus restic snapshots in Backblaze B2. That's 2 copies, one off-site. A copy on a USB drive at home would make it a full 3-2-1.
+
+  - id: bk-321-quiz
+    type: quiz
+    needs: [bk-321]
+    q: "Your only \"backup\" is a second folder on the same SD card. What does it protect you from?"
+    choices: ["Deleting a file by accident, and that's about it", "A dead SD card", "A house fire", "Ransomware"]
+    answer: 0
+    why: "Same card, same Pi, same house. If the card dies, both copies go with it. Off-site is what saves you from the big failures."
+
+  - id: bk-restore
+    type: concept
+    title: A backup you never restored isn't a backup
+    lesson: verify
+    body: |
+      Backups fail silently: a wrong path, an expired key, a database copied mid-write. You only find out when you need them.
+
+      So **restore on a schedule**: pull a snapshot into a scratch folder and check it opens. Your `restore.sh ledger` does that, including SQLite's `integrity_check`.
+
+      A backup job that "succeeded" just means it finished, not that what it saved is any good.
+
+  - id: bk-restic
+    type: concept
+    level: 2
+    title: How restic stores things
+    lesson: restic
+    body: |
+      restic splits files into chunks and only uploads chunks it doesn't have yet (**deduplication**). That's why your nightly Ledger backup barely grows the bucket.
+
+      Everything is **encrypted** with your repo password before it leaves the Pi, so B2 only ever sees noise.
+
+      A **snapshot** is one point in time. **Retention** decides which ones to keep: your jobs keep 7 daily, 4 weekly and 12 monthly.
+
+  - id: bk-forget-cmd
+    type: command
+    level: 2
+    title: Clean up old snapshots
+    lesson: restic
+    cmd: restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 12 --prune
+    parts:
+      - [restic forget, "decide which snapshots to drop"]
+      - [--keep-daily 7, "keep the newest snapshot of each of the last 7 days"]
+      - [--keep-weekly 4, "and of each of the last 4 weeks"]
+      - [--keep-monthly 12, "and of each of the last 12 months"]
+      - [--prune, "actually delete the chunks nothing uses anymore (this frees the space)"]
+
+  - id: bk-sqlite-quiz
+    type: quiz
+    level: 2
+    needs: [bk-restore]
+    q: "Why not just copy the Ledger's `.db` file while the app is running?"
+    choices: ["You might copy it mid-write and get a broken or out-of-date database", "SQLite files can't be copied", "It's too slow", "The file is encrypted"]
+    answer: 0
+    why: "A live database is changing, and with WAL mode some recent writes are still in a separate `-wal` file. SQLite's backup API (or `.backup`) makes a consistent copy, which is what your snapshot.py does before restic runs."
+
+  - id: bk-password-scenario
+    type: scenario
+    level: 3
+    needs: [bk-restic]
+    setup: "The Pi 5's SD card dies. You have your B2 key, but the restic repo password was only saved in a Secret on that Pi."
+    q: Can you restore?
+    choices: ["No: without the password the snapshots can't be decrypted by anyone", "Yes, Backblaze can reset it", "Yes, with the B2 key", "Yes, restic has a recovery email"]
+    answer: 0
+    why: "That's what makes the encryption good, and it's also the trap. Keep the password somewhere that isn't the thing being backed up: a password manager, or on paper."
+
+  - id: bk-restore-order
+    type: order
+    level: 3
+    needs: [bk-restore]
+    title: "Restore the Ledger after a bad day, in order:"
+    steps:
+      - Pick the snapshot from before the problem
+      - Restore it into a scratch folder, not over the live data
+      - Check it (integrity check, and open it)
+      - Stop the app
+      - Swap the restored files in, keeping the broken ones aside
+      - Start the app and check it with your own eyes
+    why: "Check before you touch production, and keep the broken copy in case the snapshot you picked was the wrong one. Restoring straight over live data leaves you nowhere to go back to."
+
+  - id: bk-rpo
+    type: concept
+    level: 4
+    title: "Design: RPO and RTO"
+    body: |
+      - **RPO** (recovery point objective): how much data you can afford to lose. Nightly backups at 4:30 mean up to about 24 hours.
+      - **RTO** (recovery time objective): how long you can be down while restoring.
+
+      Pick them per app. The blog can lose a day. A shop's orders can't, so it needs backups every few minutes, or a database that streams copies (like Litestream for SQLite).
+
+  - id: bk-rpo-quiz
+    type: quiz
+    level: 4
+    needs: [bk-rpo]
+    q: "Your D&D group plays Saturday 7-11pm, and the Pi dies at 11:30pm. With your 4:30am nightly backup, what's lost?"
+    choices: ["The whole session: the last backup was that morning", "Nothing", "Only the last 30 minutes", "Every session ever"]
+    answer: 0
+    why: "Your RPO is about a day, so everything since 4:30am is gone. If that hurts, add a backup job right after sessions, or stream changes off the Pi."

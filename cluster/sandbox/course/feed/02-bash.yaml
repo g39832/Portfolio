@@ -1,0 +1,133 @@
+module: bash
+cards:
+  - id: bash-exit-codes
+    type: concept
+    title: Every command answers yes or no
+    lesson: safe
+    body: |
+      When a command finishes, it leaves an **exit code**: `0` means it worked, anything else means it failed. `$?` holds the last one.
+
+      - `a && b` runs b only if a worked
+      - `a || b` runs b only if a failed
+      - `if grep -q error log.txt; then ...` uses the exit code as the yes/no
+
+      Scripts, CI pipelines and Kubernetes probes all work this way.
+    try: "ls /nope; echo \"exit code: $?\""
+
+  - id: bash-exit-quiz
+    type: quiz
+    needs: [bash-exit-codes]
+    q: "What does `mkdir /data/backup && echo done` print if the mkdir fails?"
+    choices: ["Only mkdir's error, no \"done\"", "\"done\"", "Nothing at all, not even an error", "\"done\", then the error"]
+    answer: 0
+    why: "`&&` only runs the right side when the left side exits 0. The error still shows because it goes to stderr."
+
+  - id: bash-strict
+    type: concept
+    title: The safety line at the top
+    lesson: safe
+    body: |
+      Start scripts with:
+      ```
+      set -euo pipefail
+      ```
+      - `-e`: stop at the first command that fails
+      - `-u`: using a variable that was never set is an error (not a silent empty string)
+      - `-o pipefail`: a pipe fails if **any** part fails, not just the last one
+
+      Without it, a script keeps going after an error, often into something worse.
+
+  - id: bash-quoting
+    type: concept
+    title: Quote your variables
+    lesson: safe
+    body: |
+      Bash splits unquoted variables on spaces and expands `*` in them. So with `file="my notes.txt"`:
+
+      - `rm $file` tries to remove `my` and `notes.txt`
+      - `rm "$file"` removes `my notes.txt`
+
+      Rule: always write `"$var"` and `"$@"`. ShellCheck (it's in the lab) points out the places you forgot.
+    try: shellcheck --version
+
+  - id: bash-quoting-quiz
+    type: quiz
+    needs: [bash-quoting]
+    q: "`dir=\"Old Backups\"` then `rm -r $dir`. What happens?"
+    choices: ["It tries to delete `Old` and `Backups`, two separate things", "It deletes the folder `Old Backups`", "Bash refuses to run it", "It deletes everything in the current folder"]
+    answer: 0
+    why: Without quotes the value is split on the space. If a folder called `Old` exists, it's gone.
+
+  - id: bash-for-cmd
+    type: command
+    level: 2
+    title: Do the same thing to many files
+    cmd: for f in *.log; do gzip -9 "$f"; done
+    parts:
+      - ["for f in *.log;", "go through every file ending in .log, putting each name in $f"]
+      - [do, "start of what to do each time"]
+      - [gzip -9, "compress as hard as it can"]
+      - ["\"$f\"", "the current file, quoted so names with spaces work"]
+      - [done, "end of the loop"]
+
+  - id: bash-cd-bug
+    type: bug
+    level: 2
+    needs: [bash-exit-codes]
+    title: This cleanup script once wiped someone's home folder. Tap the line to blame.
+    code: |
+      #!/bin/bash
+      # remove old build files
+      cd /opt/builds/tmp
+      rm -rf ./*
+      echo "cleaned"
+    bad: 3
+    why: "If `/opt/builds/tmp` doesn't exist, `cd` fails, the script carries on, and `rm -rf ./*` runs in whatever folder you started in. Write `cd /opt/builds/tmp || exit 1` (or use `set -e`)."
+
+  - id: bash-args-quiz
+    type: quiz
+    level: 2
+    needs: [bash-quoting]
+    q: "Your script passes its arguments on with `cp \"$@\" /backup/`. Why `\"$@\"` and not `$*`?"
+    choices: ["`\"$@\"` keeps each argument separate, even ones with spaces", "`$*` only passes the first argument", "`\"$@\"` is faster", "There's no difference"]
+    answer: 0
+    why: "`\"$@\"` expands to `\"one\" \"two words\"`. Unquoted `$*` mashes everything together and then splits it again on every space."
+
+  - id: bash-trap
+    type: concept
+    level: 3
+    title: Clean up even when it fails
+    lesson: tools
+    body: |
+      `trap` runs a command when the script exits, however it exits:
+      ```
+      tmp=$(mktemp -d)
+      trap 'rm -rf "$tmp"' EXIT
+      ```
+      Now the temp folder is removed after success, after an error stopped by `set -e`, and after Ctrl+C.
+
+      `mktemp` gives you a new, unique name, so two copies of the script running at once don't trip over each other.
+
+  - id: bash-cron-scenario
+    type: scenario
+    level: 3
+    needs: [bash-strict]
+    setup: "Your backup script works every time you run it by hand. From cron at 3am it fails with `restic: command not found`."
+    q: What's the most likely cause?
+    choices: ["Cron runs with a tiny PATH and none of your shell setup", "Cron can't run bash scripts", "restic doesn't work at night", "The script needs chmod 777"]
+    answer: 0
+    why: "Cron gives you a bare environment: a short PATH, no `.bashrc`, and your home as the working folder. Use full paths (`/usr/bin/restic`) or set `PATH=` at the top of the script, and `cd` to where it should run."
+
+  - id: bash-when-python
+    type: concept
+    level: 4
+    title: "Design: when to stop using bash"
+    body: |
+      Bash is perfect for gluing commands together. Switch to Python (or another language) when:
+
+      - it's past about 100 lines
+      - you need lists of records, retries or real error handling
+      - you're parsing JSON beyond a quick `jq` filter
+      - someone else has to maintain it
+
+      Your backup jobs mix both: a Python script makes the safe SQLite snapshot, and a short shell script runs restic.

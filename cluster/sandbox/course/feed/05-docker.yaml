@@ -1,0 +1,136 @@
+module: docker
+cards:
+  - id: docker-image-vs-container
+    type: concept
+    title: Image vs container
+    lesson: run
+    body: |
+      An **image** is a frozen package: a filesystem plus "run this command". It never changes.
+
+      A **container** is an image that's running, with its own thin writable layer on top.
+
+      Think of the image as a recipe and the container as the meal. You can cook ten meals from one recipe, and burning one doesn't change the recipe.
+    try: docker images
+
+  - id: docker-run-cmd
+    type: command
+    title: Start a web server in one line
+    lesson: run
+    cmd: docker run -d --name web -p 8080:80 nginx:alpine
+    parts:
+      - [docker run, "make a container from an image and start it"]
+      - [-d, "detached: run in the background and give your prompt back"]
+      - [--name web, "a name, so you can type `web` instead of an id"]
+      - [-p 8080:80, "publish: port 8080 on this machine goes to port 80 in the container"]
+      - ["nginx:alpine", "image name : tag (the small Alpine-based nginx)"]
+    try: docker ps -a
+
+  - id: docker-port-quiz
+    type: quiz
+    needs: [docker-run-cmd]
+    q: "With `-p 3000:8080`, which address do you open in the browser?"
+    choices: ["`http://localhost:3000`", "`http://localhost:8080`", "Either one", "`http://container:3000`"]
+    answer: 0
+    why: "It's always host:container. Your machine listens on 3000 and passes the traffic to 8080 inside the container."
+
+  - id: docker-ephemeral
+    type: concept
+    title: Containers forget
+    lesson: data
+    body: |
+      Delete a container and everything it wrote inside itself is gone. That's on purpose: you can throw containers away and make new ones.
+
+      Data that must survive goes in a **volume**:
+      ```
+      $ docker volume create pgdata
+      $ docker run -d -v pgdata:/var/lib/postgresql postgres:17
+      ```
+      In Kubernetes the same idea is a **PersistentVolumeClaim**. Your blog's database lives on one on the Pi 4.
+
+  - id: docker-volume-quiz
+    type: quiz
+    needs: [docker-ephemeral]
+    q: You run a database container with no volume, then `docker rm -f` it and start a new one. Where's your data?
+    choices: ["Gone: it was in the old container's writable layer", "In the new container", "In the image", "In /tmp on the host"]
+    answer: 0
+    why: Each container gets a fresh writable layer. Without a volume, the data went away with the old container.
+
+  - id: docker-networks
+    type: concept
+    level: 2
+    title: Containers find each other by name
+    lesson: networks
+    body: |
+      On a network **you create**, Docker runs a small DNS server, so containers reach each other by name:
+      ```
+      $ docker network create app
+      $ docker run -d --network app --name db postgres:17
+      $ docker run -d --network app --name api my-api
+      ```
+      Now `api` can connect to `db:5432`. The default `bridge` network has no name lookups, which catches a lot of people out. Compose makes a network for you.
+
+  - id: docker-localhost-bug
+    type: bug
+    level: 2
+    needs: [docker-networks]
+    title: The app can't reach its database. Tap the bad line.
+    code: |
+      services:
+        app:
+          image: ghcr.io/g39832/app:1.4
+          environment:
+            DB_HOST: localhost
+          depends_on: [db]
+        db:
+          image: postgres:17
+    bad: 5
+    why: "Inside a container, `localhost` is that container itself, not your machine and not the database. Use the service name: `DB_HOST: db`."
+
+  - id: docker-logs-cmd
+    type: command
+    level: 2
+    title: Why did it stop?
+    cmd: docker logs --tail 50 -f web
+    parts:
+      - [docker logs, "what the container printed to stdout and stderr"]
+      - [--tail 50, "start from the last 50 lines"]
+      - [-f, "follow: keep showing new lines as they come (Ctrl+C to stop)"]
+      - [web, "the container's name"]
+
+  - id: docker-exit-scenario
+    type: scenario
+    level: 3
+    needs: [docker-image-vs-container]
+    setup: "`docker run -d my-worker` prints an id, but `docker ps` doesn't list it. `docker ps -a` says `Exited (1) 3 seconds ago`."
+    q: What's the best next step?
+    choices: ["`docker logs <id>`: see what it printed before it died", "Run it again with `--restart always`", "Rebuild the image", "Reboot the Pi"]
+    answer: 0
+    why: "A container lives only as long as its main process. Exit code 1 means it crashed, and the reason is almost always in its logs: a missing env var, a bad config, a failed connection. Auto-restart would only hide that."
+
+  - id: docker-compose-order
+    type: order
+    level: 3
+    needs: [docker-networks]
+    title: "Your Compose app is broken after an edit. Debug it in order:"
+    steps:
+      - "`docker compose config`: is the YAML valid, and what does it really mean?"
+      - "`docker compose ps`: which services are up?"
+      - "`docker compose logs <service>`: why did one stop?"
+      - "`docker compose exec <service> sh`: look around inside"
+    why: "Start with the file (a typo breaks everything), then what's running, then why, then poke around inside. `config` prints the merged file with variables filled in."
+
+  - id: docker-twelve-factor
+    type: concept
+    level: 4
+    title: "Design: a container that's easy to run"
+    body: |
+      Good containers follow a few rules (from the "12-factor app"):
+
+      - **one main process** per container
+      - **config from environment variables**, so one image works for test and production
+      - **logs to stdout**, never to files inside the container
+      - **no state inside**: data goes to a volume or a database
+      - **starts fast and stops cleanly** on SIGTERM
+
+      Follow these and Kubernetes can move, restart and scale your app without surprises.
+    needs: [docker-ephemeral]

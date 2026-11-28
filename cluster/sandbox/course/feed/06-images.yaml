@@ -1,0 +1,137 @@
+module: containers
+cards:
+  - id: img-layers
+    type: concept
+    title: Every line is a layer
+    lesson: dockerfile
+    body: |
+      Each `RUN`, `COPY` and `ADD` in a Dockerfile makes a **layer**. Docker caches them: if a line and everything above it is unchanged, the layer is reused.
+
+      As soon as one layer changes, **everything below it** is rebuilt.
+
+      So put things that rarely change (installing packages) near the top, and things that change all the time (your code) near the bottom.
+    needs: [docker-image-vs-container]
+
+  - id: img-cache-quiz
+    type: quiz
+    needs: [img-layers]
+    q: "Why do Dockerfiles copy `requirements.txt` and run `pip install` **before** `COPY . .`?"
+    choices: ["So editing code doesn't reinstall every package", "pip can't see other files", "It makes the image smaller", "Docker requires that order"]
+    answer: 0
+    why: Your code changes all the time but the package list rarely does. With this order, a code change only rebuilds the last layer, and the slow install comes from the cache.
+
+  - id: img-tags
+    type: concept
+    title: Tags move, digests don't
+    lesson: ship
+    body: |
+      `nginx:1.29` is a **tag**: a label someone can point at a different image tomorrow. `latest` is just a tag too, with no promise it's new.
+
+      A **digest** (`nginx@sha256:3b7e…`) is the image's fingerprint and can never point anywhere else.
+
+      For deploys, use a tag that's never reused, like the **git commit SHA**. Then you always know exactly what's running, and rolling back means picking an older SHA.
+
+  - id: img-tag-quiz
+    type: quiz
+    needs: [img-tags]
+    q: "Your deployment uses `my-app:latest`. You push a new build and restart a pod. What runs?"
+    choices: ["It depends on pull policy and cache: you can't really tell", "Always the newest build", "Always the old build", "Kubernetes refuses `latest`"]
+    answer: 0
+    why: "Some nodes may have an old `latest` cached and some the new one. That's why you tag builds with something unique and never reused."
+
+  - id: img-multistage
+    type: concept
+    level: 2
+    title: Build big, ship small
+    lesson: dockerfile
+    body: |
+      A **multi-stage** build uses one image to build and a tiny one to run:
+      ```
+      FROM node:22 AS build
+      WORKDIR /src
+      COPY . .
+      RUN npm ci && npm run build
+
+      FROM nginx:alpine
+      COPY --from=build /src/dist /usr/share/nginx/html
+      ```
+      Compilers, `node_modules` and source code stay in the first stage. Only the built files ship. Your portfolio site is built this way.
+
+  - id: img-secret-bug
+    type: bug
+    level: 2
+    needs: [img-layers]
+    title: This image is public on GHCR. Tap the line that's a problem.
+    code: |
+      FROM python:3.13-slim
+      WORKDIR /app
+      ENV B2_APP_KEY=K005xq8Lr3...
+      COPY requirements.txt .
+      RUN pip install --no-cache-dir -r requirements.txt
+      COPY . .
+      CMD ["python", "app.py"]
+    bad: 3
+    why: "Anything in an `ENV` (or in any layer) ships with the image. Anyone who pulls it can run `docker history` or `docker inspect` and read the key. Pass secrets in when it runs (Kubernetes Secrets, env vars), never at build time."
+
+  - id: img-arch
+    type: concept
+    level: 2
+    title: "\"exec format error\""
+    lesson: ship
+    body: |
+      Images are built for a CPU type. Your Pis are **arm64**, and most PCs are **amd64** (x86).
+
+      Run an amd64-only image on a Pi and you get `exec format error`.
+
+      Fix: build for the Pi's CPU, or for both:
+      ```
+      $ docker buildx build --platform linux/arm64,linux/amd64 -t ghcr.io/me/app:abc123 --push .
+      ```
+      Your CI builds arm64 images for the cluster.
+
+  - id: img-arch-quiz
+    type: quiz
+    level: 2
+    needs: [img-arch]
+    q: "A pod on `pi2` crashes straight away with `exec format error`. The same image runs on your PC. Why?"
+    choices: ["The image was only built for amd64, and the Pi is arm64", "pi2 is out of memory", "The image tag is wrong", "The pod needs a Service"]
+    answer: 0
+    why: The CPU can't run instructions built for a different architecture. Check with `docker manifest inspect <image>` and rebuild for linux/arm64.
+
+  - id: img-size-scenario
+    type: scenario
+    level: 3
+    needs: [img-multistage]
+    setup: "Your app's image is 1.4 GB. It takes minutes to pull on the Pi 4 and fills the SD card."
+    q: Which fix makes the biggest difference?
+    choices: ["A multi-stage build with a slim base, plus a `.dockerignore`", "Use fewer RUN lines", "Compress the image with gzip", "Use the `latest` tag"]
+    answer: 0
+    why: "Big images usually come from shipping build tools and junk (`node_modules`, `.git`, test data). A slim runtime stage and a `.dockerignore` often cut 80-90%. Fewer RUN lines only saves a little."
+
+  - id: img-ship-order
+    type: order
+    level: 3
+    needs: [img-tags]
+    title: "Get a code change onto the cluster, in order:"
+    steps:
+      - Push the commit to GitHub
+      - CI builds the image for arm64
+      - CI tags it with the commit SHA and pushes it to GHCR
+      - The deployment is updated to use that tag
+      - Kubernetes rolls out new pods and waits for them to be ready
+    why: That's the whole delivery path. Each step uses what the one before made, and the SHA tag ties the running pods back to an exact commit.
+
+  - id: img-supply-chain
+    type: concept
+    level: 4
+    title: "Design: trusting what you run"
+    body: |
+      Every image you run is code from someone else. Teams protect the **supply chain** by:
+
+      - **pinning** base images by digest, so they can't change under you
+      - **scanning** for known holes with Trivy on every build
+      - keeping an **SBOM** (a list of what's inside)
+      - **signing** images (cosign) and only running signed ones
+      - letting **Renovate** open PRs when updates come out
+
+      Good next project: add a Trivy step to your cluster-images workflow.

@@ -1,0 +1,168 @@
+module: k8s
+cards:
+  - id: k8s-desired
+    type: concept
+    title: You say what, Kubernetes works out how
+    lesson: desired
+    needs: [docker-image-vs-container]
+    body: |
+      You don't tell Kubernetes "start a container on pi2". You write down **what you want**: "2 copies of this image, always."
+
+      Controllers then loop forever: compare what you want (**spec**) with what exists (**status**), and fix the difference. That's called **reconciliation**.
+
+      A pod crashes? The loop sees "want 2, have 1" and makes another one. Nobody had to wake up.
+
+  - id: k8s-delete-quiz
+    type: quiz
+    needs: [k8s-desired]
+    q: You delete a pod that belongs to a Deployment with `replicas 2`. What happens?
+    choices: ["A new pod is made within seconds", "It stays deleted", "The whole Deployment is deleted", "The other pod is deleted too"]
+    answer: 0
+    why: "Want 2, have 1, so it makes 1. To really stop a Deployment, scale it to 0 or delete the Deployment itself."
+
+  - id: k8s-get-cmd
+    type: command
+    title: Where is everything running?
+    lesson: desired
+    cmd: kubectl get pods -n ledger -o wide
+    parts:
+      - [kubectl, "the Kubernetes command line"]
+      - [get pods, "list pods"]
+      - [-n ledger, "in the ledger namespace (Campaign Ledger lives here)"]
+      - [-o wide, "extra columns: the pod's IP and which node it's on"]
+    try: kubectl get pods -A -o wide
+
+  - id: k8s-service
+    type: concept
+    title: Services give pods a stable name
+    lesson: services
+    body: |
+      Pods come and go, and each new one gets a new IP. A **Service** gives a group of pods one name and IP that never changes.
+
+      It finds its pods by **labels**: a Service with `selector: app: web` sends traffic to every **ready** pod labelled `app: web`.
+
+      Inside the cluster you reach it at `web.graysoncodes.svc.cluster.local`, or just `web` from the same namespace.
+
+  - id: k8s-endpoints-quiz
+    type: quiz
+    needs: [k8s-service]
+    q: "Your Service exists, but `kubectl get endpointslices` shows no addresses for it. Most likely?"
+    choices: ["Its selector doesn't match the pods' labels", "The Service needs a restart", "DNS is broken", "The node is full"]
+    answer: 0
+    why: "No match means no endpoints, so traffic goes nowhere. Compare `kubectl get svc web -o yaml` (selector) with `kubectl get pods --show-labels`."
+
+  - id: k8s-selector-bug
+    type: bug
+    level: 2
+    needs: [k8s-service]
+    title: The site is down after a rename. Tap the line that's wrong.
+    code: |
+      kind: Deployment
+      spec:
+        template:
+          metadata:
+            labels: {app: website}
+      ---
+      kind: Service
+      spec:
+        selector: {app: web}
+    bad: 9
+    why: "The pods are labelled `app: website`, but the Service looks for `app: web`. It finds nothing, so it has no endpoints. Labels and selectors must match exactly."
+
+  - id: k8s-probes
+    type: concept
+    level: 2
+    title: Ready vs alive
+    lesson: rollouts
+    body: |
+      - **readinessProbe**: "can I send it traffic?" If it fails, the pod is taken out of the Service but left running.
+      - **livenessProbe**: "is it stuck?" If it fails, the container is restarted.
+      - **startupProbe**: gives slow starters time before liveness starts checking.
+
+      A common mistake is a liveness probe that checks the database. The database blips, and every pod restarts at once.
+
+  - id: k8s-ready-quiz
+    type: quiz
+    level: 2
+    needs: [k8s-probes]
+    q: "A pod shows `Running` but `0/1` READY, and gets no traffic. Why?"
+    choices: ["Its readiness probe is failing", "Its liveness probe is failing", "It has no Service", "It's on the wrong node"]
+    answer: 0
+    why: "The container runs, but it isn't passing readiness, so the Service leaves it out. `kubectl describe pod` shows the probe failures under Events."
+
+  - id: k8s-limits
+    type: concept
+    level: 2
+    title: Requests and limits
+    lesson: rollouts
+    body: |
+      - **requests**: what the pod is promised. The scheduler only puts it on a node with that much free.
+      - **limits**: the most it may use. Over the CPU limit it's slowed down. Over the memory limit it's **killed** (OOMKilled).
+
+      Your Pi 4 has 4 GB and the Pi 5 has 8 GB, so honest requests are what stop one hungry app from starving the rest.
+
+  - id: k8s-crashloop-order
+    type: order
+    level: 3
+    needs: [k8s-probes]
+    title: "A pod is in CrashLoopBackOff. Work through it in order:"
+    steps:
+      - "`kubectl describe pod <name>`: read Events and the last exit code"
+      - "`kubectl logs <name> --previous`: what the crashed container printed"
+      - Check the config it needs (env vars, ConfigMaps, Secrets, volumes)
+      - "Fix it, apply, and watch with `kubectl get pods -w`"
+    why: "Describe tells you how it died (exit code, OOMKilled, failed probe). `--previous` shows the logs of the run that crashed, not the new one that's just starting."
+
+  - id: k8s-oom-scenario
+    type: scenario
+    level: 3
+    needs: [k8s-limits, linux-signals]
+    setup: "`kubectl describe pod` shows `Last State: Terminated, Reason: OOMKilled, Exit Code: 137`."
+    q: What happened?
+    choices: ["It used more memory than its limit, so the kernel killed it", "Its liveness probe failed", "Someone ran kubectl delete", "The image couldn't be pulled"]
+    answer: 0
+    why: "137 = 128 + 9, so SIGKILL. Kubernetes asked the kernel to keep the container under its memory limit, and it went over. Raise the limit if the app really needs it, or find the leak."
+
+  - id: k8s-pending-scenario
+    type: scenario
+    level: 3
+    needs: [k8s-limits]
+    setup: "A new pod sits in `Pending`. Its events say `0/2 nodes are available: 2 Insufficient memory`."
+    q: What's the fix?
+    choices: ["Lower the pod's memory request (or free memory on a node)", "Restart the pod", "Raise its memory limit", "Add a readiness probe"]
+    answer: 0
+    why: "The scheduler goes by **requests**. Neither Pi has that much unrequested memory, so it can't place the pod. `kubectl describe node` shows what's already requested."
+
+  - id: k8s-cross-ns-scenario
+    type: scenario
+    level: 3
+    needs: [k8s-service, net-dns]
+    setup: "An app in namespace `playground` tries to connect to `db:5432`. The database's Service is called `db`, in namespace `data`. The app says `could not resolve host db`."
+    q: Which host name works?
+    choices: ["`db.data.svc.cluster.local` (or `db.data`)", "`localhost`", "The db pod's IP", "`data.db`"]
+    answer: 0
+    why: "A short name only finds Services in your own namespace. Add the namespace: `<service>.<namespace>`. A pod IP changes every time the pod is replaced, so never hard-code it."
+
+  - id: k8s-zero-downtime
+    type: concept
+    level: 4
+    title: "Design: deploys nobody notices"
+    needs: [k8s-probes]
+    body: |
+      To roll out with no downtime:
+
+      - at least **2 replicas**, spread across both Pis (`topologySpreadConstraints`)
+      - a real **readiness probe**, so traffic only goes to pods that are ready
+      - `maxUnavailable: 0`, so new pods are ready before old ones go
+      - a **PodDisruptionBudget**, so draining a node for updates can't take every copy
+      - a short `preStop` sleep, so the load balancer forgets a pod before it stops
+
+  - id: k8s-node-scenario
+    type: scenario
+    level: 4
+    needs: [k8s-desired]
+    setup: "Your k3s cluster has one server (the Pi 5) and one agent (pi2). The Pi 5's SD card dies."
+    q: What happens to the apps already running on pi2?
+    choices: ["They keep running, but nothing can be changed or rescheduled until the server's back", "They stop right away", "pi2 becomes the server", "They move to pi2's spare control plane"]
+    answer: 0
+    why: "The kubelet on pi2 keeps its containers running. With the API server gone, though, there's no scheduling, no new deploys and no self-healing. True high availability needs 3 server nodes (see the capstone)."

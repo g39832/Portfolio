@@ -1,0 +1,138 @@
+module: net
+cards:
+  - id: net-ip-port
+    type: concept
+    title: IP finds the machine, port finds the app
+    lesson: routes
+    body: |
+      An **IP address** gets a packet to the right machine. A **port** gets it to the right program on that machine.
+
+      `192.168.1.35:30410` = your Pi 5, port 30410 (this course).
+
+      Some ports are well known: 22 SSH, 53 DNS, 80 HTTP, 443 HTTPS. Only one program can listen on a port at a time, which is why your old Pi-hole had to stop before the new one could take port 53.
+
+  - id: net-dns
+    type: concept
+    title: DNS is the internet's phone book
+    lesson: dns
+    body: |
+      DNS turns a name into an address. Your phone asks a **resolver**, the resolver asks around, and the answer is cached for its **TTL**.
+
+      Record types you'll meet:
+      - **A**: name → IPv4 address
+      - **AAAA**: name → IPv6 address
+      - **CNAME**: name → another name
+      - **TXT**: text, often used to prove you own a domain
+
+      On your tailnet the resolver is your Pi-hole at `100.68.50.51`.
+
+  - id: net-dig-cmd
+    type: command
+    title: Ask DNS yourself
+    cmd: dig +short A graysoncodes.org @1.1.1.1
+    parts:
+      - [dig, "the DNS question tool"]
+      - [+short, "just the answer, no extra detail"]
+      - [A, "ask for the IPv4 record"]
+      - [graysoncodes.org, "the name to look up"]
+      - ["@1.1.1.1", "ask this server instead of the usual one (here, Cloudflare)"]
+    try: dig +short A graysoncodes.org @1.1.1.1
+
+  - id: net-record-quiz
+    type: quiz
+    needs: [net-dns]
+    q: "`dnd.graysoncodes.org` should point at whatever name the tunnel uses. Which record type does that?"
+    choices: ["CNAME", "A", "TXT", "MX"]
+    answer: 0
+    why: A CNAME points one name at another name. Cloudflare made one for you when you added the tunnel route.
+
+  - id: net-private
+    type: concept
+    title: Addresses that only work at home
+    lesson: routes
+    body: |
+      Some ranges are **private**: routers on the internet won't carry them.
+
+      - `192.168.0.0/16`, `10.0.0.0/8`, `172.16.0.0/12`: home and office networks
+      - `100.64.0.0/10`: carrier-grade NAT. **Tailscale** uses it, so your `100.x` addresses
+      - `10.42.0.0/16`: k3s gives pods addresses from here
+
+      The `/16` is how many bits are the network part. A `/24` like `192.168.1.0/24` has 256 addresses.
+
+  - id: net-private-quiz
+    type: quiz
+    needs: [net-private]
+    q: "A friend on their own Wi-Fi opens `http://100.120.223.33:30300`. What happens?"
+    choices: ["It doesn't load: that address only works inside your tailnet", "They see your start page", "It loads, but slowly", "Their browser warns about the certificate"]
+    answer: 0
+    why: "`100.64.0.0/10` isn't routed on the public internet. Only devices signed in to your Tailscale network can reach it, which is why the start page is safe there."
+
+  - id: net-ss-cmd
+    type: command
+    level: 2
+    title: What's listening on this machine?
+    cmd: ss -tlnp
+    parts:
+      - [ss, "socket statistics: shows network connections"]
+      - [-t, "TCP only"]
+      - [-l, "listening sockets, the ones waiting for connections"]
+      - [-n, "numbers: 53 instead of \"domain\", IPs instead of names"]
+      - [-p, "show which program owns each one (needs sudo for other users' programs)"]
+    try: ss -tlnp
+
+  - id: net-502-quiz
+    type: quiz
+    level: 2
+    needs: [net-ip-port]
+    q: "Your site shows `502 Bad Gateway` from nginx. What does that usually mean?"
+    choices: ["nginx is up, but the app behind it isn't answering properly", "Your DNS is wrong", "The page doesn't exist", "You need to log in"]
+    answer: 0
+    why: "A gateway or proxy gives a 502 when the upstream is down, crashed or returned garbage. Check the app's pods and logs, not nginx's config. (404 = no such page, 401/403 = auth, 504 = upstream too slow.)"
+
+  - id: net-tls
+    type: concept
+    level: 2
+    title: Who holds the padlock?
+    lesson: http
+    body: |
+      **TLS** encrypts the connection and proves the server is who it says it is, using a certificate signed by someone your browser trusts.
+
+      For `graysoncodes.org`, **Cloudflare** holds the certificate. Your visitor's HTTPS ends at Cloudflare's edge, and the request then travels to your cluster inside the tunnel, which is encrypted too.
+
+      That's why you never had to set up certificates on the Pis.
+
+  - id: net-debug-order
+    type: order
+    level: 3
+    title: "\"The site won't load.\" Check in this order:"
+    steps:
+      - "Does the name resolve? `dig +short site`"
+      - "Can you reach the machine? `ping` or `traceroute`"
+      - "Is the port open? `nc -zv host 443`"
+      - "Does HTTP answer? `curl -v https://site`"
+      - "Read the app's logs"
+    why: Work up the layers. Each step only makes sense once the one before it works, and the first failing step tells you where to look.
+
+  - id: net-dns-scenario
+    type: scenario
+    level: 3
+    needs: [net-dns, net-private]
+    setup: "Your phone is on Tailscale. Every app says \"no internet\", but `http://100.120.223.33:30300` still opens fine."
+    q: What's the most likely cause?
+    choices: ["DNS: your Pi-hole on the Pi 4 is down, so names don't resolve", "Your phone's Wi-Fi is off", "The Pi 5 is down", "Cloudflare is down"]
+    answer: 0
+    why: "Typing an IP skips DNS, so it still works. Names don't, because Tailscale sends every lookup to `100.68.50.51` (the Pi 4). Fix the Pi 4, or switch off Tailscale DNS for now. A second resolver fixes it for good."
+
+  - id: net-tunnel-design
+    type: concept
+    level: 4
+    title: "Design: why your router has no open ports"
+    body: |
+      A visit to `graysoncodes.org` goes:
+
+      browser → Cloudflare edge → **tunnel** → `cloudflared` pod → Service `web` → nginx pod
+
+      The tunnel is a connection **out** from your cluster to Cloudflare. Nothing comes **in** through your router, so there's no port forward to scan or attack, and your home IP stays hidden.
+
+      Port forwarding is the opposite: your router lets the whole internet knock on one port.
+    needs: [net-tls]

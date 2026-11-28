@@ -1,0 +1,118 @@
+module: capstone
+cards:
+  - id: cap-gitops
+    type: concept
+    title: GitOps in one picture
+    lesson: gitops
+    needs: [k8s-desired]
+    body: |
+      Git holds what the cluster **should** be. An agent in the cluster (Argo CD) keeps comparing Git with what's really running, and fixes any difference.
+
+      It's the same reconcile loop as a Deployment, one level up: for your **whole cluster**, with Git as the spec.
+
+      Every change becomes a commit. "Who changed this, when and why?" is answered by `git log`.
+
+  - id: cap-selfheal-quiz
+    type: quiz
+    needs: [cap-gitops]
+    q: "Argo CD manages your web Deployment with self-heal on. You run `kubectl scale deploy/web --replicas=5`. What happens?"
+    choices: ["Argo CD puts it back to what Git says within a few minutes", "It stays at 5", "Argo CD deletes the Deployment", "Git updates itself to 5"]
+    answer: 0
+    why: "With self-heal, the cluster must match Git. To really scale, change the replicas in Git and commit. That's the point: no quiet hand changes."
+
+  - id: cap-sealed
+    type: concept
+    level: 2
+    title: Secrets that can live in Git
+    lesson: sealed
+    needs: [sec-secrets]
+    body: |
+      GitOps wants everything in Git, but Secrets can't go there in plain text. **Sealed Secrets** fixes that:
+
+      1. A controller in your cluster has a private key
+      2. `kubeseal` encrypts a Secret with its **public** key, making a SealedSecret
+      3. You commit the SealedSecret (safe in a public repo)
+      4. Only your cluster can decrypt it into a real Secret
+
+  - id: cap-sealed-quiz
+    type: quiz
+    level: 2
+    needs: [cap-sealed]
+    q: You rebuild the cluster from scratch, and the SealedSecrets in Git won't decrypt. Why?
+    choices: ["The new controller has a new private key. Back up the old one", "kubeseal expired", "Git corrupted them", "SealedSecrets only last 30 days"]
+    answer: 0
+    why: "They're encrypted for one controller's key. Back up that key somewhere safe (not in Git), or you'll have to re-seal every secret after a rebuild."
+
+  - id: cap-kps
+    type: concept
+    level: 2
+    title: Monitoring on a Pi budget
+    lesson: metrics
+    needs: [obs-prometheus]
+    body: |
+      **kube-prometheus-stack** gives you Prometheus, Grafana, alert rules and node metrics in one Helm chart. It's also hungry.
+
+      On your Pis:
+      - set retention short (`7d`) and give it a size cap
+      - scrape every 30s, not 15s
+      - turn off what you don't use (like etcd and scheduler metrics in k3s)
+      - give it memory requests so it lands on the Pi 5
+
+  - id: cap-chaos-order
+    type: order
+    level: 3
+    needs: [cap-gitops]
+    title: "Run a chaos drill, in order:"
+    steps:
+      - "Write a guess: \"if I delete a web pod, the site stays up\""
+      - Limit the blast radius (one pod, at a quiet time)
+      - Break it on purpose
+      - Watch the dashboards and the site
+      - Write down what really happened and fix what surprised you
+    why: "Chaos engineering is an experiment, not just breaking stuff. Without a guess written down first, you can't learn whether you were wrong."
+
+  - id: cap-pi2-scenario
+    type: scenario
+    level: 3
+    needs: [net-dns-scenario]
+    setup: "pi2 goes offline at 2am. The website and Ledger run on the Pi 5. Pi-hole runs on pi2."
+    q: "What do your phone and PC notice first?"
+    choices: ["DNS stops on Tailscale devices, so every site seems down", "Nothing at all", "The website goes down", "The Ledger loses data"]
+    answer: 0
+    why: "Tailscale sends every DNS lookup to pi2 (`100.68.50.51`). The apps are fine, but nothing can find them. pihole-2 on the Pi 5 is the fix: give Tailscale both nameservers."
+
+  - id: cap-postmortem
+    type: concept
+    level: 4
+    title: The blameless postmortem
+    lesson: postmortem
+    body: |
+      After an outage, write it up:
+
+      - **Summary**: what broke, for how long, and who noticed
+      - **Timeline**: what happened, minute by minute
+      - **Root cause and what made it worse**
+      - **What went well** (yes, really)
+      - **Action items**, each with an owner and a date
+
+      **Blameless** means you ask "why did the system let this happen?", not "who messed up?". People who are blamed hide mistakes, and hidden mistakes happen again.
+
+  - id: cap-ha-scenario
+    type: scenario
+    level: 4
+    needs: [k8s-node-scenario]
+    setup: "You want the cluster to survive any one Pi dying, control plane included."
+    q: What's the smallest setup that does it with k3s?
+    choices: ["3 server nodes with embedded etcd", "2 server nodes", "1 server and 3 agents", "1 server with a bigger SD card"]
+    answer: 0
+    why: "etcd needs a majority (quorum) to work. With 3 servers, one can die and 2 of 3 is still a majority. With 2 servers, losing one leaves 1 of 2, which isn't a majority, so 2 is no safer than 1."
+
+  - id: cap-whole-path
+    type: scenario
+    level: 4
+    needs: [img-ship-order, k8s-zero-downtime, obs-symptom-scenario]
+    setup: "You push a change to the website. CI builds and pushes the image, the new pods start, and 10 minutes later your phone shows an alert: error rate 30%."
+    q: Fastest safe fix?
+    choices: ["Roll back to the previous image tag, then debug", "Debug it live on production", "Restart the Pis", "Turn off the alert"]
+    answer: 0
+    why: "Get users working first. Because every image is tagged with its commit SHA, rolling back is one change (`kubectl rollout undo`, or a revert in Git with GitOps). Then find out why your probes and tests didn't catch it."
