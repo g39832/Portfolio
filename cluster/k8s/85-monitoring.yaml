@@ -1,0 +1,435 @@
+# Monitoring: graphs, logs and phone alerts for the whole cluster.
+#
+#   Prometheus  collects numbers every 30s (CPU, memory, disk, Pi temperature,
+#               pod restarts, backup jobs...) and keeps 10 days of them.
+#   Grafana     draws them. Start with the "Homelab" dashboard. NodePort 30030.
+#   Loki        keeps 7 days of every pod's logs, searchable in Grafana (Explore -> Loki).
+#   Alloy       reads the pod logs (through the Kubernetes API) and ships them to Loki.
+#   Alertmanager sends alerts to the same Discord channel as CrowdSec.
+#
+# Everything heavy is pinned to the Pi 5 (8 GB, big SD card). The Pi 4 only runs a
+# tiny node-exporter so we can see its CPU, memory, disk and temperature.
+#
+# Don't apply this file by hand the first time: run
+#   bash ~/Portfolio/cluster/monitoring/setup.sh
+# It makes the two secrets this needs (Grafana login, Discord webhook), applies this
+# file, loads the Homelab dashboard and prints the Grafana password.
+#
+# Useful commands (on the Pi 5):
+#   kubectl -n monitoring get pods
+#   kubectl -n monitoring logs deploy/alloy            # log shipping problems
+#   kubectl -n monitoring get prometheusrules          # alert rules
+#   kubectl -n monitoring port-forward svc/monitoring-kube-prometheus-alertmanager 9093  # see firing alerts
+#
+# The old Docker Grafana (:3000) / Prometheus (:9090) / node-exporter (:9100) on the
+# Pi 5 are separate and untouched. That's why node-exporter here uses port 9110.
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: monitoring
+  namespace: kube-system
+spec:
+  repo: https://prometheus-community.github.io/helm-charts
+  chart: kube-prometheus-stack
+  version: 94.3.0            # Prometheus Operator 0.95.2, Grafana 13.3.2
+  targetNamespace: monitoring
+  createNamespace: true
+  valuesContent: |-
+    # k3s runs etcd, the scheduler, controller-manager and kube-proxy inside the
+    # k3s process, so there is nothing separate to scrape. Without this they'd
+    # show as "down" and alert forever.
+    kubeEtcd: {enabled: false}
+    kubeScheduler: {enabled: false}
+    kubeControllerManager: {enabled: false}
+    kubeProxy: {enabled: false}
+    windowsMonitoring: {enabled: false}
+    defaultRules:
+      rules:
+        etcd: false
+        kubeControllerManager: false
+        kubeProxy: false
+        kubeSchedulerAlerting: false
+        kubeSchedulerRecording: false
+        windows: false
+
+    prometheus:
+      service:
+        type: NodePort
+        nodePort: 30090
+      prometheusSpec:
+        nodeSelector: {kubernetes.io/hostname: raspberrypi}
+        scrapeInterval: 30s
+        retention: 10d
+        retentionSize: 8GB
+        resources:
+          requests: {cpu: 100m, memory: 400Mi}
+          limits: {memory: 1500Mi}
+        # Also pick up ServiceMonitors / rules we add later, not only this chart's own.
+        ruleSelectorNilUsesHelmValues: false
+        serviceMonitorSelectorNilUsesHelmValues: false
+        podMonitorSelectorNilUsesHelmValues: false
+        probeSelectorNilUsesHelmValues: false
+        scrapeConfigSelectorNilUsesHelmValues: false
+        storageSpec:
+          volumeClaimTemplate:
+            spec:
+              storageClassName: local-path
+              accessModes: [ReadWriteOnce]
+              resources: {requests: {storage: 10Gi}}
+
+    alertmanager:
+      alertmanagerSpec:
+        nodeSelector: {kubernetes.io/hostname: raspberrypi}
+        # Mounted at /etc/alertmanager/secrets/alertmanager-discord/url
+        secrets: [alertmanager-discord]
+        resources:
+          requests: {cpu: 10m, memory: 40Mi}
+          limits: {memory: 128Mi}
+      config:
+        global:
+          resolve_timeout: 5m
+        route:
+          receiver: discord
+          group_by: [alertname, namespace]
+          group_wait: 1m
+          group_interval: 5m
+          repeat_interval: 12h
+          routes:
+            # Watchdog is an "I'm alive" alert that always fires; InfoInhibitor and
+            # severity=info/none are noise for a homelab. Send them nowhere.
+            - receiver: "null"
+              matchers: ['alertname =~ "Watchdog|InfoInhibitor"']
+            - receiver: "null"
+              matchers: ['severity =~ "info|none"']
+        inhibit_rules:
+          - source_matchers: ['severity = "critical"']
+            target_matchers: ['severity = "warning"']
+            equal: [alertname, namespace]
+        receivers:
+          - name: "null"
+          - name: discord
+            discord_configs:
+              - webhook_url_file: /etc/alertmanager/secrets/alertmanager-discord/url
+                send_resolved: true
+                title: '{{ if eq .Status "firing" }}🔥{{ else }}✅ Fixed:{{ end }} {{ .CommonLabels.alertname }}'
+                message: |-
+                  {{ range .Alerts }}{{ if .Annotations.summary }}**{{ .Annotations.summary }}**{{ end }}
+                  {{ if .Annotations.description }}{{ .Annotations.description }}{{ else if .Annotations.message }}{{ .Annotations.message }}{{ end }}
+                  {{ if .Labels.namespace }}namespace: {{ .Labels.namespace }} {{ end }}{{ if .Labels.pod }}pod: {{ .Labels.pod }} {{ end }}{{ if .Labels.instance }}instance: {{ .Labels.instance }}{{ end }}
+                  {{ end }}
+
+    grafana:
+      nodeSelector: {kubernetes.io/hostname: raspberrypi}
+      admin:
+        existingSecret: grafana-admin
+      service:
+        type: NodePort
+        nodePort: 30030
+      persistence:
+        enabled: true
+        storageClassName: local-path
+        size: 2Gi
+      resources:
+        requests: {cpu: 50m, memory: 150Mi}
+        limits: {memory: 512Mi}
+      grafana.ini:
+        analytics: {reporting_enabled: false, check_for_updates: false}
+        users: {default_theme: dark}
+        dashboards: {default_home_dashboard_path: /tmp/dashboards/homelab.json}
+      additionalDataSources:
+        - name: Loki
+          uid: loki
+          type: loki
+          access: proxy
+          url: http://loki.monitoring.svc.cluster.local:3100
+          jsonData: {maxLines: 1000}
+
+    prometheus-node-exporter:
+      # The old Docker node-exporter already holds port 9100 on the Pi 5.
+      service:
+        port: 9110
+        targetPort: 9110
+      # Name each Pi by its node name (raspberrypi / pi2) instead of "192.168.1.35:9110".
+      prometheus:
+        monitor:
+          relabelings:
+            - sourceLabels: [__meta_kubernetes_pod_node_name]
+              targetLabel: instance
+              action: replace
+      resources:
+        requests: {cpu: 10m, memory: 24Mi}
+        limits: {memory: 64Mi}
+
+    kube-state-metrics:
+      nodeSelector: {kubernetes.io/hostname: raspberrypi}
+      resources:
+        requests: {cpu: 10m, memory: 48Mi}
+        limits: {memory: 160Mi}
+
+    prometheusOperator:
+      nodeSelector: {kubernetes.io/hostname: raspberrypi}
+      resources:
+        requests: {cpu: 10m, memory: 48Mi}
+        limits: {memory: 200Mi}
+
+    # Homelab-specific alerts (the chart also brings ~100 standard ones: node not
+    # ready, pod crash-looping, disk filling up, out of memory, ...).
+    additionalPrometheusRulesMap:
+      homelab:
+        groups:
+          - name: homelab
+            rules:
+              - alert: PiTooHot
+                expr: max by (instance) (node_thermal_zone_temp) > 75
+                for: 10m
+                labels: {severity: warning}
+                annotations:
+                  summary: '{{ $labels.instance }} is running hot ({{ $value | printf "%.0f" }}°C)'
+                  description: 'Pis start slowing themselves down at 80-85°C. Check the fan/case and airflow.'
+              - alert: PiDiskAlmostFull
+                expr: |
+                  (1 - node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay"}
+                     / node_filesystem_size_bytes{mountpoint="/",fstype!~"tmpfs|overlay"}) * 100 > 85
+                for: 15m
+                labels: {severity: warning}
+                annotations:
+                  summary: 'SD card on {{ $labels.instance }} is {{ $value | printf "%.0f" }}% full'
+                  description: 'Free space: sudo k3s crictl rmi --prune, sudo journalctl --vacuum-size=200M, docker system prune.'
+              - alert: PiMemoryLow
+                expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100 > 90
+                for: 15m
+                labels: {severity: warning}
+                annotations:
+                  summary: '{{ $labels.instance }} is using {{ $value | printf "%.0f" }}% of its memory'
+                  description: 'Check the Homelab dashboard for which pods use the most.'
+              - alert: BackupFailed
+                expr: kube_job_status_failed{job_name=~"offsite-backup.*"} > 0
+                for: 1m
+                labels: {severity: critical}
+                annotations:
+                  summary: 'Off-site backup job {{ $labels.job_name }} failed ({{ $labels.namespace }})'
+                  description: 'kubectl -n {{ $labels.namespace }} logs job/{{ $labels.job_name }} --all-containers'
+              - alert: BackupMissing
+                expr: time() - max by (namespace) (kube_cronjob_status_last_successful_time{cronjob="offsite-backup"}) > 30 * 3600
+                for: 30m
+                labels: {severity: critical}
+                annotations:
+                  summary: 'No successful off-site backup for {{ $labels.namespace }} in over 30 hours'
+                  description: 'Nightly backups run at 4:30/4:40. kubectl -n {{ $labels.namespace }} get jobs'
+              - alert: PodRestartingALot
+                expr: increase(kube_pod_container_status_restarts_total[1h]) > 5
+                for: 5m
+                labels: {severity: warning}
+                annotations:
+                  summary: '{{ $labels.namespace }}/{{ $labels.pod }} restarted {{ $value | printf "%.0f" }} times in the last hour'
+                  description: 'kubectl -n {{ $labels.namespace }} logs {{ $labels.pod }} --previous'
+---
+# ---------------- Loki: stores logs (single small instance, on the Pi 5) ----------------
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: loki-config
+  namespace: monitoring
+data:
+  loki.yaml: |
+    auth_enabled: false
+    server:
+      http_listen_port: 3100
+      grpc_listen_port: 9095
+      log_level: warn
+    common:
+      path_prefix: /loki
+      replication_factor: 1
+      instance_addr: 127.0.0.1
+      ring:
+        kvstore: {store: inmemory}
+      storage:
+        filesystem:
+          chunks_directory: /loki/chunks
+          rules_directory: /loki/rules
+    schema_config:
+      configs:
+        - from: 2026-01-01
+          store: tsdb
+          object_store: filesystem
+          schema: v13
+          index: {prefix: index_, period: 24h}
+    limits_config:
+      retention_period: 168h        # 7 days
+      ingestion_rate_mb: 8
+      ingestion_burst_size_mb: 16
+      volume_enabled: true
+    compactor:
+      working_directory: /loki/compactor
+      retention_enabled: true
+      delete_request_store: filesystem
+    analytics:
+      reporting_enabled: false
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: loki-data
+  namespace: monitoring
+spec:
+  storageClassName: local-path
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 10Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loki
+  namespace: monitoring
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: loki}}
+  template:
+    metadata: {labels: {app: loki}}
+    spec:
+      nodeSelector: {kubernetes.io/hostname: raspberrypi}
+      securityContext: {runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, runAsNonRoot: true}
+      containers:
+        - name: loki
+          image: grafana/loki:3.7.11
+          args: [-config.file=/etc/loki/loki.yaml]
+          ports: [{name: http, containerPort: 3100}]
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+            initialDelaySeconds: 15
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 768Mi}
+          volumeMounts:
+            - {name: config, mountPath: /etc/loki}
+            - {name: data, mountPath: /loki}
+      volumes:
+        - {name: config, configMap: {name: loki-config}}
+        - {name: data, persistentVolumeClaim: {claimName: loki-data}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: loki
+  namespace: monitoring
+spec:
+  selector: {app: loki}
+  ports: [{name: http, port: 3100, targetPort: http}]
+---
+# ---------------- Alloy: ships every pod's logs (and cluster events) to Loki ----------------
+# One Alloy pod reads logs through the Kubernetes API, so it doesn't need to run on
+# every node or mount host folders.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: alloy
+  namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: alloy-logs
+rules:
+  - apiGroups: [""]
+    resources: [pods, pods/log, namespaces, nodes, events]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: alloy-logs
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: alloy-logs}
+subjects: [{kind: ServiceAccount, name: alloy, namespace: monitoring}]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alloy-config
+  namespace: monitoring
+data:
+  config.alloy: |
+    discovery.kubernetes "pods" {
+      role = "pod"
+    }
+
+    // Turn Kubernetes info into the labels you filter by in Grafana:
+    // namespace, pod, container, app, node.
+    discovery.relabel "pods" {
+      targets = discovery.kubernetes.pods.targets
+      rule {
+        source_labels = ["__meta_kubernetes_namespace"]
+        target_label  = "namespace"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_name"]
+        target_label  = "pod"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_container_name"]
+        target_label  = "container"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_node_name"]
+        target_label  = "node"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name", "__meta_kubernetes_pod_label_app"]
+        separator     = ""
+        target_label  = "app"
+      }
+    }
+
+    loki.source.kubernetes "pods" {
+      targets    = discovery.relabel.pods.output
+      forward_to = [loki.write.local.receiver]
+    }
+
+    // Kubernetes events (pod scheduled, image pulled, OOMKilled, ...) as logs too.
+    loki.source.kubernetes_events "events" {
+      job_name   = "kubernetes-events"
+      log_format = "logfmt"
+      forward_to = [loki.write.local.receiver]
+    }
+
+    loki.write "local" {
+      endpoint {
+        url = "http://loki.monitoring.svc.cluster.local:3100/loki/api/v1/push"
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alloy
+  namespace: monitoring
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: alloy}}
+  template:
+    metadata: {labels: {app: alloy}}
+    spec:
+      serviceAccountName: alloy
+      nodeSelector: {kubernetes.io/hostname: raspberrypi}
+      containers:
+        - name: alloy
+          image: grafana/alloy:v1.22.0
+          args:
+            - run
+            - /etc/alloy/config.alloy
+            - --storage.path=/var/lib/alloy/data
+            - --server.http.listen-addr=0.0.0.0:12345
+            - --stability.level=public-preview
+          ports: [{name: http, containerPort: 12345}]
+          readinessProbe:
+            httpGet: {path: /-/ready, port: http}
+            initialDelaySeconds: 10
+          resources:
+            requests: {cpu: 30m, memory: 96Mi}
+            limits: {memory: 384Mi}
+          volumeMounts:
+            - {name: config, mountPath: /etc/alloy}
+            - {name: data, mountPath: /var/lib/alloy/data}
+      volumes:
+        - {name: config, configMap: {name: alloy-config}}
+        - {name: data, emptyDir: {}}

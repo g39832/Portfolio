@@ -135,14 +135,14 @@ data:
             siteMonitor: http://192.168.1.35:3001
         - Grafana:
             icon: grafana.png
-            href: http://100.120.223.33:3000
-            description: Graphs and dashboards
-            siteMonitor: http://192.168.1.35:3000/api/health
+            href: http://100.120.223.33:30030
+            description: Homelab dashboard, logs, alerts
+            siteMonitor: http://monitoring-grafana.monitoring.svc.cluster.local/api/health
         - Prometheus:
             icon: prometheus.png
-            href: http://100.120.223.33:9090
-            description: Metrics collector
-            siteMonitor: http://192.168.1.35:9090/-/healthy
+            href: http://100.120.223.33:30090
+            description: Metrics collector (both Pis)
+            siteMonitor: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/-/healthy
         - Homarr:
             icon: homarr.png
             href: http://100.120.223.33:7575
