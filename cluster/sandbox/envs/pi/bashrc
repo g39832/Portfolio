@@ -1,6 +1,46 @@
-# Real Pi lab: go straight to the Pi 5 the first time this tab's shell starts.
+# Real Pi lab: a jump box that logs you in to the real Pis as grayson.
+#
+# OpenSSH ignores $HOME and reads ~/.ssh from the passwd entry (/home/learner, which isn't kept),
+# so this lab's own ~/.ssh (/work/pi/.ssh, on the volume) is passed in with -F by the ssh wrapper
+# in ~/bin. The volume's fsGroup makes files group-writable again on every mount, and ssh refuses
+# a private key like that, so the modes are put back each time a shell starts.
+_pi_ssh_setup() {
+  local d="$HOME/.ssh"
+  mkdir -p "$d" "$HOME/bin"
+  cat > "$d/config" <<C
+# Written by the Real Pi lab on every start: edit cluster/sandbox/envs/pi/bashrc instead.
+Host pi5
+  HostName ${HOST_IP:-192.168.1.35}
+  User grayson
+Host pi2
+  HostName 192.168.1.36
+  User grayson
+Host *
+  IdentityFile $d/id_ed25519
+  UserKnownHostsFile $d/known_hosts
+  StrictHostKeyChecking accept-new
+  ServerAliveInterval 30
+C
+  [ -f "$d/id_ed25519" ] || ssh-keygen -q -t ed25519 -N "" -C "devops-course-real-pi" -f "$d/id_ed25519"
+  chmod 700 "$d"; chmod 600 "$d"/config "$d"/id_ed25519 2>/dev/null; chmod 644 "$d"/id_ed25519.pub
+  printf '#!/bin/sh\nexec /usr/bin/ssh -F "$HOME/.ssh/config" "$@"\n' > "$HOME/bin/ssh"
+  chmod 755 "$HOME/bin/ssh"
+}
+_pi_ssh_setup
+scp() { command scp -F "$HOME/.ssh/config" "$@"; }
+sftp() { command sftp -F "$HOME/.ssh/config" "$@"; }
+
+# pi-key <pi5|pi2>: put this lab's key on that Pi (asks the Pi password once), so ssh stops asking.
+pi-key() {
+  local h="${1:-pi5}"
+  ssh-copy-id -i "$HOME/.ssh/id_ed25519.pub" "$h" && touch "$HOME/.ssh/.key-on-$h"
+}
+
+# Go straight to the Pi 5 the first time this tab's shell starts. The very first time, the key is
+# put on the Pi first, which asks your Pi password once; after that it logs in by itself.
 if [ -z "${PI_SSH_STARTED:-}" ]; then
   export PI_SSH_STARTED=1
-  printf '\nConnecting to the Pi 5 (ssh pi5). Type exit to come back here; ssh pi2 for the Pi 4.\n\n'
+  printf '\nConnecting to the Pi 5 as grayson. Type exit to come back to this jump box (you can'\''t make\nfolders here outside ~): ssh pi5 or ssh pi2 to go back in.\n\n'
+  [ -f "$HOME/.ssh/.key-on-pi5" ] || { echo "First time: enter your Pi password once to save the login key."; pi-key pi5; }
   ssh pi5
 fi
