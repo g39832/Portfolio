@@ -15,7 +15,7 @@ ARG XTERM_VERSION=6.0.0
 ARG XTERM_FIT_VERSION=0.11.0
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      ca-certificates curl wget less nano vim-tiny tmux bash-completion locales tzdata \
+      ca-certificates curl wget less nano vim tmux bash-completion locales tzdata \
       git gh openssh-client procps psmisc tree file unzip xz-utils bc man-db \
       iproute2 iputils-ping dnsutils netcat-openbsd traceroute openssl \
       python3 python3-yaml jq yq shellcheck sqlite3 restic skopeo ansible-core nginx \
