@@ -59,6 +59,11 @@ data:
             href: http://100.120.223.33:30420
             description: Pomodoro timer with a fish tank you design
             siteMonitor: http://studyroom.studyroom.svc.cluster.local
+        - Project Binder:
+            icon: mdi-book-open-page-variant
+            href: http://100.120.223.33:30430
+            description: Every GitHub project explained, tab by tab
+            siteMonitor: http://binder.binder.svc.cluster.local
         # The course sits behind the Practice labs login, so there is no siteMonitor (it would read 401 as down).
         - DevOps Path:
             icon: mdi-school
