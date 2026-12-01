@@ -36,6 +36,8 @@ me="${SUDO_USER:-$USER}"; home="$(getent passwd "$me" | cut -d: -f6)"
 ok()   { printf '  \033[32mOK\033[0m    %s\n' "$*"; }
 warn() { printf '  \033[33mTODO\033[0m  %s\n' "$*"; TODO=$((TODO+1)); }
 bad()  { printf '  \033[31mFAIL\033[0m  %s\n' "$*"; FAILED=$((FAILED+1)); }
+note() { printf '  [36mNOTE[0m  %s
+' "$*"; }
 step() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 FAILED=0; TODO=0
 SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
@@ -212,9 +214,12 @@ need git git --version
 need gh gh --version
 [ -n "$(git config --global user.name 2>/dev/null)" ] && ok "git name set: $(git config --global user.name)" \
   || warn "set your git name/email: git config --global user.name \"Your Name\"; git config --global user.email you@example.com"
-if gh auth status >/dev/null 2>&1; then ok "gh is logged in"; else warn "log gh in once: gh auth login  (GitHub.com, HTTPS, login with a web browser)"; fi
+if gh auth status >/dev/null 2>&1; then ok "gh is logged in"
+elif [ $LIGHT = 1 ]; then note "gh not logged in (optional here; do GitHub work from the Pi 5)"
+else warn "log gh in once: gh auth login  (GitHub.com, HTTPS, login with a web browser)"; fi
 if ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new -T git@github.com 2>&1 | grep -q 'successfully authenticated'; then
   ok "ssh to GitHub works"
+elif [ $LIGHT = 1 ]; then note "no GitHub SSH key here (optional; do GitHub work from the Pi 5)"
 else warn "add this machine's SSH key to GitHub: gh ssh-key add ~/.ssh/id_ed25519.pub --title $(hostname)  (make a key first with ssh-keygen -t ed25519 if there is none)"; fi
 
 step "4. Docker and Docker Compose"
