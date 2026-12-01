@@ -1,5 +1,6 @@
 /* Axolotl tank for the homelab start page (served as i/tank.js, loaded by cluster/start/index.html).
-   Two axolotls, one per Pi: pink = Pi 5 (raspberrypi), black = Pi 4 (pi2).
+   One axolotl per node: pink = Pi 5 (raspberrypi), black = Pi 4 (pi2), wild type (olive with gold
+   flecks) = the mini PC (minipc). The third one only joins once sync() reports a third node.
 
    How it works
    - One <canvas>. The tank is a small 3D box: x across, y down, z from the front glass (0) to the
@@ -118,19 +119,25 @@
     black: { line: "#060607", body: "#29282e", belly: "#322f37", back: "#3e3f4a", shine: "#b4bfd6", shineA: 0.22, freckle: null,
       fin: "#2d2b33", finA: 0.72, finEdge: "#6d6878", stalk: "#3a222c", filA: "#6c2035", filB: "#a8395a", eye: "#020203", ring: "#7d7886",
       mouth: "#55505c", inner: "#000000", cheek: null, cheekA: 0, legFar: "#1d1c21" },
+    wild: { line: "#23241a", body: "#59593c", belly: "#7c7752", back: "#45472f", shine: "#e9e2b4", shineA: 0.26, freckle: "#d2ac45",
+      fin: "#646244", finA: 0.7, finEdge: "#a99a5e", stalk: "#4b4330", filA: "#7b3140", filB: "#a9586a", eye: "#050504", ring: "#c9a23e",
+      mouth: "#3c3a27", inner: "#160f0a", cheek: null, cheekA: 0, legFar: "#3f402a" },
   };
   const SICKMIX = (p) => { const o = {}; for (const [k, v] of Object.entries(p)) o[k] = typeof v === "string" && v[0] === "#" ? mixHex(v, "#8d939c", 0.62) : v; return o; };
   const PERS = {
     // pink: the curious explorer. black: the homebody who loves the flat rock.
     pink: { speed: 1.05, activity: 0.7, curious: 0.9, social: 0.65, restful: 0.35, zone: "mid", rock: 0.25, notice: [0.2, 0.8] },
     black: { speed: 0.9, activity: 0.45, curious: 0.5, social: 0.55, restful: 0.8, zone: "low", rock: 0.85, notice: [0.9, 2.4] },
+    // wild: the big steady one, always first to the food
+    wild: { speed: 1.0, activity: 0.6, curious: 0.6, social: 0.5, restful: 0.5, zone: "low", rock: 0.5, notice: [0.1, 0.6] },
   };
+  const NODE = { pink: "raspberrypi", black: "pi2", wild: "minipc" };
   const LEGS = [{ seg: 1, side: 1, front: true }, { seg: 1, side: -1, front: true }, { seg: 6, side: 1, front: false }, { seg: 6, side: -1, front: false }];
 
   const makeAxo = (kind) => {
-    const size = kind === "black" ? 1.2 : 1.12;
+    const size = kind === "wild" ? 1.26 : kind === "black" ? 1.2 : 1.12;
     const a = {
-      kind, size, pal: PAL[kind], sickPal: SICKMIX(PAL[kind]), pers: PERS[kind], clear: 5.4 * size, name: kind === "pink" ? "raspberrypi" : "pi2",
+      kind, size, pal: PAL[kind], sickPal: SICKMIX(PAL[kind]), pers: PERS[kind], clear: 5.4 * size, name: NODE[kind],
       p: V(0, 0, 0), yaw: 0, pitch: 0, yawV: 0, pitchV: 0, speed: 0, vy: 0, F: V(1, 0, 0), L: V(0, 0, 1), U: V(0, -1, 0),
       pts: [], burst: 0, thrust: 0, amp: 0.5, beat: rnd(0, TAU), gait: 0, walkAmp: 0, pad: rnd(0, TAU), gp: rnd(0, TAU),
       flare: 0, flareT: 0, exert: 0, gulp: 0, lunge: 0, nod: 0, lookYaw: 0, lookPitch: 0, look: null, glance: null, glanceT: rnd(1, 3),
@@ -143,7 +150,13 @@
     return a;
   };
   const axos = [makeAxo("pink"), makeAxo("black")];
-  const other = (a) => axos[0] === a ? axos[1] : axos[0];
+  // with three in the tank, "the other one" is whichever is nearest
+  const other = (a) => {
+    let best = null, bd = Infinity;
+    for (const o of axos) { if (o === a) continue; const d = dist(o.p, a.p); if (d < bd) { bd = d; best = o; } }
+    return best;
+  };
+  const houseFull = (a) => axos.filter((o) => o !== a && o.b.kind === "house").length >= 2;
   const activity = (a) => a.pers.activity + (a.cpu / 100) * 0.55 + (alarm ? 0.15 : 0);
   const fwd = (yaw, pitch) => V(Math.cos(pitch) * Math.cos(yaw), -Math.sin(pitch), Math.cos(pitch) * Math.sin(yaw));
   const setFrame = (a) => { a.F = fwd(a.yaw, a.pitch); a.L = flatPerp(a.F, a.L); a.U = cross(a.F, a.L); };
@@ -368,7 +381,7 @@
     house: {
       // go home for a nap: in through the door, turn round, sleep with the head in the doorway
       start(a) {
-        const o = other(a), taken = o.b.kind === "house" ? o.b.slot : null;
+        const o = other(a), mate = axos.find((x) => x !== a && x.b.kind === "house"), taken = mate ? mate.b.slot : null;
         a.b.slot = taken == null ? (Math.random() < 0.5 ? -1 : 1) : -taken;
         a.b.sx = house.x + a.b.slot * 10; a.b.ph = 0;
         a.b.dur = rnd(25, 50) * (night() ? 2 : 1);
@@ -432,7 +445,7 @@
     w.push(["rest", 2.4 * a.pers.restful * Math.max(0.2, 1.25 - act)]);
     w.push(["hover", 1.2]);
     w.push(["look", 0.8]);
-    if (house && clock > a.cd.house) w.push(["house", (housing(o) ? 3.5 * a.pers.social : 0.9 * a.pers.restful) * (night() ? 3 : 1)]);
+    if (house && clock > a.cd.house && !houseFull(a)) w.push(["house", (housing(o) ? 3.5 * a.pers.social : 0.9 * a.pers.restful) * (night() ? 3 : 1)]);
     if (clock > a.cd.float) w.push(["float", 0.6]);
     if (clock > a.cd.glass) w.push(["glass", 1.2 * a.pers.curious]);
     if (!o.sick && clock > socialCD && clock > a.cd.social) {
@@ -462,7 +475,7 @@
     if (a.joinAt && clock > a.joinAt) {
       a.joinAt = 0;
       const o = other(a);
-      if (housing(o) && o.b.ph === 3 && !a.sick && !housing(a) && a.b.kind !== "eat" && a.b.kind !== "dart") startB(a, "house");
+      if (housing(o) && o.b.ph === 3 && !a.sick && !housing(a) && !houseFull(a) && a.b.kind !== "eat" && a.b.kind !== "dart") startB(a, "house");
     }
     if (B[a.b.kind].tick(a, dt)) choose(a);
     if (a.b.kind === "none") choose(a);
@@ -1415,8 +1428,9 @@
   box.addEventListener("pointerleave", () => { hovering = false; });
 
   /* ---------- the page's hooks ---------- */
-  const LABEL = (n) => (n === "raspberrypi" ? "Pi 5" : n === "pi2" ? "Pi 4" : n);
-  const rank = (n) => (n === "raspberrypi" ? 0 : n === "pi2" ? 1 : 2);
+  const LABEL = (n) => (n === "raspberrypi" ? "Pi 5" : n === "pi2" ? "Pi 4" : n === "minipc" ? "Mini PC" : n);
+  const rank = (n) => (n === "raspberrypi" ? 0 : n === "pi2" ? 1 : n === "minipc" ? 2 : 3);
+  const DESC = { pink: "a pink axolotl", black: "a black one", wild: "a wild-type one" };
   const paint = () => {
     box.classList.toggle("alarm", alarm);
     const sick = axos.filter((a) => a.sick), busy = Math.max(0, ...axos.map((a) => a.cpu));
@@ -1425,11 +1439,17 @@
       : busy >= 70 ? ["Busy:", "axolotls zooming around"]
       : ["Calm water:", "all good"];
     if (moodEl) { moodEl.replaceChildren(); const el = document.createElement("b"); el.textContent = b; moodEl.append(el, document.createTextNode(" " + rest)); }
-    box.setAttribute("aria-label", `Axolotl tank: a pink axolotl for the Pi 5 and a black one for the Pi 4. ${b} ${rest}. Press to feed them.`);
+    const who = axos.map((a) => `${DESC[a.kind]} for the ${a.label}`);
+    box.setAttribute("aria-label", `Axolotl tank: ${who.slice(0, -1).join(", ")} and ${who[who.length - 1]}. ${b} ${rest}. Press to feed them.`);
     if (still) render();
   };
   const sync = (list) => {
     const order = [...(list || [])].sort((p, q) => rank(p.name) - rank(q.name) || p.name.localeCompare(q.name));
+    // a third node (the mini PC) brings the wild-type axolotl, swimming in from the left
+    if (order.length >= 3 && axos.length < 3) {
+      const w = makeAxo("wild");
+      w.p = V(30, 90, 55); w.yaw = 0.1; layBody(w); axos.push(w); startB(w, "cruise");
+    }
     axos.forEach((a, i) => {
       const n = order[i]; if (!n) return;
       a.name = n.name; a.label = LABEL(n.name); a.cpu = +n.cpu || 0; a.sick = !n.ready;

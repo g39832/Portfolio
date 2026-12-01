@@ -1,5 +1,6 @@
 # Builds the images the Pi cluster runs and publishes them to GitHub's
-# container registry (ghcr.io/g39832/portfolio-web, portfolio-blog and portfolio-sandbox).
+# container registry (ghcr.io/g39832/portfolio-web, portfolio-blog and portfolio-sandbox),
+# for both the Pis (arm64) and the mini PC (amd64).
 # Runs on every push to main that touches the site or the blog. Afterwards, on the Pi 5:
 #   kubectl -n graysoncodes rollout restart deployment web blog
 name: Cluster images
@@ -37,7 +38,7 @@ jobs:
         with:
           context: .
           file: cluster/${{ matrix.image }}.Dockerfile
-          platforms: linux/arm64
+          platforms: linux/arm64,linux/amd64
           push: true
           tags: |
             ghcr.io/g39832/portfolio-${{ matrix.image }}:latest
