@@ -222,6 +222,28 @@ between the Pis). Run it on each Pi, then log out and back in once:
 
 `bash setup-docker.sh --check` only runs the checks. The `pi` practice lab (SSH) then has full Docker on both Pis.
 
+## DevOps tools on the Pis (all 10 topics)
+
+`devops/setup-devops-tools.sh` installs and checks the tools for networking, bash, git, Docker, CI/CD,
+AWS, Terraform, Ansible, Kubernetes and Prometheus/Grafana, then prints OK / TODO / FAIL per topic.
+It works on arm64 and amd64 (Debian or Ubuntu), so it also sets up a future mini PC.
+
+- Pi 5 (full): shellcheck, shfmt, yq, tmux, nmap, mtr, iperf3, arp-scan..., gh, act, aws CLI v2,
+  terraform, tofu, ansible + ansible-lint, helm, k9s, kubectx/kubens, kind.
+- Free local AWS: a `moto` container (`aws-local`, port 4566). Use `aws --profile local ...` or `awslocal ...`.
+  It never touches real AWS. Terraform's AWS provider can point at `http://localhost:4566` too.
+- Ansible: `~/devops-lab/ansible` has an inventory of both Pis and `ping.yml` (`ansible-playbook ping.yml`).
+- Pi 4 (`--light`, small SD card): network, bash and git tools + python3 so Ansible can manage it.
+
+      ssh grayson@192.168.1.35
+      cd ~/Portfolio && git pull && bash cluster/devops/setup-devops-tools.sh
+      ssh-copy-id grayson@192.168.1.36        # once, so Ansible on the Pi 5 can reach the Pi 4
+
+      ssh grayson@192.168.1.36
+      curl -fsSLo setup-devops-tools.sh https://raw.githubusercontent.com/g39832/Portfolio/main/cluster/devops/setup-devops-tools.sh && bash setup-devops-tools.sh --light
+
+`--check` only runs the checks. Open a new shell afterwards for tab completion and the `k` alias.
+
 ## Pi-hole for the whole house
 
 Goal: every device at home gets ad blocking, and nobody notices. Gentle default blocklist only, an allowlist
