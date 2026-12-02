@@ -58,6 +58,11 @@ data:
         icon: mdi-chart-line
   services.yaml: |
     - Code:
+        - Desktop:
+            icon: kde.png
+            href: https://raspberrypi.tail359496.ts.net
+            description: A full KDE desktop in the browser (files, Firefox, apps) - Pi 5 for now
+            siteMonitor: http://desktop.desktop.svc.cluster.local:3000
         - VS Code:
             icon: vscode.png
             href: https://minipc.tail359496.ts.net
@@ -319,7 +324,7 @@ spec:
       annotations:
         # Homepage doesn't notice ConfigMap changes (subPath mounts). Add 1 to this number in the
         # same commit as a config change, and Argo CD restarts Homepage with the new config.
-        homelab/config-version: "7"
+        homelab/config-version: "8"
     spec:
       serviceAccountName: homepage
       automountServiceAccountToken: true

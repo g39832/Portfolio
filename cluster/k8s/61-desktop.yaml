@@ -1,0 +1,77 @@
+# A real KDE Plasma desktop (looks a lot like Windows) in the browser: wallpaper, start menu,
+# taskbar, windows, Dolphin file manager, Firefox, terminal. Ready-made app: linuxserver Webtop.
+#
+#   Open:  https://raspberrypi.tail359496.ts.net   (Tailscale only; start page tile "Desktop")
+#   Files you keep are in the desktop's home folder (saved on the Pi 5's card, survives restarts).
+#
+# Runs on the Pi 5 for now: KDE wants ~1-1.5 GB of RAM and the mini PC is short until its RAM
+# upgrade. After that, change the nodeSelector to minipc, push, and re-point `tailscale serve`.
+# No NodePort: only reachable through Tailscale serve on the Pi 5:
+#   sudo tailscale serve --bg --https=443 http://<kubectl -n desktop get svc desktop ClusterIP>:3000
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: desktop
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: desktop-home
+  namespace: desktop
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources: {requests: {storage: 25Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: desktop
+  namespace: desktop
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: desktop}
+  template:
+    metadata:
+      labels: {app: desktop}
+    spec:
+      nodeSelector: {kubernetes.io/hostname: raspberrypi}
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile: {type: Unconfined}    # KDE needs a few system calls the default profile blocks
+      containers:
+        - name: desktop
+          image: lscr.io/linuxserver/webtop:ubuntu-kde-version-0491be6a
+          ports:
+            - {name: http, containerPort: 3000}
+          env:
+            - {name: PUID, value: "1000"}
+            - {name: PGID, value: "1000"}
+            - {name: TZ, value: America/Chicago}
+            - {name: TITLE, value: "Homelab Desktop"}
+          volumeMounts:
+            - {name: home, mountPath: /config}
+            - {name: shm, mountPath: /dev/shm}
+          readinessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 15
+          resources:
+            requests: {cpu: 200m, memory: 1Gi}
+            limits: {memory: 3Gi}
+      volumes:
+        - name: home
+          persistentVolumeClaim: {claimName: desktop-home}
+        - name: shm
+          emptyDir: {medium: Memory, sizeLimit: 1Gi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: desktop
+  namespace: desktop
+spec:
+  selector: {app: desktop}
+  ports:
+    - {name: http, port: 3000, targetPort: http}
