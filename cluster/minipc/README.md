@@ -11,6 +11,22 @@ Lenovo mini PC, Ryzen 3, 256 GB SSD, Ubuntu Server 26.04. Joined k3s 2026-12-01 
 - Ubuntu 26.04 needs `kernel.apparmor_restrict_unprivileged_unconfined = 0`
   (`/etc/sysctl.d/60-k3s-apparmor.conf`), or processes inside containers can't signal each other.
 
+## Web dashboard (Cockpit)
+
+**https://minipc.tail359496.ts.net:10000**: log in as `grayson` with the mini PC's Linux password.
+CPU/memory/disk graphs, services, logs, storage, a terminal, and **Files** (upload, download, move,
+edit files anywhere on the machine). Tailscale devices only.
+
+- Installed minimal (`apt install --no-install-recommends cockpit-ws cockpit-system cockpit-bridge
+  cockpit-storaged cockpit-files`). NOT `cockpit-networkmanager`: it pulls in NetworkManager, which
+  could take the Wi-Fi away from netplan/networkd.
+- Listens on 127.0.0.1:9090 only (`/etc/systemd/system/cockpit.socket.d/listen.conf`); Tailscale
+  serves it: `sudo tailscale serve --bg --https=10000 http://127.0.0.1:9090`.
+  `/etc/cockpit/cockpit.conf` allows that origin (Origins, ProtocolHeader, AllowUnencrypted).
+- Tailscale serve on this machine: :443 VS Code, :8443 ntfy, :10000 Cockpit (the only three HTTPS
+  ports Tailscale serve allows).
+- Proxmox would need wiping this machine (it's a whole OS), so Cockpit is the dashboard instead.
+
 ## What runs where
 
 **In the cluster (pinned here because the SSD outlasts the Pis' SD cards):**

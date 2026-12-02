@@ -118,6 +118,10 @@ data:
             description: Write and edit blog posts
             siteMonitor: http://blog.graysoncodes.svc.cluster.local:5080/blog
     - Cluster & Network:
+        - Mini PC (Cockpit):
+            icon: cockpit.png
+            href: https://minipc.tail359496.ts.net:10000
+            description: The mini PC itself - CPU, disks, services, logs, terminal, Files
         - Portainer:
             icon: portainer.png
             href: http://100.120.223.33:30777
@@ -315,7 +319,7 @@ spec:
       annotations:
         # Homepage doesn't notice ConfigMap changes (subPath mounts). Add 1 to this number in the
         # same commit as a config change, and Argo CD restarts Homepage with the new config.
-        homelab/config-version: "6"
+        homelab/config-version: "7"
     spec:
       serviceAccountName: homepage
       automountServiceAccountToken: true
