@@ -1,0 +1,15 @@
+{
+    "git.autofetch": true,
+    "explorer.confirmDelete": false,
+    "git.enableSmartCommit": true,
+    "window.commandCenter": false,
+    "explorer.confirmDragAndDrop": false,
+    "python.createEnvironment.trigger": "off",
+    "vsicons.dontShowNewVersionMessage": true,
+    "git.confirmSync": false,
+    "editor.accessibilitySupport": "on",
+    "terminal.integrated.enableMultiLinePasteWarning": "never",
+    "security.workspace.trust.untrustedFiles": "open",
+    "accessibility.signalOptions.volume": 0,
+    "workbench.colorTheme": "Material Theme Darker"
+}
