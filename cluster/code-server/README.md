@@ -1,6 +1,8 @@
 # VS Code in the browser (code-server)
 
-Open **http://100.65.25.77:30440** (or the "VS Code" tile on the start page). Runs on the mini PC,
+Open **https://minipc.tail359496.ts.net** (or the "VS Code" tile on the start page). In Chrome you can
+install it as an app (install icon at the right of the address bar) so it gets its own window and
+shortcuts like Ctrl+W work like the desktop. Plain-http fallback: http://100.65.25.77:30440. Runs on the mini PC,
 deployed by Argo CD from `k8s/58-code-server.yaml`.
 
 No password: it only opens on your Tailscale devices (PC, phone); other devices on the home Wi-Fi are refused.

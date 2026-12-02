@@ -1,7 +1,10 @@
 # VS Code in the browser (code-server), on the mini PC. Make files, open a terminal, clone and
 # push your GitHub repos, from any computer or phone on Tailscale.
 #
-#   Open:      http://100.65.25.77:30440   (also a tile on the start page, "Code" group)
+#   Open:      https://minipc.tail359496.ts.net   (start page tile, "Code" group; Tailscale only)
+#              Served by `tailscale serve` on the mini PC, which forwards to this Service's ClusterIP:
+#                sudo tailscale serve --bg --https=443 http://<kubectl -n code get svc code-server ClusterIP>:8443
+#              (re-run that if the Service is ever deleted and gets a new IP). Fallback: http://100.65.25.77:30440
 #   No password to open it: instead it only answers your Tailscale devices (NetworkPolicy below).
 #   `sudo` in its terminal still asks for one:
 #     on the Pi 5:  kubectl -n code get secret code-server -o jsonpath='{.data.password}' | base64 -d; echo

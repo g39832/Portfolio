@@ -60,7 +60,7 @@ data:
     - Code:
         - VS Code:
             icon: vscode.png
-            href: http://100.65.25.77:30440
+            href: https://minipc.tail359496.ts.net
             description: Code in the browser - your GitHub repos, a terminal, new files (mini PC)
             siteMonitor: http://code-server.code.svc.cluster.local:8443/healthz
     - Learning:
@@ -305,7 +305,7 @@ spec:
       annotations:
         # Homepage doesn't notice ConfigMap changes (subPath mounts). Add 1 to this number in the
         # same commit as a config change, and Argo CD restarts Homepage with the new config.
-        homelab/config-version: "4"
+        homelab/config-version: "5"
     spec:
       serviceAccountName: homepage
       automountServiceAccountToken: true
