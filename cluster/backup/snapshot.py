@@ -45,13 +45,20 @@ def copy_db(src, dst):
 def main():
     files = dbs = size = 0
     for root, dirs, names in os.walk(SRC):
-        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and d not in SKIP_NAMES)
         out = os.path.join(DST, os.path.relpath(root, SRC))
         os.makedirs(out, exist_ok=True)
-        for name in sorted(names):
+        # Symlinks (files or folders) are saved as links, not followed: their targets may only
+        # make sense inside the app's container (CrowdSec's hub links point at /etc/crowdsec/...).
+        links = [d for d in dirs if os.path.islink(os.path.join(root, d))]
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and d not in SKIP_NAMES and d not in links)
+        for name in sorted(names + links):
             if name.endswith(SKIP_ENDINGS) or name in SKIP_NAMES:
                 continue
             src, dst = os.path.join(root, name), os.path.join(out, name)
+            if os.path.islink(src):
+                os.symlink(os.readlink(src), dst)
+                files += 1
+                continue
             if name.endswith(DB_ENDINGS) and name not in NOT_SQLITE:
                 copy_db(src, dst)
                 dbs += 1
