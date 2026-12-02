@@ -47,6 +47,10 @@ spec:
     notifications: {enabled: false}
     # Small requests: a homelab with one Application doesn't need the defaults.
     controller:
+      # Publish app status for Prometheus (alerts ArgoCDSyncFailed / ArgoCDOutOfSync in 85-monitoring.yaml).
+      metrics:
+        enabled: true
+        serviceMonitor: {enabled: true}
       resources:
         requests: {cpu: 50m, memory: 192Mi}
         limits: {memory: 768Mi}

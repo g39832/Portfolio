@@ -182,6 +182,20 @@ spec:
         groups:
           - name: homelab
             rules:
+              # Argo CD (GitOps): a push to cluster/k8s that couldn't be applied.
+              - alert: ArgoCDSyncFailed
+                expr: increase(argocd_app_sync_total{phase=~"Error|Failed"}[15m]) > 0
+                labels: {severity: critical}
+                annotations:
+                  summary: 'Argo CD could not apply the latest push to {{ $labels.name }}'
+                  description: 'Open http://100.120.223.33:30800 > {{ $labels.name }} > Last sync for the error. Usually a typo in a cluster/k8s file: fix it and push again.'
+              - alert: ArgoCDOutOfSync
+                expr: max by (name) (argocd_app_info{sync_status="OutOfSync"}) > 0
+                for: 20m
+                labels: {severity: warning}
+                annotations:
+                  summary: 'The cluster has not matched GitHub for 20 minutes ({{ $labels.name }})'
+                  description: 'Either a push is stuck, or something was changed by hand with kubectl. Argo CD > {{ $labels.name }} > App diff shows what differs.'
               - alert: PiTooHot
                 expr: max by (instance) (node_thermal_zone_temp) > 75
                 for: 10m
