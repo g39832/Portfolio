@@ -6,11 +6,7 @@
 #   bash ~/Portfolio/cluster/pihole-house-setup.sh
 # Set this one's admin password (can be the same as the first):
 #   kubectl -n pihole exec -it deploy/pihole-2 -- pihole setpassword
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: pihole
----
+# (The pihole namespace is created by 50-pihole.yaml.)
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

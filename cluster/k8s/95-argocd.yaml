@@ -1,0 +1,72 @@
+# Argo CD: GitOps for the homelab. It watches this repo's cluster/k8s/ folder on GitHub and makes
+# the cluster match it. Push a change to main and it's live within ~3 minutes, no ssh needed.
+#
+#   Web UI:  http://100.120.223.33:30800  (or any node's IP, port 30800; Tailscale/LAN only)
+#   Login:   admin / the password printed by:  bash ~/Portfolio/cluster/argocd/setup.sh
+#
+# The "homelab" Application (cluster/argocd/homelab-app.yaml) is what tells it which folder to
+# watch. It is careful on purpose:
+#   - prune off: deleting a file from git does NOT delete things from the cluster (do that by hand)
+#   - selfHeal off: a quick `kubectl` fix by hand isn't undone until the next push to git
+# This file itself is NOT managed by Argo CD (a bad commit here can't lock you out of Argo CD).
+# Change it with:  kubectl apply -f ~/Portfolio/cluster/k8s/95-argocd.yaml
+#
+# Runs on the Pi 5 for now (the mini PC is short on RAM). After the RAM upgrade, change the
+# nodeSelector below to minipc and apply. Argo CD keeps no data of its own (it all lives in git
+# and in the cluster), so it can move freely.
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: argocd
+  namespace: kube-system
+spec:
+  # If an upgrade fails, stop and leave everything as it is (the default uninstalls first).
+  failurePolicy: abort
+  repo: https://argoproj.github.io/argo-helm
+  chart: argo-cd
+  version: 10.20.4            # Argo CD v3.6.4
+  targetNamespace: argocd
+  createNamespace: true
+  valuesContent: |-
+    global:
+      nodeSelector: {kubernetes.io/hostname: raspberrypi}
+      networkPolicy: {create: false}
+    configs:
+      params:
+        server.insecure: true          # plain http on the NodePort; only reachable at home / over Tailscale
+      cm:
+        timeout.reconciliation: 180s   # look at GitHub every 3 minutes
+        admin.enabled: true
+        statusbadge.enabled: false
+        # Don't show these as "out of sync": fields the cluster fills in by itself.
+        resource.customizations.ignoreDifferences.PersistentVolumeClaim: |
+          jsonPointers:
+            - /spec/volumeName
+            - /spec/volumeMode
+    dex: {enabled: false}              # no GitHub/SSO login, just the admin account
+    notifications: {enabled: false}
+    # Small requests: a homelab with one Application doesn't need the defaults.
+    controller:
+      resources:
+        requests: {cpu: 50m, memory: 192Mi}
+        limits: {memory: 768Mi}
+    repoServer:
+      resources:
+        requests: {cpu: 20m, memory: 96Mi}
+        limits: {memory: 512Mi}
+    server:
+      resources:
+        requests: {cpu: 20m, memory: 64Mi}
+        limits: {memory: 256Mi}
+      service:
+        type: NodePort
+        nodePortHttp: 30800
+        nodePortHttps: 30843
+    redis:
+      resources:
+        requests: {cpu: 10m, memory: 32Mi}
+        limits: {memory: 128Mi}
+    applicationSet:
+      resources:
+        requests: {cpu: 10m, memory: 48Mi}
+        limits: {memory: 192Mi}

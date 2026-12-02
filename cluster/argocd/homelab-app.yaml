@@ -1,0 +1,27 @@
+# The one Argo CD Application: "make the cluster match cluster/k8s/ on the main branch".
+# Applied by setup.sh. Careful settings on purpose (see 95-argocd.yaml):
+#   prune: false     deleting a file from git never deletes anything from the cluster
+#   selfHeal: false  hand-made kubectl changes stay until the next push
+# Things NOT in cluster/k8s (secrets made by setup scripts, the start-page icon ConfigMap,
+# Project Binder from its own repo) are simply left alone.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: homelab
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/g39832/Portfolio.git
+    targetRevision: main
+    path: cluster/k8s
+    directory:
+      exclude: 95-argocd.yaml        # Argo CD itself is changed by hand, never by Argo CD
+  destination:
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: false
+    syncOptions:
+      - ApplyOutOfSyncOnly=true      # only touch what actually changed
