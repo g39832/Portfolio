@@ -113,6 +113,11 @@ data:
             href: http://100.120.223.33:30777
             description: Manage the cluster (apps, logs, restarts)
             siteMonitor: http://portainer.portainer.svc.cluster.local:9000
+        - Argo CD:
+            icon: argo-cd.png
+            href: http://100.120.223.33:30800
+            description: GitOps - the cluster follows GitHub (cluster/k8s)
+            siteMonitor: http://argocd-server.argocd.svc.cluster.local/healthz
         - Pi-hole:
             icon: pi-hole.png
             href: http://100.120.223.33:30880/admin
@@ -282,6 +287,10 @@ spec:
   template:
     metadata:
       labels: {app: homepage}
+      annotations:
+        # Homepage doesn't notice ConfigMap changes (subPath mounts). Add 1 to this number in the
+        # same commit as a config change, and Argo CD restarts Homepage with the new config.
+        homelab/config-version: "2"
     spec:
       serviceAccountName: homepage
       automountServiceAccountToken: true
