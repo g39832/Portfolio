@@ -3,7 +3,8 @@
 Open **http://100.65.25.77:30440** (or the "VS Code" tile on the start page). Runs on the mini PC,
 deployed by Argo CD from `k8s/58-code-server.yaml`.
 
-Password (on the Pi 5): `kubectl -n code get secret code-server -o jsonpath='{.data.password}' | base64 -d; echo`
+No password: it only opens on your Tailscale devices (PC, phone); other devices on the home Wi-Fi are refused.
+`sudo` in its terminal asks for a password (on the Pi 5): `kubectl -n code get secret code-server -o jsonpath='{.data.password}' | base64 -d; echo`
 
 ## First time: connect GitHub
 

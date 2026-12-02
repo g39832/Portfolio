@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Makes code-server match the desktop VS Code: copies settings.json and installs every extension in
-# extensions.txt (from Open VSX; a few Microsoft-only ones aren't available there and are skipped).
+# extensions.txt (from Open VSX; Microsoft-only ones aren't there: extensions-extra.txt has stand-ins
+# Pyright for Pylance, clangd for C/C++, Database Client for the Postgres client).
 # On the Windows PC, refresh the two files first (Git Bash, in the Portfolio repo):
 #   cp "$APPDATA/Code/User/settings.json" cluster/code-server/settings.json
 #   code --list-extensions > cluster/code-server/extensions.txt
@@ -22,6 +23,9 @@ while read -r ext; do
   else
     missing="$missing $ext"; echo "  - $ext (not on Open VSX)"
   fi
-done < "$here/extensions.txt"
+done < <(cat "$here/extensions.txt" "$here/extensions-extra.txt")
+# Extensions that aren't on Open VSX, packed from the desktop copies (Material Theme, Pokemon pets...)
+# and kept on the SSD in /config/extra-vsix.
+run sh -c 'for f in /config/extra-vsix/*.vsix; do [ -e "$f" ] && /app/code-server/bin/code-server --extensions-dir /config/extensions --install-extension "$f" >/dev/null && echo "  + $(basename "$f")"; done' || true
 echo "$ok installed.${missing:+ Not available:$missing}"
 echo "Reload the VS Code tab to see them."

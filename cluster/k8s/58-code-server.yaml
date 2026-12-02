@@ -2,14 +2,15 @@
 # push your GitHub repos, from any computer or phone on Tailscale.
 #
 #   Open:      http://100.65.25.77:30440   (also a tile on the start page, "Code" group)
-#   Password:  on the Pi 5:  kubectl -n code get secret code-server -o jsonpath='{.data.password}' | base64 -d; echo
-#              (the same password works for `sudo` in its terminal)
+#   No password to open it: instead it only answers your Tailscale devices (NetworkPolicy below).
+#   `sudo` in its terminal still asks for one:
+#     on the Pi 5:  kubectl -n code get secret code-server -o jsonpath='{.data.password}' | base64 -d; echo
 #   First time, in its terminal:  see cluster/code-server/README.md (GitHub sign-in, git name/email)
 #
 # Everything under /config (your projects in /config/workspace, settings, extensions, GitHub
 # sign-in) is saved on the mini PC's SSD and backed up nightly (92-app-backups.yaml).
-# The password Secret is made by cluster/code-server/setup.sh, not stored in git.
-# Not reachable from the internet: NodePort only (home network + Tailscale).
+# The sudo password Secret is made by cluster/code-server/setup.sh, not stored in git.
+# Not reachable from the internet, nor from other devices on the home Wi-Fi: Tailscale only.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -51,14 +52,13 @@ spec:
             - {name: PGID, value: "1000"}
             - {name: TZ, value: America/Chicago}
             - {name: DEFAULT_WORKSPACE, value: /config/workspace}
-            - name: PASSWORD
-              valueFrom: {secretKeyRef: {name: code-server, key: password}}
+            # No PASSWORD set = no login page (Grayson's choice); the NetworkPolicy keeps it private.
             - name: SUDO_PASSWORD
               valueFrom: {secretKeyRef: {name: code-server, key: password}}
             # Tools installed at start, so the desktop extensions work: GitHub CLI, Python, Go, C/C++
             # (gcc, gdb, cmake), Node.js, database clients. Add more with "|". First start takes a few minutes.
             - {name: DOCKER_MODS, value: "linuxserver/mods:universal-package-install"}
-            - {name: INSTALL_PACKAGES, value: "gh|python3|python3-pip|python3-venv|nano|zip|unzip|golang-go|build-essential|gdb|cmake|nodejs|npm|sqlite3|postgresql-client"}
+            - {name: INSTALL_PACKAGES, value: "gh|python3|python3-pip|python3-venv|nano|zip|unzip|golang-go|build-essential|gdb|cmake|nodejs|npm|sqlite3|postgresql-client|clangd"}
           volumeMounts:
             - {name: data, mountPath: /config}
           readinessProbe:
@@ -78,6 +78,24 @@ metadata:
   namespace: code
 spec:
   type: NodePort
+  # Keep the visitor's real address (instead of the node's), so the NetworkPolicy can check it.
+  # Open it on the mini PC's address (100.65.25.77); the other machines' :30440 won't answer.
+  externalTrafficPolicy: Local
   selector: {app: code-server}
   ports:
     - {name: http, port: 8443, targetPort: http, nodePort: 30440}
+---
+# Who may open VS Code: only your Tailscale devices (100.64.0.0/10) and the cluster itself (the
+# start page's up/down check). Everyone else on the home network is refused.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: code-server-tailscale-only
+  namespace: code
+spec:
+  podSelector: {matchLabels: {app: code-server}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - ipBlock: {cidr: 100.64.0.0/10}   # Tailscale
+        - ipBlock: {cidr: 10.42.0.0/16}    # pods and the node itself (health checks)
