@@ -1,0 +1,79 @@
+# ntfy: push notifications to your phone (the ntfy app) from anything in the homelab.
+# Alertmanager sends every alert here as well as to Discord (85-monitoring.yaml).
+#
+#   Server:  https://minipc.tail359496.ts.net:8443   (Tailscale only; `tailscale serve` on the mini PC)
+#   Topic:   homelab        (subscribe to it in the ntfy app, server above)
+#   Send one yourself:  curl -d "hello" https://minipc.tail359496.ts.net:8443/homelab
+#
+# No NodePort: only the cluster and Tailscale serve can reach it. Phones get a wake-up nudge
+# through ntfy.sh (upstream-base-url): only a hashed topic ID goes there, never the message;
+# the app then fetches the message from this server over Tailscale.
+# Mini PC serve command (re-run if the Service gets a new ClusterIP):
+#   sudo tailscale serve --bg --https=8443 http://<kubectl -n ntfy get svc ntfy ClusterIP>:80
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ntfy
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ntfy-cache
+  namespace: ntfy
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources: {requests: {storage: 1Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ntfy
+  namespace: ntfy
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: ntfy}
+  template:
+    metadata:
+      labels: {app: ntfy}
+    spec:
+      nodeSelector: {kubernetes.io/hostname: minipc}
+      automountServiceAccountToken: false
+      containers:
+        - name: ntfy
+          image: binwiederhier/ntfy:v2.38.3
+          args: [serve]
+          ports:
+            - {name: http, containerPort: 80}
+          env:
+            - {name: TZ, value: America/Chicago}
+            - {name: NTFY_BASE_URL, value: "https://minipc.tail359496.ts.net:8443"}
+            - {name: NTFY_LISTEN_HTTP, value: ":80"}
+            - {name: NTFY_BEHIND_PROXY, value: "true"}
+            - {name: NTFY_CACHE_FILE, value: /var/cache/ntfy/cache.db}
+            - {name: NTFY_CACHE_DURATION, value: 72h}
+            - {name: NTFY_UPSTREAM_BASE_URL, value: "https://ntfy.sh"}   # iPhone wake-ups
+            - {name: NTFY_ENABLE_LOGIN, value: "false"}
+          volumeMounts:
+            - {name: cache, mountPath: /var/cache/ntfy}
+          readinessProbe:
+            httpGet: {path: /v1/health, port: http}
+            periodSeconds: 15
+          resources:
+            requests: {cpu: 10m, memory: 24Mi}
+            limits: {memory: 128Mi}
+      volumes:
+        - name: cache
+          persistentVolumeClaim: {claimName: ntfy-cache}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ntfy
+  namespace: ntfy
+spec:
+  selector: {app: ntfy}
+  ports:
+    - {name: http, port: 80, targetPort: http}

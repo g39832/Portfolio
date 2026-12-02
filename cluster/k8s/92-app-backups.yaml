@@ -1,7 +1,7 @@
 # Nightly off-site backups of every other app's settings to Backblaze B2 (same bucket, password and
 # Discord failure alerts as 90-offsite-backup.yaml; each app gets its own folder b2:<bucket>:<app>).
 #   5:00 grafana   5:05 portainer   5:10 crowdsec   5:15 pihole-pi2   5:20 pihole-pi5
-#   5:25 jellyfin  5:30 minipc-docker (Uptime Kuma + Pi-hole #3)  5:35 forgejo  5:40 code-server   Chicago time
+#   5:25 jellyfin  5:30 minipc-docker (Uptime Kuma + Pi-hole #3)  5:35 forgejo  5:40 code-server  5:45 speedtest   Chicago time
 # Same two steps: snapshot.py makes a consistent copy (SQLite via its backup API), backup.sh uploads
 # it with restic (encrypted), keeps 7 daily + 4 weekly + 12 monthly, checks the repository.
 # Snapshots run as root so they can read every app's files; nothing here ever writes to them.
@@ -604,6 +604,72 @@ spec:
           volumes:
             - name: code
               persistentVolumeClaim: {claimName: code-data}
+            - {name: snapshot, emptyDir: {}}
+            - {name: cache, emptyDir: {}}
+            - name: scripts
+              configMap: {name: offsite-backup-scripts}
+---
+# Speedtest Tracker: the speed history (SQLite) and settings. mini PC.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: offsite-backup
+  namespace: speedtest
+spec:
+  schedule: "45 5 * * *"
+  timeZone: America/Chicago
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          restartPolicy: Never
+          # Placed on the machine that holds the volume automatically.
+          initContainers:
+            - name: snapshot
+              image: ghcr.io/g39832/portfolio-blog:latest
+              imagePullPolicy: IfNotPresent
+              command: [python3, /scripts/snapshot.py]
+              securityContext: {runAsUser: 0, runAsGroup: 0}
+              env:
+                - {name: SKIP_NAMES, value: "log,logs,cache"}
+              volumeMounts:
+                - {name: speedtest, mountPath: /data}
+                - {name: snapshot, mountPath: /snapshot}
+                - {name: scripts, mountPath: /scripts}
+              resources:
+                requests: {cpu: 20m, memory: 32Mi}
+                limits: {memory: 256Mi}
+          containers:
+            - name: restic
+              image: restic/restic:0.19.1
+              command: [sh, /scripts/backup.sh]
+              envFrom:
+                - secretRef: {name: offsite-backup}
+              env:
+                - {name: APP, value: speedtest}
+                - {name: REPO_NAME, value: speedtest}
+                - {name: HOME, value: /cache}
+                - {name: RESTIC_CACHE_DIR, value: /cache/restic}
+                - name: NAMESPACE
+                  valueFrom: {fieldRef: {fieldPath: metadata.namespace}}
+                - name: JOB_NAME
+                  valueFrom: {fieldRef: {fieldPath: "metadata.labels['job-name']"}}
+              volumeMounts:
+                - {name: snapshot, mountPath: /snapshot}
+                - {name: scripts, mountPath: /scripts}
+                - {name: cache, mountPath: /cache}
+              resources:
+                requests: {cpu: 50m, memory: 64Mi}
+                limits: {memory: 512Mi}
+          volumes:
+            - name: speedtest
+              persistentVolumeClaim: {claimName: speedtest-data}
             - {name: snapshot, emptyDir: {}}
             - {name: cache, emptyDir: {}}
             - name: scripts

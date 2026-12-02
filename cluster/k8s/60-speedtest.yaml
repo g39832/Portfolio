@@ -1,0 +1,82 @@
+# Speedtest Tracker: tests the internet speed every 2 hours and graphs it, so you can see whether
+# slowness is the internet provider or the Wi-Fi. Runs on the mini PC (over its Wi-Fi, like
+# your other devices). Each test downloads a few hundred MB.
+#
+#   Open:   http://100.65.25.77:30450   (graphs are public on your network; no login needed to view)
+#   Admin:  admin@homelab.local, password:
+#           kubectl -n speedtest get secret speedtest -o jsonpath='{.data.ADMIN_PASSWORD}' | base64 -d; echo
+#   "Run speedtest" in the admin panel tests right now.
+# The Secret (APP_KEY + admin password) is made by cluster/speedtest/setup.sh, not stored in git.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: speedtest
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: speedtest-data
+  namespace: speedtest
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources: {requests: {storage: 2Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: speedtest
+  namespace: speedtest
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: speedtest}
+  template:
+    metadata:
+      labels: {app: speedtest}
+    spec:
+      nodeSelector: {kubernetes.io/hostname: minipc}
+      automountServiceAccountToken: false
+      containers:
+        - name: speedtest
+          image: lscr.io/linuxserver/speedtest-tracker:v1.15.3-ls185
+          ports:
+            - {name: http, containerPort: 80}
+          envFrom:
+            - secretRef: {name: speedtest}       # APP_KEY, ADMIN_PASSWORD
+          env:
+            - {name: PUID, value: "1000"}
+            - {name: PGID, value: "1000"}
+            - {name: TZ, value: America/Chicago}
+            - {name: APP_TIMEZONE, value: America/Chicago}
+            - {name: DISPLAY_TIMEZONE, value: America/Chicago}
+            - {name: APP_URL, value: "http://100.65.25.77:30450"}
+            - {name: DB_CONNECTION, value: sqlite}
+            - {name: SPEEDTEST_SCHEDULE, value: "7 */2 * * *"}    # every 2 hours, at :07
+            - {name: PRUNE_RESULTS_OLDER_THAN, value: "365"}     # days
+            - {name: PUBLIC_DASHBOARD, value: "true"}
+            - {name: ADMIN_NAME, value: Grayson}
+            - {name: ADMIN_EMAIL, value: admin@homelab.local}
+          volumeMounts:
+            - {name: data, mountPath: /config}
+          readinessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 15
+          resources:
+            requests: {cpu: 20m, memory: 128Mi}
+            limits: {memory: 512Mi}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: speedtest-data}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: speedtest
+  namespace: speedtest
+spec:
+  type: NodePort
+  selector: {app: speedtest}
+  ports:
+    - {name: http, port: 80, targetPort: http, nodePort: 30450}

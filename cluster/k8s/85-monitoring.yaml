@@ -120,6 +120,11 @@ spec:
                   {{ if .Annotations.description }}{{ .Annotations.description }}{{ else if .Annotations.message }}{{ .Annotations.message }}{{ end }}
                   {{ if .Labels.namespace }}namespace: {{ .Labels.namespace }} {{ end }}{{ if .Labels.pod }}pod: {{ .Labels.pod }} {{ end }}{{ if .Labels.instance }}instance: {{ .Labels.instance }}{{ end }}
                   {{ end }}
+            # Same alerts as a phone push (ntfy, topic "homelab", 59-ntfy.yaml). ntfy fills in the
+            # title/message from the alert's JSON (tpl=1); the query string is just URL-encoded templates.
+            webhook_configs:
+              - url: 'http://ntfy.ntfy.svc.cluster.local/homelab?tpl=1&t=%7B%7Bif+eq+.status+%22firing%22%7D%7DAlert%7B%7Belse%7D%7DFixed%7B%7Bend%7D%7D%3A+%7B%7B.commonLabels.alertname%7D%7D&m=%7B%7Brange+.alerts%7D%7D%7B%7B.annotations.summary%7D%7D%0A%7B%7Bend%7D%7D&p=4&tags=rotating_light'
+                send_resolved: true
 
     grafana:
       nodeSelector: {kubernetes.io/hostname: minipc}

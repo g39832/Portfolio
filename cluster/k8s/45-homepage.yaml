@@ -158,6 +158,16 @@ data:
             href: http://100.65.25.77:3001
             description: Is everything up? (mini PC, outside the cluster)
             siteMonitor: http://192.168.1.39:3001
+        - Speedtest:
+            icon: speedtest-tracker.png
+            href: http://100.65.25.77:30450
+            description: Internet speed every 2 hours (is it the ISP or the Wi-Fi?)
+            siteMonitor: http://speedtest.speedtest.svc.cluster.local
+        - ntfy:
+            icon: ntfy.png
+            href: https://minipc.tail359496.ts.net:8443/homelab
+            description: Phone notifications (topic "homelab")
+            siteMonitor: http://ntfy.ntfy.svc.cluster.local/v1/health
         - Grafana:
             icon: grafana.png
             href: http://100.120.223.33:30030
@@ -305,7 +315,7 @@ spec:
       annotations:
         # Homepage doesn't notice ConfigMap changes (subPath mounts). Add 1 to this number in the
         # same commit as a config change, and Argo CD restarts Homepage with the new config.
-        homelab/config-version: "5"
+        homelab/config-version: "6"
     spec:
       serviceAccountName: homepage
       automountServiceAccountToken: true
