@@ -43,6 +43,15 @@ def copy_db(src, dst):
         source.close()
 
 
+def is_sqlite(path):
+    """True only for real SQLite files (anything else ending in .db is copied as a plain file)."""
+    try:
+        with open(path, "rb") as fh:
+            return fh.read(16) == b"SQLite format 3\x00"
+    except OSError:
+        return False
+
+
 def main():
     files = dbs = size = 0
     for root, dirs, names in os.walk(SRC):
@@ -62,7 +71,7 @@ def main():
                 continue
             if not stat.S_ISREG(os.lstat(src).st_mode):
                 continue        # sockets, pipes and devices (e.g. code-server's IPC socket) can't be copied
-            if name.endswith(DB_ENDINGS) and name not in NOT_SQLITE:
+            if name.endswith(DB_ENDINGS) and name not in NOT_SQLITE and is_sqlite(src):
                 copy_db(src, dst)
                 dbs += 1
             else:
