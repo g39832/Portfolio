@@ -32,6 +32,16 @@ Source Control panel (the branch icon) or the terminal (`git add -A && git commi
 
 New project: make a folder in `~/workspace`, `git init`, then `gh repo create` to put it on GitHub.
 
+## All your repos
+
+Every GitHub repo is cloned into `~/workspace`, which VS Code opens by default: they're all in the
+Explorer, and Source Control lists each one separately. Shortcuts in the terminal
+(`bashrc-repos.sh`, loaded from `~/.bashrc`):
+
+- `newrepo my-idea` makes a private repo on GitHub (`--public` for public), clones it into
+  `~/workspace` and opens a terminal in it.
+- `sync-repos` clones repos made elsewhere and pulls the latest for every repo without unsaved changes.
+
 ## Notes
 
 - Saved on the mini PC's SSD: projects, settings, extensions and the GitHub sign-in survive restarts.

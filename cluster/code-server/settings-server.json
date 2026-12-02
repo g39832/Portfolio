@@ -3,5 +3,9 @@
     "window.openFilesInNewWindow": "off",
     "window.confirmBeforeClose": "never",
     "terminal.integrated.confirmOnExit": "never",
-    "terminal.integrated.confirmOnKill": "never"
+    "terminal.integrated.confirmOnKill": "never",
+    "git.autoRepositoryDetection": "subFolders",
+    "git.repositoryScanMaxDepth": 1,
+    "git.openRepositoryInParentFolders": "never",
+    "scm.alwaysShowRepositories": true
 }

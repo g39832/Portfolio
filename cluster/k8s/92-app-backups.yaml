@@ -571,7 +571,7 @@ spec:
               command: [python3, /scripts/snapshot.py]
               securityContext: {runAsUser: 0, runAsGroup: 0}
               env:
-                - {name: SKIP_NAMES, value: "node_modules,.venv,venv,__pycache__,.cache,.npm,logs,extensions"}
+                - {name: SKIP_NAMES, value: ".git,node_modules,.venv,venv,__pycache__,.cache,.npm,logs,extensions"}
               volumeMounts:
                 - {name: code, mountPath: /data}
                 - {name: snapshot, mountPath: /snapshot}
