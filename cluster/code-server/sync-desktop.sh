@@ -12,7 +12,9 @@ POD=$(kubectl -n code get pod -l app=code-server -o jsonpath='{.items[0].metadat
 run() { kubectl -n code exec "$POD" -- s6-setuidgid abc "$@"; }
 
 run mkdir -p /config/data/User
-kubectl -n code exec -i "$POD" -- s6-setuidgid abc sh -c 'cat > /config/data/User/settings.json' < "$here/settings.json"
+# Desktop settings + browser-only fixes (settings-server.json): open folders in the same tab, and no
+# "leave site?" prompt, which Chrome silently cancels so Open Folder did nothing.
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); d.update(json.load(open(sys.argv[2]))); print(json.dumps(d, indent=4))'   "$here/settings.json" "$here/settings-server.json"   | kubectl -n code exec -i "$POD" -- s6-setuidgid abc sh -c 'cat > /config/data/User/settings.json'
 echo "Settings copied."
 
 ok=0; missing=""

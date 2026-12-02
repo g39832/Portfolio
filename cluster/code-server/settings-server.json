@@ -1,0 +1,7 @@
+{
+    "window.openFoldersInNewWindow": "off",
+    "window.openFilesInNewWindow": "off",
+    "window.confirmBeforeClose": "never",
+    "terminal.integrated.confirmOnExit": "never",
+    "terminal.integrated.confirmOnKill": "never"
+}
