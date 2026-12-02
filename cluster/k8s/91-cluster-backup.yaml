@@ -1,0 +1,106 @@
+# Nightly off-site backup of the cluster's OWN state (every Deployment, Secret, ConfigMap,
+# volume claim, Helm release... everything kubectl can show) to Backblaze B2, 4:50am Chicago.
+# Same bucket, password and Discord alerts as 90-offsite-backup.yaml, stored as host "cluster".
+#
+# What is saved (all from the Pi 5, the k3s server):
+#   db/state.db   the cluster database (consistent copy via SQLite's backup API)
+#   token         the server token; the database is encrypted with it, so both are needed
+#   tls/ cred/    certificates and credentials
+#   manifests/    k3s's own add-ons
+# App DATA (D&D, blog...) is not in here; 90-offsite-backup.yaml covers that.
+#
+# Run one now:   kubectl -n cluster-backup create job --from=cronjob/offsite-backup backup-now
+# Test getting a copy back:   bash ~/Portfolio/cluster/backup/restore.sh cluster
+#
+# If the Pi 5's SD card dies (rebuild on a fresh Raspberry Pi OS, same hostname/IP):
+#   1. Get the newest copy onto any machine with restic + the B2 key:
+#        restic -r b2:<bucket>:cluster restore latest --target ~/k3s-restore
+#   2. Install the same k3s version as a server, then stop it:
+#        curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION=v1.37.2+k3s1 sh -s - server
+#        sudo systemctl stop k3s
+#   3. Put the saved files back and start it:
+#        S=~/k3s-restore/snapshot/data
+#        sudo cp $S/db/state.db /var/lib/rancher/k3s/server/db/state.db
+#        sudo rm -f /var/lib/rancher/k3s/server/db/state.db-wal /var/lib/rancher/k3s/server/db/state.db-shm
+#        sudo cp $S/token /var/lib/rancher/k3s/server/token
+#        sudo cp -r $S/tls $S/cred /var/lib/rancher/k3s/server/
+#        sudo systemctl start k3s
+#   The other machines reconnect by themselves; apps whose data lived on the Pi 5 come back
+#   empty and need their own restore (restore.sh ledger, etc.).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cluster-backup
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: offsite-backup
+  namespace: cluster-backup
+spec:
+  schedule: "50 4 * * *"
+  timeZone: America/Chicago
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          restartPolicy: Never
+          nodeSelector: {kubernetes.io/hostname: raspberrypi}   # the k3s server's files are here
+          # Runs as root: the k3s server folder is readable by root only. Only the pieces listed
+          # above are mounted (not the whole folder, which also holds a socket).
+          initContainers:
+            - name: snapshot
+              image: ghcr.io/g39832/portfolio-blog:latest
+              imagePullPolicy: IfNotPresent
+              command: [python3, /scripts/snapshot.py]
+              securityContext: {runAsUser: 0, runAsGroup: 0}   # the image defaults to the blog user
+              volumeMounts:
+                - {name: db, mountPath: /data/db}
+                - {name: token, mountPath: /data/token, readOnly: true}
+                - {name: tls, mountPath: /data/tls, readOnly: true}
+                - {name: cred, mountPath: /data/cred, readOnly: true}
+                - {name: manifests, mountPath: /data/manifests, readOnly: true}
+                - {name: snapshot, mountPath: /snapshot}
+                - {name: scripts, mountPath: /scripts}
+              resources:
+                requests: {cpu: 20m, memory: 32Mi}
+                limits: {memory: 256Mi}
+          containers:
+            - name: restic
+              image: restic/restic:0.19.1
+              command: [sh, /scripts/backup.sh]
+              envFrom:
+                - secretRef: {name: offsite-backup}
+              env:
+                - {name: APP, value: cluster}
+                - {name: HOME, value: /cache}
+                - {name: RESTIC_CACHE_DIR, value: /cache/restic}
+                - name: NAMESPACE
+                  valueFrom: {fieldRef: {fieldPath: metadata.namespace}}
+                - name: JOB_NAME
+                  valueFrom: {fieldRef: {fieldPath: "metadata.labels['job-name']"}}
+              volumeMounts:
+                - {name: snapshot, mountPath: /snapshot}
+                - {name: scripts, mountPath: /scripts}
+                - {name: cache, mountPath: /cache}
+              resources:
+                requests: {cpu: 50m, memory: 64Mi}
+                limits: {memory: 512Mi}
+          volumes:
+            # db is mounted read-write only because SQLite needs its -shm file to read a live
+            # database; the snapshot step never writes to it.
+            - {name: db, hostPath: {path: /var/lib/rancher/k3s/server/db, type: Directory}}
+            - {name: token, hostPath: {path: /var/lib/rancher/k3s/server/token, type: File}}
+            - {name: tls, hostPath: {path: /var/lib/rancher/k3s/server/tls, type: Directory}}
+            - {name: cred, hostPath: {path: /var/lib/rancher/k3s/server/cred, type: Directory}}
+            - {name: manifests, hostPath: {path: /var/lib/rancher/k3s/server/manifests, type: Directory}}
+            - {name: snapshot, emptyDir: {}}
+            - {name: cache, emptyDir: {}}
+            - name: scripts
+              configMap: {name: offsite-backup-scripts}

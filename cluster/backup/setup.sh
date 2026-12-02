@@ -35,8 +35,9 @@ if [ -z "$PASSWORD" ]; then PASSWORD="$(openssl rand -base64 33 | tr -d '\n/+=' 
 # Failures go to the same Discord channel as the CrowdSec alerts, if that's set up.
 DISCORD="$(kubectl -n crowdsec get secret crowdsec-discord -o jsonpath='{.data.url}' 2>/dev/null | base64 -d 2>/dev/null || true)"
 
-for pair in ledger:ledger graysoncodes:blog; do
+for pair in ledger:ledger graysoncodes:blog cluster-backup:cluster; do
   ns="${pair%%:*}"; app="${pair##*:}"
+  kubectl create namespace "$ns" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
   printf '%s' "$KEY_ID"                 > "$TMP/B2_ACCOUNT_ID"
   printf '%s' "$APP_KEY"                > "$TMP/B2_ACCOUNT_KEY"
   printf '%s' "b2:$BUCKET:$app"         > "$TMP/RESTIC_REPOSITORY"
@@ -51,8 +52,8 @@ for pair in ledger:ledger graysoncodes:blog; do
     --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 done
 rm -f "$TMP"/*
-echo "Saved the offsite-backup secret and scripts in ledger and graysoncodes."
-kubectl apply -f "$K8S/90-offsite-backup.yaml"
+echo "Saved the offsite-backup secret and scripts in ledger, graysoncodes and cluster-backup."
+kubectl apply -f "$K8S/90-offsite-backup.yaml" -f "$K8S/91-cluster-backup.yaml"
 
 if [ "$NEW_PASSWORD" = 1 ]; then
   cat <<EOF
@@ -75,7 +76,7 @@ echo
 echo "Running both backups now to check they work (about a minute)..."
 STAMP="$(date +%Y%m%d-%H%M%S)"
 RESULT=0
-for pair in ledger:ledger graysoncodes:blog; do
+for pair in ledger:ledger graysoncodes:blog cluster-backup:cluster; do
   ns="${pair%%:*}"; app="${pair##*:}"; job="first-run-$STAMP"
   kubectl -n "$ns" create job --from=cronjob/offsite-backup "$job" >/dev/null
   for _ in $(seq 1 120); do

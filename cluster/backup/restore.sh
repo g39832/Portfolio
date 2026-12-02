@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Gets a copy of a backup back from B2 and checks it. Does NOT touch the running app.
-# Run on the Pi 5:   bash ~/Portfolio/cluster/backup/restore.sh ledger      (or: blog)
+# Run on the Pi 5:   bash ~/Portfolio/cluster/backup/restore.sh ledger      (or: blog, cluster)
 #                    bash ~/Portfolio/cluster/backup/restore.sh ledger <snapshot-id>
 # Without an id it takes the newest. The files land in ~/restores/<app>-<date>/ on this Pi,
 # and each database gets an integrity check. Copy them to your PC with (from the PC):
@@ -10,7 +10,8 @@ APP="${1:-}"; SNAP="${2:-latest}"
 case "$APP" in
   ledger) NS=ledger ;;
   blog)   NS=graysoncodes ;;
-  *) echo "Usage: bash $0 ledger|blog [snapshot-id]"; exit 1 ;;
+  cluster) NS=cluster-backup ;;
+  *) echo "Usage: bash $0 ledger|blog|cluster [snapshot-id]"; exit 1 ;;
 esac
 POD="restore-$APP-$(date +%H%M%S)"
 OUT="$HOME/restores/$APP-$(date +%Y%m%d-%H%M%S)"
