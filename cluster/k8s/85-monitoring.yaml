@@ -29,6 +29,9 @@ metadata:
   name: monitoring
   namespace: kube-system
 spec:
+  # If an upgrade fails, stop and leave everything as it is. The default ("reinstall")
+  # uninstalls the release first, which deletes Helm-owned volumes (it wiped Grafana once).
+  failurePolicy: abort
   repo: https://prometheus-community.github.io/helm-charts
   chart: kube-prometheus-stack
   version: 94.3.0            # Prometheus Operator 0.95.2, Grafana 13.3.2

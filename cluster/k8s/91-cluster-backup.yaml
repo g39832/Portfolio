@@ -2,7 +2,7 @@
 # volume claim, Helm release... everything kubectl can show) to Backblaze B2, 4:50am Chicago.
 # Same bucket, password and Discord alerts as 90-offsite-backup.yaml, stored as host "cluster".
 #
-# What is saved (all from the Pi 5, the k3s server):
+# What is saved (all from the mini PC, the k3s server since 2026-12-02; it was the Pi 5 before):
 #   db/state.db   the cluster database (consistent copy via SQLite's backup API)
 #   token         the server token; the database is encrypted with it, so both are needed
 #   tls/ cred/    certificates and credentials
@@ -12,11 +12,11 @@
 # Run one now:   kubectl -n cluster-backup create job --from=cronjob/offsite-backup backup-now
 # Test getting a copy back:   bash ~/Portfolio/cluster/backup/restore.sh cluster
 #
-# If the Pi 5's SD card dies (rebuild on a fresh Raspberry Pi OS, same hostname/IP):
+# If the server's disk dies (rebuild on a fresh OS, same hostname and Tailscale IP 100.65.25.77):
 #   1. Get the newest copy onto any machine with restic + the B2 key:
 #        restic -r b2:<bucket>:cluster restore latest --target ~/k3s-restore
 #   2. Install the same k3s version as a server, then stop it:
-#        curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION=v1.37.2+k3s1 sh -s - server
+#        curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION=v1.37.2+k3s1 sh -s - server \n#          --write-kubeconfig-mode 644 --disable traefik --disable servicelb --node-name minipc \n#          --tls-san 100.65.25.77 --tls-san 192.168.1.39 --tls-san minipc
 #        sudo systemctl stop k3s
 #   3. Put the saved files back and start it:
 #        S=~/k3s-restore/snapshot/data
@@ -25,7 +25,7 @@
 #        sudo cp $S/token /var/lib/rancher/k3s/server/token
 #        sudo cp -r $S/tls $S/cred /var/lib/rancher/k3s/server/
 #        sudo systemctl start k3s
-#   The other machines reconnect by themselves; apps whose data lived on the Pi 5 come back
+#   The other machines reconnect by themselves; apps whose data lived on that disk come back
 #   empty and need their own restore (restore.sh ledger, etc.).
 apiVersion: v1
 kind: Namespace
@@ -51,7 +51,7 @@ spec:
       template:
         spec:
           restartPolicy: Never
-          nodeSelector: {kubernetes.io/hostname: raspberrypi}   # the k3s server's files are here
+          nodeSelector: {kubernetes.io/hostname: minipc}   # the k3s server (since 2026-12-02); its files are here
           # Runs as root: the k3s server folder is readable by root only. Only the pieces listed
           # above are mounted (not the whole folder, which also holds a socket).
           initContainers:

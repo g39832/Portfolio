@@ -25,6 +25,8 @@ OLDPV=$(kubectl -n "$NS" get pvc "$PVC" -o jsonpath='{.spec.volumeName}')
 SIZE=$(kubectl -n "$NS" get pvc "$PVC" -o jsonpath='{.spec.resources.requests.storage}')
 MODE=$(kubectl -n "$NS" get pvc "$PVC" -o jsonpath='{.spec.accessModes[0]}')
 LABELS=$(kubectl -n "$NS" get pvc "$PVC" -o jsonpath='{.metadata.labels}'); [ -n "$LABELS" ] || LABELS="{}"
+# Keep Helm's ownership notes, or the next "helm upgrade" refuses to touch the claim and fails.
+HELMANN=$(kubectl -n "$NS" get pvc "$PVC" -o json | python3 -c 'import json,sys; a=json.load(sys.stdin)["metadata"].get("annotations",{}); print(json.dumps({k:v for k,v in a.items() if k.startswith("meta.helm.sh/")}))')
 SRCNODE=$(kubectl get pv "$OLDPV" -o jsonpath='{.spec.nodeAffinity.required.nodeSelectorTerms[0].matchExpressions[0].values[0]}')
 SRCPATH=$(kubectl get pv "$OLDPV" -o jsonpath='{.spec.hostPath.path}{.spec.local.path}')
 [ "$SRCNODE" = "$TARGET" ] && { echo "$NS/$PVC is already on $TARGET."; exit 0; }
@@ -81,6 +83,7 @@ metadata:
   name: $PVC
   namespace: $NS
   labels: $LABELS
+  annotations: $HELMANN
 spec:
   accessModes: [$MODE]
   storageClassName: local-path

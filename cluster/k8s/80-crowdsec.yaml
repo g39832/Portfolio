@@ -25,6 +25,9 @@ metadata:
   name: crowdsec
   namespace: kube-system
 spec:
+  # If an upgrade fails, stop and leave everything as it is. The default ("reinstall")
+  # uninstalls the release first, which deletes Helm-owned volumes (it wiped Grafana once).
+  failurePolicy: abort
   repo: https://crowdsecurity.github.io/helm-charts
   chart: crowdsec
   version: 0.24.3            # CrowdSec 1.8.2
@@ -109,9 +112,9 @@ spec:
         limits: {memory: 250Mi}
 
     lapi:
-      # Keep the database on the Pi 5 (the Pi 4's SD card is nearly full).
+      # Keep the database on the mini PC's SSD (the Pis run on SD cards).
       nodeSelector:
-        kubernetes.io/hostname: raspberrypi
+        kubernetes.io/hostname: minipc
       env:
         - name: TZ
           value: America/Chicago

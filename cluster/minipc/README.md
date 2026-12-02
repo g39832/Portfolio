@@ -1,11 +1,21 @@
 # Mini PC (`minipc`, 192.168.1.39, Tailscale 100.65.25.77)
 
-Lenovo mini PC, Ryzen 3, 256 GB SSD, Ubuntu Server. A k3s worker since 2026-12-01.
+Lenovo mini PC, Ryzen 3, 256 GB SSD, Ubuntu Server 26.04. Joined k3s 2026-12-01 and became the
+**k3s server (control plane)** on 2026-12-02; the Pi 5 and pi2 are now agents.
+
+- The server is reached at `https://100.65.25.77:6443` (Tailscale IP, so a DHCP change at home can't
+  break the cluster). Agents have `K3S_URL` set to that in `/etc/systemd/system/k3s-agent.service.env`.
+- `kubectl` still works on the Pi 5 as before: its `/etc/rancher/k3s/k3s.yaml` points here.
+- Join token: `sudo cat /var/lib/rancher/k3s/server/node-token` on this machine.
+- The old server state is still on the Pi 5 (k3s.service there is disabled). Never start both.
+- Ubuntu 26.04 needs `kernel.apparmor_restrict_unprivileged_unconfined = 0`
+  (`/etc/sysctl.d/60-k3s-apparmor.conf`), or processes inside containers can't signal each other.
 
 ## What runs where
 
 **In the cluster (pinned here because the SSD outlasts the Pis' SD cards):**
-Campaign Ledger, blog, Portainer, and all of monitoring (Prometheus, Grafana, Loki, Alertmanager).
+Campaign Ledger, blog, Portainer, CrowdSec's LAPI, and all of monitoring (Prometheus, Grafana, Loki, Alertmanager).
+Jellyfin and the practice-lab sandbox stay on the Pi 5 until this machine gets more RAM.
 Their saved data lives in `/var/lib/rancher/k3s/storage/` on this machine.
 
 **Plain Docker, outside the cluster on purpose.** These keep working when the cluster is down:
