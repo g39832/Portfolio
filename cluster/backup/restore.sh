@@ -62,6 +62,8 @@ files=$(find "$OUT" -type f | wc -l); size=$(du -sh "$OUT" | cut -f1)
 echo "  $files files, $size, in $OUT"
 ok=1
 while IFS= read -r db; do
+  # Only real SQLite files (Portainer's portainer.db is BoltDB, kept as a plain file).
+  if [ "$(head -c 15 "$db")" != "SQLite format 3" ]; then echo "  ${db#"$OUT"/}: not SQLite, kept as a plain file"; continue; fi
   r="$(python3 -c 'import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute("PRAGMA integrity_check").fetchone()[0])' "$db" 2>&1)"
   t="$(python3 -c 'import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute("select count(*) from sqlite_master where type=\"table\"").fetchone()[0])' "$db" 2>&1)"
   echo "  ${db#"$OUT"/}: integrity $r, $t tables"
