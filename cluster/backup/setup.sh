@@ -35,7 +35,7 @@ if [ -z "$PASSWORD" ]; then PASSWORD="$(openssl rand -base64 33 | tr -d '\n/+=' 
 # Failures go to the same Discord channel as the CrowdSec alerts, if that's set up.
 DISCORD="$(kubectl -n crowdsec get secret crowdsec-discord -o jsonpath='{.data.url}' 2>/dev/null | base64 -d 2>/dev/null || true)"
 
-for pair in ledger:ledger graysoncodes:blog cluster-backup:cluster; do
+for pair in ledger:ledger graysoncodes:blog cluster-backup:cluster monitoring:grafana portainer:portainer crowdsec:crowdsec pihole:pihole-pi2 media:jellyfin; do
   ns="${pair%%:*}"; app="${pair##*:}"
   kubectl create namespace "$ns" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
   printf '%s' "$KEY_ID"                 > "$TMP/B2_ACCOUNT_ID"
@@ -52,8 +52,8 @@ for pair in ledger:ledger graysoncodes:blog cluster-backup:cluster; do
     --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 done
 rm -f "$TMP"/*
-echo "Saved the offsite-backup secret and scripts in ledger, graysoncodes and cluster-backup."
-kubectl apply -f "$K8S/90-offsite-backup.yaml" -f "$K8S/91-cluster-backup.yaml"
+echo "Saved the offsite-backup secret and scripts in every namespace that has backups."
+kubectl apply -f "$K8S/90-offsite-backup.yaml" -f "$K8S/91-cluster-backup.yaml" -f "$K8S/92-app-backups.yaml"
 
 if [ "$NEW_PASSWORD" = 1 ]; then
   cat <<EOF

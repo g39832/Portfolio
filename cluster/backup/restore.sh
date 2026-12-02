@@ -1,17 +1,30 @@
 #!/usr/bin/env bash
 # Gets a copy of a backup back from B2 and checks it. Does NOT touch the running app.
-# Run on the Pi 5:   bash ~/Portfolio/cluster/backup/restore.sh ledger      (or: blog, cluster)
+# Run on the Pi 5:   bash ~/Portfolio/cluster/backup/restore.sh ledger      (or any app in the list below)
 #                    bash ~/Portfolio/cluster/backup/restore.sh ledger <snapshot-id>
 # Without an id it takes the newest. The files land in ~/restores/<app>-<date>/ on this Pi,
 # and each database gets an integrity check. Copy them to your PC with (from the PC):
 #   scp -r grayson@192.168.1.35:restores/<folder> .
 set -euo pipefail
 APP="${1:-}"; SNAP="${2:-latest}"
+# app -> namespace that holds its backup secret. Apps other than ledger/blog/cluster keep their
+# own folder in the bucket (REPO_NAME in 92-app-backups.yaml).
 case "$APP" in
   ledger) NS=ledger ;;
   blog)   NS=graysoncodes ;;
   cluster) NS=cluster-backup ;;
-  *) echo "Usage: bash $0 ledger|blog|cluster [snapshot-id]"; exit 1 ;;
+  grafana) NS=monitoring ;;
+  portainer) NS=portainer ;;
+  crowdsec) NS=crowdsec ;;
+  pihole-pi2|pihole-pi5) NS=pihole ;;
+  jellyfin) NS=media ;;
+  minipc-docker) NS=cluster-backup ;;
+  *) echo "Usage: bash $0 ledger|blog|cluster|grafana|portainer|crowdsec|pihole-pi2|pihole-pi5|jellyfin|minipc-docker [snapshot-id]"; exit 1 ;;
+esac
+REPO_ENV=""
+case "$APP" in ledger|blog|cluster) ;; *)
+  BASE=$(kubectl -n "$NS" get secret offsite-backup -o jsonpath='{.data.RESTIC_REPOSITORY}' | base64 -d)
+  REPO_ENV="{name: RESTIC_REPOSITORY, value: \"${BASE%:*}:$APP\"}, " ;;
 esac
 POD="restore-$APP-$(date +%H%M%S)"
 OUT="$HOME/restores/$APP-$(date +%Y%m%d-%H%M%S)"
@@ -31,7 +44,7 @@ spec:
       image: restic/restic:0.19.1
       command: [sleep, "900"]
       envFrom: [{secretRef: {name: offsite-backup}}]
-      env: [{name: HOME, value: /tmp}]
+      env: [${REPO_ENV}{name: HOME, value: /tmp}]
 EOF
 kubectl -n "$NS" wait --for=condition=Ready "pod/$POD" --timeout=180s >/dev/null
 

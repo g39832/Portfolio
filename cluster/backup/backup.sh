@@ -18,6 +18,11 @@ fail() {
   exit 1
 }
 
+# Optional REPO_NAME: keep this app in its own folder of the same bucket (b2:<bucket>:<REPO_NAME>)
+# instead of the namespace's default, so several apps can share one namespace's secret.
+if [ -n "${REPO_NAME:-}" ]; then RESTIC_REPOSITORY="${RESTIC_REPOSITORY%:*}:$REPO_NAME"; export RESTIC_REPOSITORY; fi
+echo "Repository: $RESTIC_REPOSITORY"
+
 status=$(cat /snapshot/STATUS 2>/dev/null || echo "snapshot step did not run")
 [ "$status" = "ok" ] || fail "$status"
 

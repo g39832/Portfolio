@@ -213,12 +213,12 @@ spec:
                   summary: 'Off-site backup job {{ $labels.job_name }} failed ({{ $labels.namespace }})'
                   description: 'kubectl -n {{ $labels.namespace }} logs job/{{ $labels.job_name }} --all-containers'
               - alert: BackupMissing
-                expr: time() - max by (namespace) (kube_cronjob_status_last_successful_time{cronjob="offsite-backup"}) > 30 * 3600
+                expr: time() - max by (namespace, cronjob) (kube_cronjob_status_last_successful_time{cronjob=~"offsite-backup.*"}) > 30 * 3600
                 for: 30m
                 labels: {severity: critical}
                 annotations:
-                  summary: 'No successful off-site backup for {{ $labels.namespace }} in over 30 hours'
-                  description: 'Nightly backups run at 4:30/4:40. kubectl -n {{ $labels.namespace }} get jobs'
+                  summary: 'No successful off-site backup from {{ $labels.namespace }}/{{ $labels.cronjob }} in over 30 hours'
+                  description: 'Nightly backups run 4:30-5:30am (90/91/92 yaml files). kubectl -n {{ $labels.namespace }} get jobs'
               - alert: PodRestartingALot
                 expr: increase(kube_pod_container_status_restarts_total[1h]) > 5
                 for: 5m

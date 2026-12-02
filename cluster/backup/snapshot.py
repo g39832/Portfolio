@@ -19,6 +19,12 @@ STATUS = "/snapshot/STATUS"
 DB_ENDINGS = (".sqlite3", ".sqlite", ".db")
 SKIP_ENDINGS = ("-wal", "-shm", "-journal")   # folded into the database copy by the backup API
 SKIP_DIRS = {"lost+found"}
+# Optional: extra file or folder names to leave out, comma-separated (e.g. a Pi-hole's query log:
+# SKIP_NAMES=pihole-FTL.db). Matched against the plain name anywhere under /data.
+SKIP_NAMES = {n.strip() for n in os.environ.get("SKIP_NAMES", "").split(",") if n.strip()}
+# Optional: databases that are NOT SQLite even though they end in .db (Portainer's BoltDB);
+# they are copied as plain files.
+NOT_SQLITE = {n.strip() for n in os.environ.get("NOT_SQLITE", "").split(",") if n.strip()}
 
 
 def copy_db(src, dst):
@@ -39,14 +45,14 @@ def copy_db(src, dst):
 def main():
     files = dbs = size = 0
     for root, dirs, names in os.walk(SRC):
-        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and d not in SKIP_NAMES)
         out = os.path.join(DST, os.path.relpath(root, SRC))
         os.makedirs(out, exist_ok=True)
         for name in sorted(names):
-            if name.endswith(SKIP_ENDINGS):
+            if name.endswith(SKIP_ENDINGS) or name in SKIP_NAMES:
                 continue
             src, dst = os.path.join(root, name), os.path.join(out, name)
-            if name.endswith(DB_ENDINGS):
+            if name.endswith(DB_ENDINGS) and name not in NOT_SQLITE:
                 copy_db(src, dst)
                 dbs += 1
             else:
