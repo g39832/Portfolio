@@ -40,7 +40,7 @@ spec:
       labels: {app: ledger}
     spec:
       nodeSelector:
-        kubernetes.io/hostname: raspberrypi
+        kubernetes.io/hostname: minipc
       securityContext:
         runAsUser: 10001
         runAsGroup: 10001

@@ -59,7 +59,7 @@ spec:
     spec:
       serviceAccountName: portainer
       nodeSelector:
-        kubernetes.io/hostname: raspberrypi   # keep the dashboard on the Pi 5
+        kubernetes.io/hostname: minipc   # the mini PC: SSD, not an SD card
       containers:
         - name: portainer
           image: portainer/portainer-ce:2.45.4

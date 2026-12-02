@@ -1,0 +1,52 @@
+# Mini PC (`minipc`, 192.168.1.39, Tailscale 100.65.25.77)
+
+Lenovo mini PC, Ryzen 3, 256 GB SSD, Ubuntu Server. A k3s worker since 2026-12-01.
+
+## What runs where
+
+**In the cluster (pinned here because the SSD outlasts the Pis' SD cards):**
+Campaign Ledger, blog, Portainer, and all of monitoring (Prometheus, Grafana, Loki, Alertmanager).
+Their saved data lives in `/var/lib/rancher/k3s/storage/` on this machine.
+
+**Plain Docker, outside the cluster on purpose.** These keep working when the cluster is down:
+
+| What | Address | Data |
+|---|---|---|
+| Pi-hole #3 (Tailscale's third DNS server) | DNS `:53`, admin `http://100.65.25.77:8082/admin` | `/opt/pihole/etc` |
+| Uptime Kuma (Discord alerts) | `http://100.65.25.77:3001` | `/opt/uptime-kuma/data` |
+
+How they were started (re-run to recreate them; the data folders are reused):
+
+```bash
+# systemd-resolved's stub listener would hold port 53, so it is off:
+#   /etc/systemd/resolved.conf.d/no-stub.conf  ->  [Resolve] DNSStubListener=no
+docker run -d --name pihole --restart unless-stopped \
+  -p 53:53/tcp -p 53:53/udp -p 8082:80/tcp \
+  -e TZ=America/Chicago -e FTLCONF_dns_listeningMode=all -e "FTLCONF_dns_upstreams=1.1.1.1;9.9.9.9" \
+  -v /opt/pihole/etc:/etc/pihole pihole/pihole:2026.10.1
+
+docker run -d --name uptime-kuma --restart unless-stopped \
+  -p 3001:3001 -v /opt/uptime-kuma/data:/app/data louislam/uptime-kuma:1.23.17
+```
+
+Pi-hole settings match the other two (privacy level 2 + the allowlist in `../pihole-house-setup.sh`):
+`docker exec pihole pihole-FTL --config misc.privacylevel 2`, then `docker exec pihole pihole allow <domains...>`.
+Admin password: `docker exec -it pihole pihole setpassword`.
+
+## Moving an app's data to another machine
+
+`move-volume.sh` (run on the Pi 5) copies a local-path volume to another node and swaps the claim
+over, keeping the old copy as a backup. Stop the app first:
+
+```bash
+kubectl -n ledger scale deploy ledger --replicas=0
+bash ~/Portfolio/cluster/minipc/move-volume.sh ledger ledger-data minipc
+# then set the app's nodeSelector to the new machine and scale it back to 1
+```
+
+Helm-managed volumes (Grafana) are special: if Helm ever reinstalls the release it deletes and
+recreates them. Keep a copy before touching the monitoring HelmChart.
+
+## Joining the cluster
+
+`join.sh` (see the comments at the top).

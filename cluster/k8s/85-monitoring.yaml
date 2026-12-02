@@ -7,8 +7,8 @@
 #   Alloy       reads the pod logs (through the Kubernetes API) and ships them to Loki.
 #   Alertmanager sends alerts to the same Discord channel as CrowdSec.
 #
-# Everything heavy is pinned to the Pi 5 (8 GB, big SD card). The Pi 4 only runs a
-# tiny node-exporter so we can see its CPU, memory, disk and temperature.
+# Everything heavy is pinned to the mini PC (SSD instead of an SD card, which constant
+# metric/log writes wear out). The Pis only run a tiny node-exporter each.
 #
 # Don't apply this file by hand the first time: run
 #   bash ~/Portfolio/cluster/monitoring/setup.sh
@@ -21,8 +21,8 @@
 #   kubectl -n monitoring get prometheusrules          # alert rules
 #   kubectl -n monitoring port-forward svc/monitoring-kube-prometheus-alertmanager 9093  # see firing alerts
 #
-# The old Docker Grafana (:3000) / Prometheus (:9090) / node-exporter (:9100) on the
-# Pi 5 are separate and untouched. That's why node-exporter here uses port 9110.
+# node-exporter uses port 9110 because an old Docker node-exporter once held 9100 on the
+# Pi 5 (stopped 2026-12-02, but the port stays so nothing else has to change).
 apiVersion: helm.cattle.io/v1
 kind: HelmChart
 metadata:
@@ -57,7 +57,7 @@ spec:
         type: NodePort
         nodePort: 30090
       prometheusSpec:
-        nodeSelector: {kubernetes.io/hostname: raspberrypi}
+        nodeSelector: {kubernetes.io/hostname: minipc}
         scrapeInterval: 30s
         retention: 10d
         retentionSize: 8GB
@@ -79,7 +79,7 @@ spec:
 
     alertmanager:
       alertmanagerSpec:
-        nodeSelector: {kubernetes.io/hostname: raspberrypi}
+        nodeSelector: {kubernetes.io/hostname: minipc}
         # Mounted at /etc/alertmanager/secrets/alertmanager-discord/url
         secrets: [alertmanager-discord]
         resources:
@@ -119,7 +119,7 @@ spec:
                   {{ end }}
 
     grafana:
-      nodeSelector: {kubernetes.io/hostname: raspberrypi}
+      nodeSelector: {kubernetes.io/hostname: minipc}
       admin:
         existingSecret: grafana-admin
       service:
@@ -161,13 +161,13 @@ spec:
         limits: {memory: 64Mi}
 
     kube-state-metrics:
-      nodeSelector: {kubernetes.io/hostname: raspberrypi}
+      nodeSelector: {kubernetes.io/hostname: minipc}
       resources:
         requests: {cpu: 10m, memory: 48Mi}
         limits: {memory: 160Mi}
 
     prometheusOperator:
-      nodeSelector: {kubernetes.io/hostname: raspberrypi}
+      nodeSelector: {kubernetes.io/hostname: minipc}
       resources:
         requests: {cpu: 10m, memory: 48Mi}
         limits: {memory: 200Mi}
@@ -288,7 +288,7 @@ spec:
   template:
     metadata: {labels: {app: loki}}
     spec:
-      nodeSelector: {kubernetes.io/hostname: raspberrypi}
+      nodeSelector: {kubernetes.io/hostname: minipc}
       securityContext: {runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, runAsNonRoot: true}
       containers:
         - name: loki
@@ -410,7 +410,7 @@ spec:
     metadata: {labels: {app: alloy}}
     spec:
       serviceAccountName: alloy
-      nodeSelector: {kubernetes.io/hostname: raspberrypi}
+      nodeSelector: {kubernetes.io/hostname: minipc}
       containers:
         - name: alloy
           image: grafana/alloy:v1.22.0

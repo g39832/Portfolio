@@ -123,6 +123,11 @@ data:
             href: http://100.120.223.33:30881/admin
             description: Second Pi-hole (Pi 5), used if the Pi 4 is down
             siteMonitor: http://pihole-2-web.pihole.svc.cluster.local/admin/
+        - Pi-hole mini PC:
+            icon: pi-hole.png
+            href: http://100.65.25.77:8082/admin
+            description: Third Pi-hole (mini PC, Docker, outside the cluster)
+            siteMonitor: http://192.168.1.39:8082/admin/
         - Cloudflare:
             icon: cloudflare.png
             href: https://dash.cloudflare.com
@@ -130,9 +135,9 @@ data:
     - Monitoring:
         - Uptime Kuma:
             icon: uptime-kuma.png
-            href: http://100.120.223.33:3001
-            description: Is everything up?
-            siteMonitor: http://192.168.1.35:3001
+            href: http://100.65.25.77:3001
+            description: Is everything up? (mini PC, outside the cluster)
+            siteMonitor: http://192.168.1.39:3001
         - Grafana:
             icon: grafana.png
             href: http://100.120.223.33:30030
@@ -143,11 +148,6 @@ data:
             href: http://100.120.223.33:30090
             description: Metrics collector (both Pis)
             siteMonitor: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/-/healthy
-        - Homarr:
-            icon: homarr.png
-            href: http://100.120.223.33:7575
-            description: Old dashboard (Docker)
-            siteMonitor: http://192.168.1.35:7575
   widgets.yaml: |
     - kubernetes:
         cluster:
