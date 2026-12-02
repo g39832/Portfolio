@@ -55,6 +55,10 @@ spec:
             - {name: PGID, value: "1000"}
             - {name: TZ, value: America/Chicago}
             - {name: DEFAULT_WORKSPACE, value: /config/workspace}
+            # A closed or reloaded window's extensions keep running this long (default 3 hours). Every
+            # reload starts a fresh set (Pyright, clangd, Cline...), so old ones piled up until the
+            # pod ran out of memory and restarted. 5 minutes still covers a dropped connection.
+            - {name: VSCODE_RECONNECTION_GRACE_TIME, value: "300000"}
             # No PASSWORD set = no login page (Grayson's choice); the NetworkPolicy keeps it private.
             - name: SUDO_PASSWORD
               valueFrom: {secretKeyRef: {name: code-server, key: password}}
@@ -68,8 +72,8 @@ spec:
             httpGet: {path: /healthz, port: http}
             periodSeconds: 15
           resources:
-            requests: {cpu: 50m, memory: 256Mi}
-            limits: {memory: 2Gi}
+            requests: {cpu: 50m, memory: 512Mi}
+            limits: {memory: 3Gi}
       volumes:
         - name: data
           persistentVolumeClaim: {claimName: code-data}
