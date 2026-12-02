@@ -25,6 +25,7 @@ kind: Pod
 metadata: {name: $POD, namespace: $NS}
 spec:
   restartPolicy: Never
+  nodeSelector: {kubernetes.io/hostname: raspberrypi}   # same machine as this script: the copy never crosses Wi-Fi
   containers:
     - name: restic
       image: restic/restic:0.19.1
