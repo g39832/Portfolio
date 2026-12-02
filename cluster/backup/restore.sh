@@ -21,40 +21,29 @@ case "$APP" in
   minipc-docker) NS=cluster-backup ;;
   *) echo "Usage: bash $0 ledger|blog|cluster|grafana|portainer|crowdsec|pihole-pi2|pihole-pi5|jellyfin|minipc-docker [snapshot-id]"; exit 1 ;;
 esac
-REPO_ENV=""
-case "$APP" in ledger|blog|cluster) ;; *)
-  BASE=$(kubectl -n "$NS" get secret offsite-backup -o jsonpath='{.data.RESTIC_REPOSITORY}' | base64 -d)
-  REPO_ENV="{name: RESTIC_REPOSITORY, value: \"${BASE%:*}:$APP\"}, " ;;
-esac
-POD="restore-$APP-$(date +%H%M%S)"
+# The B2 settings come from the namespace's secret; restic runs right here in Docker, so the
+# download goes straight from B2 to this Pi (no streaming through the cluster over Wi-Fi).
+ENVF=$(umask 077; mktemp)
+trap 'rm -f "$ENVF"' EXIT
+kubectl -n "$NS" get secret offsite-backup -o json | python3 -c '
+import base64, json, sys
+app = sys.argv[1]
+for k, v in json.load(sys.stdin)["data"].items():
+    v = base64.b64decode(v).decode()
+    if k == "RESTIC_REPOSITORY" and app not in ("ledger", "blog", "cluster"):
+        v = v.rsplit(":", 1)[0] + ":" + app      # this app has its own folder in the bucket
+    print(f"{k}={v}")' "$APP" > "$ENVF"
 OUT="$HOME/restores/$APP-$(date +%Y%m%d-%H%M%S)"
-
-cleanup() { kubectl -n "$NS" delete pod "$POD" --wait=false >/dev/null 2>&1 || true; }
-trap cleanup EXIT
-
-kubectl -n "$NS" apply -f - >/dev/null <<EOF
-apiVersion: v1
-kind: Pod
-metadata: {name: $POD, namespace: $NS}
-spec:
-  restartPolicy: Never
-  nodeSelector: {kubernetes.io/hostname: raspberrypi}   # same machine as this script: the copy never crosses Wi-Fi
-  containers:
-    - name: restic
-      image: restic/restic:0.19.1
-      command: [sleep, "900"]
-      envFrom: [{secretRef: {name: offsite-backup}}]
-      env: [${REPO_ENV}{name: HOME, value: /tmp}]
-EOF
-kubectl -n "$NS" wait --for=condition=Ready "pod/$POD" --timeout=180s >/dev/null
+mkdir -p "$OUT"
+restic() { docker run --rm --env-file "$ENVF" -e HOME=/tmp -v "$OUT:/out" restic/restic:0.19.1 "$@"; }
 
 echo "Copies of $APP in B2:"
-kubectl -n "$NS" exec "$POD" -- restic snapshots --host "$APP" --compact
+restic snapshots --host "$APP" --compact
 echo
 echo "Downloading $SNAP..."
-kubectl -n "$NS" exec "$POD" -- restic restore "$SNAP" --host "$APP" --target /tmp/restore
-mkdir -p "$OUT"
-kubectl -n "$NS" cp "$POD:/tmp/restore/snapshot/data" "$OUT" >/dev/null
+restic restore "$SNAP" --host "$APP" --target /out/tmp
+# restic writes as root inside Docker: hand the files to you, and drop the wrapper folders.
+docker run --rm -v "$OUT:/out" --entrypoint sh restic/restic:0.19.1 -c   "cp -a /out/tmp/snapshot/data/. /out/ && rm -rf /out/tmp && chown -R $(id -u):$(id -g) /out"
 
 echo
 echo "Checking it:"
