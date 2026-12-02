@@ -1,0 +1,39 @@
+# VS Code in the browser (code-server)
+
+Open **http://100.65.25.77:30440** (or the "VS Code" tile on the start page). Runs on the mini PC,
+deployed by Argo CD from `k8s/58-code-server.yaml`.
+
+Password (on the Pi 5): `kubectl -n code get secret code-server -o jsonpath='{.data.password}' | base64 -d; echo`
+
+## First time: connect GitHub
+
+Open the terminal in VS Code (menu > Terminal > New Terminal) and run:
+
+```bash
+gh auth login        # GitHub.com > HTTPS > Yes (authenticate Git) > Login with a web browser
+                     # it shows a code: open https://github.com/login/device and type it in
+gh auth setup-git
+git config --global user.name  "Your Name"
+git config --global user.email "the email on your GitHub account"
+```
+
+Then get any repo and open it:
+
+```bash
+cd ~/workspace
+gh repo clone g39832/Portfolio      # any repo; `gh repo list` shows them all
+```
+
+File > Open Folder > `/config/workspace/Portfolio`. Edit, then commit and push from the
+Source Control panel (the branch icon) or the terminal (`git add -A && git commit -m "..." && git push`).
+
+New project: make a folder in `~/workspace`, `git init`, then `gh repo create` to put it on GitHub.
+
+## Notes
+
+- Saved on the mini PC's SSD: projects, settings, extensions and the GitHub sign-in survive restarts.
+  Backed up nightly to B2 (not `node_modules`, `.venv`, caches or extensions). Push to GitHub too.
+- `sudo` uses the same password. Packages installed with `sudo apt` vanish on restart; add them to
+  `INSTALL_PACKAGES` in the yaml instead (separated by `|`).
+- Pushing to `cluster/k8s` in the Portfolio repo deploys to the cluster through Argo CD, so you can
+  run your whole homelab from this page.

@@ -1,0 +1,82 @@
+# VS Code in the browser (code-server), on the mini PC. Make files, open a terminal, clone and
+# push your GitHub repos, from any computer or phone on Tailscale.
+#
+#   Open:      http://100.65.25.77:30440   (also a tile on the start page, "Code" group)
+#   Password:  on the Pi 5:  kubectl -n code get secret code-server -o jsonpath='{.data.password}' | base64 -d; echo
+#              (the same password works for `sudo` in its terminal)
+#   First time, in its terminal:  see cluster/code-server/README.md (GitHub sign-in, git name/email)
+#
+# Everything under /config (your projects in /config/workspace, settings, extensions, GitHub
+# sign-in) is saved on the mini PC's SSD and backed up nightly (92-app-backups.yaml).
+# The password Secret is made by cluster/code-server/setup.sh, not stored in git.
+# Not reachable from the internet: NodePort only (home network + Tailscale).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: code
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: code-data
+  namespace: code
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources: {requests: {storage: 30Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: code-server
+  namespace: code
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: code-server}
+  template:
+    metadata:
+      labels: {app: code-server}
+    spec:
+      nodeSelector: {kubernetes.io/hostname: minipc}
+      automountServiceAccountToken: false     # its terminal gets no access to the cluster's API
+      containers:
+        - name: code-server
+          image: lscr.io/linuxserver/code-server:4.146.0-ls379
+          ports:
+            - {name: http, containerPort: 8443}
+          env:
+            - {name: PUID, value: "1000"}
+            - {name: PGID, value: "1000"}
+            - {name: TZ, value: America/Chicago}
+            - {name: DEFAULT_WORKSPACE, value: /config/workspace}
+            - name: PASSWORD
+              valueFrom: {secretKeyRef: {name: code-server, key: password}}
+            - name: SUDO_PASSWORD
+              valueFrom: {secretKeyRef: {name: code-server, key: password}}
+            # Extra tools installed at start (GitHub CLI, Python...). Add more with "|".
+            - {name: DOCKER_MODS, value: "linuxserver/mods:universal-package-install"}
+            - {name: INSTALL_PACKAGES, value: "gh|python3|python3-pip|python3-venv|nano|zip|unzip"}
+          volumeMounts:
+            - {name: data, mountPath: /config}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 15
+          resources:
+            requests: {cpu: 50m, memory: 256Mi}
+            limits: {memory: 2Gi}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: code-data}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: code-server
+  namespace: code
+spec:
+  type: NodePort
+  selector: {app: code-server}
+  ports:
+    - {name: http, port: 8443, targetPort: http, nodePort: 30440}
