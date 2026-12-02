@@ -184,7 +184,11 @@ spec:
             rules:
               # Argo CD (GitOps): a push to cluster/k8s that couldn't be applied.
               - alert: ArgoCDSyncFailed
-                expr: increase(argocd_app_sync_total{phase=~"Error|Failed"}[15m]) > 0
+                # More failures than 15 min ago, or the first failure since Argo CD started
+                # (increase() ignores a counter's first value, so that case is spelled out).
+                expr: |
+                  (argocd_app_sync_total{phase=~"Error|Failed"} - argocd_app_sync_total{phase=~"Error|Failed"} offset 15m) > 0
+                    or (argocd_app_sync_total{phase=~"Error|Failed"} unless argocd_app_sync_total{phase=~"Error|Failed"} offset 15m)
                 labels: {severity: critical}
                 annotations:
                   summary: 'Argo CD could not apply the latest push to {{ $labels.name }}'
