@@ -9,6 +9,7 @@ step reads it, so a broken snapshot still gets reported to Discord.
 """
 import os
 import shutil
+import stat
 import sqlite3
 import sys
 import traceback
@@ -59,6 +60,8 @@ def main():
                 os.symlink(os.readlink(src), dst)
                 files += 1
                 continue
+            if not stat.S_ISREG(os.lstat(src).st_mode):
+                continue        # sockets, pipes and devices (e.g. code-server's IPC socket) can't be copied
             if name.endswith(DB_ENDINGS) and name not in NOT_SQLITE:
                 copy_db(src, dst)
                 dbs += 1
