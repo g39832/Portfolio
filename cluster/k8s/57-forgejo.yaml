@@ -1,0 +1,82 @@
+# Forgejo: a home copy of every GitHub repo (pull mirrors, refreshed every 8 hours). If GitHub or
+# the account has a bad day, all the code is still here. Runs on the mini PC's SSD.
+#
+#   Web:   http://100.65.25.77:30330   (Tailscale/LAN only; sign-in required to see anything)
+#   Clone: git clone http://100.65.25.77:30330/grayson/<repo>.git
+#   Login: grayson / see cluster/forgejo/README.md (password made by forgejo/setup.sh)
+#
+# Mirrors are added with cluster/forgejo/mirror-github.sh. The repos themselves are NOT sent to
+# B2 (they are already copies of GitHub); Forgejo's own database is (92-app-backups.yaml).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: forgejo
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: forgejo-data
+  namespace: forgejo
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources: {requests: {storage: 20Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: forgejo
+  namespace: forgejo
+spec:
+  replicas: 1
+  strategy: {type: Recreate}          # one copy at a time: SQLite + a single volume
+  selector:
+    matchLabels: {app: forgejo}
+  template:
+    metadata:
+      labels: {app: forgejo}
+    spec:
+      nodeSelector: {kubernetes.io/hostname: minipc}
+      securityContext: {runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000}
+      containers:
+        - name: forgejo
+          image: codeberg.org/forgejo/forgejo:17-rootless
+          ports:
+            - {name: http, containerPort: 3000}
+            - {name: ssh, containerPort: 2222}
+          env:
+            - {name: FORGEJO__database__DB_TYPE, value: sqlite3}
+            - {name: FORGEJO__server__ROOT_URL, value: "http://100.65.25.77:30330/"}
+            - {name: FORGEJO__server__SSH_DOMAIN, value: "100.65.25.77"}
+            - {name: FORGEJO__server__SSH_PORT, value: "30322"}
+            - {name: FORGEJO__security__INSTALL_LOCK, value: "true"}
+            - {name: FORGEJO__service__DISABLE_REGISTRATION, value: "true"}
+            - {name: FORGEJO__service__REQUIRE_SIGNIN_VIEW, value: "true"}
+            - {name: FORGEJO__repository__DEFAULT_PRIVATE, value: private}
+            - {name: FORGEJO__mirror__DEFAULT_INTERVAL, value: 8h}
+            - {name: FORGEJO__mirror__MIN_INTERVAL, value: 1h}
+            - {name: FORGEJO__time__DEFAULT_UI_LOCATION, value: America/Chicago}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/gitea, subPath: data}
+            - {name: data, mountPath: /etc/gitea, subPath: config}
+          readinessProbe:
+            httpGet: {path: /api/healthz, port: http}
+            periodSeconds: 15
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 768Mi}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: forgejo-data}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: forgejo
+  namespace: forgejo
+spec:
+  type: NodePort
+  selector: {app: forgejo}
+  ports:
+    - {name: http, port: 3000, targetPort: http, nodePort: 30330}
+    - {name: ssh, port: 2222, targetPort: ssh, nodePort: 30322}

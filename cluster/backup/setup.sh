@@ -35,7 +35,7 @@ if [ -z "$PASSWORD" ]; then PASSWORD="$(openssl rand -base64 33 | tr -d '\n/+=' 
 # Failures go to the same Discord channel as the CrowdSec alerts, if that's set up.
 DISCORD="$(kubectl -n crowdsec get secret crowdsec-discord -o jsonpath='{.data.url}' 2>/dev/null | base64 -d 2>/dev/null || true)"
 
-for pair in ledger:ledger graysoncodes:blog cluster-backup:cluster monitoring:grafana portainer:portainer crowdsec:crowdsec pihole:pihole-pi2 media:jellyfin; do
+for pair in ledger:ledger graysoncodes:blog cluster-backup:cluster monitoring:grafana portainer:portainer crowdsec:crowdsec pihole:pihole-pi2 media:jellyfin forgejo:forgejo; do
   ns="${pair%%:*}"; app="${pair##*:}"
   kubectl create namespace "$ns" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
   printf '%s' "$KEY_ID"                 > "$TMP/B2_ACCOUNT_ID"

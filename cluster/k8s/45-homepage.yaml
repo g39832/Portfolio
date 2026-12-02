@@ -113,6 +113,11 @@ data:
             href: http://100.120.223.33:30777
             description: Manage the cluster (apps, logs, restarts)
             siteMonitor: http://portainer.portainer.svc.cluster.local:9000
+        - Forgejo:
+            icon: forgejo.png
+            href: http://100.65.25.77:30330
+            description: Home copy of every GitHub repo (mirrors, every 8h)
+            siteMonitor: http://forgejo.forgejo.svc.cluster.local:3000/api/healthz
         - Argo CD:
             icon: argo-cd.png
             href: http://100.120.223.33:30800
@@ -290,7 +295,7 @@ spec:
       annotations:
         # Homepage doesn't notice ConfigMap changes (subPath mounts). Add 1 to this number in the
         # same commit as a config change, and Argo CD restarts Homepage with the new config.
-        homelab/config-version: "2"
+        homelab/config-version: "3"
     spec:
       serviceAccountName: homepage
       automountServiceAccountToken: true

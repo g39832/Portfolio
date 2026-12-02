@@ -18,8 +18,9 @@ case "$APP" in
   crowdsec) NS=crowdsec ;;
   pihole-pi2|pihole-pi5) NS=pihole ;;
   jellyfin) NS=media ;;
+  forgejo) NS=forgejo ;;
   minipc-docker) NS=cluster-backup ;;
-  *) echo "Usage: bash $0 ledger|blog|cluster|grafana|portainer|crowdsec|pihole-pi2|pihole-pi5|jellyfin|minipc-docker [snapshot-id]"; exit 1 ;;
+  *) echo "Usage: bash $0 ledger|blog|cluster|grafana|portainer|crowdsec|pihole-pi2|pihole-pi5|jellyfin|minipc-docker|forgejo [snapshot-id]"; exit 1 ;;
 esac
 # The B2 settings come from the namespace's secret; restic runs right here in Docker, so the
 # download goes straight from B2 to this Pi (no streaming through the cluster over Wi-Fi).
