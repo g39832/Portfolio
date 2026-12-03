@@ -7,6 +7,7 @@ asks for the login and sends /term/ to the terminals (ttyd).
   course/modules/*.yaml   the course itself (one file per module, in order)
   envs/<lab>/missions.md  missions a task can point at with `mission: <title>` (same checks as `learn`)
   course/feed/*.yaml      the Feed: short cards to scroll on a phone (see README.md)
+  course/videos.yaml      Watch-alongs: the videos on the plan, a self-check, and practice for each
   /work/.course/progress.json   what you've done (on the lab volume, so it survives restarts)
 
 Checks and "on your cluster" panels only run commands written in the course files, never
@@ -25,7 +26,7 @@ WORK = os.environ.get("WORK", "/work")
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROGRESS = os.path.join(WORK, ".course", "progress.json")
 LOCK = threading.Lock()
-XP = {"task": 15, "question": 5, "lesson": 25, "module": 100}
+XP = {"task": 15, "question": 5, "lesson": 25, "module": 100, "video": 10}
 REVIEW_GAPS = [0, 1, 3, 7]          # days until a missed question comes back, by box
 
 
@@ -54,44 +55,82 @@ def parse_missions(lab):
     return out
 
 
+MISSIONS = {}
+
+
+def prep_tasks(where, tasks, lab, problems):
+    """Fill in tasks that point at a mission (`mission: <title>`), give each an id, default its lab."""
+    for i, t in enumerate(tasks):
+        t.setdefault("lab", lab)
+        if "mission" in t:
+            ms = MISSIONS.setdefault(t["lab"], parse_missions(t["lab"]))
+            m = ms.get(t["mission"])
+            if not m:
+                problems.append(f"{where}: no mission {t['mission']!r} in {t['lab']}")
+                continue
+            t.setdefault("title", m["title"])
+            t.setdefault("text", m["text"])
+            t.setdefault("hints", m["hints"])
+            t.setdefault("check", m["check"])
+        t["id"] = str(i)
+        if not t.get("check"):
+            problems.append(f"{where} task {i}: no check")
+
+
+def prep_quiz(where, quiz, problems):
+    for q in quiz:
+        if not 0 <= q["answer"] < len(q["choices"]):
+            problems.append(f"{where}: answer out of range in {q['q']!r}")
+            continue
+        # Shuffle the choices so the right one isn't always in the same spot. Seeded by the
+        # question, so the order stays the same between restarts (and in Review).
+        right = q["choices"][q["answer"]]
+        order = list(q["choices"])
+        random.Random(hashlib.sha256(q["q"].encode()).digest()).shuffle(order)
+        q["choices"], q["answer"] = order, order.index(right)
+
+
 def load_course():
     modules, problems = [], []
-    missions = {}
     for path in sorted(glob.glob(os.path.join(HERE, "modules", "*.yaml"))):
         mod = yaml.safe_load(open(path, encoding="utf-8"))
         for lesson in mod["lessons"]:
             lesson["key"] = f"{mod['id']}/{lesson['id']}"
-            for i, t in enumerate(lesson.get("tasks", [])):
-                t.setdefault("lab", mod["lab"])
-                if "mission" in t:
-                    ms = missions.setdefault(t["lab"], parse_missions(t["lab"]))
-                    m = ms.get(t["mission"])
-                    if not m:
-                        problems.append(f"{lesson['key']}: no mission {t['mission']!r} in {t['lab']}")
-                        continue
-                    t.setdefault("title", m["title"])
-                    t.setdefault("text", m["text"])
-                    t.setdefault("hints", m["hints"])
-                    t.setdefault("check", m["check"])
-                t["id"] = str(i)
-                if not t.get("check"):
-                    problems.append(f"{lesson['key']} task {i}: no check")
-            for q in lesson.get("quiz", []):
-                if not 0 <= q["answer"] < len(q["choices"]):
-                    problems.append(f"{lesson['key']}: answer out of range in {q['q']!r}")
-                    continue
-                # Shuffle the choices so the right one isn't always in the same spot. Seeded by the
-                # question, so the order stays the same between restarts (and in Review).
-                right = q["choices"][q["answer"]]
-                order = list(q["choices"])
-                random.Random(hashlib.sha256(q["q"].encode()).digest()).shuffle(order)
-                q["choices"], q["answer"] = order, order.index(right)
+            prep_tasks(lesson["key"], lesson.get("tasks", []), mod["lab"], problems)
+            prep_quiz(lesson["key"], lesson.get("quiz", []), problems)
         modules.append(mod)
     return modules, problems
 
 
 COURSE, PROBLEMS = load_course()
 LESSONS = {l["key"]: (m, l) for m in COURSE for l in m["lessons"]}
+
+
+# ---------- watch-alongs (videos.yaml) ----------
+
+def load_videos():
+    path, problems = os.path.join(HERE, "videos.yaml"), []
+    if not os.path.exists(path):
+        return [], problems
+    vids, seen = yaml.safe_load(open(path, encoding="utf-8")).get("videos", []), set()
+    for v in vids:
+        where = f"video {v.get('id')}"
+        if v.get("id") in seen or not v.get("id"):
+            problems.append(f"{where}: missing or repeated id")
+        seen.add(v.get("id"))
+        if not v.get("links"):
+            problems.append(f"{where}: needs at least one link")
+        for k in v.setdefault("practice", []):
+            if k not in LESSONS:
+                problems.append(f"{where}: practice lesson {k!r} doesn't exist")
+        prep_tasks(where, v.setdefault("tasks", []), v.get("lab", "linux"), problems)
+        prep_quiz(where, v.setdefault("quiz", []), problems)
+    return vids, problems
+
+
+VIDEOS, VIDEO_PROBLEMS = load_videos()
+PROBLEMS += VIDEO_PROBLEMS
+VIDEO = {v["id"]: v for v in VIDEOS}
 
 
 # ---------- the Feed: short cards to scroll, like and save (feed/*.yaml) ----------
@@ -182,6 +221,16 @@ def public_cards():
     return [{k: c[k] for k in PUBLIC_KEYS if k in c} | {"answerable": c["type"] in ANSWERABLE} for c in FEED]
 
 
+def public_videos():
+    out = []
+    for v in VIDEOS:
+        vv = {k: v[k] for k in v if k not in ("tasks", "quiz")}
+        vv["tasks"] = [{k: t.get(k) for k in ("id", "title", "text", "hints", "lab")} for t in v["tasks"]]
+        vv["quiz"] = [{"q": q["q"], "choices": q["choices"]} for q in v["quiz"]]
+        out.append(vv)
+    return out
+
+
 def public_course():
     """The course without the check commands (the page never needs them)."""
     out = []
@@ -202,7 +251,7 @@ def public_course():
 
 def blank():
     return {"lessons": {}, "events": [], "review": {}, "last": None, "unlock_all": False, "imported": False,
-            "feed": blank_feed()}
+            "feed": blank_feed(), "videos": {}}
 
 
 def blank_feed():
@@ -284,7 +333,8 @@ def import_learn(p):
 
 
 def unlocked(p):
-    """Each lesson opens when the one before it is done (straight through the modules)."""
+    """Each lesson opens when the one before it is done (straight through the modules). A video's
+    practice lessons also open as soon as you mark that video watched."""
     if p.get("unlock_all"):
         return {k: True for k in LESSONS}
     out, prev_done = {}, True
@@ -293,7 +343,21 @@ def unlocked(p):
             done = bool(lp(p, l["key"]).get("done")) if l["key"] in p["lessons"] else False
             out[l["key"]] = prev_done or done
             prev_done = done
+    for vid, vs in p.get("videos", {}).items():
+        if vs.get("watched") and vid in VIDEO:
+            for k in VIDEO[vid]["practice"]:
+                out[k] = True
     return out
+
+
+def vp(p, vid):
+    return p.setdefault("videos", {}).setdefault(vid, {"watched": None, "quiz": None, "tasks": {}})
+
+
+def video_done(p, vid):
+    v, s = VIDEO[vid], p.get("videos", {}).get(vid) or {}
+    return bool(s.get("watched")) and (not v["quiz"] or bool((s.get("quiz") or {}).get("passed"))) \
+        and all(t["id"] in s.get("tasks", {}) for t in v["tasks"])
 
 
 def today():
@@ -331,7 +395,8 @@ def stats(p):
             "days": days, "lessons_done": sum(1 for k in LESSONS if (p["lessons"].get(k) or {}).get("done")),
             "lessons_total": len(LESSONS), "tasks_done": done_tasks, "tasks_total": total_tasks, "review_due": due,
             "feed_learned": sum(1 for c in FEED if c["id"] in f["learned"]), "feed_total": len(FEED),
-            "feed_due": sum(1 for r in f["review"].values() if r["due"] <= time.time()), "feed_levels": feed_levels(p)}
+            "feed_due": sum(1 for r in f["review"].values() if r["due"] <= time.time()), "feed_levels": feed_levels(p),
+            "videos_done": sum(1 for v in VIDEOS if video_done(p, v["id"])), "videos_total": len(VIDEOS)}
 
 
 def state():
@@ -749,10 +814,71 @@ def act_feed_settings(body):
     return {"ok": True}
 
 
+# ---------- watch-along actions ----------
+
+def act_video_watched(body):
+    vid = body["id"]
+    VIDEO[vid]
+    with LOCK:
+        p = load_progress()
+        s = vp(p, vid)
+        if body.get("on", True):
+            if not s.get("watched"):
+                s["watched"] = int(time.time())
+                event(p, "video", vid, XP["video"])
+        else:
+            s["watched"] = None
+        save_progress(p)
+    return {"ok": True}
+
+
+def act_video_quiz(body):
+    vid, answers = body["id"], body["answers"]
+    qs = VIDEO[vid]["quiz"]
+    results = []
+    with LOCK:
+        p = load_progress()
+        s = vp(p, vid)
+        prev = s.get("quiz") or {}
+        seen, gained = set(prev.get("right", [])), 0
+        for i, q in enumerate(qs):
+            right = (answers[i] if i < len(answers) else None) == q["answer"]
+            results.append({"right": right, "answer": q["answer"], "why": q.get("why", "")})
+            if right and i not in seen:
+                seen.add(i)
+                gained += XP["question"]
+        score = sum(r["right"] for r in results)
+        passed = score == len(qs)
+        s["quiz"] = {"best": max(score, prev.get("best", 0)), "of": len(qs), "right": sorted(seen),
+                     "passed": prev.get("passed") or (int(time.time()) if passed else None)}
+        event(p, "vquiz", vid, gained)
+        save_progress(p)
+    return {"results": results, "score": score, "of": len(qs), "passed": passed}
+
+
+def act_video_check(body):
+    vid, tid = body["id"], str(body["task"])
+    t = next(t for t in VIDEO[vid]["tasks"] if t["id"] == tid)
+    code, out = run_in_lab(t["lab"], t["check"])
+    ok = code == 0
+    with LOCK:
+        p = load_progress()
+        s = vp(p, vid)
+        first = ok and tid not in s["tasks"]
+        if first:
+            s["tasks"][tid] = int(time.time())
+            event(p, "vtask", f"{vid}#{tid}", XP["task"])
+        elif not ok:
+            event(p, "try", f"{vid}#{tid}", 0)
+        save_progress(p)
+    return {"ok": ok, "first": first, "already": ok and not first}
+
+
 ACTIONS = {"read": act_read, "open": act_open, "check": act_check, "quiz": act_quiz,
            "review-answer": act_review_answer, "settings": act_settings, "reset-lesson": act_reset_lesson,
            "feed-seen": act_feed_seen, "feed-answer": act_feed_answer, "feed-like": act_feed_like,
-           "feed-save": act_feed_save, "feed-folder": act_feed_folder, "feed-settings": act_feed_settings}
+           "feed-save": act_feed_save, "feed-folder": act_feed_folder, "feed-settings": act_feed_settings,
+           "video-watched": act_video_watched, "video-quiz": act_video_quiz, "video-check": act_video_check}
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json"}
 
@@ -777,7 +903,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/api/course":
                 return self.send(200, {"modules": public_course(), "problems": PROBLEMS, "cards": public_cards(),
-                                       "levels": LEVEL_NAMES})
+                                       "levels": LEVEL_NAMES, "videos": public_videos()})
             if path == "/api/feed":
                 q = parse_qs(urlparse(self.path).query)
                 with LOCK:
@@ -822,5 +948,6 @@ if __name__ == "__main__":
         print("course problem:", msg, flush=True)
     addr = os.environ.get("COURSE_ADDR", "127.0.0.1")
     port = int(os.environ.get("COURSE_PORT", "7700"))
-    print(f"course on {addr}:{port}: {len(COURSE)} modules, {len(LESSONS)} lessons, {len(FEED)} feed cards", flush=True)
+    print(f"course on {addr}:{port}: {len(COURSE)} modules, {len(LESSONS)} lessons, {len(FEED)} feed cards, "
+          f"{len(VIDEOS)} videos", flush=True)
     ThreadingHTTPServer((addr, port), Handler).serve_forever()

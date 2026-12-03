@@ -97,3 +97,16 @@ Feed progress lives under `feed` in the same progress.json: `learned`, `seen`, `
 `/work/.course/progress.json` on the labs' volume: per-lesson read/quiz/tasks, an event log (XP,
 streaks, the activity map) and the Review queue. Delete it to start the course over. Missions already
 passed with `learn` in a terminal are counted the first time the course starts.
+
+## Watch-alongs (`videos.yaml`)
+
+The videos from the DevOps plan, in order, on the Videos tab. Each entry has `links` (title, channel,
+url, minutes: check new ones with YouTube's oEmbed), `covers`, `listen` (Markdown tying the video to
+the homelab), a `quiz` (same format as a lesson's), `practice` (lesson keys like `net/nat`, which open
+as soon as the video is marked watched) and optional `tasks` (same as lesson tasks, each with its own
+`lab`). Progress is under `videos` in progress.json. The quick test above checks this file too.
+
+## netlab
+
+`netlab nat up|down`, `netlab fw up|down`, `netlab status`: small networks of containers on the pod's
+own Docker engine, used by the Networking lessons on NAT and firewalls (see `../netlab`).

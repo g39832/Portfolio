@@ -2,7 +2,7 @@ id: net
 title: Networking
 badge: Packet Tracer
 lab: net
-summary: DNS, IPs, routes, HTTP and TLS, traced through your real site, your Pi-hole and your cluster.
+summary: DNS, IPs, subnets, routing, NAT, firewalls, VPCs, Kubernetes networking, HTTP and TLS, on your real network and cluster.
 lessons:
   - id: dns
     title: Names to addresses (DNS)
@@ -127,6 +127,463 @@ lessons:
         check: "true"
         title: How far is the internet? (look and learn)
         text: "Trace the route to 1.1.1.1 and count the hops. Then ping your Pi 4 (192.168.1.36) and the internet and compare the times. Nothing to save: press Check when you've looked."
+
+  - id: subnets
+    title: Subnets and CIDR math
+    minutes: 25
+    teach: |
+      A **subnet** is a block of addresses that sit "next to each other": devices in it talk directly, and anything outside goes through a router. Splitting a network into subnets is how you keep things apart (home devices, pods, a database tier) and how you decide what's allowed to talk to what.
+
+      ### Reading a CIDR
+      An IPv4 address is 32 bits. In `192.168.1.0/24`, the `/24` says the first 24 bits are the **network** part and the last 8 bits are for **hosts**:
+
+      ```
+      192.168.1.35  = 11000000.10101000.00000001 . 00100011
+      /24 mask      = 11111111.11111111.11111111 . 00000000   (255.255.255.0)
+                       network part                 host part
+      ```
+
+      The count is always 2 to the power of the host bits: /24 = 2^8 = 256 addresses, /25 = 128, /26 = 64, /16 = 65,536. In a normal subnet the first address is the **network address** and the last is **broadcast**, so a /24 has 254 usable addresses. Smaller number after the slash = **bigger** network.
+
+      ```
+      $ ipcalc 192.168.1.35/24
+      $ ipcalc 10.42.1.7/24
+      ```
+
+      ### Your cluster uses four separate address spaces
+      - `192.168.1.0/24`: your home LAN. The Orbi hands these out. Pi 5 is .35, pi2 .36, minipc .39.
+      - `10.42.0.0/16`: **pod** addresses. k3s cuts it into one /24 per node: raspberrypi gets `10.42.0.0/24`, pi2 `10.42.1.0/24`, minipc `10.42.2.0/24`. So a pod's IP tells you which machine it's on.
+      - `10.43.0.0/16`: **Service** addresses (ClusterIPs). CoreDNS lives at `10.43.0.10`. No machine actually has these. They're virtual, and kube-proxy rewrites them into pod IPs.
+      - `100.64.0.0/10`: **Tailscale**. It's the "carrier-grade NAT" range, set aside so it never clashes with home networks.
+
+      `10.x`, `172.16-31.x` and `192.168.x` are the **private ranges** (RFC 1918). They're never routed on the public internet, so every house can reuse `192.168.1.0/24`. That reuse is exactly why NAT exists (next lesson).
+
+      ### Splitting a network
+      Borrow host bits to make more, smaller subnets. `10.10.0.0/24` split into /26s gives four blocks of 64: `.0`, `.64`, `.128`, `.192`. Cloud VPCs work the same way: one big block for the VPC, carved into subnets.
+
+      > Rule that saves outages: plan ranges so they never overlap. If your home LAN and a VPC both use `10.0.0.0/16`, a VPN between them can't route.
+    live:
+      - title: Each node's slice of the pod network
+        cmd: "kubectl get nodes -o custom-columns='NODE:.metadata.name,LAN IP:.status.addresses[0].address,POD CIDR:.spec.podCIDR'"
+        note: Every pod IP starts with its node's slice. That's how flannel knows which Pi to send it to.
+      - title: The cluster's DNS server, on a virtual Service IP
+        cmd: kubectl -n kube-system get svc kube-dns
+    sources:
+      - title: Cloudflare Learning, what is a subnet?
+        url: https://www.cloudflare.com/learning/network-layer/what-is-a-subnet/
+      - title: RFC 1918, address allocation for private internets
+        url: https://www.rfc-editor.org/rfc/rfc1918
+      - title: Kubernetes docs, cluster networking
+        url: https://kubernetes.io/docs/concepts/cluster-administration/networking/
+    quiz:
+      - q: How many addresses are in a /26?
+        choices: ["26", "64", "128", "256"]
+        answer: 1
+        why: 32 - 26 = 6 host bits, and 2^6 = 64 (62 usable).
+      - q: Is `192.168.1.200` inside `192.168.1.128/25`?
+        choices: ["Yes: a /25 starting at .128 covers .128 to .255", "No: /25 only covers .128 to .153", "No: it would need a /24", "Only if the router allows it"]
+        answer: 0
+        why: A /25 is 128 addresses. Starting at .128, that's .128 through .255.
+      - q: A pod has the IP `10.42.1.17`. Which machine is it running on?
+        choices: ["raspberrypi", "pi2", "minipc", "You can't tell from the IP"]
+        answer: 1
+        why: k3s gave pi2 the slice `10.42.1.0/24`, and every pod on pi2 gets an address from it.
+      - q: Which is the BIGGER network?
+        choices: ["10.0.0.0/24", "10.0.0.0/16", "They're the same size", "It depends on the router"]
+        answer: 1
+        why: Fewer network bits means more host bits. /16 = 65,536 addresses, /24 = 256.
+    tasks:
+      - title: Your four address spaces
+        text: |
+          Write the four ranges your setup uses into ~/answers/spaces.txt, one CIDR per line, in any order: the home LAN, the pod network (the whole /16, not one node's slice), the Service network, and Tailscale's range.
+
+          The lesson above has all four. Try to find the first two yourself on the cluster before you peek.
+        hints:
+          - "kubectl get nodes -o custom-columns=NODE:.metadata.name,IP:.status.addresses[0].address,PODS:.spec.podCIDR"
+          - "printf '192.168.1.0/24\\n10.42.0.0/16\\n10.43.0.0/16\\n100.64.0.0/10\\n' > ~/answers/spaces.txt"
+        check: "f=answers/spaces.txt; for c in 192.168.1.0/24 10.42.0.0/16 10.43.0.0/16 100.64.0.0/10; do grep -qxF \"$c\" <(tr -d ' \\r' < $f) || exit 1; done"
+      - title: Which Pi is the blog on?
+        text: |
+          Find the IP address of the running blog pod in namespace graysoncodes. Then, using only that IP and the node pod ranges, work out which node it runs on. Save the node name to ~/answers/blog-node.txt.
+
+          (`-o wide` would just tell you. Do it from the IP first, then use `-o wide` to check yourself.)
+        hints:
+          - kubectl -n graysoncodes get pods -l app=blog
+          - "kubectl -n graysoncodes get pods -l app=blog -o jsonpath='{.items[0].status.podIP}'"
+          - "kubectl get nodes -o custom-columns=NODE:.metadata.name,PODS:.spec.podCIDR"
+        check: "[ \"$(tr -d ' \\n' < answers/blog-node.txt)\" = \"$(kubectl -n graysoncodes get pods -l app=blog --field-selector=status.phase=Running -o jsonpath='{.items[0].spec.nodeName}')\" ]"
+      - title: Split a network into four
+        text: |
+          Split `10.10.0.0/24` into four equal subnets. Write each one in CIDR form into ~/answers/split.txt, one per line, lowest first.
+
+          Work it out on paper first: how many host bits does each piece need to give up?
+        hints:
+          - "Four pieces = borrow 2 bits, so /24 becomes /26 (64 addresses each)."
+          - "ipcalc 10.10.0.0/24 /26"
+        check: "[ \"$(tr -d ' \\r' < answers/split.txt | grep -v '^$')\" = \"$(printf '10.10.0.0/26\\n10.10.0.64/26\\n10.10.0.128/26\\n10.10.0.192/26')\" ]"
+
+  - id: nat
+    title: "NAT: many devices, one address"
+    minutes: 30
+    teach: |
+      The internet has about 4 billion IPv4 addresses, which isn't enough. So your whole house shares **one public address**, and every device inside uses a private one (`192.168.1.x`). The trick that makes this work is **NAT, network address translation**.
+
+      ### Source NAT (masquerade): going out
+      When your laptop (`192.168.1.20`) talks to a website, the Orbi rewrites the packet's **source** to its own public address on the way out, and writes down the mapping in a table (**conntrack**). When the reply comes back to the public address, it looks up the table and sends it to the laptop.
+
+      Without that rewrite, the website would try to answer `192.168.1.20`, a private address it has no route to, and the reply would be lost. You're going to watch that exact failure happen.
+
+      ### Destination NAT: coming in (port forwarding)
+      The other direction: "anything that arrives on my port 8080, send to this inside machine on port 80". That's **port forwarding**, and it's what `docker run -p 8080:80` does: Docker adds a DNAT rule.
+
+      Your public site needs **no** port forwarding at all. The `cloudflared` pods connect *out* to Cloudflare, and visitors' requests come back down that connection. Tailscale is similar: both ends connect out and punch through NAT together. That's why neither needed a change on your router.
+
+      ### Docker and Kubernetes are full of NAT
+      - Docker: containers on `172.17.0.0/16` reach the internet through a `MASQUERADE` rule, and `-p` adds `DNAT` rules.
+      - Kubernetes: a Service's ClusterIP (`10.43.x`) is DNAT'd by kube-proxy to one of the pod IPs behind it.
+      - Cloud: a private subnet reaches the internet through a **NAT gateway**. It's the same idea as your router.
+
+      ### The lab
+      `netlab nat up` builds a tiny network out of containers on this terminal's own Docker: a laptop on a LAN, a router with two legs, and an "internet" server at `203.0.113.10`. The router forwards packets, but it doesn't do NAT yet. Your job is to turn it on.
+
+      ```
+      $ netlab nat up
+      $ docker exec nat-client ping -c 2 -W 2 203.0.113.10
+      $ docker exec nat-router ip -br addr
+      ```
+
+      The rule that fixes it, run on the router: "anything leaving through `eth0` (the WAN leg), disguise it as my address."
+
+      ```
+      iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE
+      ```
+    sources:
+      - title: Cloudflare Learning, what is NAT?
+        url: https://www.cloudflare.com/learning/network-layer/what-is-nat/
+      - title: Docker docs, packet filtering and firewalls
+        url: https://docs.docker.com/engine/network/packet-filtering-firewalls/
+      - title: Tailscale, how NAT traversal works
+        url: https://tailscale.com/blog/how-nat-traversal-works
+    quiz:
+      - q: Before you turn on NAT, the laptop's ping reaches the internet server, but no reply ever comes back. Why?
+        choices: ["The server's firewall blocks pings", "The server answers the laptop's private 10.10.0.10, and it has no route back to that network", "The router drops all ICMP", "DNS isn't set up"]
+        answer: 1
+        why: Private addresses mean nothing outside. NAT swaps in the router's address so the reply has somewhere to go.
+      - q: "`docker run -p 8080:80 nginx` adds which kind of NAT?"
+        choices: ["Source NAT (masquerade)", "Destination NAT (port forwarding)", "No NAT, just a route", "DNS-based NAT"]
+        answer: 1
+        why: It rewrites the destination of packets arriving on port 8080 to the container's IP and port 80.
+      - q: Why didn't your public website need a port forward on the Orbi?
+        choices: ["Cloudflare scans your router", "The cloudflared pods connect out to Cloudflare, and requests come back over that connection", "Port 80 is always open", "Tailscale forwards it"]
+        answer: 1
+        why: Outbound connections pass through NAT on their own, and the replies follow the connection back in.
+      - q: In AWS, how does a server in a private subnet download updates without having a public IP?
+        choices: ["It can't", "Through a NAT gateway, which does source NAT for it", "Through the internet gateway directly", "Through a security group"]
+        answer: 1
+        why: Same as your router. The NAT gateway sits in a public subnet and masquerades the private servers' traffic.
+    tasks:
+      - title: Turn on NAT
+        text: |
+          Run `netlab nat up`. Ping the internet server from the laptop and watch it fail. Then add a MASQUERADE rule on the router so the laptop's traffic leaves with the router's address, and ping again.
+
+              docker exec nat-client ping -c 2 -W 2 203.0.113.10
+        hints:
+          - "docker exec nat-router iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE"
+          - "docker exec nat-router iptables -t nat -S POSTROUTING   (see the rule you added)"
+        check: "docker exec nat-router iptables -t nat -S POSTROUTING 2>/dev/null | grep -q MASQUERADE && docker exec nat-client ping -c 1 -W 2 203.0.113.10 >/dev/null"
+      - title: Catch the disguise
+        text: |
+          Watch the packets arrive at the internet server with tcpdump, in one go:
+
+              docker exec nat-server timeout 5 tcpdump -lni eth0 -c 2 icmp & sleep 1; docker exec nat-client ping -c 1 203.0.113.10 >/dev/null; wait
+
+          Which source address does the server see? It isn't the laptop's. Save it to ~/answers/nat-source.txt. Then look at the router's NAT table, the notebook it uses to send replies back:
+
+              docker exec nat-router conntrack -L
+        hints:
+          - "The first IP on the tcpdump line, before the >, is the source."
+          - "echo 10.20.0.2 > ~/answers/nat-source.txt   (only once you've seen it yourself)"
+        check: "[ \"$(tr -d ' \\n' < answers/nat-source.txt)\" = 10.20.0.2 ]"
+      - title: Port forwarding is NAT too
+        text: |
+          Publish a port and find the DNAT rule Docker writes for it. Start an nginx with `-p 8088:80`, then look at Docker's NAT rules from a container that shares the Docker engine's network:
+
+              docker run -d --name pf-web -p 8088:80 nginx:1.29-alpine
+              docker run --rm --net host --cap-add NET_ADMIN nicolaka/netshoot:v0.14 iptables -t nat -S DOCKER
+
+          Save the line with `8088` in it to ~/answers/dnat.txt. Clean up after: `docker rm -f pf-web`.
+        hints:
+          - "docker run --rm --net host --cap-add NET_ADMIN nicolaka/netshoot:v0.14 iptables -t nat -S DOCKER | grep 8088 > ~/answers/dnat.txt"
+        check: "grep -q 'DNAT' answers/dnat.txt && grep -q 'dport 8088' answers/dnat.txt && grep -q ':80' answers/dnat.txt"
+
+  - id: firewalls
+    title: Firewalls and network policies
+    minutes: 30
+    teach: |
+      A firewall reads each packet and decides: **accept**, **drop** (silently ignore) or **reject** (refuse, and tell the sender). Everything else in security sits on top of getting this right.
+
+      ### How the rules are read
+      - Rules sit in **chains**. On Linux the main ones are `input` (to this machine), `output` (from it) and `forward` (passing through, like on your NAT router).
+      - Rules are checked **top to bottom, and the first match wins**. Order matters: an `accept` above a `drop` beats it.
+      - If nothing matches, the chain's **policy** decides. A safe firewall is *default deny*: drop everything, then allow what you need (an **allowlist**).
+      - Modern firewalls are **stateful**: once you allow a connection, its replies are let back in automatically (`ct state established,related accept`).
+
+      ### Linux: nftables (and the older iptables)
+      ```
+      table inet lab {
+        chain input {
+          type filter hook input priority 0; policy accept;
+          tcp dport 80 ip saddr 10.30.0.5 accept
+          tcp dport 80 drop
+        }
+      }
+      ```
+      Read it out loud: "port 80 from 10.30.0.5 is fine. Any other port 80 is dropped. Everything else (ping, say) falls through to the accept policy." `ufw` and `firewalld` are friendlier front ends that write rules like these for you.
+
+      ### The same idea at every layer
+      - **Host firewall**: nftables on each Pi.
+      - **Cloud security group**: a stateful allowlist attached to a server ("allow 22 from my IP, 443 from anywhere"). There are only allow rules, and everything else is denied.
+      - **Kubernetes NetworkPolicy**: a firewall for pods, written with labels instead of IPs, because pod IPs keep changing. Once any policy selects a pod, only the traffic it allows can reach that pod. k3s enforces these out of the box, and your `code` namespace already has one (`code-server-tailscale-only`).
+
+      ```yaml
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata: {name: web-admins-only}
+      spec:
+        podSelector: {matchLabels: {app: web}}     # which pods this protects
+        policyTypes: [Ingress]
+        ingress:
+          - from:
+              - podSelector: {matchLabels: {role: admin}}
+            ports: [{port: 80}]
+      ```
+
+      ### The lab
+      ```
+      $ netlab fw up
+      $ docker exec fw-guest curl -s -m 2 -o /dev/null -w '%{http_code}\n' http://fw-web/
+      ```
+    live:
+      - title: NetworkPolicies on your cluster
+        cmd: kubectl get networkpolicy -A
+    sources:
+      - title: nftables wiki, quick reference
+        url: https://wiki.nftables.org/wiki-nftables/index.php/Quick_reference-nftables_in_10_minutes
+      - title: Kubernetes docs, Network Policies
+        url: https://kubernetes.io/docs/concepts/services-networking/network-policies/
+      - title: AWS docs, security groups
+        url: https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html
+    quiz:
+      - q: "A chain has `tcp dport 22 drop` on line 1 and `tcp dport 22 ip saddr 192.168.1.20 accept` on line 2. Can 192.168.1.20 SSH in?"
+        choices: ["Yes, the more specific rule wins", "No: the first matching rule wins, and line 1 drops it", "Yes, accept always beats drop", "Only after a restart"]
+        answer: 1
+        why: Rules are read top to bottom and stop at the first match. Put the specific accept above the general drop.
+      - q: What's the difference between drop and reject?
+        choices: ["None", "Drop ignores the packet (the sender waits and times out). Reject sends back a refusal straight away", "Reject is only for UDP", "Drop also logs it"]
+        answer: 1
+        why: That's why a dropped curl hangs until its timeout, while a rejected one fails instantly.
+      - q: Why do Kubernetes NetworkPolicies select pods by label instead of by IP?
+        choices: ["Labels are faster", "Pod IPs change whenever pods are recreated. Labels stay the same", "IPs aren't allowed in YAML", "Because of Tailscale"]
+        answer: 1
+        why: A rollout gives every pod a new IP, but the app's label stays.
+      - q: Your server's security group allows port 443 in. Do you also need a rule to let the replies go back out?
+        choices: ["Yes, for every port", "No: security groups are stateful, so replies to allowed connections are let through", "Only for HTTPS", "Only in a private subnet"]
+        answer: 1
+        why: Stateful firewalls track connections. (AWS network ACLs are the stateless kind, where you do need both directions.)
+    tasks:
+      - title: Only the admin gets in
+        text: |
+          Run `netlab fw up`. Right now both fw-admin and fw-guest can load the website. Add an nftables rule on fw-web so that **port 80 only answers fw-admin (10.30.0.5)**, while fw-guest can still ping fw-web.
+
+          Open a shell on the web server and write the rules there:
+
+              docker exec -it fw-web bash
+
+          Then test from both sides:
+
+              docker exec fw-admin curl -s -m 2 -o /dev/null -w '%{http_code}\n' http://fw-web/
+              docker exec fw-guest curl -s -m 2 -o /dev/null -w '%{http_code}\n' http://fw-web/
+        hints:
+          - "Inside fw-web: nft add table inet lab"
+          - "nft add chain inet lab input '{ type filter hook input priority 0; policy accept; }'"
+          - "nft add rule inet lab input tcp dport 80 ip saddr 10.30.0.5 accept ; then: nft add rule inet lab input tcp dport 80 drop"
+          - "nft list table inet lab   (see what you built. Order matters.)"
+        check: "[ \"$(docker exec fw-admin curl -s -m 2 -o /dev/null -w '%{http_code}' http://fw-web/)\" = 200 ] && ! docker exec fw-guest curl -s -m 2 -o /dev/null http://fw-web/ && docker exec fw-guest ping -c 1 -W 2 fw-web >/dev/null"
+      - title: A firewall for pods
+        text: |
+          In the `playground` namespace, run an nginx Deployment called `web` (label `app=web`) and write a NetworkPolicy that only lets pods labelled `role=admin` reach it on port 80. Save the policy as ~/policy.yaml and apply it.
+
+          Then test it with two throwaway pods:
+
+              kubectl create deployment web --image=nginx:1.29-alpine
+              kubectl expose deployment web --port 80
+              kubectl run guest --rm -it --restart=Never --image=busybox:1.37 -- wget -qO- -T 3 http://web
+              kubectl run admin --rm -it --restart=Never --labels=role=admin --image=busybox:1.37 -- wget -qO- -T 3 http://web
+        hints:
+          - The example policy in the lesson is exactly this. Copy it into ~/policy.yaml.
+          - kubectl apply -f ~/policy.yaml
+          - "kubectl describe networkpolicy   (reads it back in plain words)"
+        check: "kubectl -n playground get deploy web >/dev/null 2>&1 && kubectl -n playground get networkpolicy -o json | python3 -c \"import json,sys; ps=json.load(sys.stdin)['items']; ok=lambda p: p['spec'].get('podSelector',{}).get('matchLabels',{}).get('app')=='web' and any(f.get('podSelector',{}).get('matchLabels',{}).get('role')=='admin' for r in p['spec'].get('ingress',[]) for f in r.get('from',[])); sys.exit(0 if any(ok(p) for p in ps) else 1)\""
+
+  - id: vpc
+    title: Your home as a VPC
+    minutes: 25
+    teach: |
+      A **VPC (virtual private cloud)** is your own private network inside AWS, Google Cloud or Azure. There's nothing new in it: it's the subnets, routes, NAT and firewalls you just did, set up with API calls instead of cables. Your house already is one:
+
+      - **VPC CIDR block** (like `10.0.0.0/16`) = your `192.168.1.0/24`
+      - **Internet gateway** = the Orbi's connection to your ISP
+      - **NAT gateway** = the Orbi doing NAT for every device in the house
+      - **Route table** (`0.0.0.0/0 -> igw` or `-> nat`) = "everything not local goes to the Orbi"
+      - **Security group** (stateful, allow rules only) = nftables on each machine
+      - **Network ACL** = stateless rules on a whole subnet (your home has no match for this one)
+      - **Availability zones** (separate data centres in one region) = your Pi 5 and minipc sitting in different rooms
+
+      ### Public and private subnets
+      The classic layout:
+      - A **public subnet**: its route table sends `0.0.0.0/0` to the internet gateway. Load balancers and a jump box live here.
+      - A **private subnet**: its route table sends `0.0.0.0/0` to a NAT gateway. App servers and databases live here. They can download updates, but nobody on the internet can start a connection to them.
+
+      What makes a subnet "public" is **only its route table**. Remember that one: it shows up in interviews and in outages.
+
+      For high availability you repeat the pair in two or three availability zones (`10.0.1.0/24` in zone a, `10.0.2.0/24` in zone b, and so on), so losing one data centre doesn't take you down. Your homelab version of that is running the same app on two nodes.
+
+      ### Your NAT lab is a tiny VPC
+      `nat-lan` is a private subnet, `nat-router` is its NAT gateway, and `nat-wan` is the outside. Once NAT is on, the laptop can reach out, but can the internet server start a connection *in* to the laptop? Try it.
+
+      ```
+      $ docker exec nat-server ping -c 2 -W 2 10.10.0.10
+      ```
+
+      Terraform (later in your path) is how you'd write all of this down as code: `aws_vpc`, `aws_subnet`, `aws_route_table`, `aws_nat_gateway`, `aws_security_group`. Same pieces, same names.
+    sources:
+      - title: AWS docs, how Amazon VPC works
+        url: https://docs.aws.amazon.com/vpc/latest/userguide/how-it-works.html
+      - title: AWS docs, subnets for your VPC
+        url: https://docs.aws.amazon.com/vpc/latest/userguide/configure-subnets.html
+      - title: AWS docs, NAT gateways
+        url: https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html
+    quiz:
+      - q: What makes a subnet "public" in AWS?
+        choices: ["Its name", "Its route table sends 0.0.0.0/0 to an internet gateway", "It has a security group", "It's in the first availability zone"]
+        answer: 1
+        why: Public vs. private is only about where the default route goes.
+      - q: Your database must not be reachable from the internet, but it needs OS updates. Where does it go?
+        choices: ["Public subnet with a public IP", "Private subnet, with its default route to a NAT gateway", "Directly on the internet gateway", "In a security group with no rules"]
+        answer: 1
+        why: Outbound only. The NAT gateway lets it reach out, and nothing can start a connection in.
+      - q: Why spread subnets across two or more availability zones?
+        choices: ["It's cheaper", "So one data centre failing doesn't take the whole app down", "AWS requires it for every VPC", "To get more IP addresses"]
+        answer: 1
+        why: Each AZ is a separate building with separate power. Run copies in at least two.
+      - q: You plan a VPC at `192.168.0.0/16` and want to reach it from home over a VPN later. What's the problem?
+        choices: ["None", "It overlaps your home 192.168.1.0/24, so traffic for those addresses can't be routed to the right place", "/16 is too small", "VPNs need public IPs"]
+        answer: 1
+        why: Overlapping ranges can't be routed between. Pick ranges that don't clash with anything you might connect.
+    tasks:
+      - title: Plan a VPC that fits your homelab
+        text: |
+          Design a VPC you could later connect to your homelab over a VPN. Write ~/answers/vpc.txt with three lines, each a word and a CIDR: `vpc 10.x.x.x/16`, then `public 10.x.x.x/24`, then `private 10.x.x.x/24`.
+
+          Rules (the check tests every one): both subnets must sit inside the VPC and not overlap each other, and the VPC must not overlap anything you already use: `192.168.1.0/24`, the pod network `10.42.0.0/16`, the Service network `10.43.0.0/16` or Tailscale's `100.64.0.0/10`.
+        hints:
+          - "10.0.0.0/16 is AWS's default and doesn't clash with any of yours."
+          - "printf 'vpc 10.0.0.0/16\\npublic 10.0.1.0/24\\nprivate 10.0.2.0/24\\n' > ~/answers/vpc.txt"
+        check: "python3 - <<'P'\nimport ipaddress as ip, sys\nd = {}\nfor line in open('answers/vpc.txt'):\n    p = line.split()\n    if len(p) == 2: d[p[0].lower()] = ip.ip_network(p[1], strict=True)\nv, a, b = d['vpc'], d['public'], d['private']\nused = [ip.ip_network(x) for x in ('192.168.1.0/24', '10.42.0.0/16', '10.43.0.0/16', '100.64.0.0/10')]\nok = a.subnet_of(v) and b.subnet_of(v) and not a.overlaps(b) and not any(v.overlaps(u) for u in used)\nsys.exit(0 if ok else 1)\nP"
+      - title: Private means no way in
+        text: |
+          With the NAT lab up and NAT turned on (the "Turn on NAT" task), the laptop can reach the internet server. Now try the other way: from nat-server, ping the laptop at 10.10.0.10.
+
+          Can the internet start a connection to a machine behind NAT? Write `yes` or `no` into ~/answers/inbound.txt. If you lost the lab, `netlab nat up` rebuilds it (then add the MASQUERADE rule again).
+        hints:
+          - docker exec nat-server ping -c 2 -W 2 10.10.0.10
+        check: "grep -qix 'no' answers/inbound.txt"
+
+  - id: k8spath
+    title: Follow one request through your cluster
+    minutes: 25
+    teach: |
+      Time to put the whole module together. Here's everything that happens when someone opens `https://graysoncodes.org`:
+
+      1. **DNS.** The browser asks for `graysoncodes.org`. Cloudflare's DNS answers with a Cloudflare address, not your house.
+      2. **TLS at the edge.** The browser connects to Cloudflare on 443. Cloudflare holds the certificate.
+      3. **The tunnel.** Cloudflare sends the request down the connection your `cloudflared` pods opened *outward* (so there's no port forward and no NAT problem).
+      4. **Service name.** cloudflared's config says `http://web.graysoncodes.svc.cluster.local:80`. It asks **CoreDNS** (`10.43.0.10`), which answers with the Service's ClusterIP (`10.43.x`).
+      5. **ClusterIP to a pod.** No machine owns that IP. **kube-proxy** has written DNAT rules on every node that rewrite it to one of the Service's **endpoints**, the real pod IPs on port 8080. This is the same NAT as the last lesson.
+      6. **Across nodes.** If the chosen pod is on another machine, **flannel** wraps the packet in **VXLAN** (UDP 8472) and sends it over your Wi-Fi to that node. The node unwraps it and hands it to the pod over the `cni0` bridge.
+      7. **The container.** nginx in the web pod answers on 8080, and the reply goes back the same way.
+
+      Every layer is something you can look at yourself:
+
+      ```
+      $ dig +short web.graysoncodes.svc.cluster.local
+      $ kubectl -n graysoncodes get svc web
+      $ kubectl -n graysoncodes get endpointslices -l kubernetes.io/service-name=web
+      $ kubectl -n graysoncodes get pods -o wide
+      ```
+
+      On a node itself (the Real Pi tab), `ip route` shows flannel's part: one route per *other* node's pod slice via `flannel.1`, and its own slice on `cni0`.
+
+      ```
+      10.42.0.0/24 via 10.42.0.0 dev flannel.1 onlink     <- raspberrypi's pods
+      10.42.1.0/24 via 10.42.1.0 dev flannel.1 onlink     <- pi2's pods
+      10.42.2.0/24 dev cni0 ... src 10.42.2.1             <- this node's own pods (minipc)
+      ```
+
+      ### When it breaks, go layer by layer
+      Name doesn't resolve? It's DNS. Service has **no endpoints**? Your selector doesn't match, or the pods aren't Ready. Pod IP works but the Service doesn't? Check `port` vs `targetPort`. Works on one node but not another? Flannel or the node's network. Same steps, every time.
+    live:
+      - title: The web Service and the pods behind it
+        cmd: "kubectl -n graysoncodes get svc web; echo; kubectl -n graysoncodes get endpointslices -l kubernetes.io/service-name=web; echo; kubectl -n graysoncodes get pods -l app=web -o wide"
+        note: The ENDPOINTS are the pod IPs. Match each one to its node with the pod-range table.
+      - title: Where each node's pods live
+        cmd: "kubectl get nodes -o custom-columns='NODE:.metadata.name,LAN IP:.status.addresses[0].address,POD CIDR:.spec.podCIDR'"
+    sources:
+      - title: Kubernetes docs, Services
+        url: https://kubernetes.io/docs/concepts/services-networking/service/
+      - title: Kubernetes docs, virtual IPs and service proxies
+        url: https://kubernetes.io/docs/reference/networking/virtual-ips/
+      - title: k3s docs, basic network options (flannel)
+        url: https://docs.k3s.io/networking/basic-network-options
+    quiz:
+      - q: A Service exists, but `kubectl get endpointslices` shows no endpoints for it. Most likely cause?
+        choices: ["CoreDNS is down", "The Service's selector matches no Ready pods", "The ClusterIP range is full", "Cloudflare is down"]
+        answer: 1
+        why: Endpoints are the Ready pods whose labels match the selector. No match means nowhere to send traffic.
+      - q: Which component turns a ClusterIP into a pod IP?
+        choices: ["CoreDNS", "kube-proxy, with NAT rules on every node", "flannel", "cloudflared"]
+        answer: 1
+        why: DNS gives you the ClusterIP. kube-proxy's DNAT rules swap it for a real endpoint.
+      - q: A pod on minipc sends a packet to a pod at 10.42.1.9. How does it get there?
+        choices: ["Through the Orbi's NAT", "flannel wraps it in VXLAN and sends it to pi2, which owns 10.42.1.0/24", "Through Cloudflare", "It can't: pods can only talk on one node"]
+        answer: 1
+        why: Each node has a route for every other node's pod slice through flannel.1.
+      - q: "The Service has `port: 80` and `targetPort: 8080`. What's on 8080?"
+        choices: ["The Service", "The container inside the pod", "kube-proxy", "The node"]
+        answer: 1
+        why: Clients use the Service's port (80). It forwards to targetPort, the port the container listens on.
+    tasks:
+      - title: The Service's real backends
+        text: |
+          Find the pod IPs behind the `web` Service in namespace graysoncodes (its endpoints). Save them to ~/answers/web-endpoints.txt, one per line.
+        hints:
+          - kubectl -n graysoncodes get endpointslices -l kubernetes.io/service-name=web
+          - "kubectl -n graysoncodes get endpointslices -l kubernetes.io/service-name=web -o jsonpath='{.items[*].endpoints[*].addresses[*]}' | tr ' ' '\\n' > ~/answers/web-endpoints.txt"
+        check: "want=$(kubectl -n graysoncodes get endpointslices -l kubernetes.io/service-name=web -o jsonpath='{.items[*].endpoints[*].addresses[*]}' | tr ' ' '\\n' | sort -u); got=$(tr -d ' \\r' < answers/web-endpoints.txt | grep -v '^$' | sort -u); [ -n \"$got\" ] && [ \"$got\" = \"$want\" ]"
+      - title: Ask CoreDNS yourself
+        text: |
+          Skip /etc/resolv.conf and ask the cluster's DNS server directly, at the kube-dns Service's address. What ClusterIP does it give for `web.graysoncodes.svc.cluster.local`? Save it to ~/answers/coredns.txt.
+        hints:
+          - kubectl -n kube-system get svc kube-dns
+          - dig @10.43.0.10 +short web.graysoncodes.svc.cluster.local
+        check: "[ \"$(tr -d ' \\n' < answers/coredns.txt)\" = \"$(kubectl -n graysoncodes get svc web -o jsonpath='{.spec.clusterIP}')\" ]"
+      - title: Skip the Service
+        text: |
+          Talk to one web pod straight on its pod IP and its container port (the Service's targetPort), skipping the Service and kube-proxy completely. Save the HTTP status code you get to ~/answers/direct.txt.
+        hints:
+          - "kubectl -n graysoncodes get svc web -o jsonpath='{.spec.ports[0].targetPort}'"
+          - "curl -s -o /dev/null -w '%{http_code}\\n' http://<a pod IP>:<targetPort>/"
+        check: "ip=$(kubectl -n graysoncodes get endpointslices -l kubernetes.io/service-name=web -o jsonpath='{.items[0].endpoints[0].addresses[0]}'); tp=$(kubectl -n graysoncodes get svc web -o jsonpath='{.spec.ports[0].targetPort}'); [ \"$(tr -d ' \\n' < answers/direct.txt)\" = \"$(curl -s -m 5 -o /dev/null -w '%{http_code}' http://$ip:$tp/)\" ]"
 
   - id: http
     title: HTTP and TLS

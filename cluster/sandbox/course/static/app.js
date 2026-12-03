@@ -87,7 +87,7 @@
     return out.join("\n");
   };
   // A mission's own text (missions.md): plain paragraphs, with 4-space-indented lines as commands.
-  const missionText = (t) => md(String(t || "").split("\n\n").map((p) =>
+  const missionText = (t) => md(String(t || "").replace(/\s+$/, "").split(/\n[ \t]*\n/).map((p) =>
     p.split("\n").every((l) => /^ {4}/.test(l)) ? "```\n" + p.split("\n").map((l) => "$ " + l.trim()).join("\n") + "\n```" : p).join("\n\n"));
 
   let toastTimer;
@@ -172,6 +172,10 @@
     if (e.kind === "quiz") return `Quiz: ${name}`;
     if (e.kind === "read") return `Read: ${name}`;
     if (e.kind === "review") return `Review question`;
+    if (e.kind === "video" || e.kind === "vquiz" || e.kind === "vtask") {
+      const v = (COURSE.videos || []).find((v) => v.id === e.ref.split("#")[0]), name = v ? v.title : "a video";
+      return e.kind === "video" ? `Watched: ${name}` : e.kind === "vquiz" ? `Video check: ${name}` : `Video practice done: ${name}`;
+    }
     if (e.kind === "card") { const c = (COURSE.cards || []).find((c) => c.id === e.ref); return c ? `Feed: ${c.title || c.q}` : "Feed card"; }
     return null;
   };
@@ -193,6 +197,8 @@
         : `<div class="continue"><h2>You finished the whole course. 🎉</h2><span class="muted">Keep your streak going in Review, or head to the capstone projects again.</span></div>`}
       <a class="card row feedcard" href="#/feed">
         <span style="flex:1"><b>Scroll the Feed</b><br><small class="muted">Short cards and quick questions, made for your phone. No terminal needed. ${st.feed_learned}/${st.feed_total} learned${st.feed_due ? ` · ${st.feed_due} back for review` : ""}</small></span><span>→</span></a>
+      ${(() => { const nv = nextVideo(); return COURSE.videos && COURSE.videos.length ? `<a class="card row feedcard" href="#/${nv ? "v/" + nv.id : "videos"}" style="margin-top:10px">
+        <span style="flex:1"><b>Watch-alongs</b><br><small class="muted">${nv ? `Next: ${esc(nv.title)} (${vidMinutes(nv)} min)` : "Every video on your plan is done."} · ${st.videos_done}/${st.videos_total} done</small></span><span>→</span></a>` : ""; })()}
       <div class="stats">
         <div class="card stat"><div class="n">Level ${st.level}</div><div class="l">${st.level_xp} / ${st.level_need} XP to the next · ${st.xp} total</div><div class="bar"><i style="width:${Math.round((100 * st.level_xp) / st.level_need)}%"></i></div></div>
         <div class="card stat"><div class="n">${st.streak} day${st.streak === 1 ? "" : "s"}</div><div class="l">streak · best ${st.best_streak}</div></div>
@@ -363,17 +369,17 @@
       <div class="hints">${hints}</div></div>`;
   };
 
-  const check = async (key, tid, btn) => {
+  const check = async (key, tid, btn, post) => {
     const card = btn.closest(".task"), res = card.querySelector("[data-res]");
     btn.disabled = true; res.innerHTML = '<span class="spin"></span> checking…';
     try {
-      const r = await api("check", { lesson: key, task: tid });
+      const r = post ? await post(tid) : await api("check", { lesson: key, task: tid });
       if (r.ok) {
         res.innerHTML = '<span class="result ok">✓ Done' + (r.first ? " · +15 XP" : "") + "</span>";
         card.classList.add("done"); card.querySelector(".st").textContent = "✓"; btn.textContent = "Check again"; btn.classList.add("ghost");
         if (r.first) toast("Task passed: +15 XP");
       } else res.innerHTML = '<span class="result bad">Not yet. Look again, or take a hint.</span>';
-      await refresh(); paintSteps(key); paintFinish(key);
+      await refresh(); if (!post) { paintSteps(key); paintFinish(key); }
     } catch { res.innerHTML = '<span class="result bad">The check couldn\'t run. Try again in a moment.</span>'; }
     btn.disabled = false;
   };
@@ -436,6 +442,109 @@
     show();
   };
 
+  // ---------- watch-alongs ----------
+  const vidState = (id) => (S.progress.videos || {})[id] || { tasks: {} };
+  const vidMinutes = (v) => v.links.reduce((a, l) => a + (l.minutes || 0), 0);
+  const vidDone = (v) => { const s = vidState(v.id);
+    return !!s.watched && (!v.quiz.length || !!(s.quiz && s.quiz.passed)) && v.tasks.every((t) => s.tasks && s.tasks[t.id]); };
+  const vidPractice = (v) => ({ d: v.practice.filter(isDone).length, n: v.practice.length });
+  const nextVideo = () => (COURSE.videos || []).find((v) => !vidDone(v)) || null;
+  const hm = (min) => min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`;
+
+  const videosPage = () => {
+    setNav("videos"); lessonPage(false);
+    const vids = COURSE.videos || [], nv = nextVideo();
+    let section = null, n = 0;
+    view.innerHTML = `<p class="eyebrow">Your plan</p><h1 class="page-title">Watch-alongs</h1>
+      <p class="sub">The videos from your DevOps plan, in order. Watch one, mark it watched (that opens its practice lessons here), answer a quick check, then do the practice on your own setup.</p>
+      <div class="card stat" style="margin-bottom:8px"><div class="n">${S.stats.videos_done}<span class="muted" style="font-size:16px"> / ${vids.length}</span></div><div class="l">videos done · ${hm(vids.reduce((a, v) => a + vidMinutes(v), 0))} of watching in all</div>
+        <div class="bar ok"><i style="width:${vids.length ? Math.round((100 * S.stats.videos_done) / vids.length) : 0}%"></i></div></div>
+      ${vids.map((v) => {
+        const s = vidState(v.id), pr = vidPractice(v), done = vidDone(v);
+        const head = v.section !== section ? `<h2>${esc((section = v.section))}</h2>` : "";
+        n++;
+        return head + `<a class="card mod vid ${done ? "done" : ""} ${nv && nv.id === v.id ? "next" : ""}" href="#/v/${v.id}">
+          <span class="num">${done ? "✓" : n}</span>
+          <span><b>${esc(v.title)}</b><small>${esc(v.links.map((l) => l.channel).filter((c, i, a) => a.indexOf(c) === i).join(", "))} · ${hm(vidMinutes(v))}</small>
+            <span class="vsteps"><i class="${s.watched ? "on" : ""}">${s.watched ? "✓ " : ""}Watched</i>${v.quiz.length ? `<i class="${s.quiz && s.quiz.passed ? "on" : ""}">${s.quiz && s.quiz.passed ? "✓ " : ""}Check</i>` : ""}<i class="${pr.n && pr.d === pr.n ? "on" : ""}">Practice ${pr.d}/${pr.n}</i>${v.tasks.length ? `<i class="${v.tasks.every((t) => s.tasks && s.tasks[t.id]) ? "on" : ""}">Tasks ${v.tasks.filter((t) => s.tasks && s.tasks[t.id]).length}/${v.tasks.length}</i>` : ""}</span></span>
+          <span class="muted">→</span></a>`;
+      }).join("")}`;
+  };
+
+  const videoPage = (id) => {
+    const vids = COURSE.videos || [], vi = vids.findIndex((v) => v.id === id), v = vids[vi];
+    if (!v) return notFound();
+    setNav("videos");
+    const s = vidState(id), quizPassed = !!(s.quiz && s.quiz.passed), hasTasks = v.tasks.length > 0;
+    lessonPage(hasTasks);
+    if (hasTasks) { showTab("lesson"); setTerm(v.tasks[0].lab); }
+    const prev = vids[vi - 1], next = vids[vi + 1];
+    view.innerHTML = `<div class="crumbs"><a href="#/videos">Watch-alongs</a><span>/</span><span>${esc(v.section)}</span></div>
+      <h1 class="page-title">${esc(v.title)}</h1>
+      <div class="steps"><span class="${s.watched ? "on" : ""}">${s.watched ? "✓" : "1"} Watch</span>${v.quiz.length ? `<span class="${quizPassed ? "on" : ""}">${quizPassed ? "✓" : "2"} Check</span>` : ""}<span>${vidPractice(v).d}/${vidPractice(v).n} Practice</span></div>
+
+      <section class="section"><div class="sources vlinks">${v.links.map((l) => `<a class="card" href="${esc(l.url)}" target="_blank" rel="noopener"><span><b>${esc(l.title)}</b><small>${esc(l.channel)} · ${hm(l.minutes || 0)} · Watch on YouTube</small></span><span>↗</span></a>`).join("")}</div></section>
+
+      <section class="section"><h2>What it covers</h2><div class="chips">${(v.covers || []).map((c) => `<span class="chip">${esc(c)}</span>`).join("")}</div></section>
+
+      <section class="section"><h2>Listen for</h2><article class="prose">${md(v.listen)}</article></section>
+
+      <div class="section"><label class="switch"><input type="checkbox" id="watched" ${s.watched ? "checked" : ""}> I've watched it${v.practice.length ? " (opens its practice lessons)" : ""}</label></div>
+
+      ${v.quiz.length ? `<section class="section" id="quiz"><h2>Check yourself</h2><p class="muted" style="margin-top:-6px">Quick questions on the ideas, tied to your own setup.</p>
+        <form id="quizform">${v.quiz.map((q, qi) => `<div class="card q" data-q="${qi}"><fieldset><legend>${qi + 1}. ${inline(q.q)}</legend>
+          ${q.choices.map((c, ci) => `<label class="choice"><input type="radio" name="q${qi}" value="${ci}"><span>${inline(c)}</span></label>`).join("")}
+          </fieldset><div class="why" hidden></div></div>`).join("")}
+          <div class="row"><button class="btn" type="submit">Check answers</button><span class="result" id="quizres">${quizPassed ? `<span class="result ok">✓ Passed</span>` : ""}</span></div></form></section>` : ""}
+
+      ${v.practice.length ? `<section class="section"><h2>Practice in the course</h2><p class="muted" style="margin-top:-6px">${s.watched ? "Open now. Each one ends with checked tasks on your real cluster." : "These open when you mark the video watched."}</p>
+        <div class="lessons">${v.practice.map((k) => { const x = find(k); if (!x) return ""; const done = isDone(k), open = isOpen(k);
+          return `<a class="card lesson-row ${done ? "done" : ""} ${open ? "" : "locked"}" href="#/l/${k}"><span class="st">${done ? "✓" : open ? "" : "🔒"}</span>
+            <span><b>${esc(x.l.title)}</b><br><small>${esc(x.m.title)} · ${x.l.minutes || 15} min · ${x.l.tasks.length} tasks</small></span><span class="muted">→</span></a>`; }).join("")}</div></section>` : ""}
+
+      ${hasTasks ? `<section class="section" id="tasks"><h2>Practice from your plan</h2>
+        <p class="muted" style="margin-top:-6px">Do it in the terminal${isPhone() ? " (the Terminal tab below)" : " on the right"}, then press Check.</p>
+        ${v.tasks.map((t) => taskCard("video:" + id, t, s)).join("")}</section>` : ""}
+
+      <div class="row section" style="justify-content:space-between">
+        ${prev ? `<a class="btn ghost" href="#/v/${prev.id}">← ${esc(prev.title)}</a>` : "<span></span>"}
+        ${next ? `<a class="btn ghost" href="#/v/${next.id}">${esc(next.title)} →</a>` : ""}</div>`;
+    window.scrollTo(0, 0);
+
+    $("#watched").addEventListener("change", async (e) => {
+      await api("video-watched", { id, on: e.target.checked }); await refresh();
+      toast(e.target.checked ? (v.practice.length ? "Marked watched: practice lessons are open" : "Marked watched") : "Unmarked");
+      videoPage(id);
+    });
+    const qf = $("#quizform");
+    if (qf) {
+      qf.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const answers = v.quiz.map((_, qi) => { const c = qf.querySelector(`input[name="q${qi}"]:checked`); return c ? +c.value : null; });
+        if (answers.includes(null)) { toast("Answer every question first"); return; }
+        const r = await api("video-quiz", { id, answers });
+        r.results.forEach((res, qi) => {
+          const box = qf.querySelector(`[data-q="${qi}"]`), why = box.querySelector(".why");
+          box.querySelectorAll(".choice").forEach((c, ci) => { c.classList.toggle("right", ci === res.answer); c.classList.toggle("wrong", ci === answers[qi] && !res.right); });
+          why.hidden = false; why.className = "why " + (res.right ? "right" : "wrong");
+          why.innerHTML = (res.right ? "<b>Right.</b> " : "<b>Not quite.</b> ") + inline(res.why);
+        });
+        $("#quizres").innerHTML = r.passed ? `<span class="result ok">✓ ${r.score}/${r.of}: passed!</span>` : `<span class="result bad">${r.score}/${r.of}. Read the notes, then try again.</span>`;
+        await refresh();
+        const st = view.querySelectorAll(".steps span")[1];
+        if (st && r.passed) { st.className = "on"; st.textContent = "✓ Check"; toast("Check passed"); }
+      });
+      qf.addEventListener("change", () => qf.querySelectorAll(".choice").forEach((c) => c.classList.remove("right", "wrong")));
+    }
+    view.querySelectorAll("[data-check]").forEach((b) => b.addEventListener("click", () =>
+      check("video:" + id, b.dataset.check, b, (tid) => api("video-check", { id, task: tid }))));
+    view.querySelectorAll("[data-hint]").forEach((b) => b.addEventListener("click", () => {
+      const box = b.closest(".task").querySelector(".hints"), hidden = box.querySelectorAll(".hint[hidden]");
+      if (hidden.length) hidden[0].hidden = false;
+      if (hidden.length <= 1) b.remove(); else b.textContent = `Another hint (${hidden.length - 1} more)`;
+    }));
+  };
+
   const notFound = () => { lessonPage(false); view.innerHTML = `<h1 class="page-title">Not found</h1><p><a href="#/">Home</a></p>`; };
 
   const route = async () => {
@@ -448,6 +557,8 @@
       else if (h === "saved") window.Feed.saved();
       else if (h.startsWith("saved/")) { const [f, id] = h.slice(6).split("/"); window.Feed.saved(decodeURIComponent(f), id === undefined ? undefined : decodeURIComponent(id)); }
       else if (h === "map") map();
+      else if (h === "videos") videosPage();
+      else if (h.startsWith("v/")) videoPage(decodeURIComponent(h.slice(2)));
       else if (h === "review") await review(false);
       else if (h === "practice") await review(true);
       else if (h.startsWith("m/")) modulePage(h.slice(2));

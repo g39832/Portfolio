@@ -28,7 +28,7 @@ button, input { font: inherit; color: inherit; }
 .top nav a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 8px; color: var(--ink-2); text-decoration: none; font-size: 15px; }
 .top nav a[aria-current="page"] { color: var(--ink); background: var(--panel-2); }
 .pill { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--warn); color: #1a1408; font: 700 12px/20px var(--sans); text-align: center; }
-@media (max-width: 420px) { .brand span:last-child { display: none; } .top nav a { padding: 0 10px; } }
+@media (max-width: 420px) { .brand span:last-child { display: none; } .top nav a { padding: 0 8px; font-size: 14.5px; } }
 
 /* ---------- layout ---------- */
 main { max-width: 880px; margin: 0 auto; padding: 20px max(16px, env(safe-area-inset-left)) calc(40px + var(--tabs) + var(--safe-b)); outline: none; }
@@ -198,3 +198,15 @@ body.lesson-page { --tabs: 57px; }
 .spin { display: inline-block; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; vertical-align: -2px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation-duration: 2s !important; } }
+
+/* ---------- watch-alongs ---------- */
+.mod.vid { margin-bottom: 8px; }
+.mod.vid.next { border-color: #2b3560; }
+.vsteps { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.vsteps i { font: 500 12px/1 var(--sans); font-style: normal; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line-2); color: var(--ink-3); }
+.vsteps i.on { color: var(--ok); border-color: rgba(111, 211, 150, .45); }
+.vlinks a b { display: block; font-weight: 600; }
+.vlinks a small { white-space: normal; }
+.vlinks a span:last-child { flex: 0 0 auto; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 14px; padding: 5px 10px; border-radius: 7px; background: var(--panel-2); border: 1px solid var(--line); color: var(--ink-2); }

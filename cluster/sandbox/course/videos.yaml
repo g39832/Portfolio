@@ -1,0 +1,336 @@
+# Watch-alongs: the videos on Grayson's DevOps plan, in order. Each one has what to listen for
+# (tied to your own setup), a short self-check, and practice: course lessons that open when you
+# mark the video watched, plus optional checked tasks (same format as lesson tasks, see README.md).
+# Links were checked with YouTube's oEmbed (title + channel); minutes are the real lengths.
+videos:
+  - id: nana-networking
+    section: Networking fundamentals
+    title: Every Networking Concept Explained In 20 Minutes
+    links:
+      - {title: Every Networking Concept Explained In 20 Minutes, channel: TechWorld with Nana, url: "https://www.youtube.com/watch?v=xj_GjnD4uyI", minutes: 23}
+    covers: [IP addresses and DNS, Ports, Subnets and segmentation, Routing, Firewalls, NAT, Cloud networking and VPCs, Docker networking, Kubernetes networking]
+    listen: |
+      Every idea in this video is already running in your house. Keep these in mind while you watch:
+
+      - **IPs and subnets:** your LAN is `192.168.1.0/24`, pods are `10.42.0.0/16`, Services `10.43.0.0/16`, Tailscale `100.64.0.0/10`.
+      - **Routing:** your default gateway is the Orbi (`192.168.1.1`). Each node has a route per other node's pod slice through `flannel.1`.
+      - **NAT:** the Orbi shares one public IP for the house, and Docker masquerades `172.17.0.0/16`.
+      - **Firewalls:** your `code` namespace has a NetworkPolicy, and CrowdSec bans scanners at Cloudflare.
+      - **VPC:** when Nana draws public and private subnets, picture your NAT lab: laptop, router, internet.
+
+      > Pause after each section and do the matching lesson below. The lessons follow the video's order.
+    quiz:
+      - q: Which of your ranges is NOT a real network any machine sits on, but virtual addresses that get rewritten to pod IPs?
+        choices: ["192.168.1.0/24", "10.42.0.0/16", "10.43.0.0/16 (Services)", "100.64.0.0/10"]
+        answer: 2
+        why: ClusterIPs only exist in kube-proxy's NAT rules. Pods and nodes have real addresses.
+      - q: A server in a private subnet needs to download updates. What does it go through?
+        choices: ["An internet gateway, directly", "A NAT gateway", "A load balancer", "A security group"]
+        answer: 1
+        why: Outbound-only access through source NAT, exactly like your router does for the house.
+      - q: What's the job of a port number?
+        choices: ["It picks the machine", "It picks one program on the machine", "It picks the network", "It encrypts the traffic"]
+        answer: 1
+        why: The IP gets you to the machine. The port gets you to the program (22 SSH, 53 DNS, 443 HTTPS).
+    practice: [net/routes, net/subnets, net/nat, net/firewalls, net/vpc, docker/networks, net/k8spath]
+
+  - id: chuck-dns
+    section: Networking fundamentals
+    title: What is DNS?
+    links:
+      - {title: "What is DNS? (and how it makes the Internet work)", channel: NetworkChuck, url: "https://www.youtube.com/watch?v=NiQTs9DbtW4", minutes: 24}
+    covers: [How DNS works, DNS records, DNS servers, DNS queries, DNS security, Running your own DNS server]
+    listen: |
+      You already run your own DNS servers: **three Pi-holes** (pi2, the Pi 5 and minipc). When he talks about resolvers, root servers and records:
+
+      - Your Tailscale devices use the Pi-hole at `100.68.50.51` as their **recursive resolver**, with `1.1.1.1` as the backup.
+      - `graysoncodes.org`'s **authoritative** servers are Cloudflare's. `dnd.graysoncodes.org` is a **CNAME** to your tunnel.
+      - Inside the cluster, **CoreDNS** at `10.43.0.10` answers names like `web.graysoncodes.svc.cluster.local`.
+      - When he gets to DNS security (DoH/DoT), check your own: do your Pi-holes ask their upstream servers over plain port 53, or encrypted?
+
+      > The 2026-12-02 outage is a real DNS lesson: the Pi 5 went down, the Pi-hole every Tailscale device relied on died with it, and names stopped working everywhere. That's why there's now a fallback resolver.
+    quiz:
+      - q: Your phone asks the Pi-hole for `graysoncodes.org`, and the Pi-hole doesn't have it cached. Who does it ask next?
+        choices: ["Your Pi 5", "Its upstream resolver, which walks root, then .org, then Cloudflare's authoritative servers", "Tailscale", "The Orbi's admin page"]
+        answer: 1
+        why: Pi-hole is a forwarding resolver. Somebody upstream does the walk from the root down.
+      - q: Which record type says "this name is really that other name"?
+        choices: ["A", "MX", "CNAME", "TXT"]
+        answer: 2
+        why: A CNAME is an alias, like `dnd` pointing at your tunnel's name.
+      - q: Why did one Pi going down break names on every Tailscale device?
+        choices: ["Tailscale needs the Pi 5", "Every device used one DNS server with no fallback: a single point of failure", "Cloudflare blocked them", "TTLs expired"]
+        answer: 1
+        why: Always give resolvers a second option. Yours now fall back to 1.1.1.1.
+    practice: [net/dns, net/k8spath]
+
+  - id: chuck-bash
+    section: Bash scripting and automation
+    title: You need to learn Bash scripting
+    links:
+      - {title: "you need to learn BASH Scripting RIGHT NOW!! // EP 1", channel: NetworkChuck, url: "https://www.youtube.com/watch?v=SPwyp2NG-bE", minutes: 12}
+    covers: [What Bash is, Writing shell scripts, Variables and commands, Script permissions, Executing scripts, Automating Linux tasks]
+    listen: |
+      - The **shebang** (`#!/bin/bash`) and `chmod +x` are why `./script.sh` runs at all.
+      - Watch how variables are set (`name=value`, no spaces) and used (`"$name"`, always in quotes).
+      - Afterwards, the course adds what tutorials skip: `set -euo pipefail`, shellcheck, and exit codes. Those are what make a script safe to run from cron or CI.
+    quiz:
+      - q: You wrote `script.sh` but `./script.sh` says "Permission denied". The fix?
+        choices: ["sudo it", "chmod +x script.sh", "Rename it to .bash", "Add a shebang"]
+        answer: 1
+        why: The file needs the execute permission. The shebang only picks which program runs it.
+      - q: "Which line sets a variable correctly in Bash?"
+        choices: ["name = pi5", "name=pi5", "$name=pi5", "set name pi5"]
+        answer: 1
+        why: No spaces around `=`. With spaces, Bash tries to run a command called `name`.
+    practice: [bash/safe, bash/tools]
+    tasks:
+      - title: A Pi health check script
+        lab: bash
+        text: |
+          The practice from your plan: write ~/pi-health.sh, a script that prints this machine's **CPU** load, **memory**, **disk** space and its **Docker containers**. Make it executable, make shellcheck happy, and use `set -euo pipefail`.
+
+          Run it here first (it reports on the practice pod). Then copy it to a real Pi with the Real Pi tab and run it there too.
+        hints:
+          - "uptime ; free -h ; df -h / ; docker ps --format '{{.Names}}: {{.Status}}'"
+          - "Start with: #!/bin/bash and set -euo pipefail, then echo a heading before each section (CPU, Memory, Disk, Docker)."
+          - "chmod +x ~/pi-health.sh && shellcheck ~/pi-health.sh && ~/pi-health.sh"
+        check: "f=pi-health.sh; [ -x $f ] && head -1 $f | grep -q '^#!.*bash' && grep -q 'set -euo pipefail' $f && shellcheck $f && out=$(timeout 20 ./$f 2>&1) && echo \"$out\" | grep -qi cpu && echo \"$out\" | grep -qi mem && echo \"$out\" | grep -qi disk && echo \"$out\" | grep -qi docker"
+
+  - id: chuck-git
+    section: Git and GitHub
+    title: You need to learn Git
+    links:
+      - {title: "you need to learn Git RIGHT NOW!!", channel: NetworkChuck, url: "https://www.youtube.com/watch?v=c5TSRxrDEK8", minutes: 37}
+    covers: [Git vs. GitHub, Repositories, Commits, Branches, Merging, Pull requests, Merge conflicts, GitHub CLI]
+    listen: |
+      - You already live this. Your **Portfolio** repo's `cluster/` folder *is* your homelab config in GitHub, and pushing `cluster/k8s` to main deploys it through Argo CD. That's GitOps, and it's this video's ideas doing real work.
+      - Watch the merge-conflict part closely. The course's Git lab makes you resolve one for real.
+      - `gh` (GitHub CLI) is installed in every practice terminal.
+    quiz:
+      - q: What's the difference between Git and GitHub?
+        choices: ["None", "Git is the version control tool on your machine. GitHub is a website that hosts Git repos and adds pull requests, Actions and more", "GitHub is newer Git", "Git only works offline"]
+        answer: 1
+        why: You can use Git with no GitHub at all. Your Forgejo on minipc is another host for the same Git repos.
+      - q: Two branches changed the same line. What happens when you merge?
+        choices: ["Git picks the newest", "A merge conflict: you choose what the line should be, then commit", "The merge is refused forever", "Both lines are kept automatically"]
+        answer: 1
+        why: Git marks the conflict with <<<<<<< ======= >>>>>>> and waits for you to decide.
+    practice: [git/commits, git/branches, git/undo]
+
+  - id: chuck-docker
+    section: Docker and containerization
+    title: You need to learn Docker
+    links:
+      - {title: "you need to learn Docker RIGHT NOW!! // Docker Containers 101", channel: NetworkChuck, url: "https://www.youtube.com/watch?v=eGz9DS-aIeY", minutes: 23}
+    covers: [What containers are, Containers vs. virtual machines, Docker images, Running containers, Container isolation, Why DevOps engineers use Docker]
+    listen: |
+      - Containers vs. VMs: a container shares the host's **kernel**. Your Pi 5 runs arm64 containers on its own Linux kernel, with no second operating system.
+      - Every app on your cluster is a container image from GHCR (`ghcr.io/g39832/...`), built by GitHub Actions for both arm64 and amd64.
+      - "Isolation" is namespaces and cgroups. The course's Containers module shows them for real.
+    quiz:
+      - q: Why does a container start in about a second when a VM takes much longer?
+        choices: ["Containers are smaller files", "A container is just an isolated process on the host's kernel. A VM boots a whole operating system", "Containers skip the network", "Docker caches VMs"]
+        answer: 1
+        why: There's no kernel to boot. Namespaces and cgroups fence off an ordinary process.
+      - q: What's the difference between an image and a container?
+        choices: ["None", "The image is the read-only template. A container is a running (or stopped) instance of it", "Containers are stored on Docker Hub", "Images can only run once"]
+        answer: 1
+        why: One image, many containers. Your 2 web pods are two containers from one image.
+    practice: [docker/run, containers/inside, containers/dockerfile]
+
+  - id: chuck-compose
+    section: Docker and containerization
+    title: Docker Compose
+    links:
+      - {title: "Docker Compose will BLOW your MIND!! (a tutorial)", channel: NetworkChuck, url: "https://www.youtube.com/watch?v=DM65_JyGxCo", minutes: 16}
+    covers: [Docker Compose, YAML configuration, Multiple containers, Container networking, Volumes, Deploying multi-container apps]
+    listen: |
+      - A Compose file is a pile of `docker run` commands written down as YAML. Keep that in mind and it all clicks.
+      - Services find each other **by service name**. That's Docker's DNS at `127.0.0.11`, the same idea as Kubernetes Service names.
+      - Your minipc runs Pi-hole #3 and Uptime Kuma as plain Docker. Those are exactly the kind of app Compose is made for.
+    quiz:
+      - q: In a Compose file, how does the `web` service reach the `db` service?
+        choices: ["By its IP, which you hard-code", "By the name `db`, through Docker's built-in DNS", "Through localhost", "Through the host's port"]
+        answer: 1
+        why: Compose puts the services on one network, and Docker's DNS resolves service names.
+      - q: Why give a database a named volume?
+        choices: ["Speed", "So the data survives when the container is removed or recreated", "It's required by YAML", "To open a port"]
+        answer: 1
+        why: A container's own filesystem goes away with it. A volume outlives it.
+    practice: [docker/data]
+    tasks:
+      - title: An app with a database
+        lab: docker
+        text: |
+          The practice from your plan (do it here, then for real on the minipc if you like): write ~/app/compose.yaml with **two services**, an app and a **database** (postgres, mariadb, mysql, redis or mongo), where the database keeps its data in a **named volume**. Start it with `docker compose up -d`.
+
+          A simple pair that works: `adminer` (a web UI for databases) on port 8082, plus `postgres:17-alpine` with `POSTGRES_PASSWORD` set and a volume on `/var/lib/postgresql/data`. Log in to Adminer with server `db` and see the service name resolve.
+        hints:
+          - "mkdir -p ~/app && cd ~/app && nano compose.yaml"
+          - "docker compose up -d && docker compose ps"
+          - "curl -s localhost:8082 | head -5"
+        check: "cd app && docker compose config -q && [ \"$(docker compose ps --status running -q | wc -l)\" -ge 2 ] && docker compose config --format json | python3 -c \"import json,sys,re; c=json.load(sys.stdin); s=c.get('services',{}); db=[n for n,v in s.items() if re.search(r'(postgres|mariadb|mysql|redis|mongo)', v.get('image',''))]; sys.exit(0 if db and any(v.get('type')=='volume' for n in db for v in s[n].get('volumes',[])) and c.get('volumes') else 1)\""
+
+  - id: nana-actions
+    section: CI/CD and GitHub Actions
+    title: GitHub Actions and CI/CD
+    links:
+      - {title: "GitHub Actions Tutorial - Basic Concepts and CI/CD Pipeline with Docker", channel: TechWorld with Nana, url: "https://www.youtube.com/watch?v=R8_veQiYBjI", minutes: 33}
+    covers: [What CI/CD means, GitHub Actions, Workflow files, Events and triggers, Runners, Automated testing, Building Docker images, Pushing to registries]
+    listen: |
+      - Your **Portfolio** repo's `.github/workflows/cluster-images.yml` is this video in real life: on push, a runner builds multi-arch images and pushes them to GHCR.
+      - Then **Argo CD** does the CD half: it sees the change in Git and syncs the cluster. Your plan's "deploy whenever you push" practice is already wired up for `cluster/k8s`.
+      - Watch for **secrets** in workflows (`${{ secrets.X }}`) and never `echo` them.
+    quiz:
+      - q: What starts a GitHub Actions workflow?
+        choices: ["Only a manual button", "An event in its `on:` section, like a push, a pull request or a schedule", "A Docker image", "A runner restarting"]
+        answer: 1
+        why: "`on: push`, `on: pull_request`, `on: schedule`... events start the jobs."
+      - q: Where do the steps of a job actually run?
+        choices: ["In your browser", "On a runner: a fresh VM (GitHub-hosted) or a machine you host", "On GHCR", "On the Argo CD server"]
+        answer: 1
+        why: Each job gets a runner. GitHub's are thrown away after the job.
+    practice: [ci/yaml, ci/actions, capstone/gitops]
+
+  - id: aws-basics
+    section: AWS and cloud computing
+    title: AWS cloud basics
+    links:
+      - {title: AWS Cloud Introduction, channel: Stephane Maarek, url: "https://www.youtube.com/watch?v=BxHaLBRZWyc", minutes: 7}
+      - {title: Amazon EC2 Basics & Instances Tutorial, channel: Stephane Maarek, url: "https://www.youtube.com/watch?v=iHX-jtKIVNA", minutes: 10}
+      - {title: AWS IAM Introduction, channel: Stephane Maarek, url: "https://www.youtube.com/watch?v=TH-0rEFHe-0", minutes: 6}
+    covers: [Cloud computing, EC2 virtual servers, S3 storage, IAM permissions, VPC networking, Availability zones, Security groups]
+    listen: |
+      Your plan said to pick a short intro here, so these are three short ones from Stephane Maarek (he teaches the big AWS certification courses). Map everything back to what you have:
+
+      - **EC2** is a rented Linux machine, like your minipc but by the hour.
+      - **S3** is object storage. Your backups already go to **Backblaze B2**, which speaks the same S3 API.
+      - **IAM** is who can do what. It's the cloud version of the RBAC on your sandbox's `learner` account.
+      - **VPC, AZs, security groups:** the "Your home as a VPC" lesson maps each one onto your house.
+    quiz:
+      - q: Your restic backups write to Backblaze B2 through its S3-compatible API. Which AWS service is that the same idea as?
+        choices: ["EC2", "S3", "IAM", "VPC"]
+        answer: 1
+        why: Buckets of objects over HTTP. Many tools that speak S3 work with B2 too.
+      - q: What's an IAM policy?
+        choices: ["A firewall rule", "A JSON document saying which actions on which resources are allowed (or denied)", "A server size", "A billing alert"]
+        answer: 1
+        why: Least privilege again. Give every user and service only what it needs.
+    practice: [net/vpc, security/least]
+
+  - id: putra-terraform
+    section: Terraform (infrastructure as code)
+    title: Terraform on AWS
+    links:
+      - {title: "Terraform Tutorial on AWS - Getting Started", channel: Anton Putra, url: "https://www.youtube.com/watch?v=Qfg6hRY4Tq0", minutes: 36}
+    covers: [What Terraform does, Infrastructure as code, Providers, Resources, Terraform state, init / plan / apply, Provisioning EC2, Changing infrastructure]
+    listen: |
+      - Your practice terminals have **OpenTofu** (`tofu`), the open-source fork of Terraform. Every command in the video works with `tofu` in place of `terraform`.
+      - **State** is the big idea: Terraform's notebook of what it built. Lose or corrupt it and Terraform forgets what it owns.
+      - **plan** first, always. Read what it will create, change or destroy before you apply.
+      - For the "create a small cloud server" practice you'd need an AWS account. The IaC lab teaches plan, apply and drift with local resources first, at no cost.
+    quiz:
+      - q: What does `terraform plan` do?
+        choices: ["Creates the resources", "Shows what would change to match your code, without changing anything", "Deletes the state", "Downloads AMIs"]
+        answer: 1
+        why: It's the dry run. apply does the work, and destroy removes everything.
+      - q: Someone changed a server by hand in the console. What will the next plan show?
+        choices: ["Nothing", "Drift: a change to put it back the way your code says", "An error forever", "A new VPC"]
+        answer: 1
+        why: Terraform compares the real world, its state and your code. The code wins.
+    practice: [iac/tofu]
+
+  - id: geerling-ansible
+    section: Ansible (configuration management)
+    title: Ansible 101, episode 1
+    links:
+      - {title: "Ansible 101 - Episode 1 - Introduction to Ansible", channel: Jeff Geerling, url: "https://www.youtube.com/watch?v=goclfp6a2IQ", minutes: 64}
+    covers: [What Ansible does, Installing Ansible, SSH connections, Inventory, Ad-hoc commands, Playbooks, Idempotence]
+    listen: |
+      - Ansible is **already set up** on your Pi 5 and reaches your other machines over SSH. Jeff's examples work almost word for word.
+      - **Idempotence:** run a playbook twice, and the second run should change nothing. Look for `changed=0`.
+      - Your plan's practice is to configure the Pi 4 and Pi 5 at the same time. That's one inventory group with both hosts, and the same play runs on each one at once.
+    quiz:
+      - q: What does Ansible need on the machines it manages?
+        choices: ["An Ansible agent running all the time", "Just SSH access and Python", "Docker", "A Kubernetes node"]
+        answer: 1
+        why: It's agentless. It pushes small Python modules over SSH and runs them.
+      - q: You run a playbook twice. What should the second run report?
+        choices: ["Everything changed again", "Nothing changed (changed=0), because the machine already matches", "An error", "It refuses to run"]
+        answer: 1
+        why: That's idempotence. Tasks describe a state, not steps to repeat.
+    practice: [iac/ansible]
+
+  - id: directive-k8s
+    section: Kubernetes (container orchestration)
+    title: Complete Kubernetes Course
+    links:
+      - {title: "Complete Kubernetes Course - From BEGINNER to PRO", channel: DevOps Directive, url: "https://www.youtube.com/watch?v=2T86xAtR6Fo", minutes: 375}
+    covers: [Kubernetes architecture, Pods, Deployments, Services, Namespaces, Helm, Deploying apps, Cluster management, CI/CD]
+    listen: |
+      It's 6 hours 15 minutes, so watch it **one topic at a time**, not in one sitting. After each topic, do the matching lesson here:
+
+      - Architecture, Pods, Deployments: **Desired state**
+      - Services, ConfigMaps, Namespaces: **Services and config**, then **Follow one request through your cluster**
+      - Probes, resources, rollouts: **Rollouts, probes and limits**
+      - Helm, RBAC, debugging: **Debugging, Jobs, RBAC and Helm**
+      - CI/CD and GitOps: the **Argo CD** capstone (it's what runs your cluster now)
+
+      Your cluster is real: minipc is the control plane, and raspberrypi and pi2 are workers. `kubectl get nodes` in any practice terminal shows them.
+    quiz:
+      - q: You delete a pod that belongs to a Deployment. What happens?
+        choices: ["The app is gone", "The ReplicaSet notices one is missing and starts a new pod", "The node restarts", "Kubernetes asks you first"]
+        answer: 1
+        why: Desired state. The controller keeps making reality match the spec.
+      - q: What does a Service give you that a pod IP doesn't?
+        choices: ["Faster networking", "One stable name and IP in front of pods that come and go", "Encryption", "More memory"]
+        answer: 1
+        why: Pods are replaced and get new IPs. The Service stays put and tracks them.
+    practice: [k8s/desired, k8s/services, net/k8spath, k8s/rollouts, k8s/debug, capstone/gitops]
+
+  - id: nana-prometheus
+    section: Monitoring and observability
+    title: How Prometheus monitoring works
+    links:
+      - {title: "How Prometheus Monitoring works | Prometheus Architecture explained", channel: TechWorld with Nana, url: "https://www.youtube.com/watch?v=h4Sl21AKiDg", minutes: 22}
+    covers: [Prometheus, Grafana, Metrics and exporters, Dashboards, Alerts, Log collection, Server monitoring]
+    listen: |
+      Your plan listed topics here but no video, so this is a suggestion. You already run the whole stack it explains:
+
+      - **Prometheus** (`:30090`) **pulls** metrics from targets. **node-exporter** on every node is an *exporter*.
+      - **Grafana** (`:30030`) draws the dashboards. **Loki** holds logs, which Alloy collects.
+      - **Alertmanager** sends to Discord and ntfy. When Nana explains alert rules, open your own in Prometheus under Alerts.
+    quiz:
+      - q: How does Prometheus get metrics from your nodes?
+        choices: ["The nodes push to it", "It pulls (scrapes) each target's /metrics page on a schedule", "From Grafana", "From the logs"]
+        answer: 1
+        why: Pull-based. Exporters just serve a page of numbers.
+      - q: What's an exporter?
+        choices: ["A backup tool", "A small program that turns something's stats (a node, a database) into Prometheus metrics", "A Grafana plugin", "A log shipper"]
+        answer: 1
+        why: node-exporter does it for Linux machines. There are exporters for almost everything.
+    practice: [observe/signals, observe/alerts, capstone/metrics]
+
+  - id: nana-devsecops
+    section: DevSecOps and production security
+    title: DevSecOps with GitHub Actions
+    links:
+      - {title: "DevSecOps Tutorial for Beginners | CI Pipeline with GitHub Actions and Docker Scout", channel: TechWorld with Nana, url: "https://www.youtube.com/watch?v=gLJdrXPn0ns", minutes: 80}
+    covers: [Secrets management, SSH security, Linux hardening, Docker image scanning, Vulnerability management, Access control, Secure CI/CD pipelines]
+    listen: |
+      Another suggestion for a topic with no video on your plan. Watch it in parts. Tie it to your setup:
+
+      - **Image scanning** finds known holes (CVEs) in your images before they ship. Your images are built in Actions, which is where a scan step would go.
+      - **Secrets:** your cluster keeps them in Kubernetes Secrets, and the Sealed Secrets capstone shows how to keep them in Git safely.
+      - **Access control:** your sandbox `learner` account can read the cluster but only change `playground`. That's least privilege.
+    quiz:
+      - q: Where's the cheapest place to catch a vulnerable package in an image?
+        choices: ["In production, from an alert", "In the CI pipeline, before the image is pushed", "By the users", "In the Grafana dashboard"]
+        answer: 1
+        why: "Shift left: the earlier you find it, the cheaper it is to fix."
+      - q: A secret got committed to a public repo and you deleted it in the next commit. Is it safe now?
+        choices: ["Yes", "No: it's still in Git history and may already be copied. Rotate it.", "Only if the repo is private", "Yes, GitHub removes it"]
+        answer: 1
+        why: Treat any leaked secret as burned. Change it first, then clean up history.
+    practice: [security/secrets, security/keys, security/least, capstone/sealed]

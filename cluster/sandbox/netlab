@@ -1,0 +1,75 @@
+#!/bin/bash
+# netlab: small networks made of Docker containers, for the Networking lessons on NAT and firewalls.
+# They run on this terminal's own Docker engine, so nothing here touches your real network.
+#
+#   netlab nat up      a home LAN, a router and an "internet" server (the router has no NAT yet)
+#   netlab fw up       a web server plus two visitors (admin and guest) on one network
+#   netlab <lab> down  remove it again          netlab status   what's running
+#
+# Docker blocks traffic to a container's address unless it comes in on that container's own
+# network, so the "internet" server gets an extra address (203.0.113.10, a range set aside for
+# examples) that only the router knows how to reach. That's also how a real ISP works.
+set -euo pipefail
+IMG=nicolaka/netshoot:v0.14
+
+need_docker() { docker info >/dev/null 2>&1 || { echo "Docker isn't answering yet. Wait a few seconds and try again." >&2; exit 1; }; }
+pull() { docker image inspect "$IMG" >/dev/null 2>&1 || { echo "Downloading the network toolbox image (once, ~200 MB)..."; docker pull -q "$IMG" >/dev/null; }; }
+
+nat_down() {
+  docker rm -f nat-client nat-router nat-server >/dev/null 2>&1 || true
+  docker network rm nat-lan nat-wan >/dev/null 2>&1 || true
+}
+nat_up() {
+  need_docker; pull; nat_down
+  docker network create --subnet 10.10.0.0/24 nat-lan >/dev/null
+  docker network create --subnet 10.20.0.0/24 nat-wan >/dev/null
+  docker run -d --name nat-server --hostname internet --network nat-wan --ip 10.20.0.80 --cap-add NET_ADMIN "$IMG" \
+    sh -c 'ip addr add 203.0.113.10/32 dev eth0; exec python3 -m http.server 80' >/dev/null
+  docker run -d --name nat-router --hostname router --network nat-wan --ip 10.20.0.2 --cap-add NET_ADMIN \
+    --sysctl net.ipv4.ip_forward=1 "$IMG" sh -c 'ip route add 203.0.113.0/24 via 10.20.0.80; exec sleep infinity' >/dev/null
+  docker network connect --ip 10.10.0.2 nat-lan nat-router
+  docker run -d --name nat-client --hostname laptop --network nat-lan --ip 10.10.0.10 --cap-add NET_ADMIN "$IMG" \
+    sh -c 'ip route replace default via 10.10.0.2; exec sleep infinity' >/dev/null
+  cat <<'T'
+NAT lab is up:
+
+   laptop (nat-client)        router (nat-router)               internet server (nat-server)
+   10.10.0.10  ---- LAN ----  10.10.0.2 | 10.20.0.2  ---- WAN ----  203.0.113.10
+               10.10.0.0/24   eth1        eth0      10.20.0.0/24
+
+The laptop's default gateway is the router, and the router forwards packets, but it does NO NAT yet.
+Try:  docker exec nat-client ping -c 2 -W 2 203.0.113.10
+T
+}
+
+fw_down() {
+  docker rm -f fw-web fw-admin fw-guest >/dev/null 2>&1 || true
+  docker network rm fw-net >/dev/null 2>&1 || true
+}
+fw_up() {
+  need_docker; pull; fw_down
+  docker network create --subnet 10.30.0.0/24 fw-net >/dev/null
+  docker run -d --name fw-web --hostname web --network fw-net --ip 10.30.0.80 --cap-add NET_ADMIN "$IMG" \
+    python3 -m http.server 80 >/dev/null
+  docker run -d --name fw-admin --hostname admin --network fw-net --ip 10.30.0.5 "$IMG" sleep infinity >/dev/null
+  docker run -d --name fw-guest --hostname guest --network fw-net --ip 10.30.0.66 "$IMG" sleep infinity >/dev/null
+  cat <<'T'
+Firewall lab is up, all on fw-net (10.30.0.0/24):
+
+   fw-web    10.30.0.80   a web server on port 80 (you can change its firewall: it has NET_ADMIN)
+   fw-admin  10.30.0.5    should be able to reach the website
+   fw-guest  10.30.0.66   should NOT reach the website, but may still ping it
+
+Try:  docker exec fw-guest curl -s -m 2 http://fw-web/ | head -3
+      docker exec -it fw-web nft list ruleset
+T
+}
+
+case "${1:-}-${2:-}" in
+  nat-up) nat_up ;;
+  nat-down) nat_down; echo "NAT lab removed." ;;
+  fw-up) fw_up ;;
+  fw-down) fw_down; echo "Firewall lab removed." ;;
+  status-*) docker ps --filter name='^(nat|fw)-' --format 'table {{.Names}}\t{{.Status}}\t{{.Networks}}' ;;
+  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac
