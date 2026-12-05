@@ -229,7 +229,7 @@
       <h2>Recent</h2>
       ${recent.length ? `<ul class="feed">${recent.map((e) => { const d = describe(e); return d ? `<li><span>${esc(d)}</span>${e.xp ? `<span class="xp">+${e.xp}</span>` : ""}<span class="muted">${ago(e.t)}</span></li>` : ""; }).join("")}</ul>` : `<p class="muted">Nothing yet. Your first lesson is waiting above.</p>`}
       <h2>Settings</h2>
-      <label class="switch"><input type="checkbox" id="unlockall" ${S.progress.unlock_all ? "checked" : ""}> Open every lesson (skip the "finish the one before" rule)</label>
+      <label class="switch"><input type="checkbox" id="unlockall" ${S.progress.unlock_all ? "checked" : ""}> Open every lesson so you can jump to any topic (turn off to go in order)</label>
       <p class="muted" style="font-size:14px">Your progress is saved on the Pi (in the labs' volume), so it's the same on your phone and PC. Missions you already passed with <code>learn</code> in a terminal count here too.</p>`;
     $("#unlockall").addEventListener("change", async (e) => { await api("settings", { unlock_all: e.target.checked }); await refresh(); toast(e.target.checked ? "Every lesson is open" : "Lessons open one at a time"); });
   };

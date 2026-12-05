@@ -150,7 +150,7 @@
       <p class="lead">${st.feed_learned} of ${st.feed_total} cards learned.${st.feed_due ? ` ${st.feed_due} missed card${st.feed_due === 1 ? " is" : "s are"} due again soon.` : ""}</p>
       <p class="muted">New cards open as you learn: get 60% of a level and the next one opens, and 60% of a topic's Basics opens the next topic. Missed questions come back after 10 minutes, then 1, 3 and 7 days.</p>
       <div class="row">${R.module ? '<a class="btn" href="#/feed">All topics</a>' : ""}<a class="btn ghost" href="#/map">The course</a><a class="btn ghost" href="#/saved">Saved</a></div>
-      <label class="switch"><input type="checkbox" id="openall" ${f.open_all ? "checked" : ""}> Open every card (skip the "learn this first" rule)</label>
+      <label class="switch"><input type="checkbox" id="openall" ${f.open_all ? "checked" : ""}> Open every card from any topic (turn off to go in order)</label>
       </div></div></div></section>`);
     $("#openall").addEventListener("change", async (e) => {
       await D.api("feed-settings", { open_all: e.target.checked }); await D.refresh();

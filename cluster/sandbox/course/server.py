@@ -280,13 +280,13 @@ def public_course():
 # ---------- progress ----------
 
 def blank():
-    return {"lessons": {}, "events": [], "review": {}, "last": None, "unlock_all": False, "imported": False,
+    return {"lessons": {}, "events": [], "review": {}, "last": None, "unlock_all": True, "imported": False,
             "feed": blank_feed(), "videos": {}, "milestones": {}}
 
 
 def blank_feed():
     return {"learned": {}, "seen": {}, "answers": {}, "review": {}, "likes": {},
-            "folders": {"Saved": [], "Try on the Pi": []}, "open_all": False}
+            "folders": {"Saved": [], "Try on the Pi": []}, "open_all": True}
 
 
 def load_progress():
@@ -298,6 +298,12 @@ def load_progress():
         p.setdefault(k, v)
     for k, v in blank_feed().items():
         p["feed"].setdefault(k, v)
+    if not p.get("free_roam"):
+        # 2026-12-05: everything opens by default so you can jump to any topic.
+        # The switches under Progress > Settings and Feed settings still bring the order back.
+        p["unlock_all"] = True
+        p["feed"]["open_all"] = True
+        p["free_roam"] = True
     return p
 
 
