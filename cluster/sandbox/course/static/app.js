@@ -180,6 +180,10 @@
       const ms = (COURSE.roadmap || []).flatMap((s) => s.milestones).find((x) => x.id === e.ref);
       return `Homelab project: ${ms ? ms.text.slice(0, 70) : e.ref}`;
     }
+    if (e.kind === "challenge") { const c = (COURSE.challenges || []).find((c) => c.id === e.ref); return `Incident fixed: ${c ? c.title : e.ref}`; }
+    if (e.kind === "bossquiz") { const m = COURSE.modules.find((m) => m.id === e.ref); return `Boss quiz: ${m ? m.title : e.ref}`; }
+    if (e.kind === "boss") { const m = COURSE.modules.find((m) => m.id === e.ref); return `Boss beaten: ${m ? m.badge || m.title : e.ref} ★`; }
+    if (e.kind === "resource") { const r = Object.values(COURSE.resources || {}).flat().find((r) => r.url === e.ref); return `Resource done: ${r ? r.title : e.ref}`; }
     if (e.kind === "card") { const c = (COURSE.cards || []).find((c) => c.id === e.ref); return c ? `Feed: ${c.title || c.q}` : "Feed card"; }
     return null;
   };
@@ -187,7 +191,7 @@
   const home = () => {
     setNav("home"); lessonPage(false);
     const st = S.stats, nx = nextLesson();
-    const recent = S.progress.events.slice().reverse().filter((e) => e.kind !== "try").slice(0, 8);
+    const recent = S.progress.events.slice().reverse().filter((e) => e.kind !== "try" && e.kind !== "chstart").slice(0, 8);
     const modsDone = S.progress.modules_done || {};
     view.innerHTML = `
       <p class="eyebrow">Your DevOps course</p>
@@ -203,6 +207,9 @@
         <span style="flex:1"><b>Your roadmap${c ? `: stage ${c.i + 1} of ${COURSE.roadmap.length}, ${esc(c.st.title)}` : ""}</b><br><small class="muted">${c ? `${esc(c.st.goal)} · ${c.info.pct}% of this stage` : "Every stage is done."} · ${st.milestones_done}/${st.milestones_total} homelab projects</small></span><span>→</span></a>` : ""; })()}
       <a class="card row feedcard" href="#/feed">
         <span style="flex:1"><b>Scroll the Feed</b><br><small class="muted">Short cards and quick questions, made for your phone. No terminal needed. ${st.feed_learned}/${st.feed_total} learned${st.feed_due ? ` · ${st.feed_due} back for review` : ""}</small></span><span>→</span></a>
+      <a class="card row feedcard" href="#/challenges" style="margin-top:10px">
+        <span style="flex:1"><b>Break/fix incidents</b><br><small class="muted">${(() => { const run = (COURSE.challenges || []).find((c) => ((S.progress.challenges || {})[c.id] || {}).started);
+          return run ? `Running now: ${esc(run.title)}. The clock is ticking.` : `Real breakages in your labs, against the clock. ${st.challenges_solved}/${st.challenges_total} fixed · ${st.golds} under par`; })()}</small></span><span>→</span></a>
       ${(() => { const nv = nextVideo(); return COURSE.videos && COURSE.videos.length ? `<a class="card row feedcard" href="#/${nv ? "v/" + nv.id : "videos"}" style="margin-top:10px">
         <span style="flex:1"><b>Watch-alongs</b><br><small class="muted">${nv ? `Next: ${esc(nv.title)} (${vidMinutes(nv)} min)` : "Every video on your plan is done."} · ${st.videos_done}/${st.videos_total} done</small></span><span>→</span></a>` : ""; })()}
       <div class="stats">
@@ -212,18 +219,21 @@
         <div class="card stat"><div class="n">${st.tasks_done}<span class="muted" style="font-size:16px"> / ${st.tasks_total}</span></div><div class="l">hands-on tasks passed</div><div class="bar ok"><i style="width:${Math.round((100 * st.tasks_done) / st.tasks_total)}%"></i></div></div>
       </div>
       ${st.review_due ? `<a class="card row" href="#/review" style="margin-top:10px;text-decoration:none;color:inherit"><span class="pill">${st.review_due}</span><span style="flex:1">question${st.review_due === 1 ? "" : "s"} to review: the ones you missed come back until they stick.</span><span>→</span></a>` : ""}
+      <h2>Rank</h2>
+      ${window.Play.rankCard()}
       <h2>Activity</h2>
       <div class="card">${heatmap(st.days)}</div>
-      <h2>Modules</h2>
+      <h2>Topics <a class="h2link fine" href="#/topics">all →</a></h2>
       <div class="mods">${COURSE.modules.map((m, i) => {
         const p = modPct(m), open = isOpen(`${m.id}/${m.lessons[0].id}`);
-        return `<a class="card mod ${p.d === p.n ? "done" : ""} ${open ? "" : "locked"}" href="#/m/${m.id}">
+        return `<a class="card mod ${p.d === p.n ? "done" : ""} ${open ? "" : "locked"}" href="#/t/${m.id}">
           <span class="num">${p.d === p.n ? "✓" : open ? i + 1 : "🔒"}</span>
           <span><b>${esc(m.title)}</b><small>${p.d}/${p.n} lessons · ${esc(m.summary || "")}</small><div class="bar ok"><i style="width:${p.pct}%"></i></div></span>
           <span class="pct">${p.pct}%</span></a>`;
       }).join("")}</div>
       <h2>Badges</h2>
-      <div class="badges">${COURSE.modules.map((m) => `<span class="badge ${modsDone[m.id] ? "on" : ""}">${modsDone[m.id] ? "★" : "☆"} ${esc(m.badge || m.title)}</span>`).join("")}
+      <div class="badges">${COURSE.modules.map((m) => { const bt = (st.bosses[m.id] || {}).beaten;
+        return `<a href="#/boss/${m.id}" class="badge ${bt ? "gold" : modsDone[m.id] ? "on" : ""}" title="${bt ? "Boss beaten" : modsDone[m.id] ? "Lessons done; beat the boss for gold" : "Finish the lessons, beat the boss for gold"}">${bt || modsDone[m.id] ? "★" : "☆"} ${esc(m.badge || m.title)}</a>`; }).join("")}
         <span class="badge ${st.best_streak >= 7 ? "on" : ""}">${st.best_streak >= 7 ? "★" : "☆"} 7-day streak</span>
         <span class="badge ${st.best_streak >= 30 ? "on" : ""}">${st.best_streak >= 30 ? "★" : "☆"} 30-day streak</span></div>
       <h2>Recent</h2>
@@ -234,34 +244,10 @@
     $("#unlockall").addEventListener("change", async (e) => { await api("settings", { unlock_all: e.target.checked }); await refresh(); toast(e.target.checked ? "Every lesson is open" : "Lessons open one at a time"); });
   };
 
-  const map = () => {
-    setNav("map"); lessonPage(false);
-    view.innerHTML = `<p class="eyebrow">The path</p><h1 class="page-title">Course</h1>
-      <p class="sub">${COURSE.modules.length} modules, in order. Each one builds on the last and ends on your real cluster.</p>
-      <div class="mods">${COURSE.modules.map((m, i) => { const p = modPct(m), open = isOpen(`${m.id}/${m.lessons[0].id}`);
-        return `<a class="card mod ${p.d === p.n ? "done" : ""} ${open ? "" : "locked"}" href="#/m/${m.id}"><span class="num">${p.d === p.n ? "✓" : i + 1}</span>
-          <span><b>${esc(m.title)}</b><small>${esc(m.summary || "")}</small><div class="bar ok"><i style="width:${p.pct}%"></i></div></span><span class="pct">${p.d}/${p.n}</span></a>`; }).join("")}</div>`;
-  };
-
-  const modulePage = (id) => {
-    setNav("map"); lessonPage(false);
-    const mi = COURSE.modules.findIndex((m) => m.id === id), m = COURSE.modules[mi];
-    if (!m) return notFound();
-    const nx = nextLesson();
-    view.innerHTML = `<div class="crumbs"><a href="#/map">Course</a><span>/</span><span>Module ${mi + 1}</span></div>
-      <h1 class="page-title">${esc(m.title)}</h1><p class="sub">${esc(m.summary || "")}</p>
-      ${m.intro ? `<div class="prose">${md(m.intro)}</div>` : ""}
-      <div class="lessons">${m.lessons.map((l, li) => { const key = `${m.id}/${l.id}`, done = isDone(key), open = isOpen(key);
-        return `<a class="card lesson-row ${done ? "done" : ""} ${nx && nx.key === key ? "next" : ""} ${open ? "" : "locked"}" href="#/l/${key}">
-          <span class="st">${done ? "✓" : open ? "" : "🔒"}</span>
-          <span><b>${li + 1}. ${esc(l.title)}</b><br><small>${l.minutes || 15} min · ${l.tasks.length} tasks · ${l.quiz.length} questions</small></span><span class="muted">→</span></a>`; }).join("")}</div>
-      <p class="muted" style="margin-top:20px;font-size:14px">Terminal for this module: <b>${esc(LAB_NAMES[m.lab] || m.lab)}</b>. <a href="/term/?arg=${m.lab}" target="_blank" rel="noopener">Open it on its own ↗</a></p>`;
-  };
-
   const lesson = async (key) => {
     const x = find(key);
     if (!x) return notFound();
-    setNav("map");
+    setNav("topics");
     const { m, l, mi, li } = x;
     if (!isOpen(key)) {
       lessonPage(false);
@@ -278,7 +264,7 @@
     const s = lessonState(key), all = allLessons(), idx = all.findIndex((y) => y.key === key), nextL = all[idx + 1];
     const read = !!s.read, quizPassed = !!(s.quiz && s.quiz.passed), tasksDone = l.tasks.filter((t) => s.tasks && s.tasks[t.id]).length;
     view.innerHTML = `
-      <div class="crumbs"><a href="#/map">Course</a><span>/</span><a href="#/m/${m.id}">${mi + 1}. ${esc(m.title)}</a><span>/</span><span>Lesson ${li + 1} of ${m.lessons.length}</span></div>
+      <div class="crumbs"><a href="#/topics">Topics</a><span>/</span><a href="#/t/${m.id}">${mi + 1}. ${esc(m.title)}</a><span>/</span><span>Lesson ${li + 1} of ${m.lessons.length}</span></div>
       <h1 class="page-title">${esc(l.title)}</h1>
       <div class="row muted" style="font-size:14px">${l.minutes || 15} min · terminal: ${esc(LAB_NAMES[m.lab] || m.lab)}
         <button type="button" class="btn ghost small open-term">Show terminal</button></div>
@@ -624,24 +610,29 @@
   const route = async () => {
     const h = location.hash.replace(/^#\/?/, "");
     if (!/^(feed|saved)/.test(h)) { window.Feed.leave(); }
+    window.Play.stop();
     window.Feed.closeSheet();
     try {
       if (!h) home();
       else if (h === "feed" || h.startsWith("feed/")) await window.Feed.feed(decodeURIComponent(h.slice(5)) || null);
       else if (h === "saved") window.Feed.saved();
       else if (h.startsWith("saved/")) { const [f, id] = h.slice(6).split("/"); window.Feed.saved(decodeURIComponent(f), id === undefined ? undefined : decodeURIComponent(id)); }
-      else if (h === "map") map();
+      else if (h === "map" || h === "topics") window.Play.topics();
+      else if (h.startsWith("t/")) window.Play.hub(decodeURIComponent(h.slice(2)));
+      else if (h === "challenges" || h.startsWith("challenges/")) window.Play.board(h.slice(11) || null);
+      else if (h.startsWith("c/")) await window.Play.challenge(decodeURIComponent(h.slice(2)));
+      else if (h.startsWith("boss/")) window.Play.bossPage(decodeURIComponent(h.slice(5)));
       else if (h === "roadmap") roadmapPage();
       else if (h.startsWith("roadmap/")) roadmapPage(decodeURIComponent(h.slice(8)));
       else if (h === "videos") videosPage();
       else if (h.startsWith("v/")) videoPage(decodeURIComponent(h.slice(2)));
       else if (h === "review") await review(false);
       else if (h === "practice") await review(true);
-      else if (h.startsWith("m/")) modulePage(h.slice(2));
+      else if (h.startsWith("m/")) window.Play.hub(decodeURIComponent(h.slice(2)));
       else if (h.startsWith("l/")) await lesson(decodeURIComponent(h.slice(2)));
       else notFound();
     } catch (e) { console.error(e); view.innerHTML = `<div class="card"><p>Something went wrong loading this page. <a href="">Reload</a></p></div>`; }
-    if (!h.startsWith("l/")) window.scrollTo(0, 0);
+    if (!h.startsWith("l/") && !h.startsWith("c/")) window.scrollTo(0, 0);
     if (/^(feed|saved\/[^/]+\/)/.test(h)) { const r = document.getElementById("reel"); if (r) r.focus({ preventScroll: true }); }
   };
 
@@ -652,6 +643,8 @@
     try {
       [COURSE] = await Promise.all([api("course"), refresh()]);
       window.Feed.mount({ api, refresh, toast, esc, inline, md, setNav, lessonPage, view, state: () => S, course: () => COURSE });
+      window.Play.mount({ api, refresh, toast, esc, inline, md, setNav, lessonPage, view, state: () => S, course: () => COURSE,
+        setTerm, showTab, isPhone, notFound, labName: (lab) => LAB_NAMES[lab] || lab });
       if (COURSE.problems && COURSE.problems.length) console.warn("course problems:", COURSE.problems);
       route();
     } catch (e) {

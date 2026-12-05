@@ -117,3 +117,27 @@ as soon as the video is marked watched) and optional `tasks` (same as lesson tas
 
 `netlab nat up|down`, `netlab fw up|down`, `netlab status`: small networks of containers on the pod's
 own Docker engine, used by the Networking lessons on NAT and firewalls (see `../netlab`).
+
+## Topic hubs, Incidents and Boss levels
+
+Every topic (course module) has a hub page, `#/t/<module>`: its lessons, Feed cards, videos, break/fix
+incidents, boss level and free outside resources. Everything is open, so any topic can be picked at any time.
+
+**`challenges.yaml`**: break/fix incidents. `setup` breaks something in a lab (files under
+`~/incidents/<id>`, Docker containers named `inc-*`, or objects labelled `incident=<id>` in playground) and
+must clean up an earlier attempt first. `check` exits 0 when it's fixed. The clock starts when setup
+finishes, each hint adds 60 s, and beating `par` (minutes) gets gold (twice par: silver). Giving up shows
+the `fix` write-up; fixing it after that counts, with half XP and no time. `solve` is only for testing.
+Don't `pkill -f <name>` in a setup: the setup's own command line contains the name, so it kills
+itself. Stop old servers by port (`fuser -k 8097/tcp`). Folders under /work carry a setgid bit, so compare
+the last three digits of `stat -c %a`.
+
+Test every challenge in the real pod before pushing (setup, check fails, solve, check passes), in a
+scratch WORK so the real labs aren't touched. Copy `/work/.kube/config` into it, or kubectl lands in the wrong namespace.
+
+**Boss levels**: one challenge per topic has `boss: true`. The boss = a timed quiz (10 random questions from
+the topic's lesson quizzes and Feed quiz/scenario cards, 45 s each, 80% to win; the capstone asks 15 from
+every topic) + that boss incident. Both = the gold badge, +150 XP, and a step up the rank ladder (`RANKS` in server.py).
+
+**`resources.yaml`**: free, browser-based resources per topic (practice / read / watch / tool). Curl-check
+every link when adding, and keep them free. Ticking one off is +5 XP, once.

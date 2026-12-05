@@ -1,0 +1,101 @@
+# Free resources outside the course, per topic (a course module id). Every one is free, works in a
+# browser and was link-checked (curl) on 2026-12-05. Keep it that way: no trials, no paywalls.
+#   kind: practice (you do something in the browser) | read | watch | tool (a web tool you use while working)
+modules:
+  linux:
+    - {kind: practice, title: OverTheWire Bandit, url: "https://overthewire.org/wargames/bandit/", note: "A Linux game over SSH: each level's password is hidden somewhere on a real server."}
+    - {kind: practice, title: SadServers, url: "https://sadservers.com", note: "Broken Linux servers in your browser to fix against the clock. Like the Challenges tab, but more."}
+    - {kind: practice, title: Linux Upskill Challenge, url: "https://linuxupskillchallenge.org", note: "A month of short daily lessons running a real server."}
+    - {kind: read, title: The Linux Command Line (free book), url: "https://linuxcommand.org/tlcl.php", note: "The whole book, free. Chapters 1-10 cover everything in this module."}
+    - {kind: read, title: "MIT: The Missing Semester", url: "https://missing.csail.mit.edu", note: "Shell, editors, data wrangling, debugging: the stuff school never teaches."}
+    - {kind: tool, title: explainshell, url: "https://explainshell.com", note: "Paste any command, see what every part does."}
+  bash:
+    - {kind: practice, title: cmdchallenge, url: "https://cmdchallenge.com", note: "Solve each puzzle with one line of bash, checked in the browser."}
+    - {kind: read, title: BashGuide (Greg's wiki), url: "https://mywiki.wooledge.org/BashGuide", note: "The most correct bash guide on the internet."}
+    - {kind: read, title: Bash Pitfalls, url: "https://mywiki.wooledge.org/BashPitfalls", note: "The famous list of mistakes. The quote-bug challenge is pitfall #1."}
+    - {kind: read, title: "Missing Semester: shell tools and scripting", url: "https://missing.csail.mit.edu/2020/shell-tools/", note: "Scripting, globs, finding things, with exercises."}
+    - {kind: tool, title: ShellCheck, url: "https://www.shellcheck.net", note: "Paste a script, get every bug explained. Also installed in your labs."}
+    - {kind: tool, title: Bash cheatsheet (devhints), url: "https://devhints.io/bash", note: "One page of syntax for when you forget."}
+  git:
+    - {kind: practice, title: Learn Git Branching, url: "https://learngitbranching.js.org", note: "Visual, interactive levels: branches, rebase, cherry-pick, remotes."}
+    - {kind: practice, title: GitHub Skills, url: "https://skills.github.com", note: "Free courses that run as real repos in your GitHub account."}
+    - {kind: read, title: Pro Git (free book), url: "https://git-scm.com/book/en/v2", note: "Chapters 2, 3 and 7 are the ones you'll use every day."}
+    - {kind: read, title: "Oh Shit, Git!?!", url: "https://ohshitgit.com", note: "How to get out of the common messes, in plain words."}
+    - {kind: practice, title: Git Immersion, url: "https://gitimmersion.com", note: "A guided walk through git, one small lab at a time."}
+  net:
+    - {kind: practice, title: Mess With DNS, url: "https://messwithdns.net", note: "Make real DNS records on a real domain and watch what happens."}
+    - {kind: practice, title: Subnetting Practice, url: "https://subnettingpractice.com", note: "Endless subnetting questions until /26 is automatic."}
+    - {kind: watch, title: Professor Messer Network+ course, url: "https://www.professormesser.com/network-plus/n10-009/n10-009-video/n10-009-training-course/", note: "A whole free Network+ video course."}
+    - {kind: read, title: How DNS works (comic), url: "https://howdns.works", note: "Ten minutes, and resolvers finally make sense."}
+    - {kind: read, title: Implement DNS in a weekend, url: "https://implement-dns.wizardzines.com", note: "Julia Evans: build a tiny DNS resolver in Python."}
+    - {kind: read, title: High Performance Browser Networking, url: "https://hpbn.co", note: "TCP, TLS and HTTP explained properly. Free online."}
+    - {kind: read, title: Practical Networking, url: "https://www.practicalnetworking.net", note: "Clear articles on packets, ARP, NAT and subnetting."}
+  docker:
+    - {kind: practice, title: Killercoda playgrounds, url: "https://killercoda.com", note: "Free Linux, Docker and Kubernetes machines in the browser, with step-by-step scenarios."}
+    - {kind: practice, title: Play with Docker, url: "https://labs.play-with-docker.com", note: "A throwaway Docker host for 4 hours (needs a free Docker Hub login)."}
+    - {kind: read, title: Docker get started, url: "https://docs.docker.com/get-started/", note: "The official path: images, containers, compose."}
+    - {kind: read, title: Docker curriculum, url: "https://docker-curriculum.com", note: "A friendly beginner tutorial from zero to a deployed app."}
+    - {kind: read, title: iximiuz container articles, url: "https://iximiuz.com/en/categories/?category=Containers", note: "What containers really are under the hood, with great drawings."}
+  containers:
+    - {kind: read, title: Dockerfile best practices, url: "https://docs.docker.com/build/building/best-practices/", note: "Layers, cache, small images, non-root."}
+    - {kind: read, title: Multi-stage builds, url: "https://docs.docker.com/build/building/multi-stage/", note: "Build with everything, ship with nothing."}
+    - {kind: read, title: Build secrets, url: "https://docs.docker.com/build/building/secrets/", note: "The right way from the secret-layer challenge."}
+    - {kind: tool, title: Hadolint, url: "https://hadolint.github.io/hadolint/", note: "Lints a Dockerfile in the browser. Also in your labs."}
+    - {kind: read, title: Trivy, url: "https://trivy.dev", note: "Scan images for CVEs and leaked secrets. Free and open source."}
+  k8s:
+    - {kind: practice, title: Killer Shell CKA scenarios, url: "https://killercoda.com/killer-shell-cka", note: "Free hands-on Kubernetes tasks on a real cluster in the browser."}
+    - {kind: read, title: Kubernetes basics tutorial, url: "https://kubernetes.io/docs/tutorials/kubernetes-basics/", note: "The official interactive intro."}
+    - {kind: read, title: Troubleshooting deployments (flowchart), url: "https://learnk8s.io/troubleshooting-deployments", note: "The famous flowchart: print it, it's the pod-stuck challenge in one picture."}
+    - {kind: tool, title: NetworkPolicy editor, url: "https://editor.networkpolicy.io", note: "Draw policies and see what they allow."}
+    - {kind: read, title: NetworkPolicy recipes, url: "https://github.com/ahmetb/kubernetes-network-policy-recipes", note: "Copy-paste policies for every common case, with diagrams."}
+    - {kind: read, title: Kubernetes the Hard Way, url: "https://github.com/kelseyhightower/kubernetes-the-hard-way", note: "Build a cluster by hand to learn every part. Try it once you're comfortable."}
+    - {kind: read, title: Kubernetes failure stories, url: "https://k8s.af", note: "Real outages from real companies. Learn from their 2am."}
+  observe:
+    - {kind: practice, title: Grafana Play, url: "https://play.grafana.org", note: "A live Grafana full of real dashboards to click around and edit."}
+    - {kind: tool, title: jq play, url: "https://jqplay.org", note: "Try jq filters on JSON in the browser (the log-hunt challenge)."}
+    - {kind: read, title: Prometheus getting started, url: "https://prometheus.io/docs/tutorials/getting_started/", note: "Metrics, scraping and your first queries."}
+    - {kind: tool, title: PromQL cheat sheet, url: "https://promlabs.com/promql-cheat-sheet/", note: "Every common query pattern on one page."}
+    - {kind: read, title: Alerting practices, url: "https://prometheus.io/docs/practices/alerting/", note: "Alert on symptoms, not causes. Short and important."}
+    - {kind: read, title: "SRE workbook: Alerting on SLOs", url: "https://sre.google/workbook/alerting-on-slos/", note: "Burn-rate alerts, step by step (the slo-burn boss)."}
+    - {kind: read, title: LogQL (Loki queries), url: "https://grafana.com/docs/loki/latest/query/", note: "Query the logs your cluster already ships to Loki."}
+    - {kind: read, title: What is OpenTelemetry, url: "https://opentelemetry.io/docs/what-is-opentelemetry/", note: "Traces, metrics and logs: where the industry is going."}
+  ci:
+    - {kind: practice, title: GitHub Skills, url: "https://skills.github.com", note: "Hello GitHub Actions and more, as real repos you work in."}
+    - {kind: tool, title: actionlint playground, url: "https://rhysd.github.io/actionlint/", note: "Paste a workflow, see every mistake (the same tool as in your lab)."}
+    - {kind: read, title: GitHub Actions docs, url: "https://docs.github.com/en/actions", note: "Workflows, jobs, needs, matrices, caching."}
+    - {kind: read, title: Security hardening for Actions, url: "https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions", note: "Script injection and least-privilege tokens (the red-pipeline challenge)."}
+    - {kind: read, title: Multi-platform images in Actions, url: "https://docs.docker.com/build/ci/github-actions/multi-platform/", note: "amd64 + arm64 for your Pis (the ship-it boss)."}
+  iac:
+    - {kind: read, title: Terraform tutorials, url: "https://developer.hashicorp.com/terraform/tutorials", note: "Free step-by-step tutorials. Everything works the same in OpenTofu."}
+    - {kind: read, title: OpenTofu docs, url: "https://opentofu.org/docs/", note: "The open-source Terraform you have in your lab."}
+    - {kind: read, title: Ansible getting started, url: "https://docs.ansible.com/ansible/latest/getting_started/index.html", note: "Inventory, playbooks, modules."}
+    - {kind: read, title: Ansible tips and tricks, url: "https://docs.ansible.com/ansible/latest/tips_tricks/ansible_tips_tricks.html", note: "Idempotency and layout, from the people who make it."}
+    - {kind: watch, title: Ansible 101 (Jeff Geerling), url: "https://www.jeffgeerling.com/blog/2020/ansible-101-jeff-geerling-youtube-streaming-series", note: "The whole free video series, with a Pi cluster flavour."}
+    - {kind: tool, title: YAML multiline strings, url: "https://yaml-multiline.info", note: "Finally understand | and > in YAML."}
+  security:
+    - {kind: practice, title: picoCTF, url: "https://picoctf.org", note: "Free capture-the-flag puzzles all year round, from easy to hard."}
+    - {kind: practice, title: Kubernetes Goat, url: "https://madhuakula.com/kubernetes-goat/", note: "A broken-on-purpose cluster to attack and fix. Runs on your own cluster."}
+    - {kind: practice, title: OWASP Juice Shop, url: "https://owasp.org/www-project-juice-shop/", note: "A deliberately insecure web shop to hack, with a score board."}
+    - {kind: read, title: OWASP Top 10, url: "https://owasp.org/www-project-top-ten/", note: "The ten most common web app risks."}
+    - {kind: read, title: Pod Security Standards, url: "https://kubernetes.io/docs/concepts/security/pod-security-standards/", note: "Baseline vs restricted (the harden-pod boss)."}
+    - {kind: read, title: Kubernetes security checklist, url: "https://kubernetes.io/docs/concepts/security/security-checklist/", note: "The official checklist. Try ticking it for your cluster."}
+    - {kind: read, title: gitleaks, url: "https://github.com/gitleaks/gitleaks", note: "Stops secrets before they reach a commit (the leaked-secret challenge)."}
+  backups:
+    - {kind: read, title: restic docs, url: "https://restic.readthedocs.io", note: "Backing up, restoring, forget/prune policies."}
+    - {kind: read, title: The 3-2-1 backup rule, url: "https://www.backblaze.com/blog/the-3-2-1-backup-strategy/", note: "3 copies, 2 kinds of storage, 1 off site (your B2 bucket)."}
+    - {kind: read, title: GitLab's 2017 database outage, url: "https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/", note: "5 backup methods, none worked. The best backup story ever written."}
+    - {kind: read, title: SQLite online backup, url: "https://www.sqlite.org/backup.html", note: "Why you don't just copy a live database file."}
+    - {kind: read, title: Velero docs, url: "https://velero.io/docs/", note: "Back up whole Kubernetes namespaces and volumes."}
+  sre:
+    - {kind: read, title: Google SRE books (free), url: "https://sre.google/books/", note: "The SRE book and workbook, free to read online."}
+    - {kind: read, title: Postmortem culture, url: "https://sre.google/sre-book/postmortem-culture/", note: "How to write blameless postmortems (the outage boss)."}
+    - {kind: read, title: Being on call, url: "https://sre.google/sre-book/being-on-call/", note: "What a healthy on-call looks like."}
+    - {kind: read, title: Collection of postmortems, url: "https://github.com/danluu/post-mortems", note: "Hundreds of real public postmortems. Read one a week."}
+    - {kind: practice, title: SadServers, url: "https://sadservers.com", note: "Timed broken-server scenarios: the closest thing to real on-call practice."}
+  capstone:
+    - {kind: read, title: roadmap.sh DevOps, url: "https://roadmap.sh/devops", note: "The whole field on one clickable map, with free links per topic."}
+    - {kind: read, title: Argo CD getting started, url: "https://argo-cd.readthedocs.io/en/stable/getting_started/", note: "GitOps on your own cluster (you already run it)."}
+    - {kind: read, title: k3s docs, url: "https://docs.k3s.io", note: "Your cluster's own manual: upgrades, HA, backups of the datastore."}
+    - {kind: practice, title: DevOps exercises, url: "https://github.com/bregman-arie/devops-exercises", note: "Thousands of interview-style questions and exercises by topic."}
+    - {kind: practice, title: 90 Days of DevOps, url: "https://github.com/MichaelCade/90DaysOfDevOps", note: "A free day-by-day course across every topic here."}
+    - {kind: practice, title: The Cloud Resume Challenge, url: "https://cloudresumechallenge.dev/docs/the-challenge/", note: "A famous portfolio project. You've done half of it with your homelab already."}

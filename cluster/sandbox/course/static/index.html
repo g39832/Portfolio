@@ -12,16 +12,18 @@
 <link rel="apple-touch-icon" href="/icon.svg">
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/feed.css">
+<link rel="stylesheet" href="/play.css">
 </head>
 <body>
 <header class="top">
   <a class="brand" href="#/"><span class="mark" aria-hidden="true"></span><span>DevOps Path</span></a>
   <nav>
     <a href="#/" data-nav="home">Home</a>
+    <a href="#/topics" data-nav="topics">Topics</a>
+    <a href="#/challenges" data-nav="challenges">Incidents</a>
     <a href="#/roadmap" data-nav="roadmap">Roadmap</a>
     <a href="#/feed" data-nav="feed">Feed</a>
     <a href="#/videos" data-nav="videos">Videos</a>
-    <a href="#/map" data-nav="map">Course</a>
     <a href="#/review" data-nav="review">Review<span class="pill" id="due" hidden></span></a>
   </nav>
 </header>
@@ -42,6 +44,7 @@
 </nav>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="/feed.js"></script>
+<script src="/play.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

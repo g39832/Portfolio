@@ -163,6 +163,77 @@ PROBLEMS += ROADMAP_PROBLEMS
 MILESTONES = {ms["id"] for st in ROADMAP for ms in st["milestones"]}
 
 
+# ---------- break/fix challenges (challenges.yaml) and outside resources (resources.yaml) ----------
+
+LABS = {"linux", "bash", "git", "k8s", "net", "containers", "docker", "security", "backups", "ci", "iac", "pi"}
+CH_XP = {1: 30, 2: 50, 3: 80}       # first solve, by level
+GOLD_BONUS = 20                     # first time under par
+HINT_PENALTY = 60                   # seconds added to your time per hint you open
+CH_PUBLIC = ("id", "module", "title", "level", "boss", "par", "lab", "alert", "story", "hints")
+
+
+def load_challenges():
+    path, problems = os.path.join(HERE, "challenges.yaml"), []
+    if not os.path.exists(path):
+        return [], problems
+    mods, out, seen, bosses = {m["id"] for m in COURSE}, [], set(), set()
+    for c in yaml.safe_load(open(path, encoding="utf-8")).get("challenges", []):
+        where = f"challenge {c.get('id')}"
+        if not c.get("id") or c["id"] in seen:
+            problems.append(f"{where}: missing or repeated id")
+            continue
+        seen.add(c["id"])
+        if c.get("module") not in mods:
+            problems.append(f"{where}: no course module {c.get('module')!r}")
+        if c.get("lab") not in LABS:
+            problems.append(f"{where}: unknown lab {c.get('lab')!r}")
+        for k in ("title", "story", "setup", "check", "fix"):
+            if not c.get(k):
+                problems.append(f"{where}: needs {k}")
+        c["level"] = int(c.get("level", 1))
+        c["par"] = int(c.get("par", 10))
+        c["boss"] = bool(c.get("boss"))
+        c.setdefault("hints", [])
+        if c["boss"]:
+            if c.get("module") in bosses:
+                problems.append(f"{where}: {c['module']} already has a boss challenge")
+            bosses.add(c.get("module"))
+        out.append(c)
+    return out, problems
+
+
+CHALLENGES, CH_PROBLEMS = load_challenges()
+PROBLEMS += CH_PROBLEMS
+CHALLENGE = {c["id"]: c for c in CHALLENGES}
+BOSS_TASK = {c["module"]: c["id"] for c in CHALLENGES if c["boss"]}
+
+
+def load_resources():
+    path, problems = os.path.join(HERE, "resources.yaml"), []
+    if not os.path.exists(path):
+        return {}, problems
+    mods, res = {m["id"] for m in COURSE}, yaml.safe_load(open(path, encoding="utf-8")).get("modules", {})
+    for mid, items in res.items():
+        if mid not in mods:
+            problems.append(f"resources: no course module {mid!r}")
+        for r in items:
+            if not (r.get("title") and str(r.get("url", "")).startswith("https://")):
+                problems.append(f"resources {mid}: needs a title and an https url ({r})")
+    return res, problems
+
+
+RESOURCES, RES_PROBLEMS = load_resources()
+PROBLEMS += RES_PROBLEMS
+RESOURCE_URLS = {r["url"] for items in RESOURCES.values() for r in items}
+
+# Ranks: how many topic bosses you've beaten (quiz + boss challenge).
+RANKS = [(0, "Intern"), (1, "Junior DevOps"), (3, "DevOps Engineer"), (6, "Senior DevOps"),
+         (9, "Site Reliability Engineer"), (12, "Staff Engineer"), (14, "Platform Engineer")]
+BOSS_QUESTIONS = 10                 # per topic; the capstone boss asks more, from every topic
+BOSS_PASS = 0.8
+BOSS_SECONDS_PER_Q = 45
+
+
 # ---------- the Feed: short cards to scroll, like and save (feed/*.yaml) ----------
 
 CARD_TYPES = {"concept", "command", "bug", "quiz", "scenario", "order"}
@@ -261,6 +332,10 @@ def public_videos():
     return out
 
 
+def public_challenges():
+    return [{k: c[k] for k in CH_PUBLIC if k in c} for c in CHALLENGES]
+
+
 def public_course():
     """The course without the check commands (the page never needs them)."""
     out = []
@@ -281,7 +356,7 @@ def public_course():
 
 def blank():
     return {"lessons": {}, "events": [], "review": {}, "last": None, "unlock_all": True, "imported": False,
-            "feed": blank_feed(), "videos": {}, "milestones": {}}
+            "feed": blank_feed(), "videos": {}, "milestones": {}, "challenges": {}, "bosses": {}, "resources": {}}
 
 
 def blank_feed():
@@ -433,7 +508,49 @@ def stats(p):
             "feed_learned": sum(1 for c in FEED if c["id"] in f["learned"]), "feed_total": len(FEED),
             "feed_due": sum(1 for r in f["review"].values() if r["due"] <= time.time()), "feed_levels": feed_levels(p),
             "videos_done": sum(1 for v in VIDEOS if video_done(p, v["id"])), "videos_total": len(VIDEOS),
-            "milestones_done": sum(1 for m in MILESTONES if m in p.get("milestones", {})), "milestones_total": len(MILESTONES)}
+            "milestones_done": sum(1 for m in MILESTONES if m in p.get("milestones", {})), "milestones_total": len(MILESTONES)} \
+        | challenge_stats(p)
+
+
+def medal(c, s):
+    """gold: under par, silver: under twice par, bronze: solved (or solved after giving up)."""
+    if not s or not s.get("solved"):
+        return None
+    best = s.get("best")
+    if best is None:
+        return "bronze"
+    return "gold" if best <= c["par"] * 60 else "silver" if best <= 2 * c["par"] * 60 else "bronze"
+
+
+def boss_state(p, mid):
+    """A topic's boss: the timed quiz (passed?) and its boss challenge (solved?). Both = beaten."""
+    b = p.get("bosses", {}).get(mid) or {}
+    cid = BOSS_TASK.get(mid)
+    task = bool(cid and (p.get("challenges", {}).get(cid) or {}).get("solved"))
+    return {"quiz": bool(b.get("passed")), "task": task, "beaten": bool(b.get("passed")) and task,
+            "best": b.get("best"), "of": b.get("of"), "tries": b.get("tries", 0)}
+
+
+def rank_of(beaten):
+    title, nxt = RANKS[0][1], None
+    for need, name in RANKS:
+        if beaten >= need:
+            title = name
+        elif nxt is None:
+            nxt = {"title": name, "need": need}
+    return title, nxt
+
+
+def challenge_stats(p):
+    ch = p.get("challenges", {})
+    medals = {c["id"]: medal(c, ch.get(c["id"])) for c in CHALLENGES}
+    beaten = sum(1 for m in COURSE if m["id"] in BOSS_TASK and boss_state(p, m["id"])["beaten"])
+    title, nxt = rank_of(beaten)
+    return {"challenges_solved": sum(1 for v in medals.values() if v), "challenges_total": len(CHALLENGES),
+            "golds": sum(1 for v in medals.values() if v == "gold"), "medals": medals,
+            "bosses_beaten": beaten, "bosses_total": len(BOSS_TASK), "rank": title, "next_rank": nxt,
+            "bosses": {m["id"]: boss_state(p, m["id"]) for m in COURSE},
+            "resources_done": sum(1 for u in p.get("resources", {}) if u in RESOURCE_URLS), "resources_total": len(RESOURCE_URLS)}
 
 
 def state():
@@ -930,11 +1047,214 @@ def act_video_check(body):
     return {"ok": ok, "first": first, "already": ok and not first}
 
 
+# ---------- break/fix challenge actions ----------
+
+def cp(p, cid):
+    return p.setdefault("challenges", {}).setdefault(cid, {"started": None, "hints": 0, "helped": False, "best": None,
+                                                          "solved": None, "runs": 0, "times": []})
+
+
+def act_challenge_start(body):
+    """Break things (the challenge's setup), then start the clock. Starting again resets the incident."""
+    c = CHALLENGE[body["id"]]
+    code, out = run_in_lab(c["lab"], c["setup"], timeout=300)
+    if code != 0:
+        return {"ok": False, "out": out[-1500:]}
+    with LOCK:
+        p = load_progress()
+        s = cp(p, c["id"])
+        s.update(started=time.time(), hints=0, helped=False)
+        event(p, "chstart", c["id"], 0)
+        save_progress(p)
+    return {"ok": True, "started": s["started"]}
+
+
+def act_challenge_hint(body):
+    c = CHALLENGE[body["id"]]
+    with LOCK:
+        p = load_progress()
+        s = cp(p, c["id"])
+        n = int(body.get("n", s["hints"] + 1))
+        if s.get("started") and n > s["hints"]:
+            s["hints"] = min(n, len(c["hints"]))
+        save_progress(p)
+    return {"hints": s["hints"], "penalty": HINT_PENALTY}
+
+
+def act_challenge_check(body):
+    c = CHALLENGE[body["id"]]
+    code, out = run_in_lab(c["lab"], c["check"], timeout=150)
+    ok = code == 0
+    with LOCK:
+        p = load_progress()
+        s = cp(p, c["id"])
+        res = {"ok": ok, "secs": None, "best": s.get("best"), "new_best": False, "xp": 0, "first": False}
+        if not ok:
+            event(p, "try", "ch:" + c["id"], 0)
+            save_progress(p)
+            return res
+        if s.get("started"):
+            secs = int(time.time() - s["started"]) + HINT_PENALTY * s.get("hints", 0)
+            before = medal(c, s)
+            first = not s.get("solved")
+            s["runs"] = s.get("runs", 0) + 1
+            s["solved"] = s.get("solved") or int(time.time())
+            gained = CH_XP.get(c["level"], 30) // (2 if s.get("helped") else 1) if first else 0
+            if not s.get("helped"):
+                res["secs"] = secs
+                s["times"] = (s.get("times", []) + [secs])[-10:]
+                if s.get("best") is None or secs < s["best"]:
+                    s["best"], res["new_best"] = secs, True
+                if medal(c, s) == "gold" and before != "gold":
+                    gained += GOLD_BONUS
+            s["started"] = None
+            res.update(best=s.get("best"), xp=gained, first=first, helped=s.get("helped", False))
+            event(p, "challenge", c["id"], gained)
+            check_boss(p, c["module"])
+            save_progress(p)
+        res.update(medal=medal(c, s), fix=c["fix"] if s.get("solved") else None)
+    return res
+
+
+def act_challenge_giveup(body):
+    """Show what was wrong. The run still counts as solved when you fix it, but without a time or medal."""
+    c = CHALLENGE[body["id"]]
+    with LOCK:
+        p = load_progress()
+        s = cp(p, c["id"])
+        if s.get("started"):
+            s["helped"] = True
+        save_progress(p)
+    return {"fix": c["fix"], "hints": c["hints"]}
+
+
+def act_challenge_debrief(body):
+    """The write-up, once you've solved it."""
+    c = CHALLENGE[body["id"]]
+    with LOCK:
+        p = load_progress()
+        solved = bool((p.get("challenges", {}).get(c["id"]) or {}).get("solved"))
+    if not solved:
+        raise KeyError("not solved yet")
+    return {"fix": c["fix"]}
+
+
+# ---------- boss levels: a timed quiz from the whole topic + its boss challenge ----------
+
+def boss_pool(mid):
+    """Every quiz question in the topic: lesson quizzes and the Feed's quiz/scenario cards. The capstone
+    (which has few of its own) draws from every topic: it's the final exam."""
+    mods = [m for m in COURSE if m["id"] == mid]
+    if mid == "capstone":
+        mods = COURSE
+    refs = [f"L|{m['id']}/{l['id']}|{i}" for m in mods for l in m["lessons"] for i in range(len(l.get("quiz", [])))]
+    ids = {m["id"] for m in mods}
+    refs += [f"F|{c['id']}" for c in FEED if c["module"] in ids and c["type"] in ("quiz", "scenario")]
+    return refs
+
+
+def boss_q(ref):
+    kind, *rest = ref.split("|")
+    if kind == "L":
+        m, l = LESSONS[rest[0]]
+        q = l["quiz"][int(rest[1])]
+        return {"q": q["q"], "choices": q["choices"], "answer": q["answer"], "why": q.get("why", ""), "from": l["title"]}
+    c = CARDS[rest[0]]
+    return {"q": c["q"], "choices": c["choices"], "answer": c["answer"], "why": c.get("why", ""), "from": "the Feed"}
+
+
+def check_boss(p, mid):
+    """Hand out the boss reward once, the moment both halves are done."""
+    if mid not in BOSS_TASK:
+        return
+    b = p.setdefault("bosses", {}).setdefault(mid, {})
+    if boss_state(p, mid)["beaten"] and not b.get("beaten"):
+        b["beaten"] = int(time.time())
+        event(p, "boss", mid, 150)
+
+
+def act_boss_start(body):
+    mid = body["module"]
+    pool = boss_pool(mid)
+    if mid not in BOSS_TASK or not pool:
+        raise KeyError(mid)
+    n = min(len(pool), 15 if mid == "capstone" else BOSS_QUESTIONS)
+    refs = random.sample(pool, n)
+    limit = n * BOSS_SECONDS_PER_Q
+    with LOCK:
+        p = load_progress()
+        b = p.setdefault("bosses", {}).setdefault(mid, {})
+        b["active"] = {"refs": refs, "started": time.time(), "limit": limit}
+        save_progress(p)
+    qs = [boss_q(r) for r in refs]
+    return {"questions": [{"q": q["q"], "choices": q["choices"], "from": q["from"]} for q in qs], "limit": limit,
+            "need": -(-n * 8 // 10)}
+
+
+def act_boss_submit(body):
+    mid, answers = body["module"], body["answers"]
+    with LOCK:
+        p = load_progress()
+        b = p.setdefault("bosses", {}).setdefault(mid, {})
+        act = b.pop("active", None)
+        if not act:
+            raise KeyError("no boss fight running")
+        took = time.time() - act["started"]
+        late = took > act["limit"] + 15            # a little grace for the network
+        results, score = [], 0
+        for i, ref in enumerate(act["refs"]):
+            q = boss_q(ref)
+            a = answers[i] if i < len(answers) else None
+            right = a == q["answer"] and not late
+            score += right
+            results.append({"right": right, "answer": q["answer"], "why": q["why"]})
+            if ref.startswith("L|") and a is not None and a != q["answer"]:
+                review_add(p, ref.split("|")[1] + "?" + ref.split("|")[2])     # missed lesson questions go to Review
+        n = len(act["refs"])
+        need = -(-n * 8 // 10)
+        passed = score >= need and not late
+        b["tries"] = b.get("tries", 0) + 1
+        b["best"] = max(score, b.get("best") or 0)
+        b["of"] = n
+        first = passed and not b.get("passed")
+        if passed and not b.get("passed"):
+            b["passed"] = int(time.time())
+        event(p, "bossquiz", mid, 50 if first else 0)
+        check_boss(p, mid)
+        save_progress(p)
+        st = boss_state(p, mid)
+    return {"results": results, "score": score, "of": n, "need": need, "passed": passed, "late": late,
+            "secs": int(took), "first": first, "boss": st}
+
+
+def act_resource(body):
+    url = body["url"]
+    if url not in RESOURCE_URLS:
+        raise KeyError(url)
+    with LOCK:
+        p = load_progress()
+        r = p.setdefault("resources", {})
+        gained = 0
+        if body.get("on", True):
+            if url not in r:
+                r[url] = int(time.time())
+                if not any(e["kind"] == "resource" and e["ref"] == url for e in p["events"]):
+                    gained = 5
+                    event(p, "resource", url, gained)
+        else:
+            r.pop(url, None)
+        save_progress(p)
+    return {"ok": True, "xp": gained}
+
+
 ACTIONS = {"read": act_read, "open": act_open, "check": act_check, "quiz": act_quiz,
            "review-answer": act_review_answer, "settings": act_settings, "reset-lesson": act_reset_lesson,
            "feed-seen": act_feed_seen, "feed-answer": act_feed_answer, "feed-like": act_feed_like,
            "feed-save": act_feed_save, "feed-folder": act_feed_folder, "feed-settings": act_feed_settings,
-           "video-watched": act_video_watched, "milestone": act_milestone, "video-quiz": act_video_quiz, "video-check": act_video_check}
+           "video-watched": act_video_watched, "milestone": act_milestone, "video-quiz": act_video_quiz, "video-check": act_video_check,
+           "challenge-start": act_challenge_start, "challenge-hint": act_challenge_hint, "challenge-check": act_challenge_check,
+           "challenge-giveup": act_challenge_giveup, "challenge-debrief": act_challenge_debrief,
+           "boss-start": act_boss_start, "boss-submit": act_boss_submit, "resource": act_resource}
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json"}
 
@@ -960,7 +1280,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/course":
                 return self.send(200, {"modules": public_course(), "problems": PROBLEMS, "cards": public_cards(),
                                        "levels": LEVEL_NAMES, "videos": public_videos(),
-                                       "roadmap": ROADMAP})
+                                       "roadmap": ROADMAP, "challenges": public_challenges(), "resources": RESOURCES,
+                                       "ranks": RANKS, "hint_penalty": HINT_PENALTY, "ch_xp": CH_XP,
+                                       "boss_pools": {m: len(boss_pool(m)) for m in BOSS_TASK}})
             if path == "/api/feed":
                 q = parse_qs(urlparse(self.path).query)
                 with LOCK:
@@ -1006,5 +1328,6 @@ if __name__ == "__main__":
     addr = os.environ.get("COURSE_ADDR", "127.0.0.1")
     port = int(os.environ.get("COURSE_PORT", "7700"))
     print(f"course on {addr}:{port}: {len(COURSE)} modules, {len(LESSONS)} lessons, {len(FEED)} feed cards, "
-          f"{len(VIDEOS)} videos, {len(ROADMAP)} roadmap stages", flush=True)
+          f"{len(VIDEOS)} videos, {len(ROADMAP)} roadmap stages, {len(CHALLENGES)} challenges, "
+          f"{len(RESOURCE_URLS)} resources", flush=True)
     ThreadingHTTPServer((addr, port), Handler).serve_forever()
