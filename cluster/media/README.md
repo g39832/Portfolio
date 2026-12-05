@@ -2,7 +2,7 @@
 
 Jellyfin is a personal Netflix: posters, descriptions, watch progress and "resume where
 you left off", for your movies, shows, music and home videos. It runs on the k3s cluster,
-on the **Pi 5** (`raspberrypi`, 192.168.1.35), from `cluster/k8s/60-jellyfin.yaml`.
+on the **mini PC** (`minipc`, 192.168.1.39; moved from the Pi 5 on 2026-12-04), from `cluster/k8s/60-jellyfin.yaml`.
 
 **It is private.** There is no Cloudflare route, so it is only reachable on your home
 Wi-Fi or over Tailscale. Never add a Cloudflare route for it.
@@ -11,14 +11,17 @@ Wi-Fi or over Tailscale. Never add a Cloudflare route for it.
 
 | What | Address |
 |---|---|
-| Jellyfin at home | http://192.168.1.35:8096 |
-| Jellyfin from anywhere (Tailscale on) | http://100.120.223.33:8096 |
-| Same thing, through either Pi | http://192.168.1.35:30096 or http://192.168.1.36:30096 |
+| Jellyfin at home | http://192.168.1.39:8096 |
+| Jellyfin from anywhere (Tailscale on) | http://100.65.25.77:8096 |
+| Same thing, through any node | http://<any node>:30096 (e.g. http://192.168.1.35:30096) |
 
 Phone and TV apps (Jellyfin for Android/iOS/Android TV/Fire TV/Roku): enter
-`http://192.168.1.35:8096` as the server.
+`http://192.168.1.39:8096` as the server.
 
 ## Why the Pi 5, and what it can do
+
+> History: Jellyfin started on the Pi 5 and moved to the mini PC (Ryzen, 16 GB) on 2026-12-04.
+> The Pi 5 notes below explain the original direct-play setup, which is still in use.
 
 - The Pi 5 has 8 GB of memory and 92 GB free on its SD card. The Pi 4 has 4 GB and ~6 GB free.
 - **The Pi 5 has no hardware video encoder**, so Jellyfin is set up for **direct play**: your
@@ -29,7 +32,7 @@ Phone and TV apps (Jellyfin for Android/iOS/Android TV/Fire TV/Roku): enter
 - In the Jellyfin app on each device, set **Settings → Playback → Max streaming bitrate**
   to a high value (or "Auto") so it does not shrink videos needlessly.
 
-## Folders (on the Pi 5)
+## Folders (on the mini PC)
 
 ```
 /opt/media-server/
@@ -49,7 +52,7 @@ in as yourself.
 
 ## First-time install (already done once; here for rebuilding)
 
-1. Make the folders (on the Pi 5). This stops if `/opt/media-server` already exists:
+1. Make the folders (on the mini PC). This stops if `/opt/media-server` already exists:
    ```bash
    if [ -e /opt/media-server ]; then echo "already exists"; else sudo mkdir -p /opt/media-server/{config,cache,backups,documentation,media/{movies,shows,music,personal-videos}} && sudo chown -R grayson:grayson /opt/media-server; fi
    ```
@@ -61,7 +64,7 @@ in as yourself.
 
 ## Setting it up in the browser
 
-Open http://192.168.1.35:8096 and follow the wizard:
+Open http://192.168.1.39:8096 and follow the wizard:
 
 1. **Language**: English.
 2. **Administrator**: pick your username and a strong password (you type it; it is stored
@@ -116,15 +119,15 @@ personal-videos/
 
 Copy files from Windows (PowerShell), for example:
 ```powershell
-scp -r "D:\Movies\The Matrix (1999)" grayson@raspberrypi.local:/opt/media-server/media/movies/
+scp -r "D:\Movies\The Matrix (1999)" grayson@192.168.1.39:/opt/media-server/media/movies/
 ```
-or use WinSCP (free, drag and drop) to `raspberrypi.local` as `grayson`.
+or use WinSCP (free, drag and drop) to `192.168.1.39` (the mini PC) as `grayson`.
 
 Jellyfin notices new files on its own; to force it: Dashboard → **Libraries** → **Scan All Libraries**.
 
 Only add media you own or have the right to use.
 
-## Everyday commands (on the Pi 5)
+## Everyday commands (on the mini PC)
 
 | Task | Command |
 |---|---|
@@ -134,7 +137,7 @@ Only add media you own or have the right to use.
 | Free space left | `df -h /opt/media-server` |
 
 **Update Jellyfin:** change the version in `cluster/k8s/60-jellyfin.yaml`
-(`image: jellyfin/jellyfin:10.11.10`), push, then on the Pi 5:
+(`image: jellyfin/jellyfin:10.11.10`), push, then on the mini PC:
 `cd ~/Portfolio && git pull && kubectl apply -f cluster/k8s/60-jellyfin.yaml`.
 Make a backup first (below). Your files and settings are untouched by updates.
 
@@ -149,10 +152,10 @@ Backup right now: `kubectl -n media create job --from=cronjob/jellyfin-backup ba
 
 The backups are on the same SD card, so copy one to your PC now and then (PowerShell):
 ```powershell
-scp "grayson@raspberrypi.local:/opt/media-server/backups/jellyfin-config-*.tar.gz" "$HOME\Documents\pi-backup\"
+scp "grayson@192.168.1.39:/opt/media-server/backups/jellyfin-config-*.tar.gz" "$HOME\Documents\pi-backup\"
 ```
 
-**Restore** (on the Pi 5):
+**Restore** (on the mini PC):
 ```bash
 kubectl -n media scale deployment jellyfin --replicas=0
 mv /opt/media-server/config /opt/media-server/config.before-restore
@@ -184,7 +187,7 @@ Already-downloaded artwork stays.
 | Pod restarts / `CrashLoopBackOff` | `kubectl -n media logs deploy/jellyfin --previous`. "Permission denied" means fix ownership: `sudo chown -R grayson:grayson /opt/media-server` |
 | New movie doesn't show | File naming (see above), then Scan All Libraries |
 | Video stutters | It's converting: Dashboard → Activity shows "Transcoding". Use H.264/AAC files or raise the app's max bitrate. Wi-Fi speed also matters. |
-| App can't find the server | Type `http://192.168.1.35:8096` by hand (auto-discovery isn't set up) |
+| App can't find the server | Type `http://192.168.1.39:8096` by hand (auto-discovery isn't set up) |
 | SD card filling up | `df -h /`, clear `/opt/media-server/cache`, move media to an SSD |
 
 ## Ports in use (so new apps don't clash)

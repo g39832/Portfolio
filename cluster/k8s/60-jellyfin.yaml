@@ -1,9 +1,9 @@
-# Jellyfin: personal media server, on the Pi 5, local network + Tailscale only
+# Jellyfin: personal media server, on the mini PC (moved from the Pi 5 2026-12-04), local network + Tailscale only
 # (there is NO Cloudflare route, so it is never public).
-#   http://192.168.1.35:8096        at home (what TV/phone apps expect)
-#   http://100.120.223.33:8096      from anywhere with Tailscale on
-#   http://<either Pi>:30096        also works
-# Files live in plain folders on the Pi 5 (see cluster/media/README.md):
+#   http://192.168.1.39:8096        at home (what TV/phone apps expect)
+#   http://100.65.25.77:8096        from anywhere with Tailscale on
+#   http://<any node>:30096         also works (old Pi 5 bookmarks: use :30096)
+# Files live in plain folders on the mini PC (see cluster/media/README.md):
 #   /opt/media-server/config   settings, users, watch progress   (backed up nightly)
 #   /opt/media-server/cache    thumbnails etc., safe to delete
 #   /opt/media-server/media    movies/ shows/ music/ personal-videos/  (read-only to Jellyfin)
@@ -30,7 +30,7 @@ spec:
       labels: {app: jellyfin}
     spec:
       nodeSelector:
-        kubernetes.io/hostname: raspberrypi
+        kubernetes.io/hostname: minipc
       securityContext:
         runAsUser: 1000
         runAsGroup: 1000
@@ -41,7 +41,7 @@ spec:
           env:
             - {name: TZ, value: America/Chicago}
             # The address Jellyfin tells apps to use.
-            - {name: JELLYFIN_PublishedServerUrl, value: "http://192.168.1.35:8096"}
+            - {name: JELLYFIN_PublishedServerUrl, value: "http://192.168.1.39:8096"}
           ports:
             - {name: http, containerPort: 8096, hostPort: 8096, protocol: TCP}
           securityContext:
@@ -52,7 +52,7 @@ spec:
             - {name: config, mountPath: /config}
             - {name: cache, mountPath: /cache}
             - {name: media, mountPath: /media, readOnly: true}
-          startupProbe:          # the first start can take a few minutes on a Pi
+          startupProbe:          # the first start can take a few minutes
             httpGet: {path: /health, port: 8096}
             periodSeconds: 10
             failureThreshold: 60
@@ -107,7 +107,7 @@ spec:
         spec:
           restartPolicy: OnFailure
           nodeSelector:
-            kubernetes.io/hostname: raspberrypi
+            kubernetes.io/hostname: minipc
           securityContext:
             runAsUser: 1000
             runAsGroup: 1000

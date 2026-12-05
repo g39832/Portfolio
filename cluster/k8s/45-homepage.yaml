@@ -97,7 +97,7 @@ data:
     - Media:
         - Jellyfin:
             icon: jellyfin.png
-            href: http://100.120.223.33:8096
+            href: http://100.65.25.77:8096
             description: Movies, TV shows, music and home videos
             siteMonitor: http://jellyfin.media.svc.cluster.local:8096/health
     - Games:
@@ -319,7 +319,7 @@ spec:
       annotations:
         # Homepage doesn't notice ConfigMap changes (subPath mounts). Add 1 to this number in the
         # same commit as a config change, and Argo CD restarts Homepage with the new config.
-        homelab/config-version: "9"
+        homelab/config-version: "10"
     spec:
       serviceAccountName: homepage
       automountServiceAccountToken: true

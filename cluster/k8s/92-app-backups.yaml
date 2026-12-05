@@ -342,7 +342,7 @@ spec:
             - name: scripts
               configMap: {name: offsite-backup-scripts}
 ---
-# Jellyfin: users, libraries, watch history, settings (not the movies themselves). Pi 5.
+# Jellyfin: users, libraries, watch history, settings (not the movies themselves). Mini PC.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -362,7 +362,7 @@ spec:
       template:
         spec:
           restartPolicy: Never
-          nodeSelector: {kubernetes.io/hostname: raspberrypi}
+          nodeSelector: {kubernetes.io/hostname: minipc}
           initContainers:
             - name: snapshot
               image: ghcr.io/g39832/portfolio-blog:latest
