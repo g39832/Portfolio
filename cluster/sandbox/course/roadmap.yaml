@@ -1,0 +1,185 @@
+# The Roadmap: the order to learn things in, what to build on your own homelab at each stage,
+# and how to know you're ready to move on. Shown on the Roadmap tab.
+#
+#   modules:     course module ids (modules/*.yaml) that belong to this stage; their lessons count
+#                toward the stage's progress bar
+#   milestones:  real projects on your Pis / mini PC. You tick these yourself (nothing can check
+#                "explain it out loud"), so be honest. id must be unique and stable: progress is
+#                saved under it.
+#   ready:       "you can..." statements. If you can do all of them without notes, move on.
+#
+# Weeks assume about 5 hours a week. Going faster or slower is fine: the order is what matters.
+
+stages:
+  - id: foundations
+    title: "Foundations"
+    weeks: "Weeks 1–4"
+    goal: "Be at home in a Linux terminal, write small scripts, and keep everything in Git."
+    why: |
+      Every other DevOps tool assumes you can move around a Linux box, read logs, and fix a
+      script. This is the part people skip and regret. Your Pis and mini PC are all Linux, so
+      every minute here pays off straight away.
+    modules: [linux, bash, git]
+    milestones:
+      - id: f-top
+        text: "SSH into the Pi 5 and find the 3 processes using the most memory (top, htop or ps)."
+        how: "`ps aux --sort=-%mem | head -4`"
+      - id: f-script
+        text: "Write a bash script that prints disk, memory and uptime for a machine, and run it on all three."
+        how: "Use `set -euo pipefail`, `df -h /`, `free -h`, `uptime`. Bonus: one ssh loop that runs it on every host."
+      - id: f-repo
+        text: "Put that script in a new GitHub repo with a README, using a branch and a pull request you merge yourself."
+    ready:
+      - "Move around, find files, and read a log with grep, less and tail -f without looking things up"
+      - "Explain what `chmod 640` means and why a script needs `x`"
+      - "Write a script that stops on errors and checks its inputs"
+      - "Branch, merge, fix a conflict, and undo a bad commit"
+
+  - id: network
+    title: "Networking"
+    weeks: "Weeks 5–7"
+    goal: "Know how a request gets from a browser to a pod, and how to find where it breaks."
+    why: |
+      Most "it's down" problems are really DNS, routing, ports or TLS. Your homelab has all of
+      them: Cloudflare, a tunnel, Pi-hole, Tailscale and NodePorts. Learn them here and outages
+      stop being a mystery.
+    modules: [net]
+    milestones:
+      - id: n-hops
+        text: "Write down every hop for graysoncodes.org, from your phone to the web pod, and what could break at each."
+        how: "Cloudflare DNS → Cloudflare edge → cloudflared tunnel pod → Service → web pod. The \"Follow one request\" lesson walks it."
+      - id: n-ipinfo
+        text: "On each machine, find its IP, gateway and DNS server."
+        how: "`ip -br a`, `ip route`, `resolvectl status` (or `cat /etc/resolv.conf`)"
+      - id: n-pihole
+        text: "Use dig to show Pi-hole blocking an ad domain that 1.1.1.1 doesn't block."
+        how: "`dig @100.68.50.51 doubleclick.net +short` vs `dig @1.1.1.1 doubleclick.net +short`"
+      - id: n-tailscale
+        text: "Explain why your PC couldn't reach 100.120.223.33 when Tailscale was on the work account."
+        how: "Two tailnets are two separate private networks. A device only sees the one it's signed into."
+    ready:
+      - "Read a subnet like 192.168.1.0/24 and say how many hosts fit"
+      - "Use dig, curl -v, ss -ltn and traceroute to find which layer is broken"
+      - "Explain NAT, port forwarding vs. a tunnel, and why the tunnel is safer"
+      - "Explain what a TLS certificate proves"
+
+  - id: containers
+    title: "Containers"
+    weeks: "Weeks 8–10"
+    goal: "Package any app as a small, safe image and run it with Docker and Compose."
+    why: |
+      Containers are how almost everything ships now. Once you can containerise your own apps,
+      Kubernetes is just "run these containers for me, everywhere, forever".
+    modules: [docker, containers]
+    milestones:
+      - id: c-own
+        text: "Write a Dockerfile for one of your own apps (Campaign Ledger, Project Binder...) from scratch, without copying the existing one."
+        how: "Then diff yours against the real one and note what's different and why."
+      - id: c-compose
+        text: "Run a two-container Compose stack on the mini PC (an app + a database), with a named volume."
+      - id: c-trivy
+        text: "Scan one of your images with trivy and fix (or explain) the worst finding."
+        how: "`trivy image ghcr.io/g39832/portfolio-blog:latest`"
+    ready:
+      - "Explain image vs. container vs. volume"
+      - "Write a multi-stage Dockerfile that runs as a non-root user"
+      - "Debug a container that exits straight away (logs, exec, entrypoint)"
+      - "Explain why your images are built for two platforms (arm64 Pis + amd64 mini PC)"
+
+  - id: kubernetes
+    title: "Kubernetes"
+    weeks: "Weeks 11–15"
+    goal: "Run, scale, move, debug and maintain apps on your own cluster with confidence."
+    why: |
+      This is the centre of your homelab and of most DevOps jobs. Spend the most time here.
+      The new lessons on nodes and storage are built from real things that happened on your
+      cluster: the RAM upgrade and moving Jellyfin to the mini PC.
+    modules: [k8s]
+    milestones:
+      - id: k-write
+        text: "Write a Deployment, Service and probes for a new app by hand (docs allowed, no copying your old YAML)."
+      - id: k-move
+        text: "Move a stateful app from one node to another, like we did with Jellyfin. Copy the data, switch the nodeSelector, check it."
+      - id: k-drain
+        text: "Do a planned maintenance on a worker node (pi2) - cordon, drain, reboot, uncordon - and watch the pods move."
+        how: "`kubectl cordon pi2`, `kubectl drain pi2 --ignore-daemonsets --delete-emptydir-data`, reboot, `kubectl uncordon pi2`"
+      - id: k-break
+        text: "Break an app on purpose three ways (bad image, failing probe, too little memory) and fix each one using only describe, logs and events."
+    ready:
+      - "Explain desired state and what the scheduler, kubelet and controllers each do"
+      - "Pick between Deployment, StatefulSet, DaemonSet, Job and CronJob"
+      - "Explain why a pod with a hostPath or local-path volume can't just move to another node"
+      - "Take a node down for maintenance without surprising anyone"
+      - "Go from \"it's broken\" to the cause with get, describe, logs and events"
+
+  - id: operate
+    title: "Operating it"
+    weeks: "Weeks 16–19"
+    goal: "Know when things break before your users do, fix them calmly, and never lose data."
+    why: |
+      Anyone can start an app. Keeping it running is the job. This is the SRE side of DevOps:
+      metrics, alerts, SLOs, runbooks, incidents and backups that actually restore.
+    modules: [observe, sre, backups]
+    milestones:
+      - id: o-dash
+        text: "Build a Grafana dashboard for one app (requests, errors, memory, restarts) and save it in Git."
+      - id: o-slo
+        text: "Write an SLO for graysoncodes.org (e.g. 99.5% of checks succeed over 30 days) and an alert that fires when the budget is burning."
+      - id: o-runbook
+        text: "Write a runbook for \"mini PC maintenance\" (like the RAM upgrade) in your repo."
+      - id: o-restore
+        text: "Restore one app's backup from B2 into a scratch folder and prove the data is all there."
+      - id: o-postmortem
+        text: "Write a blameless postmortem for a real outage you've had (the GHCR token expiry or the Grafana wipe)."
+    ready:
+      - "Explain logs vs. metrics vs. traces and when to use each"
+      - "Write an alert that only fires when a human needs to act"
+      - "Explain an error budget and what you do when it's spent"
+      - "Follow a runbook under pressure, and write one someone else could follow"
+      - "Say how old your newest good backup is, and prove it restores"
+
+  - id: automate
+    title: "Automate and secure"
+    weeks: "Weeks 20–24"
+    goal: "Every change goes through Git and a pipeline. Machines are set up by code, and secrets stay secret."
+    why: |
+      This is where your homelab starts looking like a company's platform. You already push to
+      main and Argo CD deploys it. Now you learn how every piece of that works, and how to
+      do the same for the machines themselves.
+    modules: [ci, iac, security]
+    milestones:
+      - id: a-tests
+        text: "Add a test job to one of your repos' GitHub Actions so a broken push can't build an image."
+      - id: a-ansible
+        text: "Write an Ansible playbook that sets up something on all three machines (packages, a user, a config file), and run it twice to show it's idempotent."
+      - id: a-secret
+        text: "Find one secret that lives in a plain YAML file or a shell history and move it somewhere safe (Sealed Secrets or a k8s Secret made by hand)."
+      - id: a-renovate
+        text: "Pin every image in one manifest to an exact version, and set a reminder (or Renovate) to update them."
+    ready:
+      - "Read and write a GitHub Actions workflow, including caching and multi-platform builds"
+      - "Explain GitOps and what Argo CD does when you push"
+      - "Explain idempotence and why `ansible-playbook` twice should change nothing"
+      - "Explain least privilege using your own RBAC setup as the example"
+
+  - id: jobready
+    title: "Capstone and job-ready"
+    weeks: "Weeks 25+"
+    goal: "Prove it. Real projects on your real cluster, written up so someone hiring can see them."
+    why: |
+      Your homelab is already better than most junior portfolios. The last step is doing the
+      capstone projects and telling the story well: what you built, what broke, what you learned.
+    modules: [capstone]
+    milestones:
+      - id: j-casestudy
+        text: "Update the Homelab case study on your portfolio with an architecture diagram and the 3 best things that broke and how you fixed them."
+      - id: j-explain
+        text: "Explain your whole cluster out loud in 5 minutes (record yourself on your phone) - nodes, how a push becomes a deploy, how you'd know it's down, how you'd restore it."
+      - id: j-cert
+        text: "(Optional) Take a beginner cert like KCNA or Linux Foundation's free intro courses. Your projects matter more than the cert."
+      - id: j-apply
+        text: "Apply to 5 junior roles (DevOps, cloud support, SRE intern, IT ops), with the homelab case study linked."
+    ready:
+      - "Talk through any part of your cluster and answer \"why did you do it that way?\""
+      - "Show a real incident, the postmortem, and what you changed afterwards"
+      - "Rebuild one app from nothing using only your repo and your backups"

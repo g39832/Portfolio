@@ -2,7 +2,7 @@ id: k8s
 title: Kubernetes
 badge: Cluster Pilot
 lab: k8s
-summary: Deployments, Services, config, rollouts, probes and limits, on your real two-Pi cluster.
+summary: Deployments, Services, config, rollouts, probes and limits, on your real three-node cluster.
 intro: |
   kubectl in this lab can **read** your whole cluster (not Secrets) and can only **change** the `playground` namespace, so your real apps are safe. `tidy` empties the playground when it fills up (20 pods max).
 lessons:
@@ -240,3 +240,166 @@ lessons:
       - mission: A Job that runs once
       - mission: Who can do what?
       - mission: Install with Helm
+
+  - id: nodes
+    title: Nodes, scheduling and maintenance
+    minutes: 30
+    teach: |
+      Your cluster has three **nodes**: the mini PC (`minipc`, the control plane), the Pi 5 (`raspberrypi`) and the Pi 4 (`pi2`). This lesson is about where pods end up, and how to take a node away safely. That's exactly what the mini PC RAM upgrade needed.
+
+      ### Who decides where a pod runs?
+      The **scheduler** (part of the control plane) picks a node for every new pod. It filters out nodes that *can't* take it, then scores the rest:
+
+      - **Requests**: a pod asking for 512Mi of memory only fits on a node with 512Mi left *unrequested*. Limits don't count here, requests do.
+      - **nodeSelector**: `kubernetes.io/hostname: minipc` means "only that node". Jellyfin uses this, because its files live on one machine.
+      - **Affinity**: a softer, richer nodeSelector ("prefer the mini PC, but a Pi is OK").
+      - **Taints and tolerations**: a taint on a node pushes pods *away* unless they tolerate it. The reverse of a selector.
+
+      ```
+      $ kubectl get nodes -o wide
+      $ kubectl get nodes --show-labels | tr ',' '\n' | grep -E 'hostname|arch|role'
+      $ kubectl describe node pi2 | grep -A6 'Allocated resources'
+      ```
+
+      When nothing fits, the pod stays **Pending** and `kubectl describe pod` says why, for example `0/3 nodes are available: 3 node(s) didn't match Pod's node affinity/selector`.
+
+      ### The control plane vs. the workers
+      The control plane (API server, scheduler, controllers, the database) runs on the mini PC. The kubelet on every node keeps *its own* pods running. That's why, when you powered the mini PC off:
+
+      - pods already running on the Pis **kept running** (the site stayed up), but
+      - nothing could be **changed or rescheduled**, and `kubectl` stopped answering.
+
+      If a worker node dies, the control plane notices after about 40 seconds (`NotReady`) and, after about 5 minutes, evicts its pods so they can start somewhere else.
+
+      ### Planned maintenance: cordon, drain, uncordon
+      ```
+      kubectl cordon pi2            # no NEW pods go here
+      kubectl drain pi2 --ignore-daemonsets --delete-emptydir-data
+                                    # politely evict what's there (respects PodDisruptionBudgets)
+      # ...reboot, add RAM, swap the SD card...
+      kubectl uncordon pi2          # open for business again
+      ```
+      Drain moves pods only if they *can* move. A pod pinned to `pi2` by a nodeSelector, or using storage that only exists on `pi2`, just goes Pending until the node comes back. Know which of your apps are like that before you start. That's what the storage lesson is about.
+
+      > Your lab can read nodes but can't cordon them (that would affect the whole cluster). You'll do the real drain as a Roadmap milestone, from the Real Pi lab.
+    live:
+      - title: Your nodes and their roles
+        cmd: kubectl get nodes -o wide
+      - title: Pods per node right now
+        cmd: "kubectl get pods -A --field-selector=status.phase=Running -o jsonpath='{range .items[*]}{.spec.nodeName}{\"\\n\"}{end}' | sort | uniq -c"
+        note: The mini PC got 16 GB of RAM, so it carries the most.
+      - title: Apps pinned to one node (nodeSelector)
+        cmd: "kubectl get deploy,statefulset -A -o jsonpath='{range .items[?(@.spec.template.spec.nodeSelector)]}{.metadata.namespace}/{.metadata.name}{\" -> \"}{.spec.template.spec.nodeSelector}{\"\\n\"}{end}'"
+        note: These can't be drained to another node. Each one is a decision someone made on purpose.
+    sources:
+      - title: Kubernetes docs, assigning pods to nodes
+        url: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/
+      - title: Kubernetes docs, taints and tolerations
+        url: https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/
+      - title: Kubernetes docs, safely drain a node
+        url: https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/
+    quiz:
+      - q: A node has 4 GB of memory, and its pods' memory **requests** add up to 3.8 GB (actual use is only 1 GB). A new pod requests 512Mi. What happens?
+        choices: ["It runs there, there's plenty of free memory", "The scheduler skips that node: requests, not actual use, decide what fits", "It runs and the other pods are slowed down", "It's OOMKilled"]
+        answer: 1
+        why: Scheduling is bookkeeping on requests. That's why setting honest requests matters.
+      - q: The control plane node is switched off. What happens to pods already running on the worker nodes?
+        choices: ["They stop at once", "They keep running, but nothing can be changed or rescheduled until it's back", "They move to another node", "They restart in a loop"]
+        answer: 1
+        why: Each kubelet keeps its own pods alive. It's the brain that's missing, not the hands.
+      - q: What's the difference between `kubectl cordon` and `kubectl drain`?
+        choices: ["None", "Cordon stops new pods landing there; drain also evicts the pods already there", "Drain deletes the node", "Cordon reboots it"]
+        answer: 1
+        why: Drain cordons first, then evicts. Uncordon undoes both rules (evicted pods don't come back by themselves).
+      - q: You drain the Pi 5, but one pod goes Pending instead of moving. What's the most likely reason?
+        choices: ["The Pi 5 is too slow", "It's pinned to the Pi 5 (nodeSelector) or its data only lives there", "Drain is broken", "It needs a bigger limit"]
+        answer: 1
+        why: Pinned or node-local apps can't move. Plan their downtime, or move their data first.
+    tasks:
+      - title: Find the brain
+        text: "Which node is the control plane? Save its name to `~/answers/control-plane.txt`."
+        hints: ["kubectl get nodes (look at ROLES)", "kubectl get nodes -l node-role.kubernetes.io/control-plane -o name"]
+        check: "[ \"$(tr -d ' \\n' < answers/control-plane.txt)\" = \"$(kubectl get nodes -l node-role.kubernetes.io/control-plane -o jsonpath='{.items[0].metadata.name}')\" ]"
+      - title: Pin a pod to the Pi 4
+        text: "Make a deployment called `pinned` running `nginxinc/nginx-unprivileged:1.28-alpine`, with a nodeSelector so it only runs on `pi2`. It has to be running there."
+        hints: ["kubectl create deployment pinned --image=nginxinc/nginx-unprivileged:1.28-alpine --dry-run=client -o yaml > pinned.yaml", "Under spec.template.spec add  nodeSelector: {kubernetes.io/hostname: pi2}  then kubectl apply -f pinned.yaml", "kubectl get pods -l app=pinned -o wide shows the NODE"]
+        check: "[ \"$(kubectl get deploy pinned -o jsonpath='{.spec.template.spec.nodeSelector.kubernetes\\.io/hostname}')\" = pi2 ] && [ \"$(kubectl get deploy pinned -o jsonpath='{.status.readyReplicas}')\" -ge 1 ] && kubectl get pods -l app=pinned -o jsonpath='{.items[*].spec.nodeName}' | grep -qw pi2"
+      - title: A pod with nowhere to go
+        text: "Make a deployment called `nowhere` (same image) with the nodeSelector `disk: nvme-gold`. No node has that label, so it stays Pending. Find the scheduler's reason in `kubectl describe` and paste that line into `~/answers/pending.txt`."
+        hints: ["Copy pinned.yaml, change the name and the nodeSelector", "kubectl describe pod -l app=nowhere | tail -5"]
+        check: "kubectl get pods -l app=nowhere -o jsonpath='{.items[*].status.phase}' | grep -q Pending && grep -qiE 'affinity|selector' answers/pending.txt"
+
+  - id: storage
+    title: Storage and stateful apps
+    minutes: 30
+    teach: |
+      Pods are disposable: delete one and its files are gone. Anything you want to keep (a database, Jellyfin's watch history, your Campaign Ledger) needs a **volume** that lives longer than the pod.
+
+      ### The kinds you'll meet
+      - **emptyDir**: scratch space that lives as long as the pod. Good for caches, gone on restart.
+      - **hostPath**: a folder on the node itself (`/opt/media-server`). Simple and fast, but it **ties the pod to that node**, and anything in the pod can touch the host. Jellyfin uses it, so it's pinned.
+      - **PersistentVolumeClaim (PVC)**: the pod asks for "1Gi, ReadWriteOnce". A **StorageClass** finds or makes a **PersistentVolume** (PV) to match. Your cluster's StorageClass is k3s's `local-path`, which makes a folder on whichever node the pod first lands on.
+
+      ```
+      $ kubectl get storageclass
+      $ kubectl get pvc -A
+      $ kubectl get pv -o custom-columns=NAME:.metadata.name,CLAIM:.spec.claimRef.name,NODE:.spec.nodeAffinity.required.nodeSelectorTerms[0].matchExpressions[0].values[0]
+      ```
+
+      ### Why "local" storage pins an app
+      A `local-path` PV is a folder on **one** node's disk, so the PV gets node affinity, and its pod can only ever run there. That's why moving Jellyfin to the mini PC wasn't "change one line":
+
+      1. copy the data to the new node (rsync), while the app still runs,
+      2. stop the app (scale to 0) so the data stops changing,
+      3. copy again (only the changes, so it's quick),
+      4. point the app at the new node, push, and let Argo CD apply it,
+      5. check it, and keep the old copy until you're sure.
+
+      Network storage (NFS, Longhorn, a cloud disk) lets pods move freely, at the cost of speed and more moving parts. Plenty of real clusters choose local disks plus good backups, like yours.
+
+      ### Stateful apps
+      A **StatefulSet** gives each copy a stable name (`db-0`, `db-1`) and its own PVC. Use it for databases. A single-copy app with a PVC can stay a Deployment, with `strategy: Recreate` so two copies never open the same files at once. Jellyfin does exactly that.
+    live:
+      - title: Storage classes on your cluster
+        cmd: kubectl get storageclass
+      - title: Every volume claim, and its size
+        cmd: kubectl get pvc -A
+      - title: Which node each volume lives on
+        cmd: "kubectl get pv -o custom-columns=CLAIM:.spec.claimRef.namespace,NAME:.spec.claimRef.name,SIZE:.spec.capacity.storage,NODE:.spec.nodeAffinity.required.nodeSelectorTerms[0].matchExpressions[0].values[0]"
+        note: An app whose volume is on one node can only run on that node.
+    sources:
+      - title: Kubernetes docs, persistent volumes
+        url: https://kubernetes.io/docs/concepts/storage/persistent-volumes/
+      - title: Kubernetes docs, volumes (emptyDir, hostPath...)
+        url: https://kubernetes.io/docs/concepts/storage/volumes/
+      - title: K3s docs, volumes and storage (local-path)
+        url: https://docs.k3s.io/storage
+      - title: Kubernetes docs, StatefulSets
+        url: https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/
+    quiz:
+      - q: A pod writes a file to an `emptyDir` volume, then the pod is deleted and recreated. Is the file still there?
+        choices: ["Yes", "No: emptyDir lives and dies with the pod", "Only on the Pi 5", "Only if it's under 1Gi"]
+        answer: 1
+        why: emptyDir is scratch space. Use a PVC for anything you'd be sad to lose.
+      - q: Why couldn't Jellyfin just be rescheduled to the mini PC like the web pods?
+        choices: ["Jellyfin is too big", "Its data lived in a folder on the Pi 5's disk, so the data had to be copied first", "The mini PC is a different CPU type", "Argo CD wouldn't allow it"]
+        answer: 1
+        why: hostPath and local-path volumes are tied to one node's disk. Move the data, then the app.
+      - q: In a migration, why stop the app before the **final** copy?
+        choices: ["To save power", "So the data stops changing and the copy is complete and consistent", "rsync can't read open files", "It's not needed"]
+        answer: 1
+        why: A database copied while it's writing can be corrupt. The first copy while it runs makes the downtime short.
+      - q: Which is the best fit for a 3-copy database where each copy needs its own disk?
+        choices: ["Deployment", "StatefulSet", "DaemonSet", "CronJob"]
+        answer: 1
+        why: StatefulSets give each copy a stable name and its own PVC.
+    tasks:
+      - title: Claim some storage
+        text: |
+          Make a PVC called `notes` (100Mi, ReadWriteOnce, storage class `local-path`) and a deployment called `notes` (image `busybox:1.37`, command `sh -c "echo hello > /data/hello.txt; sleep 1d"`) that mounts it at `/data`. The claim has to be Bound and the file has to exist.
+        hints: ["local-path waits until a pod uses the claim before it binds (WaitForFirstConsumer), so Pending is normal until the deployment exists", "Write both in one notes.yaml: a PersistentVolumeClaim, then ---, then a Deployment with volumes: [{name: data, persistentVolumeClaim: {claimName: notes}}] and volumeMounts: [{name: data, mountPath: /data}]", "kubectl exec deploy/notes -- cat /data/hello.txt"]
+        check: "[ \"$(kubectl get pvc notes -o jsonpath='{.status.phase}')\" = Bound ] && kubectl exec deploy/notes -- cat /data/hello.txt 2>/dev/null | grep -q hello"
+      - title: It survives a restart
+        text: "Delete the notes pod (not the deployment). When the new pod is up, the file should still be there. Then save the name of the node the volume lives on to `~/answers/notes-node.txt`."
+        hints: ["kubectl delete pod -l app=notes", "kubectl get pods -l app=notes -o wide"]
+        check: "n=$(kubectl get pods -l app=notes --field-selector=status.phase=Running -o jsonpath='{.items[0].spec.nodeName}'); [ -n \"$n\" ] && [ \"$(tr -d ' \\n' < answers/notes-node.txt)\" = \"$n\" ] && kubectl exec deploy/notes -- cat /data/hello.txt 2>/dev/null | grep -q hello && d=$(date -d \"$(kubectl get deploy notes -o jsonpath='{.metadata.creationTimestamp}')\" +%s) && t=$(date -d \"$(kubectl get pods -l app=notes --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.creationTimestamp}')\" +%s) && [ $((t - d)) -ge 15 ]"

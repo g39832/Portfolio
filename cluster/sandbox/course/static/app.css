@@ -28,7 +28,9 @@ button, input { font: inherit; color: inherit; }
 .top nav a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 8px; color: var(--ink-2); text-decoration: none; font-size: 15px; }
 .top nav a[aria-current="page"] { color: var(--ink); background: var(--panel-2); }
 .pill { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--warn); color: #1a1408; font: 700 12px/20px var(--sans); text-align: center; }
-@media (max-width: 420px) { .brand span:last-child { display: none; } .top nav a { padding: 0 8px; font-size: 14.5px; } }
+.top nav { overflow-x: auto; scrollbar-width: none; }
+.top nav::-webkit-scrollbar { display: none; }
+@media (max-width: 420px) { .brand span:last-child { display: none; } .top { gap: 6px; } .top nav a { padding: 0 6px; font-size: 13.5px; } }
 
 /* ---------- layout ---------- */
 main { max-width: 880px; margin: 0 auto; padding: 20px max(16px, env(safe-area-inset-left)) calc(40px + var(--tabs) + var(--safe-b)); outline: none; }
@@ -210,3 +212,28 @@ body.lesson-page { --tabs: 57px; }
 .vlinks a span:last-child { flex: 0 0 auto; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { font-size: 14px; padding: 5px 10px; border-radius: 7px; background: var(--panel-2); border: 1px solid var(--line); color: var(--ink-2); }
+
+/* ---------- roadmap ---------- */
+.road { list-style: none; margin: 20px 0 0; padding: 0; display: grid; gap: 10px; position: relative; }
+.stage details { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); }
+.stage.here details { border-color: #2b3560; }
+.stage summary { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 12px; align-items: center; padding: 12px 14px; cursor: pointer; list-style: none; }
+.stage summary::-webkit-details-marker { display: none; }
+.stage .num { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: var(--panel-2); color: var(--ink-2); font: 650 15px var(--mono); }
+.stage.here .num { background: var(--accent); color: var(--accent-ink); }
+.stage.done .num { background: rgba(111, 211, 150, .15); color: var(--ok); }
+.st-head b { display: block; font-weight: 600; }
+.st-head small { color: var(--ink-3); font-size: 13px; }
+.st-head .bar { margin-top: 6px; height: 5px; }
+.stage-body { padding: 0 14px 16px; border-top: 1px solid var(--line); }
+.stage-body h3 { font-size: 16px; margin: 20px 0 8px; }
+.stage-body .small { font-size: 14px; margin: 0 0 8px; }
+.miles, .ready { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.mile { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel-2); cursor: pointer; }
+.mile input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--ok); }
+.mile.on { border-color: rgba(111, 211, 150, .4); }
+.mile.on > span { color: var(--ink-2); }
+.mile small { display: block; color: var(--ink-3); font-size: 13.5px; margin-top: 4px; }
+.ready li { position: relative; padding-left: 22px; color: var(--ink-2); }
+.ready li::before { content: "→"; position: absolute; left: 0; color: var(--accent); }
+.stage { scroll-margin-top: calc(var(--top) + 12px); }

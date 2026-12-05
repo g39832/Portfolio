@@ -1,0 +1,199 @@
+id: sre
+title: Running it for real (SRE)
+badge: On Call
+lab: linux
+summary: SLOs and error budgets, runbooks, maintenance windows and incidents. Keeping things up is the job.
+intro: |
+  Site Reliability Engineering (SRE) is how Google and most companies since keep services reliable without freezing every change. You already do a homelab version of all of it: Uptime Kuma checks the site, alerts go to Discord, you upgraded the mini PC's RAM in a planned window, and you've fixed real outages. This module gives those habits names and makes them deliberate.
+
+  The terminal is the Linux lab: you'll do the math on a real-looking web log in `~/practice/logs/` and write a runbook and a postmortem as Markdown files, the way teams keep them in Git.
+lessons:
+  - id: slo
+    title: "SLOs and error budgets"
+    minutes: 25
+    teach: |
+      "Is the site reliable?" means nothing until you pick a number. Three words do it:
+
+      - **SLI** (indicator): something you measure. *Share of HTTP requests that didn't return a 5xx.* *Share of Uptime Kuma checks that passed.*
+      - **SLO** (objective): the target for that SLI over a window. *99.5% of checks pass, over 30 days.*
+      - **SLA** (agreement): an SLO with a promise to a customer and a penalty attached. Homelabs don't have these, and that's fine.
+
+      ### The error budget
+      100% is the wrong goal: it's impossibly expensive, and your users' Wi-Fi isn't 100% either. The gap between 100% and your SLO is your **error budget**: the amount of failure you're *allowed*.
+
+      ```
+      30 days = 30 × 24 × 60 = 43,200 minutes
+      SLO 99.5%  -> budget 0.5%  -> 216 minutes of downtime a month
+      SLO 99.9%  -> budget 0.1%  ->  43 minutes
+      SLO 99.99% -> budget 0.01% ->   4 minutes (no human can even wake up that fast)
+      ```
+
+      The budget turns arguments into decisions. Budget left? Ship features, do risky upgrades, take the mini PC down for RAM. Budget gone? Slow down and spend the time on reliability instead.
+
+      ### Measuring it from logs
+      Availability from an access log is just counting. The status code is field 9:
+      ```
+      $ wc -l < practice/logs/access.log
+      $ awk '$9 >= 500' practice/logs/access.log | wc -l
+      $ awk '{t++} $9>=500{e++} END{printf "%.1f%%\n", 100*(t-e)/t}' practice/logs/access.log
+      ```
+      Note that 404s don't count against you: a missing `/wp-login.php` is the *client's* problem. Deciding what counts as "bad" is the most important part of writing an SLI.
+
+      ### Alert on the budget, not on every blip
+      A good alert asks "at this rate, will we run out of budget soon?" (a **burn rate**). One failed check at 3 a.m. isn't worth waking up for. Losing 10% of the month's budget in an hour is.
+    sources:
+      - title: "Google SRE book, service level objectives"
+        url: https://sre.google/sre-book/service-level-objectives/
+      - title: "Google SRE workbook, implementing SLOs"
+        url: https://sre.google/workbook/implementing-slos/
+      - title: "Google SRE workbook, alerting on SLOs (burn rates)"
+        url: https://sre.google/workbook/alerting-on-slos/
+    quiz:
+      - q: "Your SLO is 99.9% over 30 days. Roughly how much downtime is that budget?"
+        choices: ["4 minutes", "43 minutes", "7 hours", "3 days"]
+        answer: 1
+        why: "0.1% of 43,200 minutes is 43.2 minutes."
+      - q: "Which is an SLI?"
+        choices: ["\"The site should be fast\"", "The share of requests that return a non-5xx answer in under 1 second", "A contract with a customer", "99.9%"]
+        answer: 1
+        why: "An SLI is something you can measure. 99.9% would be the objective set for it."
+      - q: "You've used all of this month's error budget, and you planned to upgrade k3s this week. What does the error budget idea say?"
+        choices: ["Do it anyway", "Hold risky changes and work on reliability until there's budget again", "Raise the SLO", "Turn off monitoring"]
+        answer: 1
+        why: "That's the deal the budget makes: freedom to change things while it's healthy, care when it's not."
+      - q: "Should a 404 for `/wp-login.php` (a bot probing for WordPress) count against your availability SLI?"
+        choices: ["Yes, every error counts", "No: it's the client asking for something that doesn't exist, not your service failing", "Only at night", "Only if it's slow"]
+        answer: 1
+        why: "SLIs should count failures your users would care about, usually 5xx answers and timeouts."
+    tasks:
+      - title: "Budget math"
+        text: "Your site's SLO is 99.5% over 30 days. How many minutes of downtime is the error budget? Save just the number to `~/answers/budget.txt`."
+        hints: ["30 × 24 × 60 minutes in the window", "43200 × 0.005"]
+        check: "[ \"$(tr -dc '0-9.' < answers/budget.txt)\" = 216 ]"
+      - title: "Availability from the log"
+        text: "Work out the availability of the site in `~/practice/logs/access.log` (requests that weren't 5xx, as a percentage). Save it with one decimal, like `97.3`, to `~/answers/availability.txt`."
+        hints: ["The status code is field 9: awk '{print $9}' practice/logs/access.log | sort | uniq -c", "awk '{t++} $9>=500{e++} END{printf \"%.1f\\n\", 100*(t-e)/t}' practice/logs/access.log > ~/answers/availability.txt"]
+        check: "a=$(tr -d ' %\\n' < answers/availability.txt); r=$(awk '{t++} $9>=500{e++} END{printf \"%.1f\", 100*(t-e)/t}' practice/logs/access.log); awk -v a=\"$a\" -v r=\"$r\" 'BEGIN{d=a-r; if(d<0)d=-d; exit !(a!=\"\" && d<0.15)}'"
+      - title: "Did it meet the SLO?"
+        text: "With an SLO of 99.5%, did that log meet it? Write `yes` or `no` to `~/answers/met.txt`."
+        hints: ["Compare your availability number with 99.5"]
+        check: "r=$(awk '{t++} $9>=500{e++} END{print (100*(t-e)/t >= 99.5) ? \"yes\" : \"no\"}' practice/logs/access.log); [ \"$(tr -d ' \\n' < answers/met.txt | tr A-Z a-z)\" = \"$r\" ]"
+
+  - id: runbooks
+    title: "Runbooks and maintenance windows"
+    minutes: 25
+    teach: |
+      A **runbook** is the written steps for a job you don't do often enough to remember: restoring a backup, renewing a token, taking a node down. You write it calmly, so that future-you (tired, at 2 a.m., stressed) only has to follow it.
+
+      ### What a good runbook has
+      ```
+      # Mini PC maintenance (RAM, disk, reboot)
+      ## When to use this     what it's for, and what it is NOT for
+      ## Impact               what goes down, for how long, who notices
+      ## Before               checks: backups fresh? no jobs running? budget left?
+      ## Steps                numbered, one command each, copy-pasteable
+      ## Check                how you know it worked
+      ## Rollback             how to undo it if it didn't
+      ```
+      Rules that make them work: one action per step; exact commands, not "restart the thing"; say what output to expect; and **update it every time you use it** (that's when you find what's missing).
+
+      ### Your RAM upgrade, as a runbook
+      You did this on 2026-12-04, so you already know the real steps:
+
+      1. Check nothing is mid-run: `kubectl get jobs -A` (no nightly backup running).
+      2. Know the impact: the mini PC is the control plane, so `kubectl` and rescheduling stop. Apps pinned there (blog, Ledger, Forgejo, Grafana...) go down. The site stays up, because web and cloudflared also run on the Pis.
+      3. `sudo poweroff`, wait for the power light to go out, unplug it, do the work.
+      4. Boot, then check `free -h`, `kubectl get nodes`, and every pod. After a reboot, look for pods stuck in `Unknown` and delete them so they're recreated.
+      5. Check the site and blog from outside (`curl -I https://graysoncodes.org`).
+
+      ### Maintenance windows
+      A **maintenance window** is a time you've said things may be down. Pick a quiet time, announce it (even if "announcing" is just telling the people who use Jellyfin), keep it short, and have the rollback ready. Planned downtime that was communicated hurts much less than surprise downtime, and some teams don't count it against the SLO at all.
+
+      ### Toil
+      If you follow the same runbook every week, it's **toil**: manual, repetitive, automatable work. The next step is a script, a CronJob or an Ansible playbook that runs the runbook for you. SRE teams try to keep toil under half their time.
+    sources:
+      - title: "Google SRE workbook, on-call (playbooks)"
+        url: https://sre.google/workbook/on-call/
+      - title: "Google SRE book, eliminating toil"
+        url: https://sre.google/sre-book/eliminating-toil/
+      - title: "Kubernetes docs, safely drain a node"
+        url: https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/
+    quiz:
+      - q: "Which runbook step is best?"
+        choices: ["Restart the blog", "Run `kubectl -n graysoncodes rollout restart deployment blog`, then wait for `rollout status` to say it's done", "Fix the blog if it's broken", "Ask someone"]
+        answer: 1
+        why: "Exact, copy-pasteable, with how to know it worked."
+      - q: "When is the best time to update a runbook?"
+        choices: ["Once a year", "Right after you use it, while you remember what was missing or wrong", "Never: it's done", "Only after an outage"]
+        answer: 1
+        why: "Using it is the test. Fix what tripped you up straight away."
+      - q: "You renew the same expiring token by hand every few months by following a runbook. What's that called, and what's the next step?"
+        choices: ["An incident; write a postmortem", "Toil; automate it, or at least put a reminder on the calendar", "An SLO; set a target", "Normal; nothing"]
+        answer: 1
+        why: "Repetitive manual work is toil. The GHCR token outage happened because nobody was reminded. Even a calendar alert is automation."
+    tasks:
+      - title: "Write the maintenance runbook"
+        text: |
+          Write `~/runbooks/node-maintenance.md`: a runbook for taking one node of your cluster down for maintenance. It needs these headings (as `##` lines): **When**, **Impact**, **Before**, **Steps**, **Check** and **Rollback**. Its steps have to use `kubectl drain` and `kubectl uncordon`, and it needs at least 5 numbered steps.
+        hints: ["mkdir -p ~/runbooks && nano ~/runbooks/node-maintenance.md", "Numbered steps look like: 1. Cordon the node: `kubectl cordon pi2`", "Use the RAM upgrade steps in the lesson as your starting point"]
+        check: "f=runbooks/node-maintenance.md; [ -f $f ] && for h in when impact before steps check rollback; do grep -qiE \"^##[[:space:]]*$h\" $f || exit 1; done && grep -q 'kubectl drain' $f && grep -q 'kubectl uncordon' $f && [ \"$(grep -cE '^[[:space:]]*[0-9]+\\.' $f)\" -ge 5 ]"
+
+  - id: incidents
+    title: "Incidents and postmortems"
+    minutes: 25
+    teach: |
+      An **incident** is when something users care about is broken *now*. Two things matter: getting it working again fast, and making sure it doesn't happen the same way twice.
+
+      ### During the incident
+      1. **Notice**: ideally an alert finds it, not a user.
+      2. **Decide how bad it is**: is the whole site down, or one feature? Who's affected?
+      3. **Mitigate first, fix later**: roll back, restart, fail over. Get users working again, *then* find the root cause. `kubectl rollout undo` is a mitigation, not a fix.
+      4. **Write things down as you go**: times and what you tried. You won't remember later.
+      5. **Say when it's over**, and keep watching for a while.
+
+      On bigger teams people take roles: an **incident commander** who coordinates (and doesn't type commands), people who do the hands-on work, and someone who keeps others updated.
+
+      ### After: the blameless postmortem
+      A **postmortem** is a short write-up of what happened, written so the *system* gets better. **Blameless** means you write "the token expired and nothing warned us", never "Grayson forgot". People make mistakes. Good systems make mistakes hard and catch them early.
+
+      ```
+      # 2026-11-04: site images couldn't be pulled (GHCR token expired)
+      ## Summary        two lines anyone can understand
+      ## Impact         what broke, for how long, who noticed
+      ## Timeline       times, in order: started, noticed, mitigated, fixed
+      ## Root cause     ask "why?" until you reach something you can change
+      ## What went well and what didn't
+      ## Action items   - [ ] specific, with an owner and a date
+      ```
+
+      **Five whys**, using your real outage: the app wouldn't start. *Why?* Render couldn't pull the image. *Why?* The pull token was rejected. *Why?* It expired. *Why did that surprise us?* Nothing tracked its expiry date. **Action:** a calendar reminder a month before 2027-11-04, written down in the repo. That last "why" is the one worth fixing.
+    sources:
+      - title: "Google SRE book, postmortem culture"
+        url: https://sre.google/sre-book/postmortem-culture/
+      - title: "Google SRE book, managing incidents"
+        url: https://sre.google/sre-book/managing-incidents/
+      - title: "PagerDuty incident response docs (free)"
+        url: https://response.pagerduty.com/
+    quiz:
+      - q: "The site broke right after you pushed a change. What do you do first?"
+        choices: ["Find the root cause in the code", "Mitigate: roll back to the last version that worked, then investigate", "Write the postmortem", "Wait and see"]
+        answer: 1
+        why: "Get users working again first. You'll find the cause more calmly once it's up."
+      - q: "Which line belongs in a blameless postmortem?"
+        choices: ["Grayson forgot to renew the token", "The token expired, and nothing tracked its expiry date", "Someone should have been more careful", "It was bad luck"]
+        answer: 1
+        why: "It describes the system's gap, which is something you can actually fix."
+      - q: "What makes a good action item?"
+        choices: ["Be more careful", "Add a calendar reminder for the GHCR token on 2027-10-04, owner Grayson", "Improve monitoring", "Look into it"]
+        answer: 1
+        why: "Specific, has an owner and a date, and you can tell when it's done."
+      - q: "What does an incident commander mostly do?"
+        choices: ["Types the fix", "Coordinates: who's doing what, what's been tried, and who needs telling", "Writes the code review", "Nothing until it's over"]
+        answer: 1
+        why: "Someone has to keep the big picture while others are heads-down."
+    tasks:
+      - title: "Write a real postmortem"
+        text: |
+          Write a blameless postmortem for a real outage you've had (the GHCR token expiry on 2026-11-04 or the Grafana data wipe are good ones) in `~/postmortems/` (any `.md` name). It needs `##` headings for **Summary**, **Impact**, **Timeline**, **Root cause** and **Action items**, at least 3 timeline lines with times (like `14:05`), and at least 2 action items written as `- [ ]` checkboxes.
+        hints: ["mkdir -p ~/postmortems && nano ~/postmortems/2026-11-04-ghcr-token.md", "Timeline lines like: - 14:05 site returns 502", "Use the five whys to find the root cause"]
+        check: "f=$(ls postmortems/*.md 2>/dev/null | head -1); [ -n \"$f\" ] && for h in summary impact timeline 'root cause' 'action items'; do grep -qiE \"^##[[:space:]]*$h\" \"$f\" || exit 1; done && [ \"$(grep -cE '[0-9]{1,2}:[0-9]{2}' \"$f\")\" -ge 3 ] && [ \"$(grep -cE '^[[:space:]]*- \\[ ?\\]' \"$f\")\" -ge 2 ]"

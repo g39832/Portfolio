@@ -139,3 +139,87 @@ lessons:
       - mission: Fix the broken workflow
       - mission: Write a workflow
       - mission: Read a real run
+
+  - id: pipeline
+    title: "From push to live: your real pipeline"
+    minutes: 30
+    teach: |
+      When you push to the Portfolio repo, a chain of machines takes over. Knowing every link is what lets you fix it when one breaks.
+
+      ### 1. GitHub Actions builds the images
+      `.github/workflows/cluster-images.yml` runs when a push to `main` changes the site, the blog or `cluster/`. The **paths** filter matters: a push that only changes something else builds nothing. A **matrix** builds `web`, `blog` and `sandbox` in parallel.
+
+      ### 2. One image, two kinds of CPU
+      The Pis are **arm64** and the mini PC is **amd64**. An image built for one won't run on the other (`exec format error`). The workflow builds both with QEMU + buildx and pushes a **multi-platform image**: one tag, and each node pulls the version for its own CPU.
+
+      ```
+      platforms: linux/arm64,linux/amd64
+      ```
+
+      ### 3. Tags: `latest` vs. the commit
+      Each build pushes two tags: `:latest` and `:<commit sha>`. `latest` is handy but vague: it means different things on different days. The sha tag is exact, so you can always tell what's running and roll back to it.
+
+      ### 4. Getting it onto the cluster
+      Your cluster does two different things:
+
+      - **App code** (web, blog): the Deployments use `:latest` with `imagePullPolicy: Always`, so `kubectl rollout restart` makes new pods that pull the newest image. Simple, but the YAML in Git doesn't say which version is running.
+      - **Cluster config** (`cluster/k8s/*.yaml`): **Argo CD** watches the repo and applies any change to the cluster within a few minutes. That's **GitOps**: Git is the source of truth, and the cluster follows it. Moving Jellyfin was exactly this: change a nodeSelector, push, and Argo did the rest.
+
+      The fully GitOps version puts the sha tag *in the YAML* (CI updates it, or Argo CD Image Updater does), so every deploy is a commit you can see and revert.
+
+      ### 5. Gates: don't ship what's broken
+      A `test` job with `needs:` in front of `build` means a failing test stops the image from ever being built. That's continuous delivery's safety net.
+      ```
+      jobs:
+        test:
+          runs-on: ubuntu-latest
+          steps: [...]
+        build:
+          needs: test        # only runs if test passed
+      ```
+    live:
+      - title: "The images your site is running right now (with digests)"
+        cmd: "kubectl -n graysoncodes get pods -o custom-columns=POD:.metadata.name,NODE:.spec.nodeName,IMAGE:.spec.containers[0].image,DIGEST:.status.containerStatuses[0].imageID | cut -c1-150"
+        note: Same tag, maybe different digests per node, because each CPU type pulls its own build.
+      - title: "Your Portfolio repo's latest CI runs"
+        cmd: |-
+          curl -fsS 'https://api.github.com/repos/g39832/Portfolio/actions/runs?per_page=5' | jq -r '.workflow_runs[] | [(.conclusion // .status), .head_sha[0:7], .display_title[0:60]] | @tsv' | column -t -s "$(printf '\t')"
+    sources:
+      - title: "Docker docs, multi-platform builds with GitHub Actions"
+        url: https://docs.docker.com/build/ci/github-actions/multi-platform/
+      - title: "GitHub Docs, workflow syntax (on.push.paths, needs)"
+        url: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
+      - title: "Argo CD docs, core concepts"
+        url: https://argo-cd.readthedocs.io/en/stable/core_concepts/
+      - title: "Kubernetes docs, images and pull policy"
+        url: https://kubernetes.io/docs/concepts/containers/images/
+    quiz:
+      - q: "A new image works on the Pis but the pod on the mini PC fails with `exec format error`. Why?"
+        choices: ["The mini PC is out of memory", "The image was only built for arm64, and the mini PC is amd64", "The tag is wrong", "Argo CD is out of sync"]
+        answer: 1
+        why: "Each CPU type needs its own build. A multi-platform image holds both under one tag."
+      - q: "You push a change that only edits `docs/ideas.md`. Does the Cluster images workflow run?"
+        choices: ["Yes, every push runs it", "No: the paths filter only matches the site, blog, cluster/ and the workflow file", "Only on Sundays", "Only if tests pass"]
+        answer: 1
+        why: "The paths filter saves CI minutes and avoids pointless rebuilds."
+      - q: "Why is a sha tag better than `latest` for deploying?"
+        choices: ["It's shorter", "It always means the same build, so you know what's running and can roll back to it exactly", "It downloads faster", "Kubernetes requires it"]
+        answer: 1
+        why: "latest moves. A sha is a fixed point in history."
+      - q: "What does Argo CD do when you push a change to `cluster/k8s/`?"
+        choices: ["Builds an image", "Notices the repo changed and applies the new YAML to the cluster so it matches Git", "Restarts every pod", "Nothing until you click"]
+        answer: 1
+        why: "That's GitOps. The cluster follows what's in Git."
+    tasks:
+      - title: "Will it build?"
+        text: "Read the `on:` section of `~/real/cluster-images.yml`. If a push to main only changes `docs/notes.md`, does the workflow run? Write `yes` or `no` to `~/answers/docs-push.txt`."
+        hints: ["Look at the paths list under on: push:", "grep -A8 '^on:' real/cluster-images.yml"]
+        check: "[ \"$(tr -d ' \n' < answers/docs-push.txt | tr A-Z a-z)\" = no ]"
+      - title: "Make it multi-platform"
+        text: "Copy `~/real/cluster-images.yml` to `~/workflows/images.yml` and change it to build for **both** `linux/arm64` and `linux/amd64`, like your real repo does now. It must still pass actionlint."
+        hints: ["cp ~/real/cluster-images.yml ~/workflows/images.yml", "platforms: linux/arm64,linux/amd64", "actionlint ~/workflows/images.yml"]
+        check: "actionlint workflows/images.yml && grep -E '^[[:space:]]*platforms:' workflows/images.yml | grep -q arm64 && grep -E '^[[:space:]]*platforms:' workflows/images.yml | grep -q amd64"
+      - title: "Test before you build"
+        text: "Write `~/workflows/gated.yml`: on push, a `test` job (ubuntu-latest, checks out the code, runs `bash scripts/test.sh`) and a `build` job that **needs** `test` (it can just `echo building`). It must pass actionlint."
+        hints: ["jobs: test: ... build: needs: test", "Each job needs runs-on and steps", "yq '.jobs.build.needs' ~/workflows/gated.yml"]
+        check: "actionlint workflows/gated.yml && yq -r '.jobs.build.needs' workflows/gated.yml | grep -qw test && grep -q 'scripts/test.sh' workflows/gated.yml"

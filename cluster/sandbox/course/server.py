@@ -8,6 +8,7 @@ asks for the login and sends /term/ to the terminals (ttyd).
   envs/<lab>/missions.md  missions a task can point at with `mission: <title>` (same checks as `learn`)
   course/feed/*.yaml      the Feed: short cards to scroll on a phone (see README.md)
   course/videos.yaml      Watch-alongs: the videos on the plan, a self-check, and practice for each
+  course/roadmap.yaml     the Roadmap: stages, which modules belong to each, and homelab milestones
   /work/.course/progress.json   what you've done (on the lab volume, so it survives restarts)
 
 Checks and "on your cluster" panels only run commands written in the course files, never
@@ -26,7 +27,7 @@ WORK = os.environ.get("WORK", "/work")
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROGRESS = os.path.join(WORK, ".course", "progress.json")
 LOCK = threading.Lock()
-XP = {"task": 15, "question": 5, "lesson": 25, "module": 100, "video": 10}
+XP = {"task": 15, "question": 5, "lesson": 25, "module": 100, "video": 10, "milestone": 20}
 REVIEW_GAPS = [0, 1, 3, 7]          # days until a missed question comes back, by box
 
 
@@ -131,6 +132,35 @@ def load_videos():
 VIDEOS, VIDEO_PROBLEMS = load_videos()
 PROBLEMS += VIDEO_PROBLEMS
 VIDEO = {v["id"]: v for v in VIDEOS}
+
+
+# ---------- the Roadmap (roadmap.yaml) ----------
+
+def load_roadmap():
+    path, problems = os.path.join(HERE, "roadmap.yaml"), []
+    if not os.path.exists(path):
+        return [], problems
+    stages, mods, seen = yaml.safe_load(open(path, encoding="utf-8")).get("stages", []), {m["id"] for m in COURSE}, set()
+    used = set()
+    for st in stages:
+        where = f"roadmap stage {st.get('id')}"
+        for m in st.setdefault("modules", []):
+            if m not in mods:
+                problems.append(f"{where}: module {m!r} doesn't exist")
+            used.add(m)
+        for ms in st.setdefault("milestones", []):
+            if not ms.get("id") or ms["id"] in seen:
+                problems.append(f"{where}: milestone id missing or repeated ({ms.get('id')})")
+            seen.add(ms.get("id"))
+        st.setdefault("ready", [])
+    for m in sorted(mods - used):
+        problems.append(f"roadmap: module {m!r} isn't in any stage")
+    return stages, problems
+
+
+ROADMAP, ROADMAP_PROBLEMS = load_roadmap()
+PROBLEMS += ROADMAP_PROBLEMS
+MILESTONES = {ms["id"] for st in ROADMAP for ms in st["milestones"]}
 
 
 # ---------- the Feed: short cards to scroll, like and save (feed/*.yaml) ----------
@@ -251,7 +281,7 @@ def public_course():
 
 def blank():
     return {"lessons": {}, "events": [], "review": {}, "last": None, "unlock_all": False, "imported": False,
-            "feed": blank_feed(), "videos": {}}
+            "feed": blank_feed(), "videos": {}, "milestones": {}}
 
 
 def blank_feed():
@@ -396,7 +426,8 @@ def stats(p):
             "lessons_total": len(LESSONS), "tasks_done": done_tasks, "tasks_total": total_tasks, "review_due": due,
             "feed_learned": sum(1 for c in FEED if c["id"] in f["learned"]), "feed_total": len(FEED),
             "feed_due": sum(1 for r in f["review"].values() if r["due"] <= time.time()), "feed_levels": feed_levels(p),
-            "videos_done": sum(1 for v in VIDEOS if video_done(p, v["id"])), "videos_total": len(VIDEOS)}
+            "videos_done": sum(1 for v in VIDEOS if video_done(p, v["id"])), "videos_total": len(VIDEOS),
+            "milestones_done": sum(1 for m in MILESTONES if m in p.get("milestones", {})), "milestones_total": len(MILESTONES)}
 
 
 def state():
@@ -832,6 +863,25 @@ def act_video_watched(body):
     return {"ok": True}
 
 
+def act_milestone(body):
+    """Tick (or untick) a Roadmap milestone. These are real projects nothing can check, so you say."""
+    mid = body["id"]
+    if mid not in MILESTONES:
+        raise KeyError(mid)
+    with LOCK:
+        p = load_progress()
+        ms = p.setdefault("milestones", {})
+        if body.get("on", True):
+            if mid not in ms:
+                ms[mid] = int(time.time())
+                if not any(e["kind"] == "milestone" and e["ref"] == mid for e in p["events"]):
+                    event(p, "milestone", mid, XP["milestone"])
+        else:
+            ms.pop(mid, None)
+        save_progress(p)
+    return {"ok": True}
+
+
 def act_video_quiz(body):
     vid, answers = body["id"], body["answers"]
     qs = VIDEO[vid]["quiz"]
@@ -878,7 +928,7 @@ ACTIONS = {"read": act_read, "open": act_open, "check": act_check, "quiz": act_q
            "review-answer": act_review_answer, "settings": act_settings, "reset-lesson": act_reset_lesson,
            "feed-seen": act_feed_seen, "feed-answer": act_feed_answer, "feed-like": act_feed_like,
            "feed-save": act_feed_save, "feed-folder": act_feed_folder, "feed-settings": act_feed_settings,
-           "video-watched": act_video_watched, "video-quiz": act_video_quiz, "video-check": act_video_check}
+           "video-watched": act_video_watched, "milestone": act_milestone, "video-quiz": act_video_quiz, "video-check": act_video_check}
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json"}
 
@@ -903,7 +953,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/api/course":
                 return self.send(200, {"modules": public_course(), "problems": PROBLEMS, "cards": public_cards(),
-                                       "levels": LEVEL_NAMES, "videos": public_videos()})
+                                       "levels": LEVEL_NAMES, "videos": public_videos(),
+                                       "roadmap": ROADMAP})
             if path == "/api/feed":
                 q = parse_qs(urlparse(self.path).query)
                 with LOCK:
@@ -949,5 +1000,5 @@ if __name__ == "__main__":
     addr = os.environ.get("COURSE_ADDR", "127.0.0.1")
     port = int(os.environ.get("COURSE_PORT", "7700"))
     print(f"course on {addr}:{port}: {len(COURSE)} modules, {len(LESSONS)} lessons, {len(FEED)} feed cards, "
-          f"{len(VIDEOS)} videos", flush=True)
+          f"{len(VIDEOS)} videos, {len(ROADMAP)} roadmap stages", flush=True)
     ThreadingHTTPServer((addr, port), Handler).serve_forever()

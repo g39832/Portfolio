@@ -176,6 +176,10 @@
       const v = (COURSE.videos || []).find((v) => v.id === e.ref.split("#")[0]), name = v ? v.title : "a video";
       return e.kind === "video" ? `Watched: ${name}` : e.kind === "vquiz" ? `Video check: ${name}` : `Video practice done: ${name}`;
     }
+    if (e.kind === "milestone") {
+      const ms = (COURSE.roadmap || []).flatMap((s) => s.milestones).find((x) => x.id === e.ref);
+      return `Homelab project: ${ms ? ms.text.slice(0, 70) : e.ref}`;
+    }
     if (e.kind === "card") { const c = (COURSE.cards || []).find((c) => c.id === e.ref); return c ? `Feed: ${c.title || c.q}` : "Feed card"; }
     return null;
   };
@@ -195,6 +199,8 @@
         <span class="muted">${nx.l.minutes || 15} min · ${nx.l.tasks.length} task${nx.l.tasks.length === 1 ? "" : "s"} · ${nx.l.quiz.length} questions</span>
         <span class="btn">${lessonState(nx.key).read ? "Pick up where you left off" : "Start lesson"} →</span></a>`
         : `<div class="continue"><h2>You finished the whole course. 🎉</h2><span class="muted">Keep your streak going in Review, or head to the capstone projects again.</span></div>`}
+      ${(() => { const c = currentStage(); return (COURSE.roadmap || []).length ? `<a class="card row feedcard" href="#/roadmap" style="margin-bottom:10px">
+        <span style="flex:1"><b>Your roadmap${c ? `: stage ${c.i + 1} of ${COURSE.roadmap.length}, ${esc(c.st.title)}` : ""}</b><br><small class="muted">${c ? `${esc(c.st.goal)} · ${c.info.pct}% of this stage` : "Every stage is done."} · ${st.milestones_done}/${st.milestones_total} homelab projects</small></span><span>→</span></a>` : ""; })()}
       <a class="card row feedcard" href="#/feed">
         <span style="flex:1"><b>Scroll the Feed</b><br><small class="muted">Short cards and quick questions, made for your phone. No terminal needed. ${st.feed_learned}/${st.feed_total} learned${st.feed_due ? ` · ${st.feed_due} back for review` : ""}</small></span><span>→</span></a>
       ${(() => { const nv = nextVideo(); return COURSE.videos && COURSE.videos.length ? `<a class="card row feedcard" href="#/${nv ? "v/" + nv.id : "videos"}" style="margin-top:10px">
@@ -545,6 +551,74 @@
     }));
   };
 
+
+  // ---------- the Roadmap: stages in order, the modules for each, and homelab milestones ----------
+  const stageInfo = (st) => {
+    const mods = st.modules.map((id) => COURSE.modules.find((m) => m.id === id)).filter(Boolean);
+    const keys = mods.flatMap((m) => m.lessons.map((l) => `${m.id}/${l.id}`));
+    const ld = keys.filter(isDone).length, mt = S.progress.milestones || {};
+    const md_ = st.milestones.filter((x) => mt[x.id]).length;
+    const total = keys.length + st.milestones.length, done = ld + md_;
+    const next = allLessons().find((x) => keys.includes(x.key) && !isDone(x.key) && isOpen(x.key)) || null;
+    const nextMs = st.milestones.find((x) => !mt[x.id]) || null;
+    return { mods, keys, ld, md: md_, total, done, pct: total ? Math.round((100 * done) / total) : 0, complete: total > 0 && done === total, next, nextMs };
+  };
+  const currentStage = () => {
+    const rm = COURSE.roadmap || [];
+    const i = rm.findIndex((st) => !stageInfo(st).complete);
+    return i < 0 ? null : { st: rm[i], i, info: stageInfo(rm[i]) };
+  };
+
+  const roadmapPage = (openId) => {
+    setNav("roadmap"); lessonPage(false);
+    const rm = COURSE.roadmap || [], cur = currentStage(), mt = S.progress.milestones || {};
+    const all = rm.map(stageInfo), tot = all.reduce((a, x) => a + x.total, 0), dn = all.reduce((a, x) => a + x.done, 0);
+    const open = openId || (cur ? cur.st.id : null);
+    view.innerHTML = `<p class="eyebrow">Your DevOps roadmap</p>
+      <h1 class="page-title">${cur ? `Stage ${cur.i + 1} of ${rm.length}: ${esc(cur.st.title)}` : "You've walked the whole roadmap. 🎉"}</h1>
+      <p class="sub">Follow the stages in order. Each one has lessons to learn it, real projects to build on your own homelab, and a checklist for when you're ready to move on. About 5 hours a week gets you through in roughly six months.</p>
+      ${cur ? `<div class="continue">
+        <span class="eyebrow">You are here · ${esc(cur.st.weeks || "")}</span>
+        <h2>${esc(cur.st.goal)}</h2>
+        <span class="muted">${cur.info.ld}/${cur.info.keys.length} lessons · ${cur.info.md}/${cur.st.milestones.length} homelab projects</span>
+        <div class="bar ok"><i style="width:${cur.info.pct}%"></i></div>
+        <div class="row" style="margin-top:8px">
+          ${cur.info.next ? `<a class="btn" href="#/l/${cur.info.next.key}">Next lesson: ${esc(cur.info.next.l.title)} →</a>` : ""}
+          ${!cur.info.next && cur.info.nextMs ? `<a class="btn" href="#/roadmap/${cur.st.id}">Next project: ${esc(cur.info.nextMs.text.slice(0, 48))}${cur.info.nextMs.text.length > 48 ? "…" : ""} ↓</a>` : ""}
+        </div></div>` : ""}
+      <div class="card stat" style="margin-top:12px"><div class="n">${dn}<span class="muted" style="font-size:16px"> / ${tot}</span></div><div class="l">steps done on the whole roadmap (lessons + projects)</div><div class="bar ok"><i style="width:${tot ? Math.round((100 * dn) / tot) : 0}%"></i></div></div>
+      <ol class="road">${rm.map((st, i) => { const x = all[i], here = cur && cur.st.id === st.id;
+        return `<li class="stage ${x.complete ? "done" : ""} ${here ? "here" : ""}" id="stage-${st.id}">
+        <details ${open === st.id ? "open" : ""} data-stage="${st.id}">
+          <summary><span class="num">${x.complete ? "✓" : i + 1}</span>
+            <span class="st-head"><b>${esc(st.title)}</b><small>${esc(st.weeks || "")}${here ? " · you are here" : ""} · ${x.done}/${x.total}</small><div class="bar ok"><i style="width:${x.pct}%"></i></div></span></summary>
+          <div class="stage-body">
+            <p><b>Goal:</b> ${inline(st.goal)}</p>
+            ${st.why ? `<div class="prose">${md(st.why)}</div>` : ""}
+            <h3>1. Learn</h3>
+            <div class="mods">${x.mods.map((m) => { const p = modPct(m), op = isOpen(`${m.id}/${m.lessons[0].id}`);
+              return `<a class="card mod ${p.d === p.n ? "done" : ""} ${op ? "" : "locked"}" href="#/m/${m.id}"><span class="num">${p.d === p.n ? "✓" : op ? COURSE.modules.indexOf(m) + 1 : "🔒"}</span>
+                <span><b>${esc(m.title)}</b><small>${p.d}/${p.n} lessons · ${esc(m.summary || "")}</small><div class="bar ok"><i style="width:${p.pct}%"></i></div></span><span class="pct">${p.pct}%</span></a>`; }).join("")}</div>
+            <h3>2. Build it on your homelab</h3>
+            <p class="muted small">Real projects on your Pis and mini PC. Nothing can check these for you, so tick them when they're really done. +20 XP each.</p>
+            <ul class="miles">${st.milestones.map((ms) => `<li><label class="mile ${mt[ms.id] ? "on" : ""}"><input type="checkbox" data-ms="${esc(ms.id)}" ${mt[ms.id] ? "checked" : ""}>
+              <span>${inline(ms.text)}${ms.how ? `<small>${inline(ms.how)}</small>` : ""}</span></label></li>`).join("")}</ul>
+            <h3>3. Ready to move on when you can…</h3>
+            <ul class="ready">${st.ready.map((r) => `<li>${inline(r)}</li>`).join("")}</ul>
+            <p class="muted small">If you can do all of these without notes, go to the next stage, even if some lessons are left. If not, the Review tab and the Feed help it stick.</p>
+          </div></details></li>`; }).join("")}</ol>`;
+    view.querySelectorAll("[data-ms]").forEach((cb) => cb.addEventListener("change", async () => {
+      const keepOpen = cb.closest("details").dataset.stage, y = window.scrollY;
+      try {
+        await api("milestone", { id: cb.dataset.ms, on: cb.checked });
+        await refresh();
+        toast(cb.checked ? "Project done · +20 XP" : "Unticked");
+      } catch (e) { cb.checked = !cb.checked; toast("Couldn't save that. Try again?"); }
+      roadmapPage(keepOpen); window.scrollTo(0, y);
+    }));
+    if (openId) { const el = document.getElementById("stage-" + openId); if (el) setTimeout(() => el.scrollIntoView({ block: "start" }), 0); }
+  };
+
   const notFound = () => { lessonPage(false); view.innerHTML = `<h1 class="page-title">Not found</h1><p><a href="#/">Home</a></p>`; };
 
   const route = async () => {
@@ -557,6 +631,8 @@
       else if (h === "saved") window.Feed.saved();
       else if (h.startsWith("saved/")) { const [f, id] = h.slice(6).split("/"); window.Feed.saved(decodeURIComponent(f), id === undefined ? undefined : decodeURIComponent(id)); }
       else if (h === "map") map();
+      else if (h === "roadmap") roadmapPage();
+      else if (h.startsWith("roadmap/")) roadmapPage(decodeURIComponent(h.slice(8)));
       else if (h === "videos") videosPage();
       else if (h.startsWith("v/")) videoPage(decodeURIComponent(h.slice(2)));
       else if (h === "review") await review(false);

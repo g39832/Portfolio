@@ -53,6 +53,13 @@ Lessons open one at a time unless "Open every lesson" is on (Home → Settings).
 - Quick test, from this folder: `SANDBOX=.. python -c "import runpy; print(runpy.run_path('server.py')['PROBLEMS'])"`
   prints problems like a mission title that doesn't exist or an answer out of range (`[]` is good).
 
+## The Roadmap (`roadmap.yaml`)
+
+The Roadmap tab: stages in the order to learn them. Each stage lists course modules (their lessons fill its
+progress bar), homelab `milestones` you tick yourself (+20 XP, saved under their `id`, so keep ids stable), and
+`ready` statements for when to move on. Every module must belong to a stage: the quick test above reports a
+module that isn't in one, or a stage that names a module that doesn't exist.
+
 ## The Feed (`feed/*.yaml`)
 
 Phone-first cards you swipe through like Reels, with no terminal needed. One file per course module.
