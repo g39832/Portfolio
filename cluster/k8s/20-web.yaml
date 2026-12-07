@@ -42,6 +42,9 @@ metadata:
   name: web
   namespace: graysoncodes
 spec:
+  # The tunnel runs on the mini PC: answer from the web copy on the same machine
+  # instead of crossing the Wi-Fi to pi2 (falls back to pi2 if that copy is down).
+  trafficDistribution: PreferSameNode
   selector: {app: web}
   ports:
     - port: 80

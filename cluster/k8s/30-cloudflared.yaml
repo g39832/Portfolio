@@ -1,5 +1,8 @@
 # The Cloudflare Tunnel connector: this is how graysoncodes.org reaches the cluster.
-# Two copies (one per Pi) so the site survives either Pi going down.
+# Two copies, both on the mini PC (2026-12-06): the mini PC is the control plane and holds
+# the ledger + blog data, so spreading to the Pis gave no real failover, only an extra
+# Wi-Fi hop (Pi -> mini PC lost ~30% of packets; D&D requests stalled up to 2 s).
+# Two copies on one node still cover a crashed connector and rolling updates.
 # Needs the tunnel token in a secret (kept out of git), made once with:
 #   kubectl -n graysoncodes create secret generic cloudflared-token --from-literal=token=PASTE_TOKEN
 # In the Cloudflare dashboard the tunnel's public hostname then points at:
@@ -17,12 +20,7 @@ spec:
     metadata:
       labels: {app: cloudflared}
     spec:
-      topologySpreadConstraints:
-        - maxSkew: 1
-          topologyKey: kubernetes.io/hostname
-          whenUnsatisfiable: ScheduleAnyway
-          labelSelector:
-            matchLabels: {app: cloudflared}
+      nodeSelector: {kubernetes.io/hostname: minipc}
       containers:
         - name: cloudflared
           image: cloudflare/cloudflared:2025.11.1
