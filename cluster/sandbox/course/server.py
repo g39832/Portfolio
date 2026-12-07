@@ -49,6 +49,8 @@ def parse_missions(lab):
             cur["hints"].append(line[5:].strip())
         elif line.startswith("check:"):
             cur["check"] = line[6:].strip()
+        elif line.startswith("solve:"):
+            continue            # the answer, only for test-labs.py
         else:
             cur["text"].append(line)
     for m in out.values():
@@ -509,7 +511,7 @@ def stats(p):
             "feed_due": sum(1 for r in f["review"].values() if r["due"] <= time.time()), "feed_levels": feed_levels(p),
             "videos_done": sum(1 for v in VIDEOS if video_done(p, v["id"])), "videos_total": len(VIDEOS),
             "milestones_done": sum(1 for m in MILESTONES if m in p.get("milestones", {})), "milestones_total": len(MILESTONES)} \
-        | challenge_stats(p)
+        | challenge_stats(p) | reps_stats(p)
 
 
 def medal(c, s):
@@ -826,6 +828,174 @@ def act_review_answer(body):
         event(p, "review", ref, 2 if right else 0)
         save_progress(p)
     return {"right": right, "answer": q["answer"], "why": q.get("why", "")}
+
+
+# ---------- Reps: one-tap questions for when you're half listening (music, a podcast) ----------
+# Every question in the course goes in one pool: lesson quizzes, the Feed's quiz and scenario cards,
+# video self-checks, and "what does this part do?" for each piece of a Feed command card.
+# A question counts as understood after 3 right answers in a row, spaced out a little so it isn't
+# just short-term memory; a wrong answer starts it over. Understood ones come back after a week to check.
+
+REPS_GAPS = [120, 300, 1800]            # seconds before the next try, by box (0 = new or missed)
+REPS_CHECK = 7 * 86400                  # understood ones come back after a week
+REPS_XP = {"right": 1, "understood": 5, "goal": 10}
+REPS_GOALS = (10, 20, 40, 60)
+
+
+def load_reps():
+    items = {}
+    for m in COURSE:
+        for l in m["lessons"]:
+            for i, q in enumerate(l.get("quiz", [])):
+                items[f"L|{l['key']}|{i}"] = {"module": m["id"], "from": l["title"], "q": q["q"], "choices": q["choices"],
+                                               "answer": q["answer"], "why": q.get("why", "")}
+    for c in FEED:
+        if c["type"] in ("quiz", "scenario"):
+            q = (f"{c['setup']}\n\n" if c.get("setup") else "") + c["q"]
+            items[f"F|{c['id']}"] = {"module": c["module"], "from": "the Feed", "q": q, "choices": c["choices"],
+                                     "answer": c["answer"], "why": c.get("why", "")}
+    for v in VIDEOS:
+        mid = next((LESSONS[k][0]["id"] for k in v.get("practice", []) if k in LESSONS), None)
+        for i, q in enumerate(v.get("quiz", [])):
+            if mid:
+                items[f"V|{v['id']}|{i}"] = {"module": mid, "from": v.get("title", "a video"), "q": q["q"],
+                                              "choices": q["choices"], "answer": q["answer"], "why": q.get("why", "")}
+    parts = [(c, i, str(pt[0]).strip(), str(pt[1]).strip().rstrip('.')) for c in FEED if c["type"] == "command"
+             for i, pt in enumerate(c.get("parts", [])) if len(pt) == 2]
+    for c, i, tok, mean in parts:
+        rnd = random.Random(hashlib.sha256(f"{c['id']}|{i}".encode()).digest())
+        same = [x[3] for x in parts if x[0]["module"] == c["module"] and x[3] != mean]
+        other = [x[3] for x in parts if x[0]["module"] != c["module"] and x[3] != mean]
+        rnd.shuffle(same), rnd.shuffle(other)
+        wrong = list(dict.fromkeys(same + other))[:3]
+        if len(wrong) < 3:
+            continue
+        choices = [mean] + wrong
+        rnd.shuffle(choices)
+        items[f"P|{c['id']}|{i}"] = {"module": c["module"], "from": c.get("title") or "the Feed",
+                                     "q": f"In `{c['cmd']}`, what does `{tok}` do?", "choices": choices,
+                                     "answer": choices.index(mean), "why": f"`{tok}`: {mean}."}
+    order = {m["id"]: i for i, m in enumerate(COURSE)}
+    return dict(sorted(items.items(), key=lambda kv: order.get(kv[1]["module"], 99)))
+
+
+REPS = load_reps()
+
+
+def blank_reps():
+    return {"items": {}, "goal": 20, "auto": True}
+
+
+def reps_state(p):
+    return p.setdefault("reps", blank_reps())
+
+
+def reps_today(p):
+    """Today's reps live in one event per day, so a long session can't push older history out of the log."""
+    d = today()
+    for e in reversed(p["events"]):
+        day = datetime.fromtimestamp(e["t"]).date()
+        if day < d:
+            return None
+        if e["kind"] == "reps" and day == d:
+            return e
+    return None
+
+
+def reps_stats(p):
+    r, e = reps_state(p), reps_today(p)
+    understood = {}
+    for iid, s in r["items"].items():
+        if s.get("box", 0) >= 3 and iid in REPS:
+            understood[REPS[iid]["module"]] = understood.get(REPS[iid]["module"], 0) + 1
+    totals = {}
+    for it in REPS.values():
+        totals[it["module"]] = totals.get(it["module"], 0) + 1
+    return {"reps_today": (e or {}).get("n", 0), "reps_goal": r["goal"], "reps_understood": sum(understood.values()),
+            "reps_total": len(REPS), "reps_by_module": {m: {"understood": understood.get(m, 0), "total": t} for m, t in totals.items()}}
+
+
+def reps_batch(p, n, module, skip):
+    """What to ask next: missed and half-learned ones that are due, then new ones in course order,
+    then understood ones due for their weekly check. Never runs dry: if nothing is due it asks the
+    ones coming up soonest."""
+    now, items = time.time(), reps_state(p)["items"]
+    pool = [i for i, it in REPS.items() if (not module or it["module"] == module) and i not in skip]
+    learning = sorted((i for i in pool if i in items and items[i].get("box", 0) < 3 and items[i]["due"] <= now),
+                      key=lambda i: (items[i].get("box", 0), items[i]["due"]))
+    new = [i for i in pool if i not in items]
+    check = sorted((i for i in pool if i in items and items[i].get("box", 0) >= 3 and items[i]["due"] <= now),
+                   key=lambda i: items[i]["due"])
+    out = []
+    # Mix learning with a few new ones so a session keeps moving forward.
+    while len(out) < n and (learning or new or check):
+        if learning and (len(out) % 3 != 2 or not new):
+            out.append(learning.pop(0))
+        elif new:
+            out.append(new.pop(0))
+        elif check:
+            out.append(check.pop(0))
+    if len(out) < n:
+        rest = sorted((i for i in pool if i in items and i not in out), key=lambda i: items[i]["due"])
+        out += rest[: n - len(out)]
+    res = []
+    for i in out:
+        it, s = REPS[i], items.get(i) or {}
+        mod = next(m for m in COURSE if m["id"] == it["module"])
+        res.append({"id": i, "module": it["module"], "topic": mod["title"], "from": it["from"], "q": it["q"],
+                    "choices": it["choices"], "box": min(3, s.get("box", 0)), "new": i not in items})
+    return res
+
+
+def act_reps_answer(body):
+    iid, a = body["id"], int(body["answer"])
+    it = REPS[iid]
+    right = a == it["answer"]
+    now = time.time()
+    with LOCK:
+        p = load_progress()
+        r = reps_state(p)
+        s = r["items"].setdefault(iid, {"box": 0, "due": now, "right": 0, "wrong": 0})
+        was = s["box"]
+        if right:
+            s["right"] += 1
+            # Asked again before its wait was up (nothing else was left to ask): good, but it
+            # doesn't move it closer to understood, so understood still means remembered over time.
+            s["box"] = was if 0 < was < 3 and now < s["due"] else min(3, was + 1)
+            s["due"] = now + (REPS_CHECK if s["box"] >= 3 else REPS_GAPS[s["box"]])
+        else:
+            s["wrong"] += 1
+            s["box"] = 0
+            s["due"] = now + REPS_GAPS[0]
+        newly = right and was < 3 and s["box"] >= 3
+        e = reps_today(p)
+        if not e:
+            e = {"t": int(now), "kind": "reps", "ref": today().isoformat(), "xp": 0, "n": 0, "understood": 0}
+            p["events"].append(e)
+            p["events"] = p["events"][-5000:]
+        e["n"] += 1
+        e["xp"] += (REPS_XP["right"] if right else 0) + (REPS_XP["understood"] if newly else 0)
+        e["understood"] = e.get("understood", 0) + (1 if newly else 0)
+        goal_hit = e["n"] == r["goal"] and not e.get("goal")
+        if goal_hit:
+            e["goal"] = True
+            e["xp"] += REPS_XP["goal"]
+        save_progress(p)
+        st = reps_stats(p)
+    return {"right": right, "answer": it["answer"], "why": it["why"], "box": s["box"], "understood": newly,
+            "goal_hit": goal_hit, "stats": st}
+
+
+def act_reps_settings(body):
+    with LOCK:
+        p = load_progress()
+        r = reps_state(p)
+        if body.get("goal") in REPS_GOALS:
+            r["goal"] = body["goal"]
+        if "auto" in body:
+            r["auto"] = bool(body["auto"])
+        save_progress(p)
+    return {"ok": True}
 
 
 def act_settings(body):
@@ -1254,7 +1424,8 @@ ACTIONS = {"read": act_read, "open": act_open, "check": act_check, "quiz": act_q
            "video-watched": act_video_watched, "milestone": act_milestone, "video-quiz": act_video_quiz, "video-check": act_video_check,
            "challenge-start": act_challenge_start, "challenge-hint": act_challenge_hint, "challenge-check": act_challenge_check,
            "challenge-giveup": act_challenge_giveup, "challenge-debrief": act_challenge_debrief,
-           "boss-start": act_boss_start, "boss-submit": act_boss_submit, "resource": act_resource}
+           "boss-start": act_boss_start, "boss-submit": act_boss_submit, "resource": act_resource,
+           "reps-answer": act_reps_answer, "reps-settings": act_reps_settings}
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json"}
 
@@ -1291,6 +1462,13 @@ class Handler(BaseHTTPRequestHandler):
                 n = max(1, min(30, int(q.get("n", ["10"])[0])))
                 return self.send(200, {"cards": feed_batch(p, n, skip, q.get("module", [""])[0] or None),
                                        "next_due": feed_next_due(p)})
+            if path == "/api/reps":
+                q = parse_qs(urlparse(self.path).query)
+                with LOCK:
+                    p = load_progress()
+                skip = {x for x in q.get("skip", [""])[0].split(",") if x}
+                n = max(1, min(20, int(q.get("n", ["8"])[0])))
+                return self.send(200, {"items": reps_batch(p, n, q.get("module", [""])[0] or None, skip)})
             if path == "/api/state":
                 return self.send(200, state())
             if path.startswith("/api/live/"):
@@ -1329,5 +1507,5 @@ if __name__ == "__main__":
     port = int(os.environ.get("COURSE_PORT", "7700"))
     print(f"course on {addr}:{port}: {len(COURSE)} modules, {len(LESSONS)} lessons, {len(FEED)} feed cards, "
           f"{len(VIDEOS)} videos, {len(ROADMAP)} roadmap stages, {len(CHALLENGES)} challenges, "
-          f"{len(RESOURCE_URLS)} resources", flush=True)
+          f"{len(RESOURCE_URLS)} resources, {len(REPS)} reps", flush=True)
     ThreadingHTTPServer((addr, port), Handler).serve_forever()

@@ -184,6 +184,7 @@
     if (e.kind === "bossquiz") { const m = COURSE.modules.find((m) => m.id === e.ref); return `Boss quiz: ${m ? m.title : e.ref}`; }
     if (e.kind === "boss") { const m = COURSE.modules.find((m) => m.id === e.ref); return `Boss beaten: ${m ? m.badge || m.title : e.ref} ★`; }
     if (e.kind === "resource") { const r = Object.values(COURSE.resources || {}).flat().find((r) => r.url === e.ref); return `Resource done: ${r ? r.title : e.ref}`; }
+    if (e.kind === "reps") return `Reps: ${e.n} answered${e.understood ? `, ${e.understood} understood` : ""}${e.goal ? " · goal done" : ""}`;
     if (e.kind === "card") { const c = (COURSE.cards || []).find((c) => c.id === e.ref); return c ? `Feed: ${c.title || c.q}` : "Feed card"; }
     return null;
   };
@@ -205,6 +206,8 @@
         : `<div class="continue"><h2>You finished the whole course. 🎉</h2><span class="muted">Keep your streak going in Review, or head to the capstone projects again.</span></div>`}
       ${(() => { const c = currentStage(); return (COURSE.roadmap || []).length ? `<a class="card row feedcard" href="#/roadmap" style="margin-bottom:10px">
         <span style="flex:1"><b>Your roadmap${c ? `: stage ${c.i + 1} of ${COURSE.roadmap.length}, ${esc(c.st.title)}` : ""}</b><br><small class="muted">${c ? `${esc(c.st.goal)} · ${c.info.pct}% of this stage` : "Every stage is done."} · ${st.milestones_done}/${st.milestones_total} homelab projects</small></span><span>→</span></a>` : ""; })()}
+      <a class="card row feedcard" href="#/reps" style="margin-bottom:10px">
+        <span style="flex:1"><b>Easy reps</b><br><small class="muted">One-tap questions for when music or a podcast is on. ${st.reps_today}/${st.reps_goal} today · ${st.reps_understood}/${st.reps_total} understood</small></span><span>→</span></a>
       <a class="card row feedcard" href="#/feed">
         <span style="flex:1"><b>Scroll the Feed</b><br><small class="muted">Short cards and quick questions, made for your phone. No terminal needed. ${st.feed_learned}/${st.feed_total} learned${st.feed_due ? ` · ${st.feed_due} back for review` : ""}</small></span><span>→</span></a>
       <a class="card row feedcard" href="#/challenges" style="margin-top:10px">
@@ -611,12 +614,14 @@
     const h = location.hash.replace(/^#\/?/, "");
     if (!/^(feed|saved)/.test(h)) { window.Feed.leave(); }
     window.Play.stop();
+    window.Reps.stop();
     window.Feed.closeSheet();
     try {
       if (!h) home();
       else if (h === "feed" || h.startsWith("feed/")) await window.Feed.feed(decodeURIComponent(h.slice(5)) || null);
       else if (h === "saved") window.Feed.saved();
       else if (h.startsWith("saved/")) { const [f, id] = h.slice(6).split("/"); window.Feed.saved(decodeURIComponent(f), id === undefined ? undefined : decodeURIComponent(id)); }
+      else if (h === "reps" || h.startsWith("reps/")) await window.Reps.page(decodeURIComponent(h.slice(5)) || null);
       else if (h === "map" || h === "topics") window.Play.topics();
       else if (h.startsWith("t/")) window.Play.hub(decodeURIComponent(h.slice(2)));
       else if (h === "challenges" || h.startsWith("challenges/")) window.Play.board(h.slice(11) || null);
@@ -645,6 +650,7 @@
       window.Feed.mount({ api, refresh, toast, esc, inline, md, setNav, lessonPage, view, state: () => S, course: () => COURSE });
       window.Play.mount({ api, refresh, toast, esc, inline, md, setNav, lessonPage, view, state: () => S, course: () => COURSE,
         setTerm, showTab, isPhone, notFound, labName: (lab) => LAB_NAMES[lab] || lab });
+      window.Reps.mount({ api, refresh, toast, esc, inline, md, setNav, lessonPage, view, notFound, state: () => S, course: () => COURSE });
       if (COURSE.problems && COURSE.problems.length) console.warn("course problems:", COURSE.problems);
       route();
     } catch (e) {

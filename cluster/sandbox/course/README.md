@@ -141,3 +141,16 @@ every topic) + that boss incident. Both = the gold badge, +150 XP, and a step up
 
 **`resources.yaml`**: free, browser-based resources per topic (practice / read / watch / tool). Curl-check
 every link when adding, and keep them free. Ticking one off is +5 XP, once.
+
+## Reps (`#/reps`)
+
+One-tap questions for when music or a podcast is on: no terminal, no typing. The pool is built at start-up
+from every lesson quiz, the Feed's quiz and scenario cards, video self-checks, and one "what does this part do?"
+question per part of each Feed command card (`load_reps` in server.py), so new content shows up here by itself.
+
+- A question is **understood** after 3 right answers in a row, with a wait between tries (2 min, 5 min, 30 min).
+  A wrong answer starts it over and brings it back in 2 minutes. Understood ones come back after a week to check.
+- Order: due missed/half-learned ones first, a new one every third question (in course order), then weekly checks.
+- Each answer counts toward the streak. A day's reps are one `reps` event (n, xp, understood, goal), so a long
+  session can't push older history out of the event log. XP: +1 per right, +5 per newly understood, +10 for the daily goal (10/20/40/60).
+- Progress: `p["reps"]` = `{items: {id: {box, due, right, wrong}}, goal, auto}`.
