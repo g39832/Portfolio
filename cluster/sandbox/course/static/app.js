@@ -71,7 +71,7 @@
       }
       // A table: | a | b | rows, the second row being | --- | --- |.
       if (/^\|.*\|\s*$/.test(line) && i + 1 < lines.length && /^\|[\s:|-]+\|\s*$/.test(lines[i + 1])) {
-        const cells = (l) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => inline(c.trim()));
+        const cells = (l) => l.trim().replace(/^\||\|$/g, "").replace(/\\\|/g, "\u0000").split("|").map((c) => inline(c.trim().replace(/\u0000/g, "|")));  // \| is a literal pipe
         const head = cells(line); i += 2;
         const rows = [];
         while (i < lines.length && /^\|.*\|\s*$/.test(lines[i])) rows.push(cells(lines[i++]));

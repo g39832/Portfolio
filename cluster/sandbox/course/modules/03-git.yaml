@@ -4,6 +4,135 @@ badge: Version Keeper
 lab: git
 summary: History you can trust. Commits, branches, merges, undo, and how GitHub fits in.
 lessons:
+  - id: basics
+    title: "Version control from zero: your first repository"
+    minutes: 35
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - explain what version control is and what problem it solves
+      - describe the three places a change lives: working folder, staging area, repository
+      - create a repository and make commits with `init`, `status`, `add`, `commit`
+      - read history with `log` and see changes with `diff`
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Version control** | A system that records every change to a set of files: who, when, why, and exactly what. |
+      | **Repository** (repo) | A project folder plus its full history, kept in a hidden `.git` folder. |
+      | **Commit** | A saved snapshot of the project, with a message, an author and a unique ID. |
+      | **Staging area** | Where you collect the changes that go into the next commit (also called the *index*). |
+      | **Hash** | A commit's ID, like `4d81e2c`: computed from its contents. |
+
+      ### The problem
+      Without version control, projects end up as `site-final.html`, `site-final-2.html`, `site-REALLY-final.html`. Nobody knows which is live, what changed, or how to get back to the version that worked yesterday. When two people edit the same file, someone's work gets overwritten.
+
+      **Git** fixes all of that. Every change is recorded, you can see exactly what changed and why, go back to any earlier version, and several people can work at once and combine their work safely. It's the foundation of everything in DevOps: CI pipelines run on commits, deploys are commits, and with GitOps your whole cluster is described by a Git repo.
+
+      ### Three places for a change
+      ![Git's three places: you edit files in the working folder, git add puts changes in the staging area, git commit saves them into the repository's history.](img/git-areas.svg)
+
+      1. You **edit** files in the working folder, as normal.
+      2. `git add file` puts that change in the **staging area**: "this goes in the next snapshot".
+      3. `git commit -m "message"` saves everything staged as a **commit** in the history.
+
+      Why the middle step? So one commit can hold one logical change, even if you edited five things. You stage only the related ones.
+
+      ### The commands
+      | Command | Does |
+      | --- | --- |
+      | `git init` | turn the current folder into a repo (creates `.git`) |
+      | `git status` | what's changed, what's staged, which branch you're on |
+      | `git add file` / `git add .` | stage one file / everything changed |
+      | `git commit -m "Add footer"` | save the staged changes as a commit |
+      | `git log --oneline` | history, newest first, one line per commit |
+      | `git diff` | unstaged changes, line by line |
+      | `git diff --staged` | what's about to be committed |
+      | `git show HASH` | one commit's message and changes |
+
+      Before your first commit on a new machine, tell Git who you are (it writes this into every commit):
+      ```
+      git config --global user.name "Grayson"
+      git config --global user.email "you@example.com"
+      ```
+
+      ### Reading a diff
+      ```
+      -<p>Two Pis, one cluster.</p>
+      +<p>Two Pis and a mini PC, one cluster.</p>
+      ```
+      Lines starting with `-` were removed, lines with `+` were added. A changed line shows as one of each.
+
+      ### Worked example: a notes repo
+      ```
+      $ mkdir notes && cd notes && git init
+      $ echo "# Homelab notes" > README.md
+      $ git status                 # README.md is "untracked"
+      $ git add README.md
+      $ git commit -m "Start notes"
+      $ echo "- Pi 5 runs k3s" >> README.md
+      $ git diff                   # shows the + line
+      $ git commit -am "Note what the Pi 5 runs"
+      $ git log --oneline          # two commits, newest first
+      ```
+      `-a` in the last commit stages every already-tracked file that changed, a shortcut for `git add` + `git commit`. It does **not** add brand-new files.
+
+      ### Common mistakes
+      - **Committing without `add`**: "nothing added to commit". Stage first.
+      - **Vague messages** like "stuff" or "fix". Write what and why: "Fix footer overlap on phones".
+      - **One giant commit** for a day of work. Small commits are easier to review and to undo.
+      - **`git init` in the wrong folder** (like your home). `rm -rf .git` there undoes it, carefully.
+
+      ### On the job
+      Every team you'll join uses Git, almost always with GitHub or GitLab. "Can you send me the commit?" and "which commit broke it?" are everyday questions. Your whole Portfolio, including this course, lives in one Git repo; each deploy you've watched started as a commit.
+
+      ### Summary
+      - Git records every change: who, when, why, what.
+      - Edit → `git add` (staging) → `git commit` (history).
+      - `status` tells you where things are; `diff` shows lines; `log` shows history.
+      - Small commits with clear messages.
+    sources:
+      - title: Pro Git book, Getting started and Git basics (free)
+        url: https://git-scm.com/book/en/v2/Getting-Started-What-is-Git%3F
+      - title: GitHub Docs, about Git
+        url: https://docs.github.com/en/get-started/using-git/about-git
+      - title: Learn Git Branching (interactive, works on a phone)
+        url: https://learngitbranching.js.org/
+    quiz:
+      - q: What does `git add index.html` do?
+        choices: ["Puts the change to index.html in the staging area for the next commit", "Saves a commit", "Uploads it to GitHub", "Creates index.html"]
+        answer: 0
+        why: add stages; commit saves; push uploads.
+      - q: In a diff, what does a line starting with `+` mean?
+        choices: ["The line was added", "The line was removed", "The line is a comment", "The line has an error"]
+        answer: 0
+        why: "+ added, - removed."
+      - q: Why have a staging area at all?
+        choices: ["So one commit can hold just the related changes", "To make Git faster", "To back up files", "Because GitHub needs it"]
+        answer: 0
+        why: Staging lets you build each commit from exactly the changes that belong together.
+      - q: Which command shows the history, one line per commit?
+        choices: ["git log --oneline", "git status", "git diff", "git show"]
+        answer: 0
+        why: log lists commits; --oneline shortens each to its hash and message.
+    tasks:
+      - title: Your own repository
+        text: |
+          Create a Git repo in `~/notes-repo` with **at least two commits**, and leave nothing uncommitted (`git status` says "nothing to commit").
+        hints:
+          - "mkdir ~/notes-repo && cd ~/notes-repo && git init"
+          - "Make a file, git add it, git commit -m \"...\". Change it, commit again."
+        check: "[ \"$(git -C notes-repo rev-list --count HEAD 2>/dev/null)\" -ge 2 ] && [ -z \"$(git -C notes-repo status --porcelain)\" ]"
+        solve: "mkdir -p ~/notes-repo && cd ~/notes-repo && git init -q && echo '# Notes' > README.md && git add README.md && git commit -qm 'Start notes' && echo '- Pi 5 runs k3s' >> README.md && git commit -qam 'Note what the Pi 5 runs'"
+      - title: The very first commit
+        text: |
+          In the lab's main repo `~/repo`, find the **message** of the very first commit and save it (just the message) to `~/answers/first-commit.txt`.
+        hints:
+          - "git log --oneline lists newest first, so the first commit is at the bottom"
+          - "git -C ~/repo log --reverse --format=%s | head -1 > ~/answers/first-commit.txt"
+        check: "[ \"$(cat answers/first-commit.txt)\" = \"$(git -C repo log --reverse --format=%s | head -1)\" ]"
+        solve: "mkdir -p ~/answers && git -C ~/repo log --reverse --format=%s | head -1 > ~/answers/first-commit.txt"
+
   - id: commits
     title: Commits and history
     minutes: 15
@@ -62,6 +191,128 @@ lessons:
       - mission: Ignore the logs
       - mission: Find who changed a line
 
+  - id: remotes
+    title: "Remotes: clone, push and pull"
+    minutes: 35
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - explain what a remote is and why every copy of a repo is complete
+      - clone a repo, push your commits and pull other people's
+      - explain what "rejected, fetch first" means and fix it
+      - say how GitHub fits in, and what SSH keys have to do with it
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Remote** | Another copy of the repo you can push to and pull from. The usual one is called **origin**. |
+      | **Clone** | Download a full copy of a repo, history and all. |
+      | **Push** | Send your new commits to the remote. |
+      | **Fetch / pull** | Download new commits from the remote; pull also merges them into your branch. |
+      | **Bare repo** | A repo with history but no working folder: what a server like GitHub stores. |
+
+      ### Every copy is complete
+      Git is **distributed**: your laptop, the Pi and GitHub each hold the **whole** history. You can commit on a plane with no internet. Pushing just copies your new commits to another place.
+
+      ![Your repo, GitHub and everyone else's copy: you push to GitHub and pull from it; the Pi and teammates clone and pull the same shared copy.](img/git-remote.svg)
+
+      GitHub is, at heart, a place that hosts a shared copy (plus pull requests, issues and Actions around it).
+
+      ### The commands
+      | Command | Does |
+      | --- | --- |
+      | `git clone URL [folder]` | copy a repo; sets `origin` to URL |
+      | `git remote -v` | list remotes and their URLs |
+      | `git push` | send new commits on this branch to origin |
+      | `git push -u origin main` | first push of a branch: also remember where it goes |
+      | `git fetch` | download new commits, change nothing locally |
+      | `git pull` | fetch, then merge them into your branch |
+
+      ### When push is rejected
+      ```
+      ! [rejected]  main -> main (fetch first)
+      ```
+      Someone pushed commits you don't have yet. Git refuses to throw their work away. The fix is always the same: `git pull` (combine their commits with yours, fixing any conflict), then `git push`.
+
+      **Never fix it with `git push --force` on a shared branch**: that deletes your teammates' commits from the remote.
+
+      ### URLs and logging in
+      | URL form | Logs in with |
+      | --- | --- |
+      | `https://github.com/g39832/Portfolio.git` | a token (or `gh auth login`) |
+      | `git@github.com:g39832/Portfolio.git` | your SSH key (`~/.ssh/id_ed25519`) |
+      | `/path/to/repo.git` | nothing: another folder on this machine |
+
+      In this lab we use the last kind. It behaves exactly like GitHub, without needing an account.
+
+      ### Worked example: two people, one repo
+      ```
+      $ git init --bare ~/shared.git              # the "GitHub"
+      $ git clone ~/shared.git alice && cd alice
+      $ echo hi > a.txt && git add . && git commit -m "Alice: a.txt"
+      $ git push -u origin main
+      $ cd ~ && git clone ~/shared.git bob        # Bob gets Alice's commit
+      $ cd bob && echo yo > b.txt && git add . && git commit -m "Bob: b.txt" && git push
+      $ cd ~/alice && git pull                    # Alice gets Bob's
+      ```
+      Both folders now have both commits. That's the whole collaboration loop.
+
+      ### Common mistakes
+      - **Forgetting to push.** Your commits only exist on your laptop until you push.
+      - **Force-pushing a shared branch.** It rewrites history others depend on.
+      - **Pulling with uncommitted changes** that touch the same files. Commit or stash first.
+      - **Committing secrets and pushing them.** Once it's on GitHub, assume it's leaked: rotate the secret.
+
+      ### On the job
+      When you run `git pull` on your Pi before `deploy.sh`, that's this chapter. CI systems clone your repo on every push; Argo CD pulls your repo to know what the cluster should look like. The remote is the single source of truth.
+
+      ### Summary
+      - Every clone is a complete repo; `origin` is the usual shared remote.
+      - `clone` to get it, `push` to share commits, `pull` to get others'.
+      - Rejected push → `git pull`, then push. Never force-push shared branches.
+      - GitHub = a hosted shared copy, plus pull requests and Actions.
+    sources:
+      - title: Pro Git, working with remotes
+        url: https://git-scm.com/book/en/v2/Git-Basics-Working-with-Remotes
+      - title: GitHub Docs, about remote repositories
+        url: https://docs.github.com/en/get-started/getting-started-with-git/about-remote-repositories
+      - title: GitHub Docs, connecting with SSH
+        url: https://docs.github.com/en/authentication/connecting-to-github-with-ssh
+    quiz:
+      - q: Your push is rejected with "fetch first". What do you do?
+        choices: ["git pull, fix any conflicts, then push", "git push --force", "Delete your repo and clone again", "Wait and push again"]
+        answer: 0
+        why: Someone else pushed first. Pull their commits, combine, then push.
+      - q: What is `origin`?
+        choices: ["The default name for the remote you cloned from", "The first commit", "The main branch", "Your home folder"]
+        answer: 0
+        why: clone names the source remote origin.
+      - q: You committed on your laptop but nobody else sees it. Why?
+        choices: ["You haven't pushed it", "Commits take an hour to appear", "GitHub is down", "You need git fetch"]
+        answer: 0
+        why: Commits are local until pushed.
+      - q: Difference between `git fetch` and `git pull`?
+        choices: ["fetch only downloads; pull downloads and merges into your branch", "They're identical", "fetch uploads", "pull deletes local changes"]
+        answer: 0
+        why: pull = fetch + merge.
+    tasks:
+      - title: Push to a shared repo
+        text: |
+          Make a bare repo at `~/shared.git` (your "GitHub"), clone it to `~/alice`, make a commit there, and **push** it so `~/shared.git` has it.
+        hints:
+          - "git init --bare ~/shared.git && git clone ~/shared.git ~/alice"
+          - "cd ~/alice, commit a file, then git push -u origin main"
+        check: "[ \"$(git --git-dir=shared.git rev-list --count main 2>/dev/null)\" -ge 1 ] && [ \"$(git -C alice remote get-url origin)\" != '' ]"
+        solve: "cd ~ && git init -q --bare shared.git && git clone -q ~/shared.git alice && cd alice && echo hi > a.txt && git add a.txt && git commit -qm 'Alice: a.txt' && git push -q -u origin main"
+      - title: Pull a teammate's work
+        text: |
+          Now be Bob: clone `~/shared.git` to `~/bob`, commit something there, and push. Then go back to `~/alice` and **pull**, so Alice's copy has Bob's commit too.
+        hints:
+          - "git clone ~/shared.git ~/bob, commit, git push"
+          - "cd ~/alice && git pull"
+        check: "[ -d bob/.git ] && [ \"$(git -C alice rev-parse HEAD)\" = \"$(git --git-dir=shared.git rev-parse main)\" ] && [ \"$(git -C alice rev-list --count HEAD)\" -ge 2 ]"
+        solve: "cd ~ && git clone -q ~/shared.git bob && cd bob && echo yo > b.txt && git add b.txt && git commit -qm 'Bob: b.txt' && git push -q && cd ~/alice && git pull -q"
+
   - id: branches
     title: Branches, merges and conflicts
     minutes: 25
@@ -119,6 +370,131 @@ lessons:
       - mission: Work on a branch
       - mission: Merge and fix a conflict
       - mission: Tag a release
+
+  - id: flow
+    title: "Good habits: commits, .gitignore and GitHub flow"
+    minutes: 30
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - write commit messages people will thank you for
+      - keep junk and secrets out of a repo with `.gitignore`
+      - explain GitHub flow: branch, pull request, review, merge
+      - say why `main` should always be deployable
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Atomic commit** | One commit = one logical change. |
+      | **.gitignore** | A file listing paths Git should never track. |
+      | **Pull request (PR)** | A request on GitHub to merge a branch, where people review it and CI tests it. |
+      | **Branch protection** | GitHub settings that block direct pushes to main and require checks or reviews. |
+      | **Trunk-based** | Everyone merges small changes into main often, instead of long-lived branches. |
+
+      ### Commit messages
+      A good message has a short summary line (under ~60 characters, imperative mood, like a command) and, if needed, a body explaining **why**:
+      ```
+      Fix footer overlapping the nav on phones
+
+      The footer used position: fixed, which covered the bottom nav
+      on screens under 420px. Make it static instead.
+      ```
+      | Weak | Strong |
+      | --- | --- |
+      | `fix` | `Fix 500 on /blog when a post has no tags` |
+      | `updates` | `Raise Pi-hole memory limit to 256Mi` |
+      | `wip` | `Add health check endpoint for the ledger app` |
+
+      Six months later, `git log` is the only documentation of why the code is the way it is.
+
+      ### .gitignore
+      Some files must never be committed: logs, build output, dependencies you can download again, and above all **secrets**.
+      ```
+      # .gitignore
+      *.log
+      node_modules/
+      __pycache__/
+      .env
+      ```
+      Ignored files don't show in `git status` and `git add .` skips them. Note: `.gitignore` only affects **untracked** files. If a file was already committed, also run `git rm --cached file`.
+
+      ### GitHub flow
+      ![GitHub flow: make a branch, commit, push and open a pull request, get a review and passing CI, merge into main, deploy.](img/github-flow.svg)
+
+      1. `git switch -c fix-footer` makes a branch for the change.
+      2. Small commits on that branch.
+      3. Push and open a **pull request**. CI runs your tests automatically.
+      4. Someone reviews: asks questions, suggests changes.
+      5. Merge into `main` when checks pass and the review is approved.
+      6. `main` deploys (in your Portfolio, the image build and Argo CD do this).
+
+      Because every change to `main` went through tests and a review, **main is always deployable**. That's the promise that makes continuous delivery possible.
+
+      ### Worked example: a clean history
+      ```
+      $ git switch -c add-status-page
+      $ git commit -m "Add /status page skeleton"
+      $ git commit -m "Show node health on /status"
+      $ git commit -m "Link /status from the footer"
+      $ git push -u origin add-status-page
+      $ gh pr create --fill
+      ```
+      Three small commits tell the story; the PR collects them for review; `gh` opens it from the terminal.
+
+      ### Common mistakes
+      - **Committing `.env` or keys.** Add them to `.gitignore` first. If one gets pushed, rotate it; deleting it in a new commit leaves it in history.
+      - **Huge PRs.** 1,000-line PRs get skimmed, not reviewed. Aim for small.
+      - **Long-lived branches** that drift for weeks and end in giant conflicts. Merge often.
+      - **Mixing unrelated changes** in one commit ("fix typo + new feature + reformat").
+
+      ### On the job
+      Interviewers look at your GitHub: clear commit messages and tidy PRs are visible proof you work well on a team. Your Portfolio repo already uses PR checks (lint, Trivy, tests) before merging, which is exactly this flow.
+
+      ### Summary
+      - Message = short imperative summary + why.
+      - `.gitignore` keeps logs, builds and secrets out; already-tracked files need `git rm --cached`.
+      - GitHub flow: branch → commits → PR → review + CI → merge → deploy.
+      - Keep main deployable; keep PRs small.
+    sources:
+      - title: How to write a Git commit message (Chris Beams)
+        url: https://cbea.ms/git-commit/
+      - title: GitHub Docs, GitHub flow
+        url: https://docs.github.com/en/get-started/using-github/github-flow
+      - title: gitignore documentation
+        url: https://git-scm.com/docs/gitignore
+    quiz:
+      - q: Which is the best commit message?
+        choices: ["Fix 500 on /blog when a post has no tags", "fix", "changes", "Friday work"]
+        answer: 0
+        why: It says what changed and where, so anyone reading the log understands it.
+      - q: You added `*.log` to .gitignore but `server.log` still shows as modified. Why?
+        choices: ["It was already tracked; run git rm --cached server.log", ".gitignore needs a restart", "The pattern needs quotes", "Logs can't be ignored"]
+        answer: 0
+        why: .gitignore only affects untracked files.
+      - q: You pushed a commit containing an API key, then deleted the key in the next commit. Is it safe?
+        choices: ["No: it's still in history; rotate the key", "Yes, it's deleted", "Yes, if the repo is private", "Only if you force-push"]
+        answer: 0
+        why: Anyone with the repo can read old commits. Treat the key as leaked.
+      - q: What does a pull request add on top of a branch?
+        choices: ["A place for review and automatic CI checks before merging", "A backup", "Faster pushes", "A new repository"]
+        answer: 0
+        why: PRs are where review and tests happen, so main stays deployable.
+    tasks:
+      - title: Ignore the junk
+        text: |
+          In `~/notes-repo` (from the first chapter; create it if needed), add a committed `.gitignore` that ignores every `*.tmp` file. Then create `scratch.tmp`: `git status` should still say there's nothing to commit.
+        hints:
+          - "echo '*.tmp' > .gitignore, then git add .gitignore and commit it"
+          - "touch scratch.tmp; git status"
+        check: "git -C notes-repo ls-files --error-unmatch .gitignore >/dev/null 2>&1 && touch notes-repo/check.tmp && [ -z \"$(git -C notes-repo status --porcelain)\" ]; r=$?; rm -f notes-repo/check.tmp; exit $r"
+        solve: "mkdir -p ~/notes-repo && cd ~/notes-repo && { [ -d .git ] || git init -q; } && echo '*.tmp' > .gitignore && git add .gitignore && git commit -qm 'Ignore temp files' && touch scratch.tmp"
+      - title: A message worth reading
+        text: |
+          In `~/notes-repo`, make one more commit whose message **starts with a capital letter**, is **at least 20 characters** long and has **no full stop at the end**, for example `Add notes about the Pi 5 setup`.
+        hints:
+          - "Change a file, then git commit -am \"Add notes about the Pi 5 setup\""
+        check: "m=$(git -C notes-repo log -1 --format=%s) && [ ${#m} -ge 20 ] && printf '%s' \"$m\" | grep -q '^[A-Z]' && ! printf '%s' \"$m\" | grep -q '\\.$'"
+        solve: "cd ~/notes-repo && echo '- Pi 5 setup notes' >> README.md 2>/dev/null || echo x > README.md; cd ~/notes-repo && git add -A && git commit -qm 'Add notes about the Pi 5 setup'"
 
   - id: undo
     title: Undo without fear

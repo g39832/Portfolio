@@ -4,6 +4,534 @@ badge: Scripter
 lab: bash
 summary: Turn commands you type into scripts that run the same way every time, and fail loudly.
 lessons:
+  - id: first
+    title: "Your first script: from commands to a file"
+    minutes: 30
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - explain what a shell script is and why DevOps engineers write them
+      - write a script with a shebang line and comments
+      - run it in two ways, and fix "Permission denied" and "command not found"
+      - put your own scripts on the `PATH` so they run like any other command
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Script** | A text file of commands, run top to bottom as if you'd typed them. |
+      | **Shebang** | The first line, `#!/bin/bash`: tells the kernel which program runs this file. |
+      | **Comment** | A line (or the rest of one) after `#`. Ignored by bash; written for humans. |
+      | **Execute bit** | The `x` permission. A file needs it to be run as `./file`. |
+      | **PATH** | The list of folders bash searches when you type a command name. |
+
+      ### Why scripts?
+      Anything you type more than twice should become a script. A script never forgets a step, never mistypes, can be reviewed in Git, and can be run by a computer at 3 a.m. (by cron, CI or Kubernetes). Most DevOps automation, from backups to deploys, started life as a small bash script.
+
+      ### Anatomy of a script
+      ```
+      #!/bin/bash
+      # hello.sh: says hello and shows the time.
+      echo "Hello, DevOps"
+      date          # comments can also go at the end of a line
+      ```
+      - Line 1 is the **shebang** (`#!` is called "hash-bang"). It must be the very first line.
+      - Lines starting with `#` are **comments**. Write *why*, not *what*.
+      - Everything else is ordinary commands, the same ones you type at the prompt.
+
+      ![Running ./hello.sh: the kernel reads the shebang, starts bash, and bash runs the lines from top to bottom.](img/script-run.svg)
+
+      ### Running it
+      | How | Needs | Notes |
+      | --- | --- | --- |
+      | `bash hello.sh` | read permission | you choose the interpreter; the shebang is ignored |
+      | `./hello.sh` | `chmod +x hello.sh` | the kernel reads the shebang; `./` means "in this folder" |
+      | `hello.sh` | the folder is on `PATH` | how real tools are run |
+
+      Why `./`? Bash only looks for command names in the folders listed in `$PATH`, and for safety the current folder isn't one of them. `./hello.sh` gives an exact path instead.
+
+      ### PATH: where commands come from
+      ```
+      echo "$PATH"         # folders separated by :
+      type ls              # where bash found ls
+      ```
+      Make a folder like `~/bin`, put your scripts in it, and add it to `PATH` (in `~/.bashrc`: `export PATH="$HOME/bin:$PATH"`). Now your script is a command like any other.
+
+      ### Worked example: a server info script
+      ```
+      #!/bin/bash
+      # info.sh: one-line summary of this machine, for pasting into a ticket.
+      echo "host: $(hostname)  kernel: $(uname -r)  cores: $(nproc)"
+      df -h / | tail -1
+      ```
+      1. `$(command)` is **command substitution**: bash runs the command and pastes its output into the line.
+      2. Save it, `chmod +x info.sh`, run `./info.sh`.
+      3. Next time a server misbehaves, you run one command and paste the answer.
+
+      ### Common mistakes
+      - **`Permission denied`**: no execute bit. `chmod +x script.sh`.
+      - **`command not found`** for `script.sh`: you left off `./`, or the folder isn't on `PATH`.
+      - **Shebang not on line 1**, or a blank line before it: the kernel ignores it.
+      - **Windows line endings** (`\r`): the error is `bad interpreter: /bin/bash^M`. Fix with `sed -i 's/\r$//' script.sh`.
+
+      ### On the job
+      Your homelab already runs scripts like this: `deploy.sh` for the course, the setup scripts for your Pis, the backup jobs. Reading and writing small bash scripts is an everyday DevOps skill, and a script in Git is the first step towards real automation.
+
+      ### Summary
+      - A script is commands in a file; the shebang says what runs it.
+      - `chmod +x` then `./script.sh`, or `bash script.sh`.
+      - `$(cmd)` puts a command's output into a line.
+      - `PATH` is where bash looks for commands; put your scripts in `~/bin`.
+    sources:
+      - title: BashGuide on wooledge.org (start with Commands and Arguments)
+        url: https://mywiki.wooledge.org/BashGuide
+      - title: The Linux Command Line, free book (chapter 24, Writing your first script)
+        url: https://linuxcommand.org/tlcl.php
+      - title: Ryan's Tutorials, Bash scripting (beginner friendly)
+        url: https://ryanstutorials.net/bash-scripting-tutorial/
+    quiz:
+      - q: What does the first line `#!/bin/bash` do?
+        choices: ["Tells the kernel to run the file with /bin/bash", "It's a comment and does nothing", "Makes the file executable", "Imports bash functions"]
+        answer: 0
+        why: "#! (the shebang) on line 1 names the interpreter the kernel starts for the file."
+      - q: "`./deploy.sh` says Permission denied. What's the fix?"
+        choices: ["chmod +x deploy.sh", "Rename it to deploy", "Use sudo", "Add .bash to the name"]
+        answer: 0
+        why: Running a file directly needs the execute bit.
+      - q: Why do you type `./hello.sh` instead of `hello.sh`?
+        choices: ["Bash only searches the folders in PATH, and the current folder isn't one", "./ makes it run faster", "It's needed for every command", "./ runs it as root"]
+        answer: 0
+        why: "./ is an explicit path to the file in the current folder."
+      - q: "What does `echo \"cores: $(nproc)\"` print on a 4-core machine?"
+        choices: ["cores: 4", "cores: $(nproc)", "cores: nproc", "An error"]
+        answer: 0
+        why: "$(...) is replaced by the command's output before echo runs."
+    tasks:
+      - title: Hello, DevOps
+        text: |
+          Write `~/scripts/hello.sh`: a script with a `#!/bin/bash` shebang that prints exactly `Hello, DevOps`. Make it executable so `./scripts/hello.sh` runs it.
+        hints:
+          - "nano scripts/hello.sh, then write two lines: the shebang and an echo"
+          - "printf '#!/bin/bash\\necho \"Hello, DevOps\"\\n' > scripts/hello.sh && chmod +x scripts/hello.sh"
+        check: "[ -x scripts/hello.sh ] && head -1 scripts/hello.sh | grep -q '^#!.*bash' && [ \"$(./scripts/hello.sh)\" = 'Hello, DevOps' ]"
+        solve: "printf '#!/bin/bash\\necho \"Hello, DevOps\"\\n' > scripts/hello.sh && chmod +x scripts/hello.sh"
+      - title: Where am I running?
+        text: |
+          Write an executable `~/scripts/whereami.sh` that prints one line: `I am USER on HOST`, with your user name and the machine's host name filled in by commands (not typed by hand).
+        hints:
+          - "whoami and hostname print the two values"
+          - "echo \"I am $(whoami) on $(hostname)\""
+        check: "[ -x scripts/whereami.sh ] && [ \"$(./scripts/whereami.sh)\" = \"I am $(whoami) on $(hostname)\" ] && ! grep -q \"$(hostname)\" scripts/whereami.sh"
+        solve: "printf '#!/bin/bash\\necho \"I am $(whoami) on $(hostname)\"\\n' > scripts/whereami.sh && chmod +x scripts/whereami.sh"
+
+  - id: vars
+    title: "Variables, quoting and expansion"
+    minutes: 35
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - create and use variables, and avoid the classic spacing mistake
+      - explain the difference between no quotes, double quotes and single quotes
+      - use command substitution and simple arithmetic
+      - tell shell variables from environment variables
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Variable** | A name holding a piece of text: `name=web`. |
+      | **Expansion** | Bash replacing `$name` with its value before running the line. |
+      | **Word splitting** | Bash cutting an unquoted value into words at spaces. |
+      | **Command substitution** | `$(cmd)`: replaced by the command's output. |
+      | **Environment variable** | A variable passed down to the programs you start (`export`). |
+
+      ### Making and using variables
+      ```
+      server=pihole            # no spaces around =
+      echo "checking $server"  # $ reads it
+      echo "${server}-backup"  # braces when text follows straight after
+      ```
+      `server = pihole` (with spaces) is the most common beginner error: bash thinks you're running a command called `server` with the arguments `=` and `pihole`.
+
+      Variable names are case-sensitive. By convention, **UPPERCASE** names are environment variables (`HOME`, `PATH`, `PORT`), and your script's own variables are lowercase.
+
+      ### Quoting: the most important rule in bash
+      ![Quotes decide what bash does: no quotes split the value into words, double quotes expand it as one word, single quotes leave it exactly as typed.](img/quoting.svg)
+
+      | You write | Bash does | Use it for |
+      | --- | --- | --- |
+      | `$file` | expands **and splits at spaces** (and expands `*`) | almost never |
+      | `"$file"` | expands, keeps it **one word** | every variable, always |
+      | `'$file'` | nothing: the text is literal | patterns, fixed text |
+
+      A file name with a space is enough to break an unquoted script, and an empty variable can turn `rm -rf $dir/` into `rm -rf /`. **Quote every variable.**
+
+      ### Command substitution and arithmetic
+      ```
+      today=$(date +%F)                  # 2026-12-09
+      n=$(wc -l < data/servers.txt)      # a number from a command
+      echo "backup-$today.tar.gz"
+      echo "$(( n * 2 )) checks"         # $(( )) does whole-number maths
+      ```
+      The old form `` `cmd` `` (backticks) does the same as `$(cmd)` but is harder to read and nest; use `$(...)`.
+
+      ### Environment variables
+      A normal variable lives only in your shell. `export` hands it to every program the shell starts:
+      ```
+      PORT=8080                 # only this shell knows it
+      export PORT               # now child programs see it too
+      PORT=9090 python3 app.py  # set it for one command only
+      ```
+      This is exactly how your Kubernetes apps get their settings: the `env:` section of a Deployment becomes environment variables inside the container.
+
+      ### Defaults
+      `${name:-default}` gives the value of `name`, or `default` if it's empty or unset:
+      ```
+      port="${PORT:-8080}"
+      ```
+
+      ### Worked example: a dated backup name
+      ```
+      #!/bin/bash
+      src="${1:-$HOME/notes}"
+      stamp=$(date +%Y%m%d-%H%M)
+      out="backup-$stamp.tar.gz"
+      tar -czf "$out" "$src"
+      echo "wrote $out ($(du -h "$out" | cut -f1))"
+      ```
+      1. `$1` is the first argument; if none is given, it defaults to `~/notes`.
+      2. The time stamp makes each backup's name unique.
+      3. Every variable is quoted, so a folder called `my notes` works.
+
+      ### Common mistakes
+      - **Spaces around `=`**: `x = 5` is a command, not an assignment.
+      - **No quotes**: breaks on spaces, empty values and `*`.
+      - **Single quotes when you wanted the value**: `'$HOME'` prints `$HOME`.
+      - **Expecting decimals**: `$(( 7 / 2 ))` is `3`. Use `bc` or `awk` for decimals.
+
+      ### On the job
+      Reviewers flag unquoted variables in every pull request, and **ShellCheck** (next chapters) finds them automatically. Environment variables are how twelve-factor apps, Docker and Kubernetes all pass configuration.
+
+      ### Summary
+      - `name=value` (no spaces), read with `"$name"`.
+      - Double quotes: expand but keep as one word. Single quotes: literal.
+      - `$(cmd)` for output, `$(( ))` for whole-number maths, `${x:-default}` for defaults.
+      - `export` passes a variable to child programs.
+    sources:
+      - title: BashGuide, Parameters (variables) on wooledge.org
+        url: https://mywiki.wooledge.org/BashGuide/Parameters
+      - title: Quotes, on wooledge.org
+        url: https://mywiki.wooledge.org/Quotes
+      - title: Bash manual, shell parameter expansion
+        url: https://www.gnu.org/software/bash/manual/html_node/Shell-Parameter-Expansion.html
+    quiz:
+      - q: Why does `name = web` fail?
+        choices: ["The spaces make bash run a command called name", "Variable names must be uppercase", "web must be quoted", "= isn't allowed in bash"]
+        answer: 0
+        why: Assignments must have no spaces around =.
+      - q: "`f=\"my notes.txt\"`. Which command removes exactly that one file?"
+        choices: ["rm \"$f\"", "rm $f", "rm '$f'", "rm f"]
+        answer: 0
+        why: Double quotes expand $f and keep it as one word. Unquoted, it splits into my and notes.txt; single quotes would look for a file literally called $f.
+      - q: "What does `echo '$HOME'` print?"
+        choices: ["$HOME", "/home/learner", "Nothing", "An error"]
+        answer: 0
+        why: Single quotes stop all expansion.
+      - q: "What does `port=\"${PORT:-8080}\"` do?"
+        choices: ["Uses PORT if it's set, otherwise 8080", "Always sets port to 8080", "Subtracts 8080 from PORT", "Exports PORT"]
+        answer: 0
+        why: ":- gives a default when the variable is empty or unset."
+    tasks:
+      - title: Count the servers
+        text: |
+          Write an executable `~/scripts/count.sh` that stores the number of lines in `~/data/servers.txt` in a variable, then prints `N servers` (for example `5 servers`).
+        hints:
+          - "n=$(wc -l < ~/data/servers.txt)"
+          - "echo \"$n servers\""
+        check: "[ -x scripts/count.sh ] && [ \"$(./scripts/count.sh)\" = \"$(wc -l < data/servers.txt) servers\" ] && echo extra >> data/servers.txt && [ \"$(./scripts/count.sh)\" = \"$(wc -l < data/servers.txt) servers\" ]; r=$?; sed -i '/^extra$/d' data/servers.txt; exit $r"
+        solve: "printf '#!/bin/bash\\nn=$(wc -l < ~/data/servers.txt)\\necho \"$n servers\"\\n' > scripts/count.sh && chmod +x scripts/count.sh"
+      - title: Say it literally
+        text: |
+          Write the text `$HOME` itself (the dollar sign and the word, **not** your home folder's path) into `~/answers/literal.txt`.
+        hints:
+          - "Double quotes would expand it. Which quotes don't?"
+          - "echo '$HOME' > answers/literal.txt"
+        check: "grep -qx '[$]HOME' answers/literal.txt"
+        solve: "mkdir -p answers && echo '$HOME' > answers/literal.txt"
+
+  - id: ifs
+    title: "Decisions: exit codes, if and test"
+    minutes: 35
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - read a command's exit code with `$?` and say what 0 means
+      - write `if`/`elif`/`else` that react to success or failure
+      - test files, strings and numbers with `[ ]`
+      - chain commands with `&&` and `||`
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Exit code** | A number every command returns when it ends. 0 = success. |
+      | **`$?`** | The exit code of the last command. |
+      | **test / `[ ]`** | A command that checks a condition and only sets an exit code. |
+      | **`&&` and `\|\|`** | `a && b` runs b only if a worked; `a \|\| b` runs b only if a failed. |
+
+      ### Every command answers yes or no
+      When a command ends it returns an **exit code**: **0 means success**, anything else means failure (and often which kind). That's backwards from many languages, so say it twice: in bash, **0 is true**.
+      ```
+      ls /etc;  echo $?      # 0
+      ls /nope; echo $?      # 2
+      grep -q pihole data/servers.txt; echo $?   # 0 found, 1 not found
+      ```
+
+      ### if runs a command
+      `if` doesn't evaluate a formula. It **runs a command** and looks at its exit code:
+
+      ![if runs a command and branches on its exit code: 0 goes to then, anything else to else.](img/if-flow.svg)
+
+      ```
+      if grep -q pihole data/servers.txt; then
+        echo "pihole is listed"
+      else
+        echo "pihole is missing"
+      fi
+      ```
+      `-q` (quiet) makes grep print nothing; we only want its yes/no.
+
+      ### Tests with [ ]
+      `[` is a command (also called `test`) whose only job is to set an exit code. It needs **spaces inside the brackets**.
+
+      | Test | True when |
+      | --- | --- |
+      | `[ -f path ]` / `[ -d path ]` | a file / folder exists |
+      | `[ -x path ]` | it's executable |
+      | `[ -z "$s" ]` / `[ -n "$s" ]` | the string is empty / not empty |
+      | `[ "$a" = "$b" ]` / `!=` | strings are equal / different |
+      | `[ "$n" -gt 5 ]` | numbers: `-eq -ne -lt -le -gt -ge` |
+
+      Note: `=` compares text, `-eq` compares numbers. Bash also has `[[ ]]`, which is a little safer and adds pattern matching (`[[ $f == *.log ]]`); use it in bash scripts if you like.
+
+      ### elif, and short forms
+      ```
+      if [ "$use" -ge 90 ]; then echo critical
+      elif [ "$use" -ge 75 ]; then echo warning
+      else echo ok
+      fi
+
+      mkdir -p backups && echo "ready"        # only if mkdir worked
+      cd /srv/app || exit 1                   # stop the script if cd fails
+      ```
+
+      ### Your script's own exit code
+      `exit 0` ends a script successfully, `exit 1` with failure. **Always exit non-zero when something went wrong**: that's how cron, CI pipelines and Kubernetes probes know your script failed.
+
+      ### Worked example: a disk check that CI could use
+      ```
+      #!/bin/bash
+      use=$(df --output=pcent / | tail -1 | tr -dc '0-9')
+      if [ "$use" -ge 90 ]; then
+        echo "CRITICAL: / is ${use}% full"; exit 2
+      elif [ "$use" -ge 75 ]; then
+        echo "WARNING: / is ${use}% full"; exit 1
+      fi
+      echo "OK: / is ${use}% full"
+      ```
+      Monitoring systems such as Nagios use exactly this convention: 0 OK, 1 warning, 2 critical.
+
+      ### Common mistakes
+      - **No spaces in brackets**: `[$x = 1]` fails; it must be `[ "$x" = 1 ]`.
+      - **`=` vs `-eq`**: `[ 010 = 10 ]` is false (different text), `[ 010 -eq 10 ]` is true.
+      - **Unquoted empty variables**: `[ $x = y ]` with empty x becomes `[ = y ]`, an error. Quote.
+      - **Ignoring exit codes**: a script that always exits 0 hides failures from CI and cron.
+
+      ### On the job
+      Kubernetes liveness and readiness probes, CI steps, `systemd` services and health checks all decide "did it work?" from one thing: the exit code. Getting them right is what makes automation trustworthy.
+
+      ### Summary
+      - Every command returns an exit code; 0 = success; `$?` shows it.
+      - `if command; then …; elif …; else …; fi` branches on that code.
+      - `[ ]` tests files (`-f -d -x`), strings (`= != -z -n`) and numbers (`-eq -lt -gt`).
+      - `a && b` runs b on success, `a || b` on failure; scripts should `exit 1` on failure.
+    sources:
+      - title: BashGuide, Tests and Conditionals on wooledge.org
+        url: https://mywiki.wooledge.org/BashGuide/TestsAndConditionals
+      - title: Bash manual, conditional expressions
+        url: https://www.gnu.org/software/bash/manual/html_node/Bash-Conditional-Expressions.html
+      - title: Ryan's Tutorials, If statements
+        url: https://ryanstutorials.net/bash-scripting-tutorial/bash-if-statements.php
+    quiz:
+      - q: In bash, which exit code means success?
+        choices: ["0", "1", "-1", "255"]
+        answer: 0
+        why: 0 is success; anything else is failure.
+      - q: "Why does `[$name = web]` fail?"
+        choices: ["[ and ] need spaces around them", "web needs double quotes", "= should be ==", "name must be uppercase"]
+        answer: 0
+        why: "[ is a command, so it must be separated by spaces like any other: [ \"$name\" = web ]."
+      - q: "What does `cd /srv/app || exit 1` do?"
+        choices: ["Stops the script with failure if cd fails", "Runs exit only if cd works", "Always exits", "Goes to /srv/app twice"]
+        answer: 0
+        why: "|| runs the next command only if the previous one failed."
+      - q: Which test checks that a variable holds a number bigger than 5?
+        choices: ["[ \"$n\" -gt 5 ]", "[ \"$n\" > 5 ]", "[ \"$n\" = 5 ]", "[ -n 5 ]"]
+        answer: 0
+        why: "-gt compares numbers. Inside [ ], > is a redirect to a file named 5!"
+    tasks:
+      - title: Does it exist?
+        text: |
+          Write an executable `~/scripts/exists.sh` that takes a path as its first argument (`$1`). If it's an existing file, print `exists` and exit 0. Otherwise print `missing` and exit 1.
+        hints:
+          - "if [ -f \"$1\" ]; then ... else ... fi"
+          - "Use exit 1 in the else branch"
+        check: "[ -x scripts/exists.sh ] && [ \"$(./scripts/exists.sh data/servers.txt)\" = exists ] && ./scripts/exists.sh data/servers.txt >/dev/null && [ \"$(./scripts/exists.sh data/nope.txt)\" = missing ] && ! ./scripts/exists.sh data/nope.txt >/dev/null"
+        solve: "printf '#!/bin/bash\\nif [ -f \"$1\" ]; then echo exists; else echo missing; exit 1; fi\\n' > scripts/exists.sh && chmod +x scripts/exists.sh"
+      - title: The exit code of a miss
+        text: |
+          Run `grep -q nginx ~/data/servers.txt` (nginx isn't in the file) and save its **exit code** to `~/answers/grep-miss.txt`.
+        hints:
+          - "$? holds the last exit code. Read it straight after the grep."
+          - "grep -q nginx data/servers.txt; echo $? > answers/grep-miss.txt"
+        check: "[ \"$(tr -d ' \\n' < answers/grep-miss.txt)\" = 1 ]"
+        solve: "mkdir -p answers; grep -q nginx data/servers.txt; echo $? > answers/grep-miss.txt"
+
+  - id: loops
+    title: "Loops and functions"
+    minutes: 35
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - repeat commands for a list of items with `for`
+      - process a file line by line with `while read`
+      - retry something until it works
+      - package steps into functions with arguments and return codes
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Loop** | Lines that run again and again: once per item, or while a condition holds. |
+      | **Iteration** | One trip through the loop. |
+      | **Function** | A named group of commands you can call like a command. |
+      | **Argument** | A value passed in: `$1`, `$2`… and `"$@"` for all of them. |
+      | **local** | Makes a variable exist only inside a function. |
+
+      ### for: once per item
+      ```
+      for s in web blog ledger; do
+        echo "checking $s"
+      done
+      ```
+      ![A for loop runs the same lines once per item, with the loop variable set to each item in turn.](img/loop-flow.svg)
+
+      Lists can come from anywhere: `for f in *.log` (every log file in the folder), `for i in {1..5}` (numbers), `for host in "$@"` (the script's arguments).
+
+      ### while read: once per line of a file
+      ```
+      while read -r server; do
+        echo "checking $server"
+      done < data/servers.txt
+      ```
+      `-r` keeps backslashes as they are. The `< file` at the end feeds the file to the loop. Avoid `for line in $(cat file)`: it splits at every space, not every line.
+
+      ### while: until something works
+      ```
+      tries=0
+      until curl -fs http://localhost:8080/health; do
+        tries=$((tries + 1))
+        [ "$tries" -ge 10 ] && { echo "gave up"; exit 1; }
+        sleep 2
+      done
+      ```
+      Retrying with a limit is a pattern you'll use in deploy scripts: wait for a service to come up, but never forever.
+
+      `break` leaves a loop early; `continue` skips to the next item.
+
+      ### Functions: name a group of steps
+      ```
+      log() {
+        echo "$(date +%T) $*"
+      }
+
+      backup() {
+        local src="$1" dest="$2"
+        [ -d "$src" ] || { log "no such folder: $src"; return 1; }
+        tar -czf "$dest" "$src" && log "backed up $src"
+      }
+
+      backup ~/notes /tmp/notes.tgz || log "backup failed"
+      ```
+      - Inside a function, `$1`, `$2`… are **the function's** arguments, and `"$@"` is all of them.
+      - `local` keeps variables from leaking into the rest of the script.
+      - `return 1` gives the function an exit code, just like a command.
+      - Functions must be defined **before** the line that calls them.
+
+      ### Worked example: check every server
+      ```
+      #!/bin/bash
+      check() {
+        if getent hosts "$1" >/dev/null; then echo "$1: resolves"; else echo "$1: unknown"; fi
+      }
+      while read -r s; do
+        check "$s"
+      done < data/servers.txt
+      ```
+      One function, one loop, and the script checks any number of servers, the list living in a data file you can edit without touching the code.
+
+      ### Common mistakes
+      - **`for line in $(cat file)`**: splits on spaces. Use `while read -r line`.
+      - **Forgetting `done`/`fi`**: bash reports "unexpected end of file".
+      - **A retry loop with no limit**: one day it spins forever. Always count tries.
+      - **Calling a function before defining it.**
+
+      ### On the job
+      Loops over hosts, files and namespaces are everywhere in ops scripts: rotate every log, check every node, back up every database. Functions keep those scripts readable, and readable scripts are the ones people trust at 3 a.m.
+
+      ### Summary
+      - `for x in list; do …; done` once per item; `{1..5}` and `*.log` make lists.
+      - `while read -r line; do …; done < file` once per line.
+      - `until cmd; do …; done` retries; always add a limit; `break`/`continue` control the loop.
+      - `name() { … }` defines a function; `$1`/`"$@"` are its arguments; `local`, `return`.
+    sources:
+      - title: BashGuide, Tests and Conditionals (loops section) on wooledge.org
+        url: https://mywiki.wooledge.org/BashGuide/TestsAndConditionals
+      - title: BashFAQ 001, how to read a file line by line
+        url: https://mywiki.wooledge.org/BashFAQ/001
+      - title: Ryan's Tutorials, Functions
+        url: https://ryanstutorials.net/bash-scripting-tutorial/bash-functions.php
+    quiz:
+      - q: Why is `while read -r line; do …; done < file` better than `for line in $(cat file)`?
+        choices: ["It goes line by line; the for version splits at every space", "It's shorter", "for can't read files", "It runs in parallel"]
+        answer: 0
+        why: "$(cat file) is word-split, so a line with spaces becomes several items."
+      - q: Inside a function, what is `$1`?
+        choices: ["The function's first argument", "The script's first argument, always", "The exit code", "The function's name"]
+        answer: 0
+        why: Functions get their own positional arguments.
+      - q: What should every retry loop have?
+        choices: ["A maximum number of tries", "A function", "sudo", "A for loop inside it"]
+        answer: 0
+        why: Without a limit, a permanent failure means the loop never ends.
+      - q: What does `local` do inside a function?
+        choices: ["Keeps the variable inside the function", "Exports it", "Makes it read-only", "Saves it to disk"]
+        answer: 0
+        why: local variables vanish when the function returns and can't clobber the script's own.
+    tasks:
+      - title: Visit every server
+        text: |
+          Write an executable `~/scripts/visit.sh` that reads `~/data/servers.txt` and prints `visiting NAME` for every line, in order.
+        hints:
+          - "while read -r s; do ...; done < ~/data/servers.txt"
+          - "echo \"visiting $s\""
+        check: "[ -x scripts/visit.sh ] && [ \"$(./scripts/visit.sh)\" = \"$(sed 's/^/visiting /' data/servers.txt)\" ]"
+        solve: "printf '#!/bin/bash\\nwhile read -r s; do\\n  echo \"visiting $s\"\\ndone < ~/data/servers.txt\\n' > scripts/visit.sh && chmod +x scripts/visit.sh"
+      - title: A function library
+        text: |
+          Create `~/scripts/lib.sh` defining a function `shout` that prints its first argument in UPPER CASE. (`source scripts/lib.sh; shout hello` should print `HELLO`.)
+        hints:
+          - "tr a-z A-Z turns lower case into upper case"
+          - "shout() { echo \"$1\" | tr a-z A-Z; }"
+        check: "[ \"$(bash -c '. scripts/lib.sh; shout hello')\" = HELLO ] && [ \"$(bash -c '. scripts/lib.sh; shout pi-hole')\" = PI-HOLE ]"
+        solve: "printf 'shout() { echo \"$1\" | tr a-z A-Z; }\\n' > scripts/lib.sh"
+
   - id: safe
     title: Scripts that don't bite
     minutes: 20

@@ -229,3 +229,201 @@ lessons:
         - `git reset`: moves the branch back. Only for commits you haven't pushed.
         - `git restore file`: drop uncommitted edits. `git stash` / `git stash pop`: shelve work.
         - `git reflog`: your safety net.
+
+  basics:
+    - title: Why version control
+      say: |
+        Ever had `essay-final.docx`, `essay-final-2.docx`, `essay-REAL-final.docx`? **Git** replaces that mess: it records every change, with who, when and why, and lets you go back to any version.
+
+        ![Git's three places for your changes](img/git-areas.svg)
+    - title: Make a scratch repo
+      say: |
+        `git init` turns a folder into a repository by creating a hidden `.git` folder.
+      run: |-
+        mkdir -p ~/walk-git && cd ~/walk-git && git init && ls -a
+      see: |
+        `Initialized empty Git repository`, and `ls -a` shows `.git`. All history will live in there.
+      check: |-
+        test -d ~/walk-git/.git
+    - title: Status
+      say: |
+        Make a file and ask Git what it sees.
+      run: |-
+        cd ~/walk-git && echo "# Homelab notes" > README.md && git status --short
+      see: |
+        `?? README.md`: **untracked**. Git sees the file but isn't recording it yet.
+    - title: Stage it
+      say: |
+        `git add` puts the change in the **staging area**, ready for the next commit.
+      run: |-
+        cd ~/walk-git && git add README.md && git status --short
+      see: |
+        `A  README.md`: **added** (staged).
+    - title: Commit it
+      say: |
+        `git commit -m` saves everything staged as a snapshot with a message.
+      run: |-
+        cd ~/walk-git && git commit -m "Start notes" && git log --oneline
+      see: |
+        One commit, with its short **hash** (ID) and your message.
+      ask:
+        q: What are the three steps, in order?
+        choices: [Edit → git add → git commit, git commit → git add → edit, git add → edit → git commit]
+        answer: 0
+        why: Change files, stage them, then commit the staged changes.
+    - title: See what changed
+      say: |
+        Change the file and use `git diff` to see the exact lines.
+      run: |-
+        cd ~/walk-git && echo "- Pi 5 runs k3s" >> README.md && git diff
+      see: |
+        A line starting with `+`: the one you added. Removed lines would start with `-`.
+    - title: Commit again, faster
+      say: |
+        `git commit -am` stages every already-tracked changed file and commits in one step.
+      run: |-
+        cd ~/walk-git && git commit -am "Note what the Pi 5 runs" && git log --oneline
+      see: |
+        Two commits, newest at the top.
+    - title: Look at a real history
+      say: |
+        The lab's `~/repo` has a website with some history. `--graph --all` draws the branches.
+      run: |-
+        cd ~/repo && git log --oneline --graph --all
+      see: |
+        Several commits and a side branch, `feature/footer`. You'll merge it in a later chapter.
+    - title: Clean up
+      run: |-
+        rm -rf ~/walk-git; cd ~
+      say: |
+        Delete the scratch repo. (Deleting a folder deletes its history too: that's why we also push to a remote. Next chapter.)
+
+  remotes:
+    - title: Copies everywhere
+      say: |
+        Your laptop, your Pi and GitHub can each hold a **full** copy of a repo. Pushing and pulling move commits between them.
+
+        ![Your repo, GitHub, and everyone else's copy](img/git-remote.svg)
+    - title: Make a pretend GitHub
+      say: |
+        A **bare** repo has history but no working files: exactly what GitHub stores. We'll use one in a folder.
+      run: |-
+        cd ~ && rm -rf walk-shared.git walk-alice walk-bob && git init --bare walk-shared.git
+      see: |
+        `Initialized empty Git repository in .../walk-shared.git/`.
+      check: |-
+        test -d ~/walk-shared.git
+    - title: Alice clones it
+      run: |-
+        cd ~ && git clone walk-shared.git walk-alice && git -C walk-alice remote -v
+      say: |
+        `git clone` copies a repo and remembers where it came from as **origin**.
+      see: |
+        A warning that the repo is empty (fine), then `origin` pointing at `walk-shared.git` for fetch and push.
+    - title: Alice commits and pushes
+      run: |-
+        cd ~/walk-alice && echo "hi from alice" > a.txt && git add a.txt && git commit -qm "Alice: add a.txt" && git push -u origin main
+      say: |
+        Committing only changes Alice's copy. `git push` sends the commit to origin.
+      see: |
+        `* [new branch] main -> main`. The shared repo now has Alice's commit.
+    - title: Bob clones and pushes
+      run: |-
+        cd ~ && git clone -q walk-shared.git walk-bob && cd walk-bob && ls && echo "hi from bob" > b.txt && git add b.txt && git commit -qm "Bob: add b.txt" && git push -q && git log --oneline
+      say: |
+        A teammate clones the shared repo, gets Alice's work, adds their own, and pushes.
+      see: |
+        `a.txt` came with the clone, then two commits in Bob's log.
+    - title: Alice is behind
+      say: |
+        Alice makes another commit without pulling first, and tries to push.
+      run: |-
+        cd ~/walk-alice && echo more >> a.txt && git commit -qam "Alice: more" && git push
+      see: |
+        `! [rejected] main -> main (fetch first)`. Git refuses to throw Bob's commit away.
+      ask:
+        q: What's the right fix?
+        choices: [git pull then git push, git push --force, Delete the repo]
+        answer: 0
+        why: Pull brings in Bob's commit; then the push works. Force would erase Bob's work.
+    - title: Pull, then push
+      run: |-
+        cd ~/walk-alice && git pull --no-edit && git push && git log --oneline --graph
+      say: |
+        `git pull` downloads Bob's commit and merges it with Alice's.
+      see: |
+        A small graph: the two lines of work joined by a merge commit, now pushed.
+    - title: Clean up
+      run: |-
+        cd ~ && rm -rf walk-shared.git walk-alice walk-bob
+      say: |
+        On GitHub the shared repo lives on GitHub's servers, and the URL looks like `git@github.com:you/repo.git`. Everything else works the same.
+
+  flow:
+    - title: Habits that make teams fast
+      say: |
+        Git doesn't care how you use it. Teams do. This chapter is the habits: good messages, ignoring junk, and pull requests.
+
+        ![GitHub flow: how changes reach main](img/github-flow.svg)
+    - title: Read a real log
+      run: |-
+        cd ~/repo && git log --format='%h  %s' -6
+      say: |
+        Here's the lab repo's history. Read it like a story.
+      see: |
+        Messages like `Add footer`, `Add styles`. Short, specific, in the imperative ("Add", not "Added").
+    - title: Junk appears
+      say: |
+        The repo has a log file that shouldn't be committed. Let's set up a scratch repo with the same problem.
+      run: |-
+        rm -rf ~/walk-ign && mkdir ~/walk-ign && cd ~/walk-ign && git init -q && echo app > app.sh && echo "GET / 200" > server.log && echo "KEY=abc" > .env && git status --short
+      see: |
+        Three untracked files. `server.log` and `.env` should **never** be committed.
+      check: |-
+        test -d ~/walk-ign/.git
+    - title: Write a .gitignore
+      run: |-
+        cd ~/walk-ign && printf '*.log\n.env\n' > .gitignore && git status --short
+      say: |
+        Each line of `.gitignore` is a pattern Git should ignore.
+      see: |
+        Only `app.sh` and `.gitignore` remain. The log and the secret are invisible to Git.
+      ask:
+        q: Should .gitignore itself be committed?
+        choices: [Yes, so everyone gets the same rules, No, it's private, Only on main]
+        answer: 0
+        why: Committing it protects every copy of the repo.
+    - title: Commit the right things
+      run: |-
+        cd ~/walk-ign && git add . && git commit -qm "Add app script and ignore logs and secrets" && git show --stat --format='%s' HEAD
+      say: |
+        `git add .` respects `.gitignore`, so only the safe files go in.
+      see: |
+        The commit holds `app.sh` and `.gitignore`. No `.env`.
+    - title: Work on a branch
+      run: |-
+        cd ~/walk-ign && git switch -c add-health && echo 'echo ok' > health.sh && git add health.sh && git commit -qm "Add health check script" && git log --oneline --all --graph
+      say: |
+        In GitHub flow every change starts on its own branch.
+      see: |
+        `add-health` is one commit ahead of `main`. On GitHub you'd now push it and open a pull request.
+    - title: The PR, from the terminal
+      say: |
+        On your own machine, with the GitHub CLI signed in, these two lines push the branch and open a pull request:
+
+        ```
+        git push -u origin add-health
+        gh pr create --fill
+        ```
+
+        CI then runs your checks on the PR, someone reviews it, and it's merged into main.
+      ask:
+        q: Why does main stay deployable in GitHub flow?
+        choices: [Every change reaches it through a reviewed PR with passing checks, Nobody uses main, Git blocks bad code automatically]
+        answer: 0
+        why: Branch protection plus PR review and CI keep broken changes out of main.
+    - title: Clean up
+      run: |-
+        rm -rf ~/walk-ign; cd ~
+      say: |
+        Remove the scratch repo.
