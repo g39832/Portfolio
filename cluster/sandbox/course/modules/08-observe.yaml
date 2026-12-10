@@ -75,6 +75,358 @@ lessons:
           - "kubectl -n graysoncodes logs deploy/web --tail=200 | awk '$9 == 200' | wc -l > ~/answers/ok200.txt"
         check: "n=$(tr -d ' \\n' < answers/ok200.txt 2>/dev/null); r=$(kubectl -n graysoncodes logs deploy/web --tail=200 2>/dev/null | awk '$9 == 200' | wc -l); [ -n \"$n\" ] && [ \"$n\" -ge 0 ] 2>/dev/null && [ $(( n > r ? n - r : r - n )) -le 20 ]"
 
+  - id: prom
+    title: "Metrics and Prometheus: how monitoring works"
+    minutes: 35
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - explain why we monitor, and the four golden signals
+      - describe how Prometheus collects metrics (the pull model) and where they come from
+      - read a raw `/metrics` page: names, labels, values, counters and gauges
+      - ask your real Prometheus a question over its HTTP API
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Metric** | A number measured over time: CPU use, requests served, free disk. |
+      | **Time series** | One metric with one set of labels, recorded every few seconds. |
+      | **Exporter** | A small program that turns a system's state into metrics (node-exporter for Linux). |
+      | **Scrape** | Prometheus fetching a target's `/metrics` page. |
+      | **Counter / gauge** | A number that only goes up / one that goes up and down. |
+      | **Golden signals** | Latency, traffic, errors, saturation: the four things to watch on any service. |
+
+      ### Why monitor?
+      Without monitoring you learn about problems from users. With it, you see the disk filling on Tuesday and fix it before it fills on Friday. Good monitoring answers two questions: **is it broken?** (alerting) and **why?** (dashboards and exploring).
+
+      Google's SRE book suggests four **golden signals** for any service:
+
+      | Signal | Question | Example |
+      | --- | --- | --- |
+      | Latency | how long do requests take? | 95% of pages in under 300 ms |
+      | Traffic | how much demand? | requests per second |
+      | Errors | how many fail? | 5xx responses per second |
+      | Saturation | how full is it? | CPU %, memory, disk, queue length |
+
+      ### How Prometheus collects
+      ![Your monitoring stack: Prometheus scrapes node-exporter, kube-state-metrics and apps; Grafana queries it with PromQL; alerts go to Alertmanager and on to Discord.](img/prom-scrape.svg)
+
+      Prometheus uses a **pull** model: every 30 seconds it asks each target for `/metrics` and stores the numbers with a timestamp. In your cluster the targets include:
+      - **node-exporter** on every node: CPU, memory, disk, network, temperature.
+      - **kube-state-metrics**: the state of Kubernetes objects (pods, restarts, deployments).
+      - **kubelet / cAdvisor**: per-container CPU and memory.
+
+      ### Reading /metrics
+      ![A metric line: a name, labels in braces, and a value. Counters only go up; gauges go up and down.](img/metric-anatomy.svg)
+
+      ```
+      # HELP node_load1 1m load average.
+      # TYPE node_load1 gauge
+      node_load1 0.52
+      node_network_receive_bytes_total{device="eth0"} 8.7148e+09
+      ```
+      Every combination of labels is its own **time series**. That's powerful (`sum by (pod)`) and also a trap: a label like a user ID would create millions of series.
+
+      Names hint at types: `_total` is a counter, `_seconds` a duration, `_bytes` a size.
+
+      ### Worked example: ask Prometheus directly
+      Grafana is the usual way, but Prometheus has a plain HTTP API:
+      ```
+      P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090
+      curl -s "$P/api/v1/query?query=up" | jq '.data.result | length'
+      curl -s "$P/api/v1/query?query=up==0" | jq -r '.data.result[].metric.job'
+      ```
+      1. How many targets Prometheus scrapes.
+      2. Which ones are **down** right now (empty is good).
+
+      The same Prometheus is at `http://192.168.1.35:30090` in your browser.
+
+      ### Common mistakes
+      - **Graphing a counter directly.** It just climbs forever. Use `rate()` (next chapter).
+      - **Too many labels** (user IDs, full URLs): memory explodes. Keep labels to small, fixed sets.
+      - **Monitoring only the machine.** CPU can look fine while every request fails. Watch the golden signals of the service.
+      - **No alert on the monitoring itself.** If Prometheus is down, silence looks like health.
+
+      ### On the job
+      Prometheus and Grafana are the default open-source monitoring stack, used everywhere from startups to large companies, and it's exactly what your homelab runs (with alerts to Discord). Being able to find a metric and ask a question about it is a core SRE/DevOps skill.
+
+      ### Summary
+      - Monitor the golden signals: latency, traffic, errors, saturation.
+      - Prometheus pulls `/metrics` from exporters and apps every few seconds.
+      - A metric = name + labels + value; counters climb, gauges go up and down.
+      - The HTTP API (`/api/v1/query`) answers questions; Grafana draws them.
+    live:
+      - title: Targets that are down right now
+        cmd: "curl -s 'http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090/api/v1/query?query=up==0' | jq -r '.data.result[] | .metric.job + \" \" + .metric.instance' ; echo '(empty means every target is up)'"
+        note: Straight from your real Prometheus.
+    sources:
+      - title: Prometheus Docs, overview
+        url: https://prometheus.io/docs/introduction/overview/
+      - title: Google SRE book, monitoring distributed systems (the four golden signals)
+        url: https://sre.google/sre-book/monitoring-distributed-systems/
+      - title: Prometheus Docs, metric types
+        url: https://prometheus.io/docs/concepts/metric_types/
+    quiz:
+      - q: How does Prometheus get its numbers?
+        choices: ["It pulls /metrics from each target on a schedule", "Apps push them to Grafana", "It reads log files", "Kubernetes emails them"]
+        answer: 0
+        why: Prometheus scrapes (pulls) every target, usually every 15–30 seconds.
+      - q: Which of these is a counter?
+        choices: ["http_requests_total", "memory_in_use_bytes", "node_load1", "temperature_celsius"]
+        answer: 0
+        why: "_total counts events and only goes up; the others rise and fall (gauges)."
+      - q: Which golden signal is "how full is it?"
+        choices: ["Saturation", "Latency", "Traffic", "Errors"]
+        answer: 0
+        why: Saturation is CPU, memory, disk or queue fullness.
+      - q: Why is a user ID a bad metric label?
+        choices: ["Each value creates a new time series, so memory explodes", "Labels can't hold numbers", "It's slower to type", "Prometheus forbids it"]
+        answer: 0
+        why: Labels multiply series. Keep them to small, fixed sets.
+    tasks:
+      - title: How many targets are up?
+        text: |
+          Ask your real Prometheus how many targets are up (the PromQL `count(up == 1)`) and save just the number to `~/answers/up.txt`.
+        hints:
+          - "P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090"
+          - "curl -s \"$P/api/v1/query\" --data-urlencode 'query=count(up == 1)' -G | jq -r '.data.result[0].value[1]' > ~/answers/up.txt"
+        check: "P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090; n=$(curl -s -G \"$P/api/v1/query\" --data-urlencode 'query=count(up == 1)' | jq -r '.data.result[0].value[1]'); a=$(tr -d ' \\n' < answers/up.txt); [ -n \"$a\" ] && [ \"$a\" -ge $((n-2)) ] && [ \"$a\" -le $((n+2)) ]"
+        solve: "mkdir -p ~/answers && curl -s -G http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090/api/v1/query --data-urlencode 'query=count(up == 1)' | jq -r '.data.result[0].value[1]' > ~/answers/up.txt"
+      - title: Read an exporter
+        text: |
+          node-exporter serves raw metrics at `http://monitoring-prometheus-node-exporter.monitoring.svc:9110/metrics`. Save its `# HELP` line for **node_load1** to `~/answers/help.txt`.
+        hints:
+          - "curl -s URL | grep '^# HELP node_load1 '"
+          - "curl -s http://monitoring-prometheus-node-exporter.monitoring.svc:9110/metrics | grep '^# HELP node_load1 ' > ~/answers/help.txt"
+        check: "grep -q '^# HELP node_load1 ' answers/help.txt"
+        solve: "mkdir -p ~/answers && curl -s http://monitoring-prometheus-node-exporter.monitoring.svc:9110/metrics | grep '^# HELP node_load1 ' > ~/answers/help.txt"
+
+  - id: promql
+    title: "PromQL: asking questions of your metrics"
+    minutes: 40
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - select series by name and labels
+      - turn counters into per-second rates with `rate()`
+      - add series up with `sum by (…)` and compare with thresholds
+      - write the queries behind a typical dashboard and alert
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Selector** | `metric{label="value"}`: picks series. `=~` matches a regex, `!=` excludes. |
+      | **Range vector** | `[5m]`: the samples from the last 5 minutes, needed by `rate()`. |
+      | **rate()** | Per-second increase of a counter, averaged over the range. |
+      | **Aggregation** | `sum`, `avg`, `max`, `count`, optionally `by (label)`. |
+      | **Instant query** | The value right now (what alerts use). |
+
+      ### Building a query, step by step
+      | Query | Answers |
+      | --- | --- |
+      | `node_load1` | load on every node |
+      | `node_load1{instance="pi2"}` | load on one node |
+      | `kube_pod_container_status_restarts_total{namespace="sandbox"}` | restart counts in one namespace |
+      | `rate(node_network_receive_bytes_total[5m])` | bytes per second received, per interface |
+      | `sum by (instance) (rate(node_network_receive_bytes_total[5m]))` | per node, all interfaces added up |
+      | `count by (namespace) (kube_pod_info)` | how many pods in each namespace |
+
+      Read inside out: select series → turn counters into rates → aggregate → compare.
+
+      ### rate(): the key to counters
+      A counter like `node_cpu_seconds_total` counts seconds of CPU time since boot. Its raw value is meaningless; its **slope** is what matters. `rate(x[5m])` gives the per-second increase over the last 5 minutes, and copes with counters resetting when a pod restarts.
+
+      CPU busy percent per node is a classic:
+      ```
+      100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])))
+      ```
+      Idle seconds per second, averaged over the cores, gives the fraction idle; one minus that is busy.
+
+      ### Comparisons make alerts
+      Add a comparison and only the series over the line are returned. That's an alert rule:
+      ```
+      (1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100 > 85
+      increase(kube_pod_container_status_restarts_total[1h]) > 3
+      ```
+      The first lists any node whose root disk is over 85% full; the second any container that restarted more than 3 times in an hour.
+
+      ### Worked example: from the terminal
+      ```
+      P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090
+      q='100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])))'
+      curl -s -G "$P/api/v1/query" --data-urlencode "query=$q" \
+        | jq -r '.data.result[] | .metric.instance + "  " + .value[1][0:5] + "%"'
+      ```
+      Three lines: each node's CPU busy %. Paste the same `q` into Grafana's Explore (http://192.168.1.35:30030) and you get the graph.
+
+      ### Common mistakes
+      - **`rate()` on a gauge.** It's meaningless; rate is for counters.
+      - **Forgetting the range** `[5m]` inside `rate()`: an error.
+      - **`sum` without `by`** when you wanted one line per node: everything gets added into one number.
+      - **A range shorter than the scrape interval** (`[15s]` with 30 s scrapes): empty results.
+
+      ### On the job
+      Every dashboard panel and every alert in your Grafana is a PromQL query. Writing them, and reading other people's, is daily work for SREs and platform engineers.
+
+      ### Summary
+      - Select with `name{label="value"}`; regex with `=~`.
+      - `rate(counter[5m])` for per-second rates; never graph a raw counter.
+      - `sum/avg/max/count by (label)` to aggregate.
+      - Add `> threshold` and the query becomes an alert.
+    sources:
+      - title: Prometheus Docs, querying basics
+        url: https://prometheus.io/docs/prometheus/latest/querying/basics/
+      - title: PromLabs, PromQL cheat sheet
+        url: https://promlabs.com/promql-cheat-sheet/
+      - title: Prometheus Docs, query functions (rate, increase…)
+        url: https://prometheus.io/docs/prometheus/latest/querying/functions/
+    quiz:
+      - q: Why wrap a counter in `rate()`?
+        choices: ["Its raw value only climbs; the per-second rate is what's useful", "rate makes queries faster", "Counters can't be shown otherwise", "To convert bytes to bits"]
+        answer: 0
+        why: rate turns 'total since boot' into 'per second now'.
+      - q: "What does `sum by (namespace) (x)` return?"
+        choices: ["One series per namespace, adding up everything inside it", "One total number", "Only the namespace label", "The biggest namespace"]
+        answer: 0
+        why: by (label) keeps that label and adds up the rest.
+      - q: What turns a query into an alert condition?
+        choices: ["A comparison like > 85, so only series over the line come back", "Wrapping it in alert()", "Adding [5m]", "Using sum"]
+        answer: 0
+        why: Alert rules fire for every series the query returns.
+      - q: "`rate(node_cpu_seconds_total)` gives an error. What's missing?"
+        choices: ["A range, like [5m]", "A label", "sum", "A comparison"]
+        answer: 0
+        why: rate needs a range vector to compute a slope.
+    tasks:
+      - title: CPU busy per node
+        text: |
+          Write a PromQL query that returns **one series per node** with its CPU busy percent, and save **the query itself** to `~/answers/cpu.promql`. (The check runs it against your Prometheus.)
+        hints:
+          - "Idle CPU is node_cpu_seconds_total{mode=\"idle\"}; rate() it over [5m]"
+          - "100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])))"
+        check: "P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090; [ \"$(curl -s -G \"$P/api/v1/query\" --data-urlencode query@answers/cpu.promql | jq '.data.result | length')\" = \"$(kubectl get nodes --no-headers | wc -l | tr -d ' ')\" ] && grep -q 'rate(' answers/cpu.promql"
+        solve: "mkdir -p ~/answers && printf '%s\\n' '100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])))' > ~/answers/cpu.promql"
+      - title: Pods per namespace
+        text: |
+          Write a query returning **the number of pods in each namespace** (one series per namespace, using `kube_pod_info`), and save it to `~/answers/pods.promql`.
+        hints:
+          - "count counts series; by (namespace) groups them"
+          - "count by (namespace) (kube_pod_info)"
+        check: "P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090; r=$(curl -s -G \"$P/api/v1/query\" --data-urlencode query@answers/pods.promql) && [ \"$(echo \"$r\" | jq '.data.result | length')\" -ge 5 ] && [ \"$(echo \"$r\" | jq '[.data.result[].metric | keys | length] | max')\" = 1 ] && echo \"$r\" | jq -e '.data.result[0].metric.namespace' >/dev/null"
+        solve: "mkdir -p ~/answers && echo 'count by (namespace) (kube_pod_info)' > ~/answers/pods.promql"
+
+  - id: loki
+    title: "Logs in one place: Loki and LogQL"
+    minutes: 35
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - explain why logs are collected centrally instead of read pod by pod
+      - describe how your cluster's logs reach Loki
+      - write LogQL: pick streams with labels, then filter the text
+      - turn logs into numbers (counts and rates) for dashboards and alerts
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Log aggregation** | Collecting every program's logs into one searchable store. |
+      | **Stream** | All log lines with the same set of labels (one container, say). |
+      | **LogQL** | Loki's query language, modelled on PromQL. |
+      | **Line filter** | `\|= "text"` keeps lines containing text; `!=` drops them; `\|~` is a regex. |
+      | **Retention** | How long logs are kept before deletion. |
+
+      ### Why centralise?
+      `kubectl logs` works for one pod you know about. But pods are replaced (and their logs go with them), there are dozens of them across three nodes, and at 3 a.m. you want "every error in the last hour, anywhere". So logs are shipped to one place.
+
+      ![Logs from pods on every node are tailed by Alloy, labelled, pushed to Loki, and searched from Grafana with LogQL.](img/loki-flow.svg)
+
+      In your cluster, **Grafana Alloy** runs on every node, reads each container's output, adds labels (`namespace`, `pod`, `container`, `node`) and pushes it to **Loki**. Loki indexes only the labels, not every word, which keeps it cheap enough for a homelab.
+
+      ### LogQL in two steps
+      1. **Pick streams** with a label selector, like PromQL: `{namespace="graysoncodes"}`
+      2. **Filter lines**:
+
+      | Query | Finds |
+      | --- | --- |
+      | `{namespace="graysoncodes"}` | every line from that namespace |
+      | `{namespace="graysoncodes"} \|= "404"` | lines containing 404 |
+      | `{namespace="graysoncodes"} != "kube-probe"` | everything except health checks |
+      | `{namespace=~"graysoncodes\|blog"} \|~ "(?i)error"` | "error" in any case, two namespaces |
+      | `{pod=~"web-.*"} \| json \| status >= 500` | parse JSON logs and filter a field |
+
+      ### Logs → numbers
+      Wrap a query in a range function and it becomes a metric you can graph or alert on:
+      ```
+      sum(count_over_time({namespace="graysoncodes"} |= "GET" [1h]))
+      sum by (pod) (rate({namespace="sandbox"} |= "error" [5m]))
+      ```
+      The first is "how many GET requests in the last hour"; the second "errors per second, per pod".
+
+      ### Worked example: from the terminal
+      ```
+      L=http://loki.monitoring.svc:3100
+      curl -s -G "$L/loki/api/v1/query_range" \
+        --data-urlencode 'query={namespace="graysoncodes"} |= "GET"' \
+        --data-urlencode 'limit=5' | jq -r '.data.result[].values[][1]' | head -5
+      ```
+      The five newest matching lines from your real website. In Grafana, the same query goes in **Explore**, with Loki picked as the data source.
+
+      ### Common mistakes
+      - **A selector that's too wide** (`{job=~".+"}`): slow and noisy. Start with a namespace.
+      - **High-cardinality labels** (request IDs as labels): the same trap as in Prometheus.
+      - **Logging secrets.** Logs are copied everywhere and kept for weeks. Never print passwords or tokens.
+      - **Logs as the only signal.** Count with metrics; use logs to find out why.
+
+      ### On the job
+      Metrics tell you **that** something is wrong; logs tell you **why**. The usual flow is: an alert fires on a metric, you open the dashboard, then jump to the logs for that pod and time window in Grafana. Loki, Elasticsearch/OpenSearch and cloud services like CloudWatch all follow this pattern.
+
+      ### Summary
+      - Ship every container's logs to one store: Alloy → Loki → Grafana.
+      - LogQL: `{labels}` picks streams, `|=`, `!=`, `|~` filter lines.
+      - `count_over_time` and `rate` turn logs into numbers.
+      - Metrics say that, logs say why. Never log secrets.
+    sources:
+      - title: Grafana Loki Docs, LogQL
+        url: https://grafana.com/docs/loki/latest/query/
+      - title: Grafana Loki Docs, log queries
+        url: https://grafana.com/docs/loki/latest/query/log_queries/
+      - title: Grafana Alloy Docs, introduction
+        url: https://grafana.com/docs/alloy/latest/introduction/
+    quiz:
+      - q: In LogQL, what does the `{namespace="blog"}` part do?
+        choices: ["Picks which log streams to search, by label", "Filters the text of each line", "Counts the lines", "Sets the time range"]
+        answer: 0
+        why: The selector chooses streams; filters like |= then search the text.
+      - q: Why ship logs to Loki instead of using kubectl logs?
+        choices: ["Logs from replaced pods are kept, and you can search everything at once", "kubectl logs is broken", "Loki makes apps faster", "It's required by Kubernetes"]
+        answer: 0
+        why: A deleted pod's logs vanish with it; central storage keeps them and searches across pods.
+      - q: "Which query counts lines containing \"error\" over 5 minutes, per pod?"
+        choices: ["sum by (pod) (count_over_time({namespace=\"x\"} |= \"error\" [5m]))", "{namespace=\"x\"} |= \"error\"", "rate(error[5m])", "count(error)"]
+        answer: 0
+        why: count_over_time turns matching lines into a number; sum by (pod) splits it per pod.
+      - q: Which of these should never appear in logs?
+        choices: ["Passwords and tokens", "Status codes", "Timestamps", "Request paths"]
+        answer: 0
+        why: Logs are copied widely and kept for a long time.
+    tasks:
+      - title: Count requests from the logs
+        text: |
+          Using Loki's API, count the log lines from namespace **graysoncodes** containing `GET` in the **last hour**, and save just the number to `~/answers/gets.txt`.
+        hints:
+          - "Query: sum(count_over_time({namespace=\"graysoncodes\"} |= \"GET\" [1h]))"
+          - "curl -s -G http://loki.monitoring.svc:3100/loki/api/v1/query --data-urlencode 'query=sum(count_over_time({namespace=\"graysoncodes\"} |= \"GET\" [1h]))' | jq -r '.data.result[0].value[1] // 0' > ~/answers/gets.txt"
+        check: "grep -Eqx '[0-9]+' answers/gets.txt"
+        solve: "mkdir -p ~/answers && curl -s -G http://loki.monitoring.svc:3100/loki/api/v1/query --data-urlencode 'query=sum(count_over_time({namespace=\"graysoncodes\"} |= \"GET\" [1h]))' | jq -r '.data.result[0].value[1] // 0' > ~/answers/gets.txt"
+      - title: A query for 404s
+        text: |
+          Write a LogQL query that selects the **graysoncodes** namespace and keeps only lines containing ` 404 `, and save it to `~/answers/notfound.logql`. (The check runs it against Loki.)
+        hints:
+          - "Selector first, then a line filter with |="
+          - "{namespace=\"graysoncodes\"} |= \" 404 \""
+        check: "grep -q 'namespace=\"graysoncodes\"' answers/notfound.logql && grep -q '|=' answers/notfound.logql && grep -q '404' answers/notfound.logql && [ \"$(curl -s -G http://loki.monitoring.svc:3100/loki/api/v1/query_range --data-urlencode query@answers/notfound.logql --data-urlencode limit=5 | jq -r .status)\" = success ]"
+        solve: "mkdir -p ~/answers && printf '%s\\n' '{namespace=\"graysoncodes\"} |= \" 404 \"' > ~/answers/notfound.logql"
+
   - id: alerts
     title: Alerts that mean something
     minutes: 15

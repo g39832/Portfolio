@@ -92,3 +92,172 @@ lessons:
         - Alert only when a human must act. Symptoms over causes, with a time window.
         - Prometheus rules → Alertmanager → Discord / phone. Watchdog proves the pipeline works.
         - A check is just a command that exits 0 (fine) or non-zero (problem).
+
+  prom:
+    - title: Is it broken, and why?
+      say: |
+        Monitoring answers two questions: **is something broken?** and **why?** Your cluster already runs a full stack. This walk-through talks to it directly.
+
+        ![Your monitoring stack](img/prom-scrape.svg)
+    - title: A raw metrics page
+      run: |-
+        curl -s http://monitoring-prometheus-node-exporter.monitoring.svc:9110/metrics | grep -A2 '^# HELP node_load1 '
+      say: |
+        node-exporter serves plain-text metrics. Prometheus fetches this page every 30 seconds.
+      see: |
+        A `# HELP` line (what it means), a `# TYPE` line (`gauge`), and the value: one node's 1-minute load average.
+    - title: Labels make series
+      run: |-
+        curl -s http://monitoring-prometheus-node-exporter.monitoring.svc:9110/metrics | grep '^node_network_receive_bytes_total' | head -4
+      say: |
+        The same metric name with different **labels** is a different time series.
+      see: |
+        One line per network interface (`device="eth0"`, `lo`…). The name ends in `_total`: a **counter**, only ever going up.
+    - title: Ask Prometheus
+      run: |-
+        P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090; curl -s -G "$P/api/v1/query" --data-urlencode 'query=count(up)' | jq -r '.data.result[0].value[1] + " targets scraped"'
+      say: |
+        Prometheus has an HTTP API. `up` is a built-in metric: 1 if a target answered its last scrape, 0 if not.
+      see: |
+        How many targets your Prometheus watches.
+    - title: Anything down?
+      run: |-
+        P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090; curl -s -G "$P/api/v1/query" --data-urlencode 'query=up == 0' | jq -r '.data.result[] | .metric.job + "  " + .metric.instance'; echo "(end of list)"
+      say: |
+        Only targets where `up` is 0.
+      see: |
+        Ideally just `(end of list)`. Anything above it is a target that stopped answering.
+      ask:
+        q: How does Prometheus get metrics from node-exporter?
+        choices: [It pulls /metrics every scrape interval, node-exporter pushes them, Alloy sends them]
+        answer: 0
+        why: Prometheus scrapes (pulls) its targets.
+    - title: Memory per node, a gauge
+      run: |-
+        P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090; curl -s -G "$P/api/v1/query" --data-urlencode 'query=node_memory_MemAvailable_bytes / 1024 / 1024 / 1024' | jq -r '.data.result[] | .metric.instance + "  " + .value[1][0:4] + " GiB available"'
+      say: |
+        Gauges can be read directly, and PromQL can do maths on them.
+      see: |
+        Available memory on each node, in GiB. (The mini PC has the most.)
+    - title: In the browser
+      say: |
+        Everything here is also in Grafana at **http://192.168.1.35:30030** (dashboards and Explore) and Prometheus at **http://192.168.1.35:30090** (Graph and Status → Targets). Open Targets and you'll see the same `up` list.
+      ask:
+        q: Which golden signal is "how many requests fail"?
+        choices: [Errors, Saturation, Latency]
+        answer: 0
+        why: Latency, traffic, errors, saturation.
+
+  promql:
+    - title: Questions as queries
+      say: |
+        PromQL is how you ask Prometheus questions. We'll build a real query step by step, running each step against your cluster.
+    - title: Select by name
+      run: |-
+        P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090; curl -s -G "$P/api/v1/query" --data-urlencode 'query=node_load1' | jq -r '.data.result[] | .metric.instance + "  " + .value[1]'
+      say: |
+        A bare metric name returns every series with that name.
+      see: |
+        One load value per node.
+    - title: Filter by label
+      run: |-
+        P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090; curl -s -G "$P/api/v1/query" --data-urlencode 'query=node_load1{instance="minipc"}' | jq -r '.data.result[] | .metric.instance + "  " + .value[1]'
+      say: |
+        `{label="value"}` keeps only matching series.
+      see: |
+        Just the mini PC.
+    - title: A raw counter is useless
+      run: |-
+        P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090; curl -s -G "$P/api/v1/query" --data-urlencode 'query=node_cpu_seconds_total{mode="idle",cpu="0"}' | jq -r '.data.result[] | .metric.instance + "  " + .value[1]'
+      say: |
+        `node_cpu_seconds_total` counts idle CPU seconds since boot.
+      see: |
+        Huge numbers that only grow. Nobody can read meaning from that.
+    - title: rate() gives the slope
+      run: |-
+        P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090; curl -s -G "$P/api/v1/query" --data-urlencode 'query=rate(node_cpu_seconds_total{mode="idle",cpu="0"}[5m])' | jq -r '.data.result[] | .metric.instance + "  " + .value[1][0:5]'
+      say: |
+        `rate(x[5m])` is the per-second increase over 5 minutes.
+      see: |
+        Numbers near 1: core 0 on each node was idle almost every second.
+      ask:
+        q: When should you use rate()?
+        choices: [On counters (names ending in _total), On gauges, On every query]
+        answer: 0
+        why: Counters only grow; rate shows how fast.
+    - title: Aggregate it
+      run: |-
+        P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090; curl -s -G "$P/api/v1/query" --data-urlencode 'query=100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])))' | jq -r '.data.result[] | .metric.instance + "  " + .value[1][0:5] + "% busy"'
+      say: |
+        Average the idle rate over all cores of each node (`avg by (instance)`), and turn idle into busy percent.
+      see: |
+        One line per node: CPU busy %. This is the query behind a typical dashboard panel.
+    - title: Count things
+      run: |-
+        P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090; curl -s -G "$P/api/v1/query" --data-urlencode 'query=sort_desc(count by (namespace) (kube_pod_info))' | jq -r '.data.result[] | .value[1] + "  " + .metric.namespace' | head -8
+      say: |
+        `count by (namespace)` counts series per namespace: here, pods.
+      see: |
+        Your busiest namespaces, with their pod counts.
+    - title: A comparison is an alert
+      run: |-
+        P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090; curl -s -G "$P/api/v1/query" --data-urlencode 'query=(1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100 > 10' | jq -r '.data.result[] | .metric.instance + "  " + .value[1][0:4] + "% full"'
+      say: |
+        Add `> threshold` and only series over the line come back. An alert rule is exactly this, with a sensible threshold (say 85).
+      see: |
+        Nodes whose root disk is over 10% full. With `> 85` the list would (hopefully) be empty, so nothing would fire.
+
+  loki:
+    - title: Every log, one place
+      say: |
+        Pods come and go, and their logs go with them. So your cluster ships every container's output to **Loki**.
+
+        ![Logs: collected from every pod, searched in one place](img/loki-flow.svg)
+    - title: Which labels exist?
+      run: |-
+        curl -s http://loki.monitoring.svc:3100/loki/api/v1/labels | jq -r '.data[]'
+      say: |
+        Loki indexes logs by **labels**, added by Alloy.
+      see: |
+        `namespace`, `pod`, `container`, `node`, `job`…
+    - title: Which namespaces send logs?
+      run: |-
+        curl -s http://loki.monitoring.svc:3100/loki/api/v1/label/namespace/values | jq -r '.data[]' | head -12
+      say: |
+        The values of one label.
+      see: |
+        Your app namespaces. Every one is searchable.
+    - title: Pick a stream
+      run: |-
+        curl -s -G http://loki.monitoring.svc:3100/loki/api/v1/query_range --data-urlencode 'query={namespace="graysoncodes"}' --data-urlencode limit=3 | jq -r '.data.result[].values[][1]' | cut -c1-150 | head -3
+      say: |
+        A selector in braces picks streams, like PromQL.
+      see: |
+        The newest lines from your website's namespace.
+    - title: Filter the text
+      run: |-
+        curl -s -G http://loki.monitoring.svc:3100/loki/api/v1/query_range --data-urlencode 'query={namespace="graysoncodes"} |= "GET" != "kube-probe"' --data-urlencode limit=3 | jq -r '.data.result[].values[][1]' | cut -c1-150 | head -3
+      say: |
+        `|= "GET"` keeps lines with GET; `!= "kube-probe"` drops Kubernetes health checks.
+      see: |
+        Real visitors' requests (and bots).
+      ask:
+        q: What does != do in LogQL?
+        choices: [Drops lines containing the text, Keeps only those lines, Compares numbers]
+        answer: 0
+        why: "|= keeps, != drops, |~ matches a regex."
+    - title: Logs into numbers
+      run: |-
+        curl -s -G http://loki.monitoring.svc:3100/loki/api/v1/query --data-urlencode 'query=sum by (namespace) (count_over_time({namespace=~"graysoncodes|sandbox"} [1h]))' | jq -r '.data.result[] | .value[1] + " lines in the last hour from " + .metric.namespace'
+      say: |
+        `count_over_time` turns matching lines into a count you can graph or alert on.
+      see: |
+        Line counts per namespace for the last hour.
+    - title: In Grafana
+      say: |
+        Open **http://192.168.1.35:30030**, go to **Explore**, pick **Loki**, and paste `{namespace="graysoncodes"} |= "404"`. You'll see the same lines, with a histogram on top.
+      ask:
+        q: An alert says errors are up. What do logs add?
+        choices: [The why: the actual error messages, A faster alert, Nothing, metrics are enough]
+        answer: 0
+        why: Metrics say that something is wrong; logs say why.
