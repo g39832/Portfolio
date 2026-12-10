@@ -141,3 +141,116 @@ lessons:
       say: |
         - Push → Actions (multi-arch build, ghcr.io) → Argo CD (sync) → Kubernetes (rollout) → Prometheus (watch).
         - `needs:` makes tests gate the build.
+
+  why:
+    - title: Robots that check every change
+      say: |
+        Every time you push, a **pipeline** runs the same checks, in the same order, on a clean machine. If any step fails, nothing ships.
+
+        ![A pipeline: every push runs the same steps, in order](img/cicd-pipeline.svg)
+    - title: Your real pipeline
+      run: |-
+        grep -nE '^(name|on|jobs):|^  [a-z-]+:$|runs-on|- name:' real/cluster-images.yml | head -20
+      say: |
+        The lab has a copy of your Portfolio's real "Cluster images" workflow. Look at its outline.
+      see: |
+        A name, the trigger (`on:` push to main), jobs, the machine they run on, and named steps: checkout, log in to GHCR, build and push.
+    - title: Exit codes run the show
+      run: |-
+        bash -c 'echo "step 1 ok"; false; echo "step 2 ran anyway"'; echo "exit: $?"
+      say: |
+        A pipeline step is red when a command exits non-zero. But a plain bash script keeps going after a failure.
+      see: |
+        `step 2 ran anyway` and exit 0: the failure was hidden. That would ship broken code.
+    - title: Stop the line
+      run: |-
+        bash -c 'set -e; echo "step 1 ok"; false; echo "step 2 ran anyway"'; echo "exit: $?"
+      say: |
+        `set -e` stops at the first failing command.
+      see: |
+        `step 1 ok`, then nothing, and `exit: 1`. The pipeline would go red right there.
+      ask:
+        q: Why does set -e matter in CI scripts?
+        choices: [It stops at the first failure so the step goes red, It makes scripts faster, It hides errors]
+        answer: 0
+        why: Without it, failures in the middle are silently ignored.
+    - title: A fast check first
+      run: |-
+        jq empty data/services.json && echo "valid JSON"; echo '{"broken": ' | jq empty; echo "exit: $?"
+      say: |
+        Cheap checks go first. `jq empty` validates JSON in milliseconds.
+      see: |
+        `valid JSON` for the real file; a parse error and a non-zero exit for the broken one.
+    - title: A mini pipeline
+      run: |-
+        printf '#!/bin/bash\nset -euo pipefail\necho "== lint"; shellcheck scripts/check.sh\necho "== validate"; jq empty data/services.json\necho "== all green"\n' > walk-pipe.sh && bash walk-pipe.sh; echo "exit: $?"
+      say: |
+        A whole pipeline is just this: ordered commands, stop on failure.
+      see: |
+        Each stage printed, then `all green` and exit 0.
+    - title: Break it
+      run: |-
+        echo '{"oops":' > walk-bad.json && sed -i 's#data/services.json#walk-bad.json#' walk-pipe.sh && bash walk-pipe.sh; echo "exit: $?"; rm -f walk-pipe.sh walk-bad.json
+      say: |
+        Point the validate stage at a broken file.
+      see: |
+        Lint passes, validate fails, `all green` never prints, exit is non-zero. On GitHub that step would be red and the merge blocked.
+      ask:
+        q: Production should run…
+        choices: [The exact image that passed the tests, A fresh rebuild made for production, Whatever is on the developer's laptop]
+        answer: 0
+        why: Build once, deploy many.
+
+  tests:
+    - title: Code that checks code
+      say: |
+        A test runs your code and checks the answer. Many fast tests at the bottom, a few slow ones on top.
+
+        ![The test pyramid](img/test-pyramid.svg)
+    - title: Write a function and a test
+      run: |-
+        mkdir -p ~/walk-tests && printf 'import unittest\n\ndef double(n):\n    return n * 2\n\nclass TestDouble(unittest.TestCase):\n    def test_two(self):\n        self.assertEqual(double(2), 4)\n    def test_zero(self):\n        self.assertEqual(double(0), 0)\n' > ~/walk-tests/test_double.py && cat ~/walk-tests/test_double.py
+      say: |
+        A tiny function and two tests that check it.
+      see: |
+        Each `test_` method calls the function and asserts the answer.
+      check: |-
+        test -f ~/walk-tests/test_double.py
+    - title: Run the tests
+      run: |-
+        python3 -B -m unittest discover -s ~/walk-tests -v; echo "exit: $?"
+      say: |
+        `unittest discover` finds every `test_*.py` and runs it. (`-B` just stops Python saving a bytecode cache, so a quick edit is always picked up.)
+      see: |
+        `test_two ... ok`, `test_zero ... ok`, `OK`, exit 0.
+    - title: Introduce a bug
+      run: |-
+        sed -i 's/return n [*] 2/return n + 2/' ~/walk-tests/test_double.py && python3 -B -m unittest discover -s ~/walk-tests 2>&1 | tail -6
+      say: |
+        Change `n * 2` to `n + 2`: a typical small slip.
+      see: |
+        `double(2)` is still 4, so `test_two` passes, but `test_zero` catches it: `AssertionError: 2 != 0`, `FAILED`. That's why edge cases matter.
+      ask:
+        q: Why did test_two still pass?
+        choices: [2 + 2 and 2 * 2 are both 4, The test is broken, unittest skipped it]
+        answer: 0
+        why: One example can't catch every bug; test edge cases like 0.
+    - title: The exit code
+      run: |-
+        python3 -B -m unittest discover -s ~/walk-tests >/dev/null 2>&1; echo "exit: $?"
+      say: |
+        Pipelines only look at the exit code.
+      see: |
+        `exit: 1`. The step goes red.
+    - title: A linter, no running needed
+      run: |-
+        actionlint workflows/broken.yml; echo "exit: $?"
+      say: |
+        Linters read code without running it. `actionlint` checks GitHub Actions workflows.
+      see: |
+        Several findings in the lab's broken workflow, like the typo `ubuntu-lastest`, and a non-zero exit.
+    - title: Clean up
+      run: |-
+        rm -rf ~/walk-tests
+      say: |
+        On GitHub, **branch protection** makes checks like these required, so a red test blocks the merge: a **quality gate**.
