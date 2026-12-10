@@ -1,0 +1,470 @@
+module: start
+lessons:
+  computer:
+    - title: Welcome
+      say: |
+        This first chapter is about the machine itself. No commands to learn yet: just look, run, and read what comes back.
+
+        On the right (or in the **Terminal** tab on a phone) is a **terminal**: a text window into a real Linux computer. You'll type commands there. When a step says **Your turn**, press **Run** and it types the command for you, or type it yourself and press Enter.
+    - title: Four parts
+      say: |
+        Every computer, from your phone to a data-centre server, has the same four parts:
+
+        ![The four parts of every computer](img/computer-parts.svg)
+
+        The **CPU** does the work, **RAM** holds what's running right now, **storage** keeps files, and the **network card** talks to other computers.
+      ask:
+        q: Which part forgets everything when the power goes off?
+        choices: [RAM, Storage, The network card]
+        answer: 0
+        why: RAM is fast but volatile. Storage keeps files without power.
+    - title: How many workers?
+      say: |
+        A CPU has **cores**: independent workers. More cores means more things at the same instant. Let's ask this machine how many it has. The command is `nproc` (**n**umber of **proc**essors).
+      run: |-
+        nproc
+      see: |
+        A single number, probably `4`. This lab runs on one of your Raspberry Pis, and a Pi 5 has 4 cores.
+    - title: How much memory?
+      say: |
+        `free` shows memory. The `-h` flag means **human-readable**: sizes in Gi and Mi instead of a huge number of bytes.
+      run: |-
+        free -h
+      see: |
+        A small table. Read the **Mem:** row: **total** is all the RAM, **used** is in use, and **available** is what a new program could still get. Don't worry that "free" looks small: Linux borrows spare RAM to cache files and gives it back when needed.
+      ask:
+        q: Which column says how much memory a new program could still use?
+        choices: [available, free, total]
+        answer: 0
+        why: Linux uses spare RAM as cache, so "free" is misleading. "available" counts what it can hand out.
+    - title: How much storage?
+      say: |
+        `df` means **d**isk **f**ree. The `/` at the end asks about the main disk.
+      run: |-
+        df -h /
+      see: |
+        One line with **Size**, **Used**, **Avail** and **Use%**. When Use% gets near 100%, programs start failing to save files. That's one of the most common problems on real servers.
+    - title: What kind of CPU?
+      say: |
+        `lscpu` describes the processor. Its output is long, so we send it through `head -8`, which keeps only the first 8 lines. (The `|` sign is a **pipe**: it feeds one command's output into the next. You'll learn it properly later.)
+      run: |-
+        lscpu | head -8
+      see: |
+        Look for **Architecture**. `aarch64` means an ARM chip, the kind in phones and Raspberry Pis. Most laptops and cloud servers say `x86_64` (Intel or AMD). Programs must be built for the right one.
+    - title: Speed matters
+      say: |
+        The parts run at wildly different speeds:
+
+        ![How long things take](img/speed-ladder.svg)
+
+        If one CPU step took a second, reading RAM would take a couple of minutes, reading the SSD over a day, and a request across the country over a year. That's why programs keep what they use in RAM, and why the network is often the slow part.
+      ask:
+        q: Which is fastest for the CPU to read?
+        choices: [RAM, The SSD, A server across the country]
+        answer: 0
+        why: RAM is nanoseconds away; the SSD is microseconds; the network is milliseconds.
+    - title: Save your answer
+      say: |
+        Let's start the lab. We'll keep this unit's work in a folder called `start`. `mkdir -p` makes it (and doesn't complain if it already exists). Then `nproc > file` sends the number into a file instead of the screen, and `cat` shows the file.
+      run: |-
+        mkdir -p ~/start && nproc > ~/start/cpus.txt && cat ~/start/cpus.txt
+      check: |-
+        test -s ~/start/cpus.txt
+      see: |
+        The same number as before, now saved in a file. That's the first lab task done. Read the chapter below, try the questions, then do the last task.
+
+  os:
+    - title: Who runs the computer?
+      say: |
+        Dozens of programs share one CPU, one RAM and one disk. The **operating system** shares them out, and its core, the **kernel**, is the only software allowed to touch the hardware.
+
+        ![The layers of a computer](img/os-layers.svg)
+    - title: Which OS is this?
+      say: |
+        The file `/etc/os-release` describes the operating system. `cat` prints a file.
+      run: |-
+        cat /etc/os-release | head -3
+      see: |
+        Something like `Debian GNU/Linux`. Debian is a **distribution**: the Linux kernel plus a set of tools. Your Pis run Raspberry Pi OS and your mini PC runs Ubuntu: different distros, same kernel underneath.
+    - title: Which kernel?
+      say: |
+        `uname` prints facts about the kernel. `-s` is its name, `-r` its version ("release").
+      run: |-
+        uname -sr
+      see: |
+        `Linux` and a version number. This container doesn't have its own kernel: it's sharing the Pi's. That's what makes containers light, which you'll see in Chapter 3.
+      ask:
+        q: Debian, Ubuntu and Raspberry Pi OS are…
+        choices: [Different distributions of Linux, Different kernels, Not related at all]
+        answer: 0
+        why: They all use the Linux kernel and package different tools around it.
+    - title: Programs and processes
+      say: |
+        A **program** is a file on disk. Running it creates a **process**: the program loaded into memory, with a number called a **PID** and an owner.
+
+        ![A program and the processes made from it](img/program-process.svg)
+
+        `ps` lists the processes running in your terminal.
+      run: |-
+        ps
+      see: |
+        Probably two lines: `bash` (your shell, the program reading your commands) and `ps` itself. Each has a **PID** in the first column.
+    - title: Your shell's own number
+      say: |
+        `$$` is a special variable that holds your shell's PID. `echo` prints it.
+      run: |-
+        echo $$
+      see: |
+        A number that matches the PID of `bash` in the `ps` list.
+    - title: Every process on the machine
+      say: |
+        `ps aux` lists *all* processes, with more columns. It's long, so we keep the first 6 lines.
+      run: |-
+        ps aux | head -6
+      see: |
+        Columns to read: **USER** (who owns it), **PID**, **%CPU**, **%MEM** and **COMMAND** at the end. Because this lab is a container, you only see the processes inside it. On a full server you'd see hundreds.
+      ask:
+        q: You run the same program twice at once. What do you get?
+        choices: [Two processes with different PIDs, One process, One program file is copied]
+        answer: 0
+        why: One program file, two running copies, each its own process with its own PID and memory.
+    - title: A process you can stop
+      say: |
+        `sleep 30` is a program that does nothing for 30 seconds. Run it, then press **Ctrl+C** in the terminal to stop it early. Ctrl+C asks the running process to quit.
+      run: |-
+        sleep 30
+      see: |
+        The cursor just waits. Press **Ctrl+C**: you get `^C` and the prompt back. You just stopped a process.
+    - title: Save the kernel version
+      say: |
+        First lab task: save the kernel version to a file.
+      run: |-
+        mkdir -p ~/start && uname -r > ~/start/kernel.txt && cat ~/start/kernel.txt
+      check: |-
+        grep -qxF "$(uname -r)" ~/start/kernel.txt
+      see: |
+        The version number, saved. Read the chapter below for users, root and why Linux runs the servers.
+
+  servers:
+    - title: Who asks, who answers
+      say: |
+        In every network conversation one side asks and the other answers. The asker is the **client**, the answerer the **server**.
+
+        ![Client and server](img/client-server.svg)
+
+        In this walk-through you'll be both: you'll run a tiny web server, then use a client to ask it for a page.
+    - title: A page to serve
+      say: |
+        Web servers hand out files. Let's make a folder with one page in it. We'll call the folder `walk-site` so it stays apart from your graded work.
+      run: |-
+        mkdir -p ~/walk-site && echo "Hello from my server" > ~/walk-site/index.html && ls ~/walk-site
+      check: |-
+        grep -q Hello ~/walk-site/index.html
+      see: |
+        `index.html`: the default page a web server gives out.
+    - title: Start the server
+      say: |
+        Python can be a small web server. We start it **in the background** (the `&` at the end) so the terminal is still free for us, on **port 8099** (a door number; Chapter 6 explains ports).
+      run: |-
+        cd ~/walk-site && (python3 -m http.server 8099 > /dev/null 2>&1 &) && sleep 1 && echo started
+      check: |-
+        curl -s localhost:8099/ | grep -q Hello
+      see: |
+        `started`. A server is now waiting for requests on port 8099. Nothing visible happens: servers just wait.
+    - title: Be the client
+      say: |
+        `curl` is a client: it sends a request and prints the response. `localhost` means "this same computer".
+      run: |-
+        curl -s http://localhost:8099/
+      see: |
+        `Hello from my server`. You just did what your browser does: request, response.
+      ask:
+        q: In this step, which one was the client?
+        choices: [curl, The Python web server, index.html]
+        answer: 0
+        why: curl started the conversation by asking. The Python program waited and answered.
+    - title: Look at the whole conversation
+      say: |
+        `-i` makes curl show the response **headers** too: the extra information that comes before the page.
+      run: |-
+        curl -si http://localhost:8099/ | head -5
+      see: |
+        The first line, `HTTP/1.0 200 OK`, is the **status**: 200 means "here you go". Then headers like `Server:` and `Content-Type:`. Every web page you've ever loaded started like this.
+    - title: Stop the server
+      say: |
+        Servers run until stopped. `pkill -f` stops processes whose command line matches a pattern.
+      run: |-
+        pkill -f "http.server 8099"; sleep 1; curl -s http://localhost:8099/ || echo "nobody answers now"
+      see: |
+        `nobody answers now`. With the server stopped, the client's request has nowhere to go: that's what "the site is down" means.
+    - title: Your own homelab
+      say: |
+        Your cluster is the same idea, bigger:
+
+        ![Your homelab as clients and servers](img/homelab-map.svg)
+
+        And "the cloud" is the same again, but the computers are rented from Amazon, Microsoft or Google.
+    - title: VMs and containers
+      say: |
+        One machine can run many separate programs in three ways:
+
+        ![Bare metal, virtual machines and containers](img/vm-container.svg)
+
+        This terminal is a **container**: it shares the Pi's kernel but has its own files.
+      ask:
+        q: Why does a container start in about a second, when a VM takes a minute?
+        choices: [It shares the host's kernel instead of booting a whole OS, It has a faster CPU, It skips the network]
+        answer: 0
+        why: A VM boots a complete guest OS. A container is processes with their own files on the kernel that's already running.
+    - title: Lab and tidy up
+      say: |
+        The lab task wants a page in `~/start/site`. Let's make it, and remove the walk-through's folder.
+      run: |-
+        mkdir -p ~/start/site && echo "Hello from my server" > ~/start/site/index.html && rm -rf ~/walk-site && cat ~/start/site/index.html
+      check: |-
+        grep -q "Hello from my server" ~/start/site/index.html
+      see: |
+        Your page, saved where the lab checks for it.
+
+  terminal:
+    - title: Four layers
+      say: |
+        When you type `ls` and press Enter, four layers take part:
+
+        ![Terminal, shell, program, kernel](img/terminal-shell.svg)
+
+        The **terminal** shows text, the **shell** (bash) reads your line and starts the **program**, and the program asks the **kernel** for what it needs.
+    - title: Which shell?
+      say: |
+        The variable `$SHELL` says which shell you use. `echo` prints it.
+      run: |-
+        echo $SHELL
+      see: |
+        `/bin/bash`: the program reading your commands. Its full name is "Bourne Again SHell".
+    - title: Parts of a command
+      say: |
+        Every command is the **command**, then **flags**, then **arguments**:
+
+        ![The parts of a command](img/command-anatomy.svg)
+      run: |-
+        ls -l /etc/hostname /etc/os-release
+      see: |
+        Two lines, one per argument. `-l` (a flag) asked for the long format; the two paths are the arguments.
+      ask:
+        q: In `mkdir -p projects/web`, what is `projects/web`?
+        choices: [An argument, A flag, The command]
+        answer: 0
+        why: It's what mkdir works on. `-p` is the flag, `mkdir` the command.
+    - title: Tab does the typing
+      say: |
+        Type `cat /etc/os-r` (don't press Enter) and then press **Tab**. The shell finishes the name for you. Press Enter to run it.
+
+        Tab completes commands and paths, and pressing it twice lists the choices when there are several. Experienced people press Tab constantly: it's faster and it prevents typos.
+    - title: Up arrow
+      say: |
+        Press **↑** (the up arrow). Your last command comes back, ready to run again or edit. Press ↑ several times to go further back. `history` lists them all with numbers.
+      run: |-
+        history | tail -5
+      see: |
+        Your last few commands, numbered.
+    - title: The escape hatch
+      say: |
+        `yes` prints "y" forever, very fast. Run it and then press **Ctrl+C** to stop it.
+      run: |-
+        yes
+      see: |
+        A flood of `y`. Press **Ctrl+C**. Whenever a command is stuck or too long, Ctrl+C stops it. (In a terminal Ctrl+C means *stop*, not copy. Copy by selecting text.)
+    - title: Read the error
+      say: |
+        Let's break something on purpose. There is no command called `lss`.
+      run: |-
+        lss
+      see: |
+        `bash: lss: command not found`. The shell tells you exactly what's wrong: no program by that name. Check spelling and capital letters.
+    - title: Another error
+      run: |-
+        cat /no/such/file
+      say: |
+        Now a file that doesn't exist.
+      see: |
+        `No such file or directory`. The command is fine; the **path** is wrong. `pwd` and `ls` help you find the right one.
+    - title: Exit codes
+      say: |
+        Every command reports success or failure with an **exit code**. `$?` holds the last one: `0` means success.
+      run: |-
+        ls /etc > /dev/null; echo "ls /etc gave $?"; ls /nope 2> /dev/null; echo "ls /nope gave $?"
+      see: |
+        `0` for the folder that exists and `2` for the one that doesn't. Scripts and CI pipelines read these numbers to decide whether a step passed.
+      ask:
+        q: A command's exit code is `0`. What happened?
+        choices: [It succeeded, It failed, It's still running]
+        answer: 0
+        why: 0 is success. Any other number is some kind of failure.
+    - title: Getting help
+      say: |
+        Nearly every command explains itself with `--help`.
+      run: |-
+        date --help | head -6
+      see: |
+        A **Usage** line and a list of flags. For the full manual use `man date` (arrows scroll, `q` quits).
+    - title: Save the help
+      say: |
+        Lab task: save `date --help` to a file.
+      run: |-
+        mkdir -p ~/start && date --help > ~/start/date-help.txt && head -1 ~/start/date-help.txt
+      check: |-
+        head -1 ~/start/date-help.txt | grep -q '^Usage: date'
+      see: |
+        The usage line, saved. The other lab task (catch an exit code) is yours to do.
+
+  files:
+    - title: One tree
+      say: |
+        Linux keeps everything in one tree that starts at `/`:
+
+        ![The Linux file system tree](img/file-tree.svg)
+
+        Let's look at the top of the tree.
+      run: |-
+        ls /
+      see: |
+        Folders like `etc`, `home`, `proc`, `tmp`, `usr` and `var`. Every file on the machine is somewhere below these.
+    - title: Where am I?
+      say: |
+        Your shell is always standing in one folder, the **working directory**. `pwd` prints it.
+      run: |-
+        pwd
+      see: |
+        Your home folder in this lab (something like `/work/linux`). Its nickname is `~`.
+    - title: Two kinds of path
+      say: |
+        ![Absolute and relative paths](img/paths.svg)
+
+        An **absolute** path starts with `/`. A **relative** path starts where you are. Let's make a practice folder (named `walk-files` to keep it apart) and a file inside it.
+      run: |-
+        mkdir -p ~/walk-files/notes && echo "line one" > ~/walk-files/notes/today.txt && ls ~/walk-files/notes
+      check: |-
+        test -f ~/walk-files/notes/today.txt
+      see: |
+        `today.txt`.
+    - title: Relative from here
+      say: |
+        Step into `walk-files` with `cd`, then read the file with a **relative** path.
+      run: |-
+        cd ~/walk-files && cat notes/today.txt
+      see: |
+        `line one`. Because you're standing in `walk-files`, `notes/today.txt` was enough.
+      ask:
+        q: You're in `~/walk-files`. Which path also reaches the file?
+        choices: [./notes/today.txt, /notes/today.txt, notes/today]
+        answer: 0
+        why: "`.` means \"here\", so `./notes/today.txt` is the same relative path. `/notes/...` starts from the root instead."
+    - title: Add a line, don't replace
+      say: |
+        `>` writes a file, replacing what was there. `>>` **adds** to the end.
+      run: |-
+        cd ~/walk-files && echo "line two" >> notes/today.txt && cat notes/today.txt
+      see: |
+        Both lines. If you'd used `>`, line one would be gone.
+    - title: Copy, move, rename
+      say: |
+        `cp` copies, `mv` moves, and moving to a new name renames.
+      run: |-
+        cd ~/walk-files && cp notes/today.txt notes/today.bak && mv notes/today.bak old.txt && ls . notes
+      check: |-
+        test -f ~/walk-files/old.txt
+      see: |
+        `old.txt` in `walk-files`, and `today.txt` still in `notes`.
+    - title: Edit with nano
+      say: |
+        Now a real editor. Run the command, then:
+        1. type a third line at the bottom,
+        2. press **Ctrl+O** then **Enter** to save,
+        3. press **Ctrl+X** to leave.
+      run: |-
+        nano ~/walk-files/notes/today.txt
+      see: |
+        You're back at the prompt. Check with `cat ~/walk-files/notes/today.txt`: three lines.
+    - title: Delete carefully
+      say: |
+        `rm -r` deletes a folder and everything in it, with **no recycle bin**. Always look first with `ls` at the exact same path.
+      run: |-
+        cd ~ && ls ~/walk-files && rm -r ~/walk-files && ls ~/walk-files 2>&1 | head -1
+      see: |
+        First the contents, then `No such file or directory`: it's gone for good.
+    - title: Your notes, for real
+      say: |
+        Lab task: notes in `~/start/notes/today.txt` with at least three lines, in your own words. Open it in nano, write three things you've learned, save and exit.
+      run: |-
+        mkdir -p ~/start/notes && nano ~/start/notes/today.txt
+      check: |-
+        [ "$(grep -c . ~/start/notes/today.txt 2>/dev/null)" -ge 3 ]
+      see: |
+        Then do the second task: back it up with `cp`.
+
+  network:
+    - title: Two numbers
+      say: |
+        To reach a program on another computer you need two numbers:
+
+        ![An IP address finds the computer; a port finds the program](img/ip-port.svg)
+    - title: This machine's address
+      say: |
+        `ip` shows network settings. `-brief address` gives one line per network interface.
+      run: |-
+        ip -brief address
+      see: |
+        `lo` with `127.0.0.1` (the loopback: this computer talking to itself) and `eth0` with this container's address inside the cluster, often `10.42.x.x`, a **private** address.
+    - title: Names to numbers
+      say: |
+        People use names, networks use numbers. `getent ahostsv4` asks the system to turn a name into IPv4 addresses, the same way your browser does.
+      run: |-
+        getent ahostsv4 localhost | head -1
+      see: |
+        `127.0.0.1`: `localhost` always means "this computer".
+    - title: A real name
+      run: |-
+        getent ahostsv4 example.com | head -2
+      say: |
+        Now a name on the internet. Behind the scenes this asks DNS:
+
+        ![How a DNS lookup works](img/dns-lookup.svg)
+      see: |
+        One or more public IP addresses. That's what your computer needs before it can send a single byte to the website.
+      ask:
+        q: If DNS stopped working, what would you notice?
+        choices: [Names stop working, so it looks like the internet is down, Only email breaks, Nothing; DNS is optional]
+        answer: 0
+        why: Almost everything uses names. Without DNS nothing can find anything. "It's always DNS."
+    - title: The trip across the internet
+      say: |
+        Your request travels in **packets** through a chain of routers:
+
+        ![The path a request takes](img/internet-path.svg)
+
+        Let's send one and look only at the answer's first lines. `-s` is silent, `-I` asks for headers only.
+      run: |-
+        curl -sI https://example.com | head -4
+      see: |
+        `HTTP/2 200` first: the status, success. Then headers. In a few milliseconds your request crossed several networks and came back.
+    - title: Ports in action
+      say: |
+        `ss` lists programs listening on ports. `-t` TCP, `-l` listening, `-n` numbers.
+      run: |-
+        ss -tln
+      see: |
+        Lines like `127.0.0.1:7700` or `*:7681`: programs in this lab waiting on those ports. The course you're reading is one of them.
+      ask:
+        q: Which port do HTTPS websites normally listen on?
+        choices: ["443", "22", "53"]
+        answer: 0
+        why: 443 is HTTPS, 22 is SSH, 53 is DNS.
+    - title: Lab
+      say: |
+        Lab task: save the address `localhost` points to.
+      run: |-
+        mkdir -p ~/start && getent ahostsv4 localhost | head -1 | awk '{print $1}' > ~/start/localhost.txt && cat ~/start/localhost.txt
+      check: |-
+        grep -qx 127.0.0.1 ~/start/localhost.txt
+      see: |
+        `127.0.0.1`. The second task asks you to save a real web server's headers. Then you've finished Unit 0: you know what every later topic is built on.

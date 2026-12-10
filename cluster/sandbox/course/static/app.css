@@ -255,3 +255,13 @@ body.lesson-page { --tabs: 57px; }
 .walk-ask .choice-btn.wrong { border-color: var(--bad, #d64545); }
 details.notes > summary { cursor: pointer; font-weight: 600; }
 .small { font-size: 13px; }
+
+/* Figures and tables in lessons (md() in app.js). Diagrams are built by diagrams/build.py. */
+.fig { margin: 18px 0 22px; }
+.fig img { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line); background: #11141a; }
+.fig figcaption { margin-top: 8px; font-size: 13.5px; color: var(--ink-3); line-height: 1.45; }
+.tbl { overflow-x: auto; margin: 0 0 16px; border: 1px solid var(--line); border-radius: 10px; }
+.tbl table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+.tbl th, .tbl td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.tbl th { background: var(--panel-2); color: var(--ink-2); font-weight: 600; font-size: 13px; }
+.tbl tr:last-child td { border-bottom: 0; }

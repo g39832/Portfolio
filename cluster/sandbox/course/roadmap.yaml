@@ -19,7 +19,7 @@ stages:
       Every other DevOps tool assumes you can move around a Linux box, read logs, and fix a
       script. This is the part people skip and regret. Your Pis and mini PC are all Linux, so
       every minute here pays off straight away.
-    modules: [devops, linux, bash, git]
+    modules: [start, devops, linux, bash, git]
     milestones:
       - id: f-loop
         text: "Explain the DevOps loop and the four DORA metrics out loud, using your own homelab as the example."

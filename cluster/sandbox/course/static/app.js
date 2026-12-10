@@ -43,7 +43,8 @@
     .replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>")
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
 
-  /* A small Markdown: paragraphs, ### headings, - and 1. lists, > tips, and ``` code. Lines in a
+  /* A small Markdown: paragraphs, ### headings, - and 1. lists, > tips, ``` code, | tables | and
+     ![caption](img/x.svg) figures. Lines in a
      code block that start with "$ " become commands with a Run button. */
   const md = (src) => {
     const out = [], lines = String(src || "").replace(/\r/g, "").split("\n");
@@ -63,6 +64,20 @@
       }
       if (!line.trim()) { i++; continue; }
       let m;
+      // A figure: a line that is only ![caption](img/name.svg). Pictures live in static/img/.
+      if ((m = /^!\[([^\]]*)\]\((img\/[\w.-]+\.(?:svg|png|jpg|webp))\)\s*$/.exec(line))) {
+        out.push(`<figure class="fig"><a href="/${m[2]}" target="_blank" rel="noopener" title="Open full size"><img src="/${m[2]}" alt="${esc(m[1])}" loading="lazy"></a><figcaption>${inline(m[1])}</figcaption></figure>`);
+        i++; continue;
+      }
+      // A table: | a | b | rows, the second row being | --- | --- |.
+      if (/^\|.*\|\s*$/.test(line) && i + 1 < lines.length && /^\|[\s:|-]+\|\s*$/.test(lines[i + 1])) {
+        const cells = (l) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => inline(c.trim()));
+        const head = cells(line); i += 2;
+        const rows = [];
+        while (i < lines.length && /^\|.*\|\s*$/.test(lines[i])) rows.push(cells(lines[i++]));
+        out.push(`<div class="tbl"><table><thead><tr>${head.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
+        continue;
+      }
       if ((m = /^(#{2,4})\s+(.*)/.exec(line))) { out.push(`<h3>${inline(m[2])}</h3>`); i++; continue; }
       if (/^>\s?/.test(line)) {
         const body = [];
@@ -81,7 +96,7 @@
         continue;
       }
       const para = [];
-      while (i < lines.length && lines[i].trim() && !/^(```|#{2,4}\s|>|\s*([-*]|\d+\.)\s+)/.test(lines[i])) para.push(lines[i++].trim());
+      while (i < lines.length && lines[i].trim() && !/^(```|#{2,4}\s|>|!\[|\||\s*([-*]|\d+\.)\s+)/.test(lines[i])) para.push(lines[i++].trim());
       out.push(`<p>${inline(para.join(" "))}</p>`);
     }
     return out.join("\n");
@@ -274,7 +289,7 @@
       <div class="steps"><span class="${read ? "on" : ""}">${read ? "✓" : "1"} ${hasWalk ? (read ? "Walk-through" : "New walk-through") : "Learn"}</span>${l.quiz.length ? `<span class="${quizPassed ? "on" : ""}">${quizPassed ? "✓" : "2"} Quiz</span>` : ""}<span class="${tasksDone === l.tasks.length ? "on" : ""}">${tasksDone === l.tasks.length ? "✓" : "3"} Tasks ${tasksDone}/${l.tasks.length}</span></div>
 
       ${l.walk && l.walk.length ? `<section class="section walk" id="walk" aria-label="Step-by-step walk-through"></section>
-      <details class="section notes"${read ? " open" : ""}><summary>The full notes for this lesson${read ? "" : " (optional: the walk-through covers them)"}</summary>
+      <details class="section notes" open><summary>The chapter: read it in full (diagrams, key terms, examples)</summary>
         <article class="prose" style="margin-top:12px">${md(l.teach)}</article></details>`
       : `<article class="prose section" style="margin-top:18px">${md(l.teach)}</article>`}
 

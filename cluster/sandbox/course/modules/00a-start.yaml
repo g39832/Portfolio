@@ -1,0 +1,763 @@
+# Unit 0, "Start here": computers from zero. Read before anything else in the course.
+# Written like the first unit of an intro-to-IT college class: no assumed knowledge.
+# Diagrams: diagrams/start.py -> static/img/*.svg (python diagrams/build.py).
+id: start
+title: "Start here: computers from zero"
+badge: First Steps
+lab: linux
+summary: What a computer, an operating system, a server, a terminal, a file and a network really are. No experience needed.
+intro: |
+  This unit assumes you know nothing, and that's fine. Every later topic (Linux, Git, Docker, Kubernetes, the cloud) is built on six ideas, and this unit teaches them properly, the way the first weeks of an intro-to-IT class would.
+
+  ### How each chapter works
+  1. **Walk-through first.** Short steps, one idea each, with breaks where you run a command in the terminal and see what happens.
+  2. **The chapter.** The full reading, with diagrams, a table of key terms, a worked example, common mistakes and a summary.
+  3. **Review questions.** All must be right to pass; anything you miss comes back later in Review.
+  4. **Lab.** Small hands-on tasks, checked automatically.
+
+  ### Study tips
+  - Type the commands yourself instead of only pressing Run. Your fingers learn too.
+  - Break things on purpose. The terminal on the right is a throwaway container: you cannot damage your Pis from it.
+  - Keep a notes file (Chapter 5 shows you how) and write one line about each chapter in your own words.
+
+  ### What you'll be able to do at the end
+  Explain what happens, part by part, when you open a website; move around a Linux computer with confidence; read an error message and know where to look next.
+lessons:
+  - id: computer
+    title: "1. What a computer really is"
+    minutes: 25
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - name the four parts every computer has and say what each one does
+      - explain the difference between memory (RAM) and storage
+      - read sizes like 8 GB and 512 MB, and speeds like 100 ms
+      - measure the CPUs, memory and disk of a real Linux machine
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **CPU** | The processor. Follows instructions, billions per second. |
+      | **Core** | One independent worker inside a CPU. A 4-core CPU does 4 things at the same moment. |
+      | **RAM** (memory) | Fast working space. Holds what is running right now. Emptied when the power goes off. |
+      | **Storage** | SSD or hard disk. Slow but large, and keeps files with the power off. |
+      | **Bit / byte** | A bit is a single 0 or 1. A byte is 8 bits, enough for one letter. |
+      | **Latency** | How long one thing takes, such as reading from disk. |
+
+      ### Every computer has the same four parts
+      Your phone, your laptop, a Raspberry Pi and a server in a data centre are built from the same four parts. They differ only in size and speed.
+
+      ![The four parts of every computer: the CPU in the middle does the work; it reads and writes memory, loads files from storage, and sends and receives over the network card.](img/computer-parts.svg)
+
+      **The CPU** (central processing unit) does the actual work. It runs instructions: tiny steps like "add these two numbers" or "copy these bytes over there". A modern CPU runs billions of them every second. Most CPUs have several **cores**, each one a separate worker, so a 4-core CPU can run four things at the same instant. Your Raspberry Pi 5 has 4 cores.
+
+      **Memory (RAM)** is the CPU's desk. Anything a program is working on right now lives here, because RAM is fast. It's also small and *volatile*: when the power goes off, everything in RAM is gone. That's why unsaved work disappears in a power cut.
+
+      **Storage** (an SSD, a hard disk, or the SD card in a Pi) is the filing cabinet. It's much bigger and much slower than RAM, and it keeps its contents without power. Programs and files *live* on storage and get *loaded* into RAM to run.
+
+      **The network card** (Wi-Fi or Ethernet) lets the computer talk to other computers. Almost everything in DevOps is about computers talking to each other, so this part matters more than it looks.
+
+      ### Sizes: bits and bytes
+      Computers store everything, from text to photos to programs, as numbers made of **bits** (0 or 1). Eight bits make a **byte**, which is enough to store one letter of English text. Bigger units go up by about a thousand each time:
+
+      | Unit | About | An example |
+      | --- | --- | --- |
+      | KB (kilobyte) | 1,000 bytes | a short text file |
+      | MB (megabyte) | 1,000 KB | a photo, a song |
+      | GB (gigabyte) | 1,000 MB | a movie; the RAM in a Pi (4 to 8 GB) |
+      | TB (terabyte) | 1,000 GB | a big hard disk |
+
+      > You'll also see **GiB** and **MiB** (with an "i"). They use 1,024 instead of 1,000. Linux tools like `free -h` use them, so 8 GB of RAM shows up as about 7.6 GiB. Nothing is missing; it's the same amount counted differently.
+
+      ### Speeds: why RAM matters so much
+      The parts are wildly different in speed. Engineers measure them in nanoseconds (**ns**, a billionth of a second), microseconds (**µs**, a millionth) and milliseconds (**ms**, a thousandth).
+
+      ![How long things take. If one CPU step took a second, reading RAM would take about 1.7 minutes, an SSD read over a day, and a request across the country more than a year.](img/speed-ladder.svg)
+
+      This one picture explains a lot of computing. Programs keep what they need in RAM because the disk is thousands of times slower. A website feels slow when it has to fetch something over the network. And when a server runs out of RAM, it starts using the disk instead and everything crawls.
+
+      ### Worked example: reading a real machine
+      In the lab you'll ask the computer about itself. Here is what the commands mean:
+
+      ```
+      $ nproc
+      $ free -h
+      $ df -h /
+      $ lscpu | head -8
+      ```
+
+      - `nproc` prints how many CPU cores this program may use.
+      - `free -h` shows memory: **total**, **used**, and **available** (what a new program could still get). `-h` means "human-readable": GiB instead of raw bytes.
+      - `df -h /` shows **d**isk **f**ree space on the main disk: size, used, available and percent used.
+      - `lscpu` describes the CPU: its architecture (`aarch64` on a Pi, `x86_64` on most PCs), its model and its cores. The `|` and `head -8` keep just the first eight lines; you'll learn pipes properly in the Linux topic.
+
+      Your lab is a container running on one of your Pis, so these numbers are that Pi's.
+
+      ### Common mistakes
+      - **Mixing up memory and storage.** "My laptop has 512 GB of memory" usually means storage. RAM is the small fast one (8 to 32 GB on most laptops).
+      - **Thinking "free" memory should be high.** Linux uses spare RAM as a cache for files, so `free` looks low on a healthy machine. Read the **available** column instead.
+      - **Ignoring units.** 100 ms and 100 µs differ by a factor of 1,000. Always read the unit.
+
+      ### On the job
+      "The server is slow" is one of the most common tickets in IT and DevOps. The first questions are always these four: is the **CPU** busy, is **memory** full, is the **disk** full or slow, or is the **network** the problem? The rest of this course gives you a tool for each.
+
+      ### Summary
+      - Every computer has a CPU (does the work), RAM (fast, temporary), storage (slow, permanent) and a network card.
+      - Sizes go bit → byte → KB → MB → GB → TB, about ×1,000 each step.
+      - RAM is thousands of times faster than storage, and the network is slower still.
+      - `nproc`, `free -h`, `df -h` and `lscpu` tell you what a Linux machine has.
+    live:
+      - title: The machines in your cluster
+        cmd: kubectl get nodes -o custom-columns=NAME:.metadata.name,CPUS:.status.capacity.cpu,MEMORY:.status.capacity.memory,ARCH:.status.nodeInfo.architecture
+        note: Three real computers. Memory is shown in Ki (kibibytes). Divide by about 1,000,000 for GiB.
+        lab: k8s
+    sources:
+      - title: Latency numbers every programmer should know (the famous table)
+        url: https://gist.github.com/jboner/2841832
+      - title: Ubuntu, the Linux command line for beginners
+        url: https://ubuntu.com/tutorials/command-line-for-beginners
+    quiz:
+      - q: Which part keeps your files when the power is switched off?
+        choices: [Storage (SSD or disk), RAM, The CPU, The network card]
+        answer: 0
+        why: RAM is volatile and forgets everything without power. Storage keeps files, which is why programs are loaded from storage into RAM to run.
+      - q: A server feels slow and you find it has run out of RAM. Why does that make it slow?
+        choices: [It falls back to using the disk, which is thousands of times slower, The CPU switches itself off, The network card stops working, Files get deleted]
+        answer: 0
+        why: When RAM is full the system pushes things out to storage (swap). Storage is so much slower that everything crawls.
+      - q: How many bytes is roughly 1 MB?
+        choices: ["1,000,000", "1,000", "8", "1,000,000,000"]
+        answer: 0
+        why: KB is about a thousand bytes, MB about a million, GB about a billion.
+      - q: In `free -h`, which column tells you how much memory a new program could still get?
+        choices: [available, free, total, shared]
+        answer: 0
+        why: Linux uses spare RAM as a file cache, so "free" looks small. "available" counts the cache it can give back.
+    tasks:
+      - title: Count the cores
+        text: |
+          Save the number of CPU cores this lab may use (just the number) to `~/start/cpus.txt`.
+        hints:
+          - "Make the folder first: mkdir -p ~/start"
+          - "nproc > ~/start/cpus.txt"
+        check: "[ \"$(tr -d ' \\n' < start/cpus.txt)\" = \"$(nproc)\" ]"
+        solve: "mkdir -p ~/start && nproc > ~/start/cpus.txt"
+      - title: How full is the disk?
+        text: |
+          Run `df -h /` and save its output to `~/start/disk.txt`. Then look at the **Use%** column: is the disk more or less than half full?
+        hints:
+          - "df -h / > ~/start/disk.txt"
+        check: "grep -q 'Use%' start/disk.txt && grep -q '%' start/disk.txt"
+        solve: "mkdir -p ~/start && df -h / > ~/start/disk.txt"
+
+  - id: os
+    title: "2. Operating systems, programs and processes"
+    minutes: 25
+    teach: |
+      ### Learning objectives
+      - explain what an operating system is, and what the kernel does
+      - tell a program apart from a process
+      - list the processes running on a Linux machine and read the output
+      - say why Linux runs nearly every server
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Operating system (OS)** | The software that runs the computer and shares it between programs: Linux, Windows, macOS, Android. |
+      | **Kernel** | The core of the OS. The only software allowed to touch the hardware directly. |
+      | **Program** | A file of instructions, sitting on storage. |
+      | **Process** | A program that is running: loaded into RAM, with its own ID and owner. |
+      | **PID** | Process ID, the number that names one process. |
+      | **System call** | A program asking the kernel to do something for it ("open this file"). |
+      | **Distribution (distro)** | A kernel plus tools packaged together: Debian, Ubuntu, Raspberry Pi OS. |
+
+      ### What an operating system is for
+      A computer runs dozens of programs at once: a browser, a music app, a backup in the background. They all want the CPU, the RAM, the disk and the network, at the same time. Something has to share those out fairly and stop programs from wrecking each other. That something is the **operating system**.
+
+      ![The layers of a computer. You talk to programs. Programs can't touch hardware; they ask the kernel through system calls, and the kernel drives the hardware.](img/os-layers.svg)
+
+      The heart of the OS is the **kernel**. It's the only software allowed to talk to the hardware. Everything else runs in **user space** and has to *ask* the kernel, through a **system call**, whenever it wants to read a file, use memory or send data over the network. That boundary is what keeps a crashing app from taking the whole machine down, and it's what lets the kernel enforce permissions ("this user may not read that file").
+
+      **Linux** is a kernel. Add tools (a shell, `ls`, a package manager) and you get a **distribution** such as Debian, Ubuntu or Raspberry Pi OS. Your Pis run Raspberry Pi OS, your mini PC runs Ubuntu, and the terminal on the right runs Debian. They're all Linux underneath, so the same commands work on all of them.
+
+      ### Why Linux runs the servers
+      Linux is free, open source, runs on everything from a Pi to a supercomputer, and can be run with no screen at all, controlled entirely by typed commands over the network. Almost every web server, every cloud VM and every container image is Linux. That's why this course teaches it first.
+
+      ### Programs and processes
+      A **program** is just a file: `/usr/bin/python3` sitting on the disk does nothing. When you run it, the kernel loads it into RAM and starts a **process**. You can run the same program many times; each run is a separate process.
+
+      ![A program is a file on disk; each time you run it, the kernel creates a process with its own PID, owner and memory.](img/program-process.svg)
+
+      Every process has:
+      - a **PID** (process ID), a number that names it
+      - an **owner**, the user it runs as, which decides what it may touch
+      - its own **memory**, which other processes can't read
+      - a **parent**, the process that started it (your shell starts the commands you type)
+
+      ### Worked example: looking at processes
+      ```
+      $ ps
+      $ ps aux | head -5
+      $ echo $$
+      ```
+      - `ps` lists the processes in *your* terminal: probably `bash` (your shell) and `ps` itself.
+      - `ps aux` lists *every* process. Read the columns: **USER** (owner), **PID**, **%CPU**, **%MEM**, and **COMMAND** (what's running).
+      - `$$` is a special variable holding your shell's own PID.
+      - `top` shows the same information live, updating every few seconds. Press `q` to quit it.
+
+      ### Users and root
+      Linux has users, and every file and process belongs to one. One special user, **root**, may do anything. On real servers you work as a normal user and borrow root powers only when needed, with `sudo`. Running everything as root is like walking around with every key to the building: one typo can delete the system.
+
+      ### Common mistakes
+      - **"Linux" for everything.** Strictly, Linux is the kernel; Ubuntu is a distro. In conversation people say "Linux" for both, and that's fine.
+      - **Closing the window to stop a program.** That often works, but the proper way is `Ctrl+C` in the terminal (Chapter 4), or `kill PID` for a process elsewhere.
+      - **Using root by habit.** Use your own user and `sudo` for the one command that needs it.
+
+      ### On the job
+      When something misbehaves, you find its process (`ps aux | grep name`), check what it's using (`top`), and restart it. On servers, a manager called **systemd** keeps services running and restarts them when they crash; in Kubernetes, the cluster does that job.
+
+      ### Summary
+      - The OS shares the hardware between programs; its core, the kernel, is the only part that touches hardware.
+      - Programs ask the kernel for things through system calls.
+      - A program is a file; a process is a running copy, with a PID, an owner and its own memory.
+      - `ps`, `ps aux` and `top` show processes. root can do anything, so use it rarely.
+    live:
+      - title: This lab's operating system
+        cmd: "head -4 /etc/os-release; uname -sr"
+    sources:
+      - title: Linux Journey, free lessons (see Processes)
+        url: https://linuxjourney.com/
+      - title: The Linux kernel documentation, what Linux is
+        url: https://www.kernel.org/doc/html/latest/admin-guide/README.html
+    quiz:
+      - q: Which piece of software is the only one allowed to talk to the hardware directly?
+        choices: [The kernel, The shell, Your browser, Python]
+        answer: 0
+        why: Everything else runs in user space and asks the kernel through system calls.
+      - q: You run `python3 app.py` in two terminals at once. How many processes is that?
+        choices: [Two processes, of one program, One process, Two programs, None until you press Enter twice]
+        answer: 0
+        why: The program (python3) is one file on disk. Each run is its own process with its own PID and memory.
+      - q: Ubuntu, Debian and Raspberry Pi OS are all…
+        choices: [Linux distributions, Different kernels, Windows versions, Programming languages]
+        answer: 0
+        why: They share the Linux kernel and package different tools around it.
+      - q: Why shouldn't you work as root all the time?
+        choices: [Root can do anything, so one mistake can damage the whole system, Root is slower, Root can't run programs, Root has no files]
+        answer: 0
+        why: Least privilege. Use a normal user and sudo only for the commands that really need it.
+    tasks:
+      - title: Name the kernel
+        text: |
+          Save the version of the Linux kernel this lab runs on to `~/start/kernel.txt`. (`uname -r` prints it.)
+        hints:
+          - "uname -r > ~/start/kernel.txt"
+        check: "grep -qxF \"$(uname -r)\" start/kernel.txt"
+        solve: "mkdir -p ~/start && uname -r > ~/start/kernel.txt"
+      - title: Your shell's PID
+        text: |
+          The special variable `$$` holds your shell's process ID. Save the lines of `ps` output for **bash** processes to `~/start/shells.txt` (hint: `ps | grep bash`).
+        hints:
+          - "ps | grep bash > ~/start/shells.txt"
+        check: "grep -q 'bash' start/shells.txt && grep -qE '^ *[0-9]+ ' start/shells.txt"
+        solve: "mkdir -p ~/start && ps | grep bash > ~/start/shells.txt"
+
+  - id: servers
+    title: "3. Servers, clients and the cloud"
+    minutes: 30
+    teach: |
+      ### Learning objectives
+      - explain what makes something a server, and what a client is
+      - describe one request and response between them
+      - explain what "the cloud" is, in plain words
+      - compare physical machines, virtual machines and containers
+      - run a real web server and talk to it as a client
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Client** | The side that starts a conversation by asking for something. |
+      | **Server** | A program that waits for requests and answers them. Also, loosely, the computer it runs on. |
+      | **Request / response** | One question and its answer, such as "give me this page" and the page. |
+      | **Service** | A server program that runs all the time: a website, a database, DNS. |
+      | **Data centre** | A building full of servers, with power, cooling and network. |
+      | **Cloud** | Renting someone else's data-centre computers by the hour, through a website or API. |
+      | **Virtual machine (VM)** | A whole pretend computer, with its own OS, running on a real one. |
+      | **Container** | A packaged program with its own files, sharing the host's kernel. Lighter than a VM. |
+
+      ### Clients and servers
+      Almost every networked program is one of two roles. A **client** *starts* the conversation: your browser, the `curl` command, a phone app. A **server** *waits* for someone to ask, then answers: a web server like nginx, a database, Pi-hole answering DNS questions.
+
+      ![Client and server: the client sends a request; the server sends back a response.](img/client-server.svg)
+
+      There's nothing magic about a server computer. It's a normal computer (often without a screen) that runs server programs all day. Your Raspberry Pi is one. So is the mini PC that hosts your website. "Server" describes a *job*, not a kind of hardware.
+
+      ### One request, step by step
+      When you open `https://graysoncodes.org`:
+      1. Your browser (client) finds the server's address (Chapter 6 explains how).
+      2. It sends a **request**: "GET the page at `/`".
+      3. The server program (nginx) reads the page from storage.
+      4. It sends back a **response**: a status code like `200 OK` and the page itself.
+      5. Your browser draws the page, then sends more requests for images and styles.
+
+      The same pattern is everywhere: an app asking a database for a customer record, Kubernetes asking a node how its containers are, your phone asking Pi-hole for an address.
+
+      ### Your homelab, in these words
+      ![Your own homelab: visitors reach Cloudflare, which sends them through a tunnel to your mini PC; you reach your Pis privately over Tailscale.](img/homelab-map.svg)
+
+      Every box on the right is a server computer running several server programs. Every arrow is a client making requests. By the end of this course you'll be able to explain each piece.
+
+      ### What "the cloud" means
+      **The cloud is other people's computers, rented.** Companies like Amazon (AWS), Microsoft (Azure) and Google (Google Cloud) build enormous data centres and rent out slices of them. You click a button (or run a command) and get a server in seconds, pay by the hour, and give it back when you're done. Nobody has to buy hardware, find space or replace broken disks. Your homelab teaches the same skills on hardware you own.
+
+      ### Three ways to run programs on one machine
+      ![Bare metal runs programs directly on one OS. Virtual machines each carry their own guest OS on a hypervisor. Containers share one kernel and carry only their own files.](img/vm-container.svg)
+
+      | | Bare metal | Virtual machines | Containers |
+      | --- | --- | --- | --- |
+      | What it is | Programs straight on the OS | Pretend computers, each with a full OS | Programs packaged with their files |
+      | Starts in | — | about a minute | about a second |
+      | Size | — | gigabytes each | megabytes each |
+      | Walls between apps | none | very strong | strong enough for most uses |
+      | Where you'll meet it | your laptop | cloud servers, Proxmox | Docker, Kubernetes, this lab |
+
+      Cloud servers are usually VMs. Inside them, modern teams run containers. You'll build containers in the Docker topic.
+
+      ### Worked example: be the server and the client
+      Python can be a tiny web server. In the walk-through you'll start one and then ask it for a page with `curl`, the command-line client:
+
+      ```
+      python3 -m http.server 8099      # the server: waits on port 8099
+      curl http://localhost:8099/      # the client: asks for the page
+      ```
+
+      `localhost` means "this same computer", and `8099` is the **port**, the door the server listens at (Chapter 6).
+
+      ### Common mistakes
+      - **"The server is the big computer."** A server is a role. A Pi can be one; your laptop can be one.
+      - **"The cloud is a place."** It's a business model: renting computers in someone's data centre.
+      - **Containers aren't small VMs.** They don't have their own kernel. That's why they're light, and why a Linux container needs a Linux kernel underneath.
+
+      ### On the job
+      You'll hear "spin up a box" (start a server), "it's on prem" (the company's own hardware) and "it's in AWS" (rented). Junior IT and DevOps work is largely keeping servers healthy, getting new ones running the same way every time, and moving programs into containers.
+
+      ### Summary
+      - A client asks, a server answers. "Server" is a job, not a type of computer.
+      - Every web page is many requests and responses.
+      - The cloud is renting computers in someone else's data centre.
+      - VMs each carry a whole OS; containers share one kernel and start in about a second.
+    live:
+      - title: Server programs running in your cluster right now
+        cmd: kubectl get deployments -A --no-headers -o custom-columns=NAMESPACE:.metadata.namespace,NAME:.metadata.name | head -15
+        lab: k8s
+    sources:
+      - title: MDN, how the web works
+        url: https://developer.mozilla.org/en-US/docs/Learn_web_development/Getting_started/Web_standards/How_the_web_works
+      - title: Cloudflare Learning, what is the cloud?
+        url: https://www.cloudflare.com/learning/cloud/what-is-the-cloud/
+      - title: Red Hat, containers vs VMs
+        url: https://www.redhat.com/en/topics/containers/containers-vs-vms
+    quiz:
+      - q: Which of these is acting as the client?
+        choices: [Your browser asking for a web page, nginx waiting for requests, A database answering queries, Pi-hole answering DNS questions]
+        answer: 0
+        why: The client starts the conversation. The other three wait and answer, so they're servers.
+      - q: Can a Raspberry Pi be a server?
+        choices: ["Yes: \"server\" is a job any computer can do", "No, servers must be in a data centre", "Only if it has a screen", "Only with Windows"]
+        answer: 0
+        why: Any computer running a program that answers requests is a server. Your Pis run several.
+      - q: What is "the cloud", in plain words?
+        choices: [Renting computers in someone else's data centre, A special kind of Wi-Fi, Storage that floats online with no computers, A programming language]
+        answer: 0
+        why: AWS, Azure and Google Cloud rent out servers by the hour. There are always real computers underneath.
+      - q: Why do containers start so much faster than virtual machines?
+        choices: [They share the host's kernel instead of booting a whole OS, They skip the CPU, They don't use RAM, They run in the browser]
+        answer: 0
+        why: A VM boots a full guest OS. A container is just processes with their own files on the existing kernel.
+    tasks:
+      - title: A page for your server
+        text: |
+          Make a folder `~/start/site` with a file `index.html` that contains the words `Hello from my server`. (The walk-through shows how to serve it.)
+        hints:
+          - "mkdir -p ~/start/site"
+          - "echo 'Hello from my server' > ~/start/site/index.html"
+        check: "grep -q 'Hello from my server' start/site/index.html"
+        solve: "mkdir -p ~/start/site && echo 'Hello from my server' > ~/start/site/index.html"
+
+  - id: terminal
+    title: "4. The terminal and the shell"
+    minutes: 30
+    teach: |
+      ### Learning objectives
+      - explain the difference between a terminal, a shell and a command
+      - break any command into its command, flags and arguments
+      - use the keyboard skills that make the terminal fast (Tab, ↑, Ctrl+C)
+      - read the three most common error messages and fix their cause
+      - find help for any command on your own
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Terminal** | The window that shows text and sends your keystrokes. |
+      | **Shell** | The program that reads your command and runs it. Here it's **bash**. |
+      | **Prompt** | What the shell prints when it's ready, ending in `$`. |
+      | **Command** | The program to run, such as `ls`. |
+      | **Flag (option)** | A setting that changes how a command behaves, like `-l`. |
+      | **Argument** | What the command works on, like a file name. |
+      | **Exit code** | A number every command returns: `0` means success, anything else means a problem. |
+
+      ### Four layers when you type `ls`
+      ![The terminal sends your keys to the shell; the shell starts the program; the program asks the kernel for what it needs; the text comes back to the terminal.](img/terminal-shell.svg)
+
+      The **terminal** is only a window: it draws text and passes on your keys. The **shell** (bash) is the program inside it that reads your line when you press Enter, works out which program you mean, starts it, and waits. When the program finishes, the shell prints a new prompt. You will hear people use "terminal" and "shell" as the same word; now you know they're layers.
+
+      ### The anatomy of a command
+      ![A command split into parts: ls is the command, -l -a are flags, /etc is the argument.](img/command-anatomy.svg)
+
+      - **The command** comes first: which program to run.
+      - **Flags** change *how* it runs. Short flags are one letter after one dash (`-l`), and can be combined (`-la`). Long flags are words after two dashes (`--all`).
+      - **Arguments** say *what* to work on: files, folders, names.
+      - Spaces separate the parts, so a file name with a space must be quoted: `ls "my notes"`.
+      - Linux is **case-sensitive**: `ls` works, `LS` doesn't, and `Notes.txt` and `notes.txt` are different files.
+
+      ### Keyboard skills that save hours
+      | Keys | What they do |
+      | --- | --- |
+      | `Tab` | Completes a command or file name. Press twice to see the choices. |
+      | `↑` / `↓` | Bring back earlier commands to run or edit. |
+      | `Ctrl+C` | Stops the running command. Your escape hatch. |
+      | `Ctrl+L` or `clear` | Clears the screen. |
+      | `Ctrl+A` / `Ctrl+E` | Jump to the start / end of the line. |
+      | `history` | Lists the commands you've run. |
+
+      > Copy and paste in this lab: select text to copy, right-click to paste (or Ctrl+Shift+C / Ctrl+Shift+V). Plain Ctrl+C means *stop*, not copy, in a terminal.
+
+      ### Reading error messages
+      Errors look scary, but they're the computer telling you exactly what went wrong. The three you'll see most:
+
+      | Message | What it means | Usual fix |
+      | --- | --- | --- |
+      | `command not found` | No program with that name | Check the spelling and the capital letters, or install it |
+      | `No such file or directory` | The path doesn't exist from here | `pwd` and `ls` to see where you are; check the spelling |
+      | `Permission denied` | Your user isn't allowed | Check who owns it with `ls -l`; maybe `sudo` |
+
+      Every command also returns an **exit code**. Run `echo $?` right after a command to see it: `0` means success. Scripts and pipelines in CI use exit codes to decide whether a step passed.
+
+      ### Getting help without Google
+      | Command | Gives you |
+      | --- | --- |
+      | `ls --help` | A short summary of the flags. Works for most commands. |
+      | `man ls` | The full manual. Arrows to scroll, `/word` to search, `q` to quit. |
+      | `whatis ls` | One line saying what a command is. |
+      | `type ls` | Whether it's a program, a shell builtin or an alias. |
+
+      ### Common mistakes
+      - **Typing the `$`.** The prompt isn't part of the command.
+      - **Pressing Ctrl+C to copy.** In a terminal that stops the program.
+      - **Panicking in `man` or `less`.** Press `q` to get out.
+      - **Not reading the error.** The answer is usually in the message itself.
+
+      ### On the job
+      You'll spend a lot of time in terminals on machines with no screen, over SSH. Speed comes from Tab and ↑, not from typing faster. And "what did the error say exactly?" is the first question any senior engineer will ask you, so copy the full message.
+
+      ### Summary
+      - The terminal is the window; the shell (bash) runs your commands.
+      - A command is the command, then flags, then arguments, separated by spaces.
+      - Tab completes, ↑ repeats, Ctrl+C stops.
+      - Read errors carefully; `--help` and `man` explain any command.
+    sources:
+      - title: Ubuntu, the Linux command line for beginners
+        url: https://ubuntu.com/tutorials/command-line-for-beginners
+      - title: GNU Bash manual (reference)
+        url: https://www.gnu.org/software/bash/manual/bash.html
+    quiz:
+      - q: In `cp -r photos backup`, what is `-r`?
+        choices: [A flag, The command, An argument, The prompt]
+        answer: 0
+        why: It starts with a dash, so it's a flag (here "recursive", meaning copy the folder and everything in it). `photos` and `backup` are arguments.
+      - q: A command is stuck printing forever. What do you press?
+        choices: [Ctrl+C, Ctrl+V, Tab, The up arrow]
+        answer: 0
+        why: Ctrl+C sends an interrupt that stops the running command and gives you the prompt back.
+      - q: You type `Ls` and get "command not found". Why?
+        choices: [Linux is case-sensitive; the command is ls, The terminal is broken, You need sudo, The file is missing]
+        answer: 0
+        why: Capital letters matter on Linux. `Ls` and `ls` are different names.
+      - q: After a command, `echo $?` prints `0`. What does that mean?
+        choices: [The command succeeded, The command failed, It printed nothing, There are no files]
+        answer: 0
+        why: Exit code 0 means success. Anything else means something went wrong.
+    tasks:
+      - title: Read the manual
+        text: |
+          Save the help text of the `date` command to `~/start/date-help.txt`. (`date --help` prints it.)
+        hints:
+          - "date --help > ~/start/date-help.txt"
+        check: "head -1 start/date-help.txt | grep -q '^Usage: date'"
+        solve: "mkdir -p ~/start && date --help > ~/start/date-help.txt"
+      - title: Catch an exit code
+        text: |
+          Run `ls /no-such-folder`. It fails. Then save its exit code to `~/start/exit.txt` with `echo $? > ~/start/exit.txt` **straight after** it.
+        hints:
+          - "ls /no-such-folder; echo $? > ~/start/exit.txt"
+        check: "[ \"$(tr -d ' \\n' < start/exit.txt)\" = 2 ]"
+        solve: "mkdir -p ~/start; ls /no-such-folder; echo $? > ~/start/exit.txt"
+
+  - id: files
+    title: "5. Files, folders and paths"
+    minutes: 30
+    teach: |
+      ### Learning objectives
+      - picture the Linux file system as one tree, and name its main folders
+      - write absolute and relative paths, and use `.`, `..` and `~`
+      - create, copy, move, rename and delete files and folders
+      - edit a text file in the terminal with nano
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **File** | Named data on storage: text, a photo, a program. |
+      | **Directory** | A folder: a file that lists other files. |
+      | **Root (`/`)** | The top of the tree. Everything is inside it. |
+      | **Path** | Directions to a file through the tree, like `/home/grayson/notes`. |
+      | **Home (`~`)** | Your own folder. |
+      | **Working directory** | The folder your shell is in right now (`pwd`). |
+      | **Hidden file** | A file whose name starts with `.`. Usually settings. |
+
+      ### One tree
+      Windows has drive letters (`C:\`, `D:\`). Linux has one tree starting at `/`. Disks, USB sticks and network shares all appear somewhere inside it.
+
+      ![The Linux file system: one tree starting at /. etc holds settings, home holds users' folders, var holds logs, proc is live kernel information.](img/file-tree.svg)
+
+      | Folder | Holds |
+      | --- | --- |
+      | `/etc` | system-wide settings (nginx, SSH, network) |
+      | `/home` | users' own folders; yours is `~` |
+      | `/var/log` | logs, the first place to look when something breaks |
+      | `/usr/bin` | installed programs like `ls` and `python3` |
+      | `/tmp` | temporary files, cleared on reboot |
+      | `/proc` | not real files: the kernel's live view of processes and hardware |
+
+      ### Paths: absolute and relative
+      ![The same file written as an absolute path from /, and as a relative path from where you're standing.](img/paths.svg)
+
+      - An **absolute path** starts with `/` and works from anywhere: `/home/grayson/notes/today.txt`.
+      - A **relative path** doesn't start with `/` and begins where you are: `notes/today.txt`.
+      - `.` means "this folder", `..` means "one folder up", `~` means "my home".
+
+      ### The essential commands
+      | Command | Does | Example |
+      | --- | --- | --- |
+      | `pwd` | print where you are | `pwd` |
+      | `ls` | list a folder | `ls -la ~/notes` |
+      | `cd` | change folder | `cd ..` |
+      | `mkdir -p` | make folders | `mkdir -p a/b/c` |
+      | `touch` | make an empty file | `touch todo.txt` |
+      | `cat` | print a file | `cat todo.txt` |
+      | `cp` | copy (`-r` for folders) | `cp todo.txt todo.bak` |
+      | `mv` | move **or rename** | `mv todo.bak old/` |
+      | `rm` | delete (`-r` for folders) | `rm todo.bak` |
+
+      > **`rm` has no recycle bin.** Deleted is gone. Before `rm -r`, run `ls` on the same path to see exactly what you're about to delete.
+
+      ### Text files and editing them
+      Most of DevOps is editing **text files**: settings in `/etc`, YAML for Kubernetes, scripts. The easiest terminal editor is **nano**: run `nano file.txt`, type, then:
+
+      | Keys | In nano |
+      | --- | --- |
+      | `Ctrl+O`, then Enter | save ("write **O**ut") |
+      | `Ctrl+X` | exit (asks to save if you haven't) |
+      | `Ctrl+W` | search |
+      | `Ctrl+K` / `Ctrl+U` | cut a line / paste it |
+
+      The bottom two lines of nano always show these shortcuts; `^` means Ctrl. (Later you'll meet **vim**, which most servers have. `vimtutor` teaches it in 30 minutes.)
+
+      For quick one-liners you don't need an editor at all: `echo "text" > file` writes a file (replacing it) and `echo "more" >> file` adds a line to the end.
+
+      ### Worked example: organise some notes
+      ```
+      $ mkdir -p ~/walk-files/notes && cd ~/walk-files
+      $ echo "line one" > notes/today.txt && echo "line two" >> notes/today.txt
+      $ cp notes/today.txt notes/today.bak && ls notes
+      $ mv notes/today.bak old.txt && ls
+      $ cd ~ && rm -r ~/walk-files
+      ```
+
+      ### Common mistakes
+      - **Spaces in names.** `my notes` is two arguments. Quote it or use `my-notes`.
+      - **`>` when you meant `>>`.** `>` replaces the whole file.
+      - **Being in the wrong folder.** `pwd` before anything destructive.
+      - **Forgetting hidden files exist.** `ls -a` shows them.
+
+      ### On the job
+      You'll edit config under `/etc`, read logs under `/var/log`, and copy files between machines. Before editing an important file, copy it first: `cp nginx.conf nginx.conf.bak`. That one habit saves careers.
+
+      ### Summary
+      - Everything is one tree from `/`; your files are under `~`.
+      - Absolute paths start with `/`, relative paths start where you are.
+      - `mkdir`, `cp`, `mv`, `rm` manage files; `rm` is forever.
+      - `nano` edits text: Ctrl+O saves, Ctrl+X exits.
+    sources:
+      - title: Linux Journey, free lessons (see The Filesystem)
+        url: https://linuxjourney.com/
+      - title: Filesystem Hierarchy Standard
+        url: https://refspecs.linuxfoundation.org/FHS_3.0/fhs/index.html
+      - title: nano cheat sheet
+        url: https://www.nano-editor.org/dist/latest/cheatsheet.html
+    quiz:
+      - q: You're in `/home/grayson`. Which path points to `/home/grayson/notes/today.txt`?
+        choices: [notes/today.txt, /notes/today.txt, ../notes/today.txt, ~/home/notes/today.txt]
+        answer: 0
+        why: A relative path starts where you are. `/notes/...` would start at the root instead.
+      - q: What does `mv draft.txt final.txt` do?
+        choices: [Renames draft.txt to final.txt, Copies it, Deletes both, Moves it into a folder called final.txt that must exist]
+        answer: 0
+        why: mv moves, and moving to a new name in the same folder is a rename.
+      - q: Where would you look first for a program's logs?
+        choices: [/var/log, /etc, /usr/bin, /proc]
+        answer: 0
+        why: /etc is settings, /usr/bin is programs, /proc is live kernel info. Logs live in /var/log.
+      - q: In nano, how do you save?
+        choices: [Ctrl+O then Enter, Ctrl+S, Ctrl+C, Type :wq]
+        answer: 0
+        why: Ctrl+O "writes out" the file. (:wq is vim's way.)
+    tasks:
+      - title: Today's notes
+        text: |
+          Create `~/start/notes/today.txt` with **at least three lines** about what you've learned so far. Use nano, or `echo` with `>>`.
+        hints:
+          - "mkdir -p ~/start/notes && nano ~/start/notes/today.txt"
+          - "Save with Ctrl+O and Enter, leave with Ctrl+X."
+        check: "[ -f start/notes/today.txt ] && [ \"$(grep -c . start/notes/today.txt)\" -ge 3 ]"
+        solve: "mkdir -p ~/start/notes && printf 'computers have four parts\\nthe kernel runs the hardware\\nclients ask, servers answer\\n' > ~/start/notes/today.txt"
+      - title: Back it up
+        text: |
+          Copy your notes to `~/start/backup/today.txt` so the two files are identical.
+        hints:
+          - "mkdir -p ~/start/backup"
+          - "cp ~/start/notes/today.txt ~/start/backup/"
+        check: "cmp -s start/notes/today.txt start/backup/today.txt"
+        solve: "mkdir -p ~/start/backup && cp ~/start/notes/today.txt ~/start/backup/today.txt"
+
+  - id: network
+    title: "6. How computers talk: networks and the internet"
+    minutes: 35
+    teach: |
+      ### Learning objectives
+      - explain what an IP address and a port are, and why you need both
+      - tell private and public addresses apart
+      - describe what DNS does, step by step
+      - trace the path of a request from your laptop to a server
+      - use `ip`, `getent`, `ping` and `curl` to look at a network
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Network** | Computers connected so they can send each other data. |
+      | **IP address** | A computer's address on a network, like `192.168.1.35`. |
+      | **Port** | A number that picks *which program* on that computer, like `443`. |
+      | **Packet** | A small chunk of data sent across a network. Big things are split into many. |
+      | **Router** | A device that passes packets between networks. Your home router joins your home to the internet. |
+      | **DNS** | The internet's phone book: turns names like `graysoncodes.org` into IP addresses. |
+      | **Protocol** | Agreed rules for a conversation: HTTP for web pages, SSH for logins, DNS for names. |
+      | **localhost** | A name that always means "this same computer" (`127.0.0.1`). |
+
+      ### Addresses: IP and port
+      To send a letter you need the building's address *and* the apartment number. Networks work the same way.
+
+      ![An IP address finds the computer and a port finds the program on it: 192.168.1.35 is the building, 30410 is the apartment.](img/ip-port.svg)
+
+      An **IP address** (IPv4) is four numbers from 0 to 255 separated by dots. A **port** is a number from 1 to 65,535 that a server program listens on. Well-known services have well-known ports:
+
+      | Port | Protocol | Used for |
+      | --- | --- | --- |
+      | 22 | SSH | logging in to another computer |
+      | 53 | DNS | looking up names |
+      | 80 | HTTP | websites, unencrypted |
+      | 443 | HTTPS | websites, encrypted |
+
+      ### Private and public addresses
+      Some address ranges are **private**: they're reused inside every home and office and never appear on the internet. `192.168.x.x` and `10.x.x.x` are the common ones; your Pis are on `192.168.1.x`. Your home router has one **public** address on the internet, and translates between the two as traffic goes in and out. That translation is called **NAT**. It's why a visitor can't simply type your Pi's address to reach it, and why your site uses a Cloudflare tunnel instead.
+
+      ### The path across the internet
+      ![Laptop to home router to ISP to the wider internet to the data centre: each arrow is a hop.](img/internet-path.svg)
+
+      Data travels as **packets**, each one carrying the destination address. Every router on the way looks at it and passes it one hop closer. A request to a website crosses perhaps 10 to 20 routers, in milliseconds, and the answer comes back the same way.
+
+      ### DNS: names to numbers
+      People remember names; networks need numbers. **DNS** (Domain Name System) translates. Before your browser can send anything to `graysoncodes.org`, it has to find the IP address:
+
+      ![A DNS lookup: your computer asks a resolver, which asks the root servers, then the .org servers, then Cloudflare's servers, and returns the IP address.](img/dns-lookup.svg)
+
+      The answer is cached for a while so the next lookup is instant. Your Pi-holes are DNS resolvers: they answer these questions for every device in your house (and refuse to answer for ad servers, which is how they block ads). When DNS breaks, nothing can find anything, and it looks exactly like "the internet is down". Engineers have a saying: *it's always DNS.*
+
+      ### Protocols
+      A **protocol** is the agreed language of a conversation. HTTP says a request starts with a method and a path (`GET /`), and a response starts with a status (`200 OK`, `404 Not Found`). SSH, DNS and email each have their own. **HTTPS** is HTTP inside an encrypted, verified connection (TLS), so nobody on the way can read or change it.
+
+      ### Worked example: look at the network
+      ```
+      $ ip -brief address
+      $ getent ahostsv4 localhost
+      $ getent ahostsv4 example.com
+      $ curl -sI https://example.com
+      ```
+      - `ip -brief address` lists this machine's network interfaces and their IP addresses. `lo` is the loopback, `127.0.0.1`.
+      - `getent ahostsv4 NAME` asks the system's resolver to turn a name into IPv4 addresses, just like your browser does.
+      - `curl -sI URL` sends a request and shows only the response **headers**: the first line is the status, like `HTTP/2 200`.
+
+      ### Common mistakes
+      - **Forgetting the port.** A server on port 8080 won't answer on 80. `http://host:8080/`.
+      - **Confusing private and public addresses.** `192.168.1.35` only works inside your home network.
+      - **Blaming the website when DNS is broken.** If a name won't resolve, test with `getent` before anything else.
+
+      ### On the job
+      Network questions are half of all troubleshooting. Your checklist: does the name resolve (DNS)? Can I reach the IP (`ping`)? Is the program listening on the port (`ss -tlnp` on the server)? Does it answer correctly (`curl`)? You'll practise each one in the Networking topic.
+
+      ### Summary
+      - An IP address finds the computer; a port finds the program (`192.168.1.35:30410`).
+      - Private addresses stay inside a home or office; NAT shares one public address.
+      - Packets hop from router to router across the internet.
+      - DNS turns names into addresses. When it breaks, everything looks broken.
+    live:
+      - title: This lab's network addresses
+        cmd: ip -brief address
+    sources:
+      - title: Cloudflare Learning, what is DNS?
+        url: https://www.cloudflare.com/learning/dns/what-is-dns/
+      - title: Cloudflare Learning, what is a computer port?
+        url: https://www.cloudflare.com/learning/network-layer/what-is-a-computer-port/
+      - title: MDN, how does the internet work?
+        url: https://developer.mozilla.org/en-US/docs/Learn_web_development/Howto/Web_mechanics/How_does_the_Internet_work
+    quiz:
+      - q: The address `192.168.1.35:30410` has two parts. What does `30410` pick?
+        choices: [Which program on that computer (the port), Which computer, Which country, Which user]
+        answer: 0
+        why: The IP address picks the computer; the port picks the program listening on it.
+      - q: What does DNS do?
+        choices: [Turns names like graysoncodes.org into IP addresses, Encrypts web pages, Speeds up Wi-Fi, Stores websites]
+        answer: 0
+        why: It's the internet's phone book. Nothing can connect until the name is turned into an address.
+      - q: Why can't a stranger on the internet type `192.168.1.35` to reach your Pi?
+        choices: [It's a private address that only exists inside your home network, Pis can't be reached at all, The number is too big, Port 80 is missing]
+        answer: 0
+        why: 192.168.x.x is private. The internet only sees your router's one public address (NAT).
+      - q: Which port does HTTPS normally use?
+        choices: ["443", "22", "53", "80"]
+        answer: 0
+        why: 443 is HTTPS, 80 is plain HTTP, 22 is SSH, 53 is DNS.
+    tasks:
+      - title: Where is localhost?
+        text: |
+          Find the IPv4 address that the name `localhost` points to and save just the address to `~/start/localhost.txt`.
+        hints:
+          - "getent ahostsv4 localhost"
+          - "getent ahostsv4 localhost | head -1 | awk '{print $1}' > ~/start/localhost.txt"
+        check: "grep -qx '127.0.0.1' start/localhost.txt"
+        solve: "mkdir -p ~/start && echo 127.0.0.1 > ~/start/localhost.txt"
+      - title: Ask a real web server
+        text: |
+          Send a request to `https://example.com` with `curl -sI` and save the response headers to `~/start/headers.txt`. The first line should show status 200.
+        hints:
+          - "curl -sI https://example.com > ~/start/headers.txt"
+        check: "head -1 start/headers.txt | grep -q ' 200'"
+        solve: "mkdir -p ~/start && curl -sI https://example.com > ~/start/headers.txt"

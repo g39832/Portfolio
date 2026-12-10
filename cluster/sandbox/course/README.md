@@ -44,6 +44,19 @@ lessons:
 
 A lesson is done when it's been read, its quiz is passed and every task's check has passed once.
 
+## Chapters, diagrams and tables
+
+Lessons are written like college chapters: **Learning objectives**, a **Key terms** table, sections with
+diagrams, a **Worked example**, **Common mistakes**, **On the job** and a **Summary** (see `modules/00a-start.yaml`).
+`teach` (and walk-through `say`) Markdown also supports:
+
+- tables: `| a | b |` rows with a `| --- | --- |` line under the header
+- figures: a line that is only `![Caption shown under it](img/name.svg)`. Click opens it full size.
+
+Diagrams are drawn by code so they all match: add a `fig_<name>()` function to `diagrams/<unit>.py`
+(using the small kit in `diagrams/svg.py`: box, group, arrow, text, chip), then run
+`python diagrams/build.py`, which writes `static/img/<name>.svg`. Commit the SVGs too.
+
 ## Walk-throughs (`walks/<module>.yaml`)
 
 Every lesson opens with a beginner-friendly walk-through: one small idea per step, with breaks to run a
