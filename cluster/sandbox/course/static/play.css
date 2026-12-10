@@ -48,7 +48,7 @@ h2 .h2link.fine { font-weight: 500; color: var(--ink-3); margin-left: 8px; }
 @media (min-width: 720px) { .chlist { grid-template-columns: 1fr 1fr; } }
 .chcard { display: grid; gap: 4px; text-decoration: none; color: var(--ink); }
 .chcard:hover { border-color: var(--line-2); }
-.chcard.solved { border-color: rgba(111, 211, 150, .35); }
+.chcard.solved { border-color: rgba(62, 207, 142, .35); }
 .chtop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
 .alert-line { font: 13px/1.4 var(--mono); color: var(--bad); }
 .lvl { display: inline-flex; gap: 3px; } .lvl i { width: 7px; height: 7px; border-radius: 2px; background: var(--line-2); } .lvl i.on { background: var(--bad); }
@@ -66,7 +66,7 @@ h2 .h2link.fine { font-weight: 500; color: var(--ink-3); margin-left: 8px; }
 .res input { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--ok); }
 .res small { display: block; color: var(--ink-2); font-size: 14px; margin-top: 2px; }
 .res a { color: var(--ink); text-decoration: none; } .res a:hover { text-decoration: underline; }
-.res.on { border-color: rgba(111, 211, 150, .35); } .res.on b { color: var(--ink-2); }
+.res.on { border-color: rgba(62, 207, 142, .35); } .res.on b { color: var(--ink-2); }
 .kind { display: inline-block; min-width: 62px; font: 600 11px/1.6 var(--mono); text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); }
 .kind.k-practice { color: var(--ok); } .kind.k-watch { color: var(--warn); } .kind.k-tool { color: var(--accent); }
 
@@ -92,7 +92,7 @@ h2 .h2link.fine { font-weight: 500; color: var(--ink-3); margin-left: 8px; }
 .bossparts { display: grid; gap: 10px; }
 @media (min-width: 720px) { .bossparts { grid-template-columns: 1fr 1fr; } }
 .bosspart h2 { margin: 4px 0 8px; }
-.bosspart.won { border-color: rgba(111, 211, 150, .45); }
+.bosspart.won { border-color: rgba(62, 207, 142, .45); }
 .badge.gold { border-color: rgba(242, 196, 109, .6); color: var(--warn); background: rgba(242, 196, 109, .08); }
 a.badge { text-decoration: none; }
 

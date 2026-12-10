@@ -6,14 +6,14 @@
 <title>Practice terminal</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#0f1115">
+<meta name="theme-color" content="#09090b">
 <!-- ttyd serves this page (-I). It talks ttyd's websocket protocol itself so it can add a
      key bar for phones (Esc, Tab, Ctrl, arrows) and a "send a command" box. -->
 <style>
 /*XTERM_CSS*/
 </style>
 <style>
-:root { --bg: #0f1115; --panel: #15181e; --ink: #eceef2; --ink-2: #aab1bd; --ink-3: #7e8696; --line: #252a32; --accent: #8aa0ff; --ok: #6fd396; --bad: #ff7d95;
+:root { --bg: #09090b; --panel: #111114; --ink: #eceef2; --ink-2: #aab1bd; --ink-3: #7e8696; --line: #232328; --accent: #5e8bff; --ok: #6fd396; --bad: #ff7d95;
   --sans: "Geist", "Segoe UI", system-ui, -apple-system, sans-serif; --mono: "Geist Mono", ui-monospace, "Cascadia Code", Menlo, Consolas, monospace; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.4 var(--sans); }
@@ -98,7 +98,7 @@ body.embed { grid-template-rows: minmax(0, 1fr) auto auto; }
 
   const term = new Terminal({ cursorBlink: true, fontSize: window.innerWidth < 600 ? 13 : 14, scrollback: 5000,
     fontFamily: 'ui-monospace, "Cascadia Code", Menlo, Consolas, monospace',
-    theme: { background: "#0f1115", foreground: "#eceef2", cursor: "#8aa0ff", selectionBackground: "#2b3a73" } });
+    theme: { background: "#09090b", foreground: "#eceef2", cursor: "#8fb0ff", selectionBackground: "#22346e" } });
   const fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
   term.open(document.getElementById("term"));
