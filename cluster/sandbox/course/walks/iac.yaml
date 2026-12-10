@@ -113,3 +113,137 @@ lessons:
         - OpenTofu/Terraform create resources from `.tf` files.
         - init → plan (read it!) → apply. State remembers what exists.
         - Drift = reality changed outside the code; plan shows it.
+
+  why:
+    - title: Steps or end result?
+      say: |
+        Infrastructure as code means writing your servers, networks and DNS down in files, and letting a tool make reality match them.
+
+        ![Two ways to set up a server](img/imperative-declarative.svg)
+    - title: An imperative script
+      run: |-
+        mkdir -p ~/walk-iac && cd ~/walk-iac && printf 'mkdir web\necho "port=443" >> web/config\n' > setup.sh && bash setup.sh && bash setup.sh; cat web/config; cd ~
+      say: |
+        A script lists **steps**. Run it twice, as you would after a half-finished failure.
+      see: |
+        `mkdir: cannot create directory 'web': File exists`, and the config now has `port=443` **twice**. Steps don't check what's already there.
+    - title: Ansible says the end result
+      run: |-
+        cat ~/ansible/site.yml
+      say: |
+        Ansible describes **what should be true**: "this folder exists, with mode 0755".
+      see: |
+        `state: directory`, not `mkdir`. The module works out whether anything needs doing.
+    - title: First run
+      run: |-
+        ansible-playbook -i ~/ansible/inventory.ini ~/ansible/site.yml | tail -3
+      say: |
+        Run the playbook.
+      see: |
+        A recap line with `changed=` 0 or 1, depending on whether the folder already existed.
+    - title: Second run
+      run: |-
+        ansible-playbook -i ~/ansible/inventory.ini ~/ansible/site.yml | tail -3
+      say: |
+        Run it again.
+      see: |
+        `changed=0`. Already right, so nothing happened. That's **idempotence**.
+      ask:
+        q: Why is idempotence useful?
+        choices: [You can safely re-run after a failure or on a schedule, It makes runs faster on the first try, It skips the checks]
+        answer: 0
+        why: Repeat runs only fix what's wrong.
+    - title: Provisioning, too
+      run: |-
+        cat ~/tofu/main.tf
+      say: |
+        OpenTofu does the same for **things that exist**: VMs, DNS records, and here, a file.
+      see: |
+        A `resource "local_file" "hello"` block: "this file exists with this content".
+    - title: Clean up
+      run: |-
+        rm -rf ~/walk-iac
+      say: |
+        Rule of thumb: OpenTofu decides **what exists**; Ansible decides **what's on it**.
+
+  hcl:
+    - title: Code, state, reality
+      say: |
+        OpenTofu compares three things on every plan: your code, its state file, and the real world.
+
+        ![OpenTofu: code, state and the real world](img/tofu-loop.svg)
+    - title: Write a config with for_each
+      run: |-
+        mkdir -p ~/walk-hcl && cat > ~/walk-hcl/main.tf <<'T'
+        terraform {
+          required_providers {
+            local = { source = "hashicorp/local", version = "~> 2.5" }
+          }
+        }
+        variable "apps" {
+          type    = set(string)
+          default = ["web", "blog"]
+        }
+        resource "local_file" "app" {
+          for_each = var.apps
+          filename = "${path.module}/out/${each.key}.txt"
+          content  = "app ${each.key}\n"
+        }
+        output "files" {
+          value = sort([for f in local_file.app : f.filename])
+        }
+        T
+        cat ~/walk-hcl/main.tf
+      say: |
+        A variable with two apps, one file per app with `for_each`, and an output.
+      see: |
+        The whole config. `each.key` is the current app's name.
+      check: |-
+        test -f ~/walk-hcl/main.tf
+    - title: Init and validate
+      run: |-
+        cd ~/walk-hcl && tofu init -no-color -input=false | grep -m1 'successfully initialized' && tofu fmt && tofu validate -no-color; cd ~
+      say: |
+        `init` downloads the provider, `fmt` tidies the file, `validate` checks it.
+      see: |
+        `OpenTofu has been successfully initialized!` and `Success! The configuration is valid.`
+    - title: Plan
+      run: |-
+        cd ~/walk-hcl && tofu plan -no-color -input=false | grep -E '^\s+# |Plan:'; cd ~
+      say: |
+        Plan lists what would change, without changing anything.
+      see: |
+        `local_file.app["blog"] will be created`, the same for web, and `Plan: 2 to add, 0 to change, 0 to destroy.`
+    - title: Apply
+      run: |-
+        cd ~/walk-hcl && tofu apply -no-color -auto-approve -input=false | tail -4 && ls out; cd ~
+      say: |
+        Apply makes it so. (`-auto-approve` skips typing yes; at work you'd read the plan first.)
+      see: |
+        `Apply complete! Resources: 2 added`, the output with two filenames, and `blog.txt web.txt`.
+    - title: Change the input
+      run: |-
+        cd ~/walk-hcl && tofu plan -no-color -input=false -var 'apps=["web","shop"]' | grep -E '^\s+# |Plan:'; cd ~
+      say: |
+        Pass a different list from outside: remove blog, add shop.
+      see: |
+        blog `will be destroyed`, shop `will be created`, and **web untouched**: for_each keys by name.
+      ask:
+        q: With count instead of for_each, what might happen to web?
+        choices: [It could be replaced because the positions shift, Nothing ever, It would be renamed shop]
+        answer: 0
+        why: count addresses by index; removing an item shifts the rest.
+    - title: What tofu tracks
+      run: |-
+        cd ~/walk-hcl && tofu state list && tofu output; cd ~
+      say: |
+        The state file records what tofu made.
+      see: |
+        `local_file.app["blog"]`, `local_file.app["web"]`, and the `files` output.
+    - title: Destroy and clean up
+      run: |-
+        cd ~/walk-hcl && tofu destroy -no-color -auto-approve -input=false | tail -1; cd ~ && rm -rf ~/walk-hcl
+      say: |
+        `destroy` removes everything this config made.
+      see: |
+        `Destroy complete! Resources: 2 destroyed.`

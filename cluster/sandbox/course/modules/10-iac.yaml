@@ -4,6 +4,143 @@ badge: Infra Coder
 lab: iac
 summary: Ansible to set up machines, OpenTofu to manage resources. Describe it once, apply it forever.
 lessons:
+  - id: why
+    title: "Infrastructure as code from zero"
+    minutes: 30
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - explain what "infrastructure as code" means and what it replaces
+      - tell imperative from declarative, and explain idempotence
+      - explain state and drift
+      - say when to use OpenTofu and when to use Ansible
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Infrastructure** | Everything your apps run on: servers, networks, DNS, disks, accounts. |
+      | **IaC** | Describing that infrastructure in text files kept in Git, applied by a tool. |
+      | **Declarative** | You describe the end result; the tool works out the steps. |
+      | **Idempotent** | Running it again changes nothing if things are already right. |
+      | **State** | The tool's record of what it created, so it can compare next time. |
+      | **Drift** | When the real world no longer matches the code (someone clicked something). |
+
+      ### Before IaC
+      Servers were built by hand: click through a console, SSH in, run commands from a wiki page. Every server ended up slightly different ("snowflakes"), nobody could say exactly how one was built, and rebuilding after a failure took days.
+
+      ### The idea
+      Write the infrastructure down as code. Then it can be **reviewed** in a pull request, **repeated** for a second environment, **rebuilt** after a disaster, and **audited** with `git log`.
+
+      ![Imperative scripts list steps and break when run twice; declarative code describes the end result and the tool works out the steps.](img/imperative-declarative.svg)
+
+      ### Idempotence
+      A good IaC run can be repeated any number of times. The first run makes changes; the second finds everything already right and changes **nothing**. That's what makes it safe to run on a schedule, or after a half-finished failure.
+
+      ### Two families of tools
+      | | Provisioning | Configuration |
+      | --- | --- | --- |
+      | Question | **what exists?** | **what's on it?** |
+      | Examples | OpenTofu/Terraform, Pulumi, CloudFormation | Ansible, Chef, Puppet, Salt |
+      | Makes | VMs, networks, DNS records, buckets, accounts | packages, files, users, services |
+      | In your homelab | Cloudflare DNS in `cluster/tofu/` | Pi setup in `cluster/ansible/` |
+
+      Kubernetes YAML is IaC too: it declares what runs on the cluster, and Argo CD applies it.
+
+      ### State and drift
+      OpenTofu keeps a **state file** listing what it created. Each `plan` compares three things: your code, the state, and the real world. If someone changes something by hand, the plan shows it as **drift** and offers to put it back.
+
+      ### Worked example: idempotence with Ansible
+      ```
+      $ ansible-playbook -i ansible/inventory.ini ansible/site.yml
+      TASK [Make the managed folder] ... changed
+      PLAY RECAP  ok=1  changed=1
+      $ ansible-playbook -i ansible/inventory.ini ansible/site.yml
+      TASK [Make the managed folder] ... ok
+      PLAY RECAP  ok=1  changed=0
+      ```
+      The second run checks, finds the folder already there, and does nothing.
+
+      ### Common mistakes
+      - **Fixing things by hand "just this once".** Now the code is wrong. Change the code and apply.
+      - **Running `shell:` commands for everything in Ansible.** They aren't idempotent; use proper modules.
+      - **Committing state files or secrets.** State can contain passwords; keep it in a protected backend.
+      - **Applying without reading the plan.** The plan is the review.
+
+      ### On the job
+      Nearly every cloud team manages infrastructure with Terraform/OpenTofu, and many use Ansible for servers. Job adverts ask for both. "Can you rebuild it from Git?" is the test of good infrastructure.
+
+      ### Summary
+      - IaC: infrastructure described in Git, applied by a tool.
+      - Declarative + idempotent: describe the result; repeat runs change nothing.
+      - OpenTofu provisions things; Ansible configures them.
+      - State records what was made; drift is the world changing behind the code's back.
+    sources:
+      - title: OpenTofu docs, introduction
+        url: https://opentofu.org/docs/intro/
+      - title: Ansible docs, introduction
+        url: https://docs.ansible.com/ansible/latest/getting_started/introduction.html
+      - title: Martin Fowler, infrastructure as code
+        url: https://martinfowler.com/bliki/InfrastructureAsCode.html
+    quiz:
+      - q: You run the same playbook twice. What should the second run report?
+        choices: ["changed=0: everything is already right", "The same changes again", "An error", "It deletes everything first"]
+        answer: 0
+        why: Idempotence means repeat runs change nothing.
+      - q: Which tool family answers "which VMs and DNS records exist?"
+        choices: ["Provisioning, like OpenTofu", "Configuration, like Ansible", "Monitoring, like Prometheus", "CI, like GitHub Actions"]
+        answer: 0
+        why: Provisioning tools create the resources; config tools set up what's on them.
+      - q: Someone changes a DNS record by hand. What will the next tofu plan show?
+        choices: ["Drift: a change to put it back to what the code says", "Nothing", "An error forever", "It updates the code"]
+        answer: 0
+        why: Plan compares code, state and the real world.
+      - q: Why is "fix it by hand just this once" a problem?
+        choices: ["The code no longer describes reality, and the next apply may undo the fix", "It's slower", "It's against the law", "Ansible can't run afterwards"]
+        answer: 0
+        why: Change the code, then apply.
+    tasks:
+      - title: An idempotent playbook
+        text: |
+          Write `~/ansible/motd.yml`: a playbook for hosts **lab** that uses `ansible.builtin.copy` to create `~/managed/motd.txt` containing `managed by ansible`. Run it twice: the second run must show **changed=0**.
+        hints:
+          - "Copy the shape of ~/ansible/site.yml; the copy module takes dest: and content:"
+          - "dest: \"{{ lookup('env', 'HOME') }}/managed/motd.txt\" and content: \"managed by ansible\\n\""
+        check: "grep -qx 'managed by ansible' managed/motd.txt && ansible-playbook -i ansible/inventory.ini ansible/motd.yml 2>/dev/null | grep -q 'changed=0'"
+        solve: |
+          mkdir -p ~/managed && cat > ~/ansible/motd.yml <<'Y'
+          - name: Message of the day
+            hosts: lab
+            gather_facts: false
+            tasks:
+              - name: Write the motd
+                ansible.builtin.copy:
+                  dest: "{{ lookup('env', 'HOME') }}/managed/motd.txt"
+                  content: "managed by ansible\n"
+                  mode: "0644"
+          Y
+          ansible-playbook -i ~/ansible/inventory.ini ~/ansible/motd.yml >/dev/null
+      - title: No changes pending
+        text: |
+          In a new folder `~/iac-start`, write `main.tf` with a `local_file` resource that creates `out/notes.txt` containing `built by code`. Init and apply it, so that `tofu plan -detailed-exitcode` reports **no changes** (exit code 0).
+        hints:
+          - "Copy ~/tofu/main.tf and change the filename and content"
+          - "cd ~/iac-start && tofu init && tofu apply, then tofu plan -detailed-exitcode; echo $?"
+        check: "grep -qx 'built by code' iac-start/out/notes.txt && tofu -chdir=iac-start plan -detailed-exitcode -input=false >/dev/null 2>&1"
+        solve: |
+          mkdir -p ~/iac-start && cat > ~/iac-start/main.tf <<'T'
+          terraform {
+            required_providers {
+              local = { source = "hashicorp/local", version = "~> 2.5" }
+            }
+          }
+
+          resource "local_file" "notes" {
+            filename = "${path.module}/out/notes.txt"
+            content  = "built by code\n"
+          }
+          T
+          cd ~/iac-start && tofu init -input=false >/dev/null && tofu apply -auto-approve -input=false >/dev/null
+
   - id: ansible
     title: Ansible, idempotence and playbooks
     minutes: 25
@@ -126,3 +263,153 @@ lessons:
       - mission: Change a variable
       - mission: Drift
       - mission: Outputs
+
+  - id: hcl
+    title: "The OpenTofu language: variables, for_each and outputs"
+    minutes: 35
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - read HCL blocks: terraform, provider, resource, variable, locals, output
+      - reference one value from another, and pass in variables
+      - make many similar resources with `for_each`
+      - read a plan's symbols and use outputs
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **HCL** | HashiCorp Configuration Language, the format of `.tf` files. |
+      | **Provider** | A plugin that talks to one system: AWS, Cloudflare, local files. |
+      | **Resource** | One thing to create: `resource "TYPE" "NAME" { … }`. |
+      | **Variable** | An input, with a type and maybe a default. |
+      | **Output** | A value printed after apply, or read by other code. |
+      | **for_each** | Make one resource per item in a map or set. |
+
+      ### The building blocks
+      ```hcl
+      variable "apps" {
+        type    = set(string)
+        default = ["web", "blog", "ledger"]
+      }
+
+      locals {
+        owner = "homelab"
+      }
+
+      resource "local_file" "app" {
+        for_each = var.apps
+        filename = "${path.module}/out/${each.key}.txt"
+        content  = "app ${each.key}, owned by ${local.owner}\n"
+      }
+
+      output "files" {
+        value = [for f in local_file.app : f.filename]
+      }
+      ```
+      - `var.apps` reads a variable, `local.owner` a local value, `each.key` the current item.
+      - `"${…}"` puts a value inside a string.
+      - Resources are addressed as `TYPE.NAME`, or `TYPE.NAME["key"]` with `for_each`.
+
+      ### The workflow, again
+      ![OpenTofu compares your code, its state and the real world; plan lists the changes; apply makes them and updates the state.](img/tofu-loop.svg)
+
+      | Command | Does |
+      | --- | --- |
+      | `tofu init` | download providers (once per folder) |
+      | `tofu fmt` | tidy the formatting |
+      | `tofu validate` | check the code makes sense |
+      | `tofu plan` | show what would change |
+      | `tofu apply` | do it (asks you to type yes) |
+      | `tofu output` | print outputs |
+      | `tofu state list` | what tofu is tracking |
+      | `tofu destroy` | remove everything it made |
+
+      ### Variables from outside
+      ```
+      tofu apply -var 'apps=["web","shop"]'
+      echo 'apps = ["web", "shop"]' > terraform.tfvars    # read automatically
+      ```
+      Different `.tfvars` files are how one codebase serves dev and prod.
+
+      ### Reading a plan
+      `+` create, `~` change in place, `-` destroy, `-/+` destroy then recreate. The last line counts them: `Plan: 1 to add, 0 to change, 1 to destroy.` A `-/+` on a database is the line to stop and think about.
+
+      ### count versus for_each
+      `count = 3` makes `x[0]`, `x[1]`, `x[2]`. Remove the first and the others **shift**, so tofu rebuilds them. `for_each` keys things by name, so removing `"web"` touches only web. Prefer `for_each`.
+
+      ### Common mistakes
+      - **Hard-coding values** that differ per environment: make them variables.
+      - **`count` over a list that changes**: everything after the removed item is replaced.
+      - **Editing state by hand.** Use `tofu state mv/rm` if you really must.
+      - **Not running `fmt` and `validate`** before a PR: CI usually does it for you.
+
+      ### On the job
+      Real modules look exactly like this, just with cloud resources: a `for_each` over environments or DNS records, variables per environment, outputs passed to the next module. Your homelab's Cloudflare DNS code uses the same pattern.
+
+      ### Summary
+      - Blocks: variable, locals, resource, output (plus terraform and provider).
+      - `var.x`, `local.y`, `each.key`, `TYPE.NAME.attr` connect them.
+      - `for_each` for many similar things; prefer it to `count`.
+      - init → fmt → validate → plan → apply; read the plan's `+ ~ - -/+`.
+    sources:
+      - title: OpenTofu docs, the configuration language
+        url: https://opentofu.org/docs/language/
+      - title: OpenTofu docs, for_each
+        url: https://opentofu.org/docs/language/meta-arguments/for_each/
+      - title: OpenTofu docs, input variables
+        url: https://opentofu.org/docs/language/values/variables/
+    quiz:
+      - q: Inside a resource with for_each, how do you get the current item?
+        choices: ["each.key (and each.value)", "var.item", "count.index", "self.name"]
+        answer: 0
+        why: for_each sets each.key and each.value.
+      - q: Why prefer for_each over count for a list of apps?
+        choices: ["Removing one app doesn't shift and rebuild the others", "count is slower", "count can't make files", "for_each needs no provider"]
+        answer: 0
+        why: for_each addresses by key; count by position.
+      - q: "A plan shows `-/+` next to your database. What does that mean?"
+        choices: ["It will be destroyed and recreated", "It will be backed up", "Nothing changes", "It will be renamed"]
+        answer: 0
+        why: Replace. Stop and check before applying.
+      - q: How does one codebase serve dev and prod?
+        choices: ["Different variable values, e.g. separate .tfvars files", "Copying the folder and editing it", "Two providers", "Running apply twice"]
+        answer: 0
+        why: Same code, different inputs.
+    tasks:
+      - title: One file per app
+        text: |
+          In a new folder `~/tofu-hcl`, write `main.tf` with a variable **apps** (a set of strings, default `["web", "blog", "ledger"]`) and a `local_file` resource using **for_each** to make `out/<app>.txt` for each. Apply it; the plan must then show no changes.
+        hints:
+          - "Start from the example in the chapter, and the terraform/required_providers block from ~/tofu/main.tf"
+          - "cd ~/tofu-hcl && tofu init && tofu apply"
+        check: "grep -q 'for_each' tofu-hcl/main.tf && for a in web blog ledger; do [ -f tofu-hcl/out/$a.txt ] || exit 1; done && tofu -chdir=tofu-hcl plan -detailed-exitcode -input=false >/dev/null 2>&1"
+        solve: |
+          mkdir -p ~/tofu-hcl && cat > ~/tofu-hcl/main.tf <<'T'
+          terraform {
+            required_providers {
+              local = { source = "hashicorp/local", version = "~> 2.5" }
+            }
+          }
+
+          variable "apps" {
+            type    = set(string)
+            default = ["web", "blog", "ledger"]
+          }
+
+          resource "local_file" "app" {
+            for_each = var.apps
+            filename = "${path.module}/out/${each.key}.txt"
+            content  = "app ${each.key}\n"
+          }
+          T
+          cd ~/tofu-hcl && tofu init -input=false >/dev/null && tofu apply -auto-approve -input=false >/dev/null
+      - title: An output
+        text: |
+          Add an output named **file_count** to `~/tofu-hcl/main.tf` whose value is the number of files made (hint: `length(local_file.app)`), and apply. `tofu -chdir=tofu-hcl output -raw file_count` must print `3`.
+        hints:
+          - "output \"file_count\" { value = length(local_file.app) }"
+          - "Then tofu apply again in ~/tofu-hcl"
+        check: "[ \"$(tofu -chdir=tofu-hcl output -raw file_count 2>/dev/null)\" = 3 ]"
+        solve: |
+          printf '\noutput "file_count" {\n  value = length(local_file.app)\n}\n' >> ~/tofu-hcl/main.tf
+          cd ~/tofu-hcl && tofu apply -auto-approve -input=false >/dev/null
