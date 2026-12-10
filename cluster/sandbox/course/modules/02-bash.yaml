@@ -36,6 +36,9 @@ lessons:
       Every command ends with a number: `0` means success, anything else means failure, and `$?` holds the last one. `if`, `&&`, `||`, `set -e`, Kubernetes probes and CI systems all read exit codes. So a script should exit with something other than 0 when it fails.
 
       > Read the ShellCheck wiki page for any warning it prints. They're short, and they teach Bash better than most tutorials.
+
+      ### On the job
+      Bash is the glue of DevOps: CI steps, container entrypoints, cron jobs and deploy scripts are mostly small shell scripts. Teams lint them with ShellCheck in CI and keep them short. When a script grows past a page or needs real data structures, it usually gets rewritten in Python or Go, which are easier to test.
     sources:
       - title: ShellCheck (paste a script, get explanations)
         url: https://www.shellcheck.net/
@@ -102,6 +105,9 @@ lessons:
       ```
 
       Your backup CronJob uses the same idea. A snapshot goes to a temp folder first, so a half-made backup is never left behind.
+
+      ### On the job
+      Twelve-factor apps take settings from **environment variables**, and so do containers, Kubernetes, CI systems and every cloud's serverless platform. Reading `${VAR:-default}`, failing clearly when a required one is missing, and printing errors to stderr are what make a script safe to run unattended in a pipeline at 3 a.m.
     live:
       - title: Environment variables your real apps get
         cmd: "kubectl get deploy -A -o jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name}: {range .spec.template.spec.containers[*].env[*]}{.name} {end}{\"\\n\"}{end}' | grep -v ': $' | head -20"

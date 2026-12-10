@@ -19,6 +19,7 @@ Find the IP address that made the most requests and save it to answers/top-ip.tx
 hint: awk '{print $1}' practice/logs/access.log | sort | uniq -c | sort -rn | head -3
 hint: then write it: echo 203.0.113.x > answers/top-ip.txt
 check: [ "$(tr -d ' \n' < answers/top-ip.txt)" = "$(awk '{print $1}' practice/logs/access.log | sort | uniq -c | sort -rn | awk 'NR==1{print $2}')" ]
+solve: mkdir -p answers; awk '{print $1}' practice/logs/access.log | sort | uniq -c | sort -rn | awk 'NR==1{print $2}' > answers/top-ip.txt
 
 ## Who's probing for secrets?
 Bots try URLs like /.env and /wp-login.php. Save the unique IPs that asked for /.env to answers/env-probers.txt, one per line, sorted.
@@ -29,6 +30,7 @@ check: diff -q <(grep '"GET /.env ' practice/logs/access.log | awk '{print $1}' 
 practice/secret.key can be read by everyone (644). Make it readable and writable only by you (600).
 hint: ls -l practice/secret.key, then chmod 600 practice/secret.key
 check: [ "$(stat -c %a practice/secret.key)" = 600 ]
+solve: chmod 600 practice/secret.key
 
 ## Find every .conf file
 Save the paths of every file ending in .conf under practice/etc to answers/confs.txt, one per line.

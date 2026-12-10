@@ -35,6 +35,9 @@ lessons:
       Delete a pod and watch a new one appear within seconds. You didn't fix anything: the ReplicaSet saw "want 1, have 0" and made one.
 
       > `kubectl get X -o yaml` shows the full object, spec and status. It's the best way to learn what a field does.
+
+      ### On the job
+      Kubernetes runs a large share of production software, mostly as a managed service (**EKS**, **AKS**, **GKE**) where the cloud runs the control plane for you. Lightweight distributions like k3s (yours) are used at the edge and in small setups. The model is the same everywhere: declare the desired state in YAML, keep that YAML in Git, and let controllers do the work.
     live:
       - title: Everything running on your cluster
         cmd: "kubectl get deploy,statefulset,daemonset -A"
@@ -93,6 +96,9 @@ lessons:
       ```
 
       Changing env vars changes the pod template, so the Deployment rolls out new pods. Files mounted from a ConfigMap update in place, but the app has to re-read them.
+
+      ### On the job
+      In production a Service is rarely exposed on its own: an **Ingress** or the newer **Gateway API** (with a controller like ingress-nginx, Traefik, Envoy Gateway or a cloud load balancer) routes hostnames and paths to Services and handles TLS. Config and secrets come from ConfigMaps and Secrets, and those Secrets are often synced from a real secret store (Vault, AWS Secrets Manager) by the **External Secrets Operator**.
     live:
       - title: Your real Services and the pods behind each one
         cmd: "kubectl get endpointslices -A -o custom-columns='NAMESPACE:.metadata.namespace,SERVICE:.metadata.labels.kubernetes\\.io/service-name,ADDRESSES:.endpoints[*].addresses[0],READY:.endpoints[*].conditions.ready' | grep -v kube-system"
@@ -148,6 +154,9 @@ lessons:
       ```
       $ kubectl describe node raspberrypi | grep -A8 'Allocated resources'
       ```
+
+      ### On the job
+      Probes, requests and limits are the three things reviewers check first in any Deployment. Missing readiness probes cause errors during every rollout. Missing memory limits let one leaking pod hurt its neighbours. Requests that are far too big waste money, which on a cloud bill is real money. The **HorizontalPodAutoscaler** adds or removes pods based on CPU or custom metrics, and the cluster autoscaler (or Karpenter on AWS) adds or removes nodes to match.
     live:
       - title: Probes on your real apps
         cmd: "kubectl get deploy -A -o custom-columns='NS:.metadata.namespace,NAME:.metadata.name,READINESS:.spec.template.spec.containers[0].readinessProbe.httpGet.path,LIVENESS:.spec.template.spec.containers[0].livenessProbe.httpGet.path,MEM-LIMIT:.spec.template.spec.containers[0].resources.limits.memory'"
@@ -207,6 +216,9 @@ lessons:
 
       ### Helm: packages for Kubernetes
       A **chart** is a folder of templated YAML plus default `values.yaml`. `helm install name chart --set key=value` renders and applies it, and Helm tracks it as a *release* you can upgrade or roll back. Your CrowdSec install is a Helm chart, applied by k3s's HelmChart controller.
+
+      ### On the job
+      `get, describe, logs, events, exec` is the loop every Kubernetes engineer runs during incidents. **Helm** is the common way to install third-party software (databases, ingress controllers, monitoring), and **Kustomize** (built into `kubectl -k`) is the common way to keep one set of YAML with small per-environment patches. Expect to read other people's Helm charts often, and to write your own for internal apps.
     live:
       - title: Recent events on your cluster
         cmd: "kubectl get events -A --sort-by=.lastTimestamp 2>/dev/null | tail -15"
@@ -282,6 +294,9 @@ lessons:
       Drain moves pods only if they *can* move. A pod pinned to `pi2` by a nodeSelector, or using storage that only exists on `pi2`, just goes Pending until the node comes back. Know which of your apps are like that before you start. That's what the storage lesson is about.
 
       > Your lab can read nodes but can't cordon them (that would affect the whole cluster). You'll do the real drain as a Roadmap milestone, from the Real Pi lab.
+
+      ### On the job
+      Managed Kubernetes still needs node maintenance: node pools are upgraded by cordoning and draining nodes in turn, and the cloud does the same thing automatically when it retires a machine. **PodDisruptionBudgets** stop a drain from taking down too many copies at once, and **topology spread constraints** keep copies on different nodes and availability zones. Node groups with taints (GPU nodes, spot nodes) are everyday scheduling work.
     live:
       - title: Your nodes and their roles
         cmd: kubectl get nodes -o wide
@@ -320,14 +335,17 @@ lessons:
         text: "Which node is the control plane? Save its name to `~/answers/control-plane.txt`."
         hints: ["kubectl get nodes (look at ROLES)", "kubectl get nodes -l node-role.kubernetes.io/control-plane -o name"]
         check: "[ \"$(tr -d ' \\n' < answers/control-plane.txt)\" = \"$(kubectl get nodes -l node-role.kubernetes.io/control-plane -o jsonpath='{.items[0].metadata.name}')\" ]"
+        solve: "mkdir -p ~/answers; kubectl get nodes -l node-role.kubernetes.io/control-plane -o jsonpath='{.items[0].metadata.name}' > ~/answers/control-plane.txt"
       - title: Pin a pod to the Pi 4
         text: "Make a deployment called `pinned` running `nginxinc/nginx-unprivileged:1.28-alpine`, with a nodeSelector so it only runs on `pi2`. It has to be running there."
         hints: ["kubectl create deployment pinned --image=nginxinc/nginx-unprivileged:1.28-alpine --dry-run=client -o yaml > pinned.yaml", "Under spec.template.spec add  nodeSelector: {kubernetes.io/hostname: pi2}  then kubectl apply -f pinned.yaml", "kubectl get pods -l app=pinned -o wide shows the NODE"]
         check: "[ \"$(kubectl get deploy pinned -o jsonpath='{.spec.template.spec.nodeSelector.kubernetes\\.io/hostname}')\" = pi2 ] && [ \"$(kubectl get deploy pinned -o jsonpath='{.status.readyReplicas}')\" -ge 1 ] && kubectl get pods -l app=pinned -o jsonpath='{.items[*].spec.nodeName}' | grep -qw pi2"
+        solve: "kubectl create deployment pinned --image=nginxinc/nginx-unprivileged:1.28-alpine --dry-run=client -o yaml > ~/pinned.yaml && kubectl apply -f ~/pinned.yaml && kubectl patch deployment pinned -p '{\"spec\":{\"template\":{\"spec\":{\"nodeSelector\":{\"kubernetes.io/hostname\":\"pi2\"}}}}}' && kubectl rollout status deployment/pinned --timeout=180s"
       - title: A pod with nowhere to go
         text: "Make a deployment called `nowhere` (same image) with the nodeSelector `disk: nvme-gold`. No node has that label, so it stays Pending. Find the scheduler's reason in `kubectl describe` and paste that line into `~/answers/pending.txt`."
         hints: ["Copy pinned.yaml, change the name and the nodeSelector", "kubectl describe pod -l app=nowhere | tail -5"]
         check: "kubectl get pods -l app=nowhere -o jsonpath='{.items[*].status.phase}' | grep -q Pending && grep -qiE 'affinity|selector' answers/pending.txt"
+        solve: "kubectl create deployment nowhere --image=nginxinc/nginx-unprivileged:1.28-alpine 2>/dev/null; kubectl patch deployment nowhere -p '{\"spec\":{\"template\":{\"spec\":{\"nodeSelector\":{\"disk\":\"nvme-gold\"}}}}}'; sleep 8; kubectl describe pod -l app=nowhere | grep -iE 'affinity|selector' | tail -1 > ~/answers/pending.txt; cat ~/answers/pending.txt"
 
   - id: storage
     title: Storage and stateful apps
@@ -359,6 +377,9 @@ lessons:
 
       ### Stateful apps
       A **StatefulSet** gives each copy a stable name (`db-0`, `db-1`) and its own PVC. Use it for databases. A single-copy app with a PVC can stay a Deployment, with `strategy: Recreate` so two copies never open the same files at once. Jellyfin does exactly that.
+
+      ### On the job
+      In the cloud, a PVC usually becomes a **cloud disk** (AWS EBS, Azure Disk, Google Persistent Disk) through a CSI driver. Those disks live in one availability zone, so a pod with its volume can't move to another AZ: the same "pinned to a node" problem at a bigger scale. Many teams keep databases out of the cluster entirely and use a **managed database** (RDS, Cloud SQL, Azure Database), and save StatefulSets for things like Kafka or Elasticsearch, if they run them at all.
     live:
       - title: Storage classes on your cluster
         cmd: kubectl get storageclass
@@ -399,7 +420,9 @@ lessons:
           Make a PVC called `notes` (100Mi, ReadWriteOnce, storage class `local-path`) and a deployment called `notes` (image `busybox:1.37`, command `sh -c "echo hello > /data/hello.txt; sleep 1d"`) that mounts it at `/data`. The claim has to be Bound and the file has to exist.
         hints: ["local-path waits until a pod uses the claim before it binds (WaitForFirstConsumer), so Pending is normal until the deployment exists", "Write both in one notes.yaml: a PersistentVolumeClaim, then ---, then a Deployment with volumes: [{name: data, persistentVolumeClaim: {claimName: notes}}] and volumeMounts: [{name: data, mountPath: /data}]", "kubectl exec deploy/notes -- cat /data/hello.txt"]
         check: "[ \"$(kubectl get pvc notes -o jsonpath='{.status.phase}')\" = Bound ] && kubectl exec deploy/notes -- cat /data/hello.txt 2>/dev/null | grep -q hello"
+        solve: "printf 'apiVersion: v1\\nkind: PersistentVolumeClaim\\nmetadata: {name: notes}\\nspec:\\n  accessModes: [ReadWriteOnce]\\n  storageClassName: local-path\\n  resources: {requests: {storage: 100Mi}}\\n---\\napiVersion: apps/v1\\nkind: Deployment\\nmetadata: {name: notes}\\nspec:\\n  selector: {matchLabels: {app: notes}}\\n  template:\\n    metadata: {labels: {app: notes}}\\n    spec:\\n      containers:\\n        - name: notes\\n          image: busybox:1.37\\n          command: [sh, -c, \"echo hello > /data/hello.txt; sleep 1d\"]\\n          volumeMounts: [{name: data, mountPath: /data}]\\n      volumes: [{name: data, persistentVolumeClaim: {claimName: notes}}]\\n' > ~/notes.yaml && kubectl apply -f ~/notes.yaml && kubectl rollout status deployment/notes --timeout=180s"
       - title: It survives a restart
         text: "Delete the notes pod (not the deployment). When the new pod is up, the file should still be there. Then save the name of the node the volume lives on to `~/answers/notes-node.txt`."
         hints: ["kubectl delete pod -l app=notes", "kubectl get pods -l app=notes -o wide"]
         check: "n=$(kubectl get pods -l app=notes --field-selector=status.phase=Running -o jsonpath='{.items[0].spec.nodeName}'); [ -n \"$n\" ] && [ \"$(tr -d ' \\n' < answers/notes-node.txt)\" = \"$n\" ] && kubectl exec deploy/notes -- cat /data/hello.txt 2>/dev/null | grep -q hello && d=$(date -d \"$(kubectl get deploy notes -o jsonpath='{.metadata.creationTimestamp}')\" +%s) && t=$(date -d \"$(kubectl get pods -l app=notes --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.creationTimestamp}')\" +%s) && [ $((t - d)) -ge 15 ]"
+        solve: "sleep 16; kubectl delete pod -l app=notes && kubectl rollout status deployment/notes --timeout=180s && sleep 3 && kubectl get pods -l app=notes --field-selector=status.phase=Running -o jsonpath='{.items[0].spec.nodeName}' > ~/answers/notes-node.txt"

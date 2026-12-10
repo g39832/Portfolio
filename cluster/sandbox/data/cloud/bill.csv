@@ -1,0 +1,16 @@
+resource,service,team,env,monthly_usd,avg_cpu_pct
+i-0a1f checkout-api-1,EC2,checkout,prod,140.16,41
+i-0a20 checkout-api-2,EC2,checkout,prod,140.16,38
+i-0b11 search-1,EC2,search,prod,280.32,63
+i-0b12 search-2,EC2,search,prod,280.32,58
+i-0c01 old-batch-box,EC2,,dev,280.32,2
+i-0c02 load-test-rig,EC2,search,dev,560.64,1
+db-checkout,RDS,checkout,prod,410.00,35
+db-search-staging,RDS,search,staging,205.00,4
+s3-assets,S3,checkout,prod,23.00,
+s3-logs,S3,,prod,96.50,
+nat-gw-a,NAT Gateway,platform,prod,32.85,
+nat-gw-data,NAT Gateway data,platform,prod,187.20,
+eks-cluster,EKS,platform,prod,73.00,
+lb-public,Load Balancer,platform,prod,22.27,
+cw-logs,CloudWatch Logs,,prod,64.10,

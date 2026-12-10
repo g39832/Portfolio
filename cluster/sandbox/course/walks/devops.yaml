@@ -1,0 +1,186 @@
+module: devops
+lessons:
+  what:
+    - title: Start with a story
+      say: |
+        Picture a company with two teams. **Developers** write new features, and they're praised for shipping changes. **Operations** ("ops") runs the servers, and they're praised when nothing breaks.
+
+        Every change is a risk of breaking something, so ops slows changes down. Developers get frustrated. Changes pile up into one giant release every few months. It breaks, and each team blames the other.
+    - title: What DevOps means
+      say: |
+        **DevOps** is the way of working that fixes that. The people who build a service also care about how it runs, and getting a change to users is made **small, fast, automatic and boring**.
+
+        It isn't one tool. It's a habit: automate the repetitive stuff, ship small changes often, watch what happens in production, and learn from mistakes without blaming people.
+      ask:
+        q: Which of these is most "DevOps"?
+        choices: ["Shipping one small change a day, tested and deployed by a pipeline", "Saving every change for one big release a year", "Only ops is allowed to touch servers, by hand", "Buying a tool called DevOps"]
+        answer: 0
+        why: Small, frequent, automated changes are the heart of it. Each change is small, so it's easy to test and easy to undo.
+    - title: You've already done DevOps
+      say: |
+        Your homelab is a DevOps setup. When you push to GitHub, **GitHub Actions** builds the container images (automation), **Argo CD** puts them on the cluster (deployment), and **Prometheus** and **Discord alerts** tell you when something's wrong (monitoring).
+
+        Let's look at it. This terminal can talk to your real cluster with `kubectl`, the Kubernetes command. You'll learn it properly later. For now, this lists the computers (**nodes**) in your cluster.
+      run: |-
+        kubectl get nodes
+      see: |
+        Three rows: `minipc`, `raspberrypi` and `pi2`, each `Ready`. That's your mini PC and your two Pis, working as one cluster.
+    - title: The DevOps loop
+      say: |
+        DevOps work is often drawn as an infinity loop with eight stages. Work flows around it again and again:
+
+        1. **plan**: decide what to change
+        2. **code**: write it (Git)
+        3. **build**: turn code into something runnable (a container image)
+        4. **test**: check it automatically
+        5. **release**: approve a version to ship
+        6. **deploy**: put it on the servers
+        7. **operate**: keep it running
+        8. **monitor**: watch it, which gives you ideas for the next plan
+
+        Your first task is to write these down in order. Say them out loud once now.
+    - title: A tool for every stage
+      say: |
+        Each stage has its own tools. A few you'll meet in this course:
+
+        - code: **git**
+        - build: **docker**
+        - test: **pytest** (Python tests)
+        - deploy: **argocd**
+        - operate: **ansible** (sets up servers)
+        - monitor: **prometheus**
+
+        Your homelab uses every one of these.
+      ask:
+        q: Prometheus collects numbers like CPU use and error counts over time. Which stage is that?
+        choices: [monitor, build, code, plan]
+        answer: 0
+        why: Prometheus watches running systems, which is the monitor stage.
+    - title: Where your answers go
+      say: |
+        Tasks in this lab are checked by reading files in `~/answers`. Let's see that the folder is there and empty.
+      run: |-
+        ls -la ~/answers
+      see: |
+        An empty folder (just `.` and `..`). Your answers will go here as `loop.txt` and `tools.txt`.
+    - title: What you learned
+      say: |
+        - DevOps = builders and runners share the job, with small, automated, frequent changes.
+        - The loop: plan, code, build, test, release, deploy, operate, monitor.
+        - Your homelab already does this: GitHub Actions builds, Argo CD deploys, Prometheus monitors.
+  dora:
+    - title: How do you know a team is good?
+      say: |
+        "We're good at shipping software" is an opinion. **DORA** (a research group now part of Google Cloud) studied tens of thousands of teams and found **four numbers** that actually predict how well a team delivers. Managers and interviewers ask about them all the time.
+    - title: The four keys
+      say: |
+        Two measure **speed**:
+        - **Deployment frequency**: how often you ship to production.
+        - **Lead time**: how long from writing a change (the commit) to it being live.
+
+        Two measure **stability**:
+        - **Change failure rate**: what share of deploys break something.
+        - **Recovery time**: how long it takes to fix things when a deploy does break.
+
+        The surprise in the research: the best teams are **both** faster and more stable. Small, frequent changes are easier to test and easier to undo.
+    - title: Real data
+      say: |
+        This lab has four weeks of deploy records from a pretend team. `$SANDBOX` is a variable that holds where the course files live. Let's look at the top of the file.
+      run: |-
+        head -5 $SANDBOX/data/deploys.csv
+      see: |
+        A **CSV** file: values separated by commas. The first line names the columns: `deploy, service, committed, deployed, result, restored`. Each line after that is one deploy.
+    - title: Make it readable
+      say: |
+        `column -s, -t` lines the columns up into a table: split on commas (`-s,`), make a table (`-t`).
+      run: |-
+        column -s, -t < $SANDBOX/data/deploys.csv | head -10
+      see: |
+        A neat table. Some rows say `failed` and have a `restored` time: those deploys broke something and were later fixed.
+    - title: Counting deploys
+      say: |
+        How many deploys in total? Count the lines, minus 1 for the header line. `tail -n +2` means "start from line 2", which skips the header.
+      run: |-
+        tail -n +2 $SANDBOX/data/deploys.csv | wc -l
+      see: |
+        The total number of deploys over the four weeks. Divide by 4 and you have **deployment frequency** per week (that's a task).
+    - title: Counting failures
+      say: |
+        Now just the failed ones. `grep -c` counts matching lines. The commas around `failed` make sure we only match the result column.
+      run: |-
+        grep -c ',failed,' $SANDBOX/data/deploys.csv
+      see: |
+        The number of failed deploys. **Change failure rate** = failed ÷ total × 100. For example 4 failed out of 40 = 10%.
+    - title: Doing the maths in the terminal
+      say: |
+        The terminal can do decimal maths with `awk`. Here's an example with made-up numbers, 4 out of 40:
+      run: |-
+        awk 'BEGIN { printf "%.1f\n", 4 / 40 * 100 }'
+      see: |
+        `10.0`. Swap in your real numbers for the task.
+      ask:
+        q: A team deploys 50 times and 5 of those deploys cause an incident. What's the change failure rate?
+        choices: ["10%", "5%", "50%", "45%"]
+        answer: 0
+        why: 5 ÷ 50 = 0.1 = 10%.
+    - title: What you learned
+      say: |
+        - The four DORA keys: deployment frequency and lead time (speed), change failure rate and recovery time (stability).
+        - Elite teams are fast **and** stable, because of small, automated changes.
+        - You can measure them from data you already have, with `grep`, `wc` and `awk`.
+  release:
+    - title: Environments
+      say: |
+        Most teams have more than one copy of their app:
+
+        - **dev**: anything goes, for developers to try things
+        - **staging**: as close to the real thing as possible, for final checks
+        - **production** ("prod"): the one real users use
+
+        The golden rule is **build once, deploy many**. The exact same image goes to staging and then to production. Only settings change. If you rebuild for prod, you're shipping something you never tested.
+    - title: Shipping without downtime
+      say: |
+        How do you swap the old version for a new one? Four common ways:
+
+        - **Recreate**: stop the old, start the new. Simple, but users see downtime.
+        - **Rolling update**: replace copies a few at a time. Kubernetes does this by default.
+        - **Blue/green**: run the new version (green) next to the old (blue), test it, then flip all traffic over at once. Rolling back = flip it back.
+        - **Canary**: send a small slice of users (say 5%) to the new version, watch for errors, then increase slowly.
+      ask:
+        q: You want to try a risky new version on only a few users first. Which strategy?
+        choices: [Canary, Recreate, Blue/green, Rolling update]
+        answer: 0
+        why: A canary sends a small share of traffic to the new version first, like a canary in a coal mine.
+    - title: How your site updates
+      say: |
+        Your own website uses a **rolling update**. Let's look at its setup. `-n graysoncodes` picks the namespace (a folder for apps in Kubernetes).
+      run: |-
+        kubectl -n graysoncodes get deployment web -o wide
+      see: |
+        The `web` deployment, how many copies are ready, and the **image** it runs, like `ghcr.io/g39832/portfolio-web:latest`. When you restart it, Kubernetes starts a new copy and waits for it to be healthy before stopping the old one.
+    - title: The strategy field
+      say: |
+        Every Deployment says how it updates. This reads just that setting.
+      run: |-
+        kubectl -n graysoncodes get deployment web -o jsonpath='{.spec.strategy}'; echo
+      see: |
+        Something like `{"rollingUpdate":{"maxSurge":"25%","maxUnavailable":"25%"},"type":"RollingUpdate"}`. That means it can add 25% extra copies during an update, and at most 25% can be missing.
+    - title: Rolling back vs. rolling forward
+      say: |
+        When a release goes wrong:
+        - **Roll back**: go back to the last good version. Fast and safe, so it's the first choice.
+        - **Roll forward**: ship a quick fix instead. Use it when you can't go back, usually because the database already changed.
+
+        **Feature flags** let you ship code switched off and turn it on later for some users. That separates *deploying* (technical) from *releasing* (a business decision).
+    - title: Your tasks use the playground
+      say: |
+        This lesson's tasks build blue/green and a canary for real, in a Kubernetes **namespace** called `playground` where you're allowed to create things. They open in the Kubernetes terminal. Let's check that it's empty right now.
+      run: |-
+        kubectl -n playground get deployments,services
+      see: |
+        Probably "No resources found", or a few things left from earlier lessons. The tasks walk you through making the rest.
+    - title: What you learned
+      say: |
+        - dev, staging, production. Build once, deploy many.
+        - Recreate, rolling update, blue/green, canary. Feature flags separate deploying from releasing.
+        - Roll back first; roll forward when you can't go back.

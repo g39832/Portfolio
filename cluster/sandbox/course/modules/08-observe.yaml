@@ -29,6 +29,9 @@ lessons:
       ```
 
       Restart counts are a quiet signal: a pod that's restarted 40 times is crashing, even if it *looks* fine right now.
+
+      ### On the job
+      The industry standard for producing these signals is **OpenTelemetry** (OTel): one set of libraries and one collector for metrics, logs and traces, which can send to any backend. Common backends are **Prometheus + Grafana** (open source, what you run), the Grafana stack (Loki for logs, Tempo for traces, Mimir for long-term metrics), and paid platforms like **Datadog**, New Relic, Dynatrace or the cloud's own (CloudWatch, Azure Monitor, Google Cloud Monitoring). **Traces** become essential once a request crosses several services: they show which hop was slow.
     live:
       - title: Saturation right now (memory, top 10 pods)
         cmd: kubectl top pods -A --sort-by=memory | head -11
@@ -96,6 +99,9 @@ lessons:
       ```
 
       That one-liner is the start of a homelab health check: anything not running (or not finished) is worth a look.
+
+      ### On the job
+      Real teams route alerts through **Alertmanager**, PagerDuty or Opsgenie to whoever is **on call**, with severity levels: *page* (wake someone up, users are hurting now) vs. *ticket* (look at it during work hours). Every paging alert links a runbook. Teams review their alerts regularly and delete the noisy ones, because an ignored alert is worse than none.
     live:
       - title: Anything not healthy right now?
         cmd: "kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded 2>&1; echo; echo 'Nodes:'; kubectl get nodes"
@@ -129,3 +135,4 @@ lessons:
           - "[ -z \"$bad\" ] && { echo all good; exit 0; }; echo \"$bad\"; exit 1"
           - chmod +x ~/bin/health && health; echo $?
         check: "test -x bin/health && grep -q kubectl bin/health && bad=$(kubectl get pods -A --no-headers --field-selector=status.phase!=Running,status.phase!=Succeeded 2>/dev/null); bin/health >/dev/null 2>&1; c=$?; if [ -z \"$bad\" ]; then [ $c -eq 0 ]; else [ $c -ne 0 ]; fi"
+        solve: "mkdir -p ~/bin && printf '%s\\n' '#!/bin/bash' 'bad=$(kubectl get pods -A --no-headers --field-selector=status.phase!=Running,status.phase!=Succeeded 2>/dev/null)' 'if [ -z \"$bad\" ]; then echo \"all good\"; exit 0; fi' 'echo \"$bad\"' 'exit 1' > ~/bin/health && chmod +x ~/bin/health"

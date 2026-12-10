@@ -29,15 +29,22 @@ lessons:
       - `-e KEY=value`: set an environment variable
 
       ### Looking inside
+      The next commands need a running container called `web`. Start one first (if you already have one, `docker rm -f web` clears it):
+
       ```
+      $ docker run -d --name web -p 8080:80 nginx
+      $ curl -s localhost:8080 | head -4
       $ docker logs web
       $ docker exec -it web sh
       $ docker inspect web | less
       ```
 
-      `logs` is whatever the app prints. Containers are expected to log to stdout instead of to files, so the platform can collect it. `exec` runs another command in a running container. `inspect` is the full truth about a container, as JSON.
+      `docker logs web` says `No such container` if nothing is called `web`: check `docker ps -a` for the names you really have. `logs` is whatever the app prints. Containers are expected to log to stdout instead of to files, so the platform can collect it. `exec` runs another command in a running container. `inspect` is the full truth about a container, as JSON.
 
       > Ctrl+C vs. `exit`: Ctrl+C sends a signal to the program in the foreground. Leaving a shell started with `-it` is `exit` or Ctrl+D.
+
+      ### On the job
+      Docker on a laptop is how most developers run and test services locally. In production the same images usually run on Kubernetes or a managed container service (AWS ECS / Fargate, Azure Container Apps, Google Cloud Run), which use containerd rather than the Docker engine. The commands you just learned map directly onto `kubectl logs`, `kubectl exec` and `kubectl describe`.
     live:
       - title: The images your real cluster runs
         cmd: "kubectl get pods -A -o jsonpath='{range .items[*]}{range .spec.containers[*]}{.image}{\"\\n\"}{end}{end}' | sort | uniq -c | sort -rn"
@@ -97,6 +104,9 @@ lessons:
       $ docker network ls
       $ docker network inspect labnet | less
       ```
+
+      ### On the job
+      Teams use Docker networks mostly in **Compose** setups for local development and CI tests (an app plus its database and cache). Production networking is the orchestrator's job, but the debugging habit carries over: check the name resolves, check which network each container is on, check the port it really listens on.
     sources:
       - title: Docker docs, networking overview
         url: https://docs.docker.com/engine/network/
@@ -157,6 +167,9 @@ lessons:
       ```
 
       Compose makes a network for the project, so services reach each other by **service name**. With `replicas: 2`, the name `api` answers with both containers' IPs. That's the same load-spreading you'll see with Kubernetes Services.
+
+      ### On the job
+      **Docker Compose** is the standard way to give developers the whole stack on their laptop (`docker compose up`) and to run integration tests in CI. In production, data goes into managed databases (AWS RDS, Cloud SQL...) or Kubernetes PersistentVolumes backed by cloud disks, rarely into a Docker volume on one machine.
     sources:
       - title: Docker docs, volumes
         url: https://docs.docker.com/engine/storage/volumes/

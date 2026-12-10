@@ -1,0 +1,154 @@
+module: bash
+lessons:
+  safe:
+    - title: What Bash is
+      say: |
+        **Bash** is the program that reads what you type in the terminal and runs it. It's called a **shell**. A **Bash script** is just those same commands saved in a file, so a computer can run them for you, the same way every time.
+
+        Almost every DevOps job runs on small scripts like these: deploy steps, backup jobs, CI pipelines. This lesson is about writing them so they fail **safely** instead of doing damage.
+    - title: Variables
+      say: |
+        A **variable** is a named box holding some text. You set one with `name=value` (no spaces around `=`), and read it with `$name`.
+      run: 'city="Bowling Green"; echo "I live in $city"'
+      see: |
+        `I live in Bowling Green`. Bash swapped `$city` for what's in the box.
+    - title: Why quotes matter
+      say: |
+        Without quotes, Bash splits a variable's value on spaces. `ls $city` would look for two things, `Bowling` and `Green`. With quotes, `"$city"` stays one piece.
+
+        `printf '[%s]\n'` prints each argument it gets inside brackets, so we can count them:
+      run: 'city="Bowling Green"; printf "[%s]\n" $city; echo ---; printf "[%s]\n" "$city"'
+      see: |
+        Without quotes: two lines, `[Bowling]` and `[Green]`. With quotes: one line, `[Bowling Green]`. Now imagine `rm -rf $folder` where the folder name has a space in it. **Always quote your variables.**
+    - title: Exit codes
+      say: |
+        Every command finishes with a number called an **exit code**: `0` means it worked, anything else means it failed. `$?` holds the last command's code.
+      run: |-
+        ls ~ > /dev/null; echo "ls exit code: $?"; ls /nope 2> /dev/null; echo "failed ls exit code: $?"
+      see: |
+        `0` for the `ls` that worked, then a non-zero number (usually `2`) for the one that failed. `/dev/null` is a black hole: anything sent there disappears.
+
+        CI systems, Kubernetes health checks and `if` statements all decide "did it work?" by looking at this number.
+    - title: The dangerous script
+      say: |
+        Look at this pretend deploy script. Read it carefully.
+      run: |-
+        cat scripts/deploy.sh
+      see: |
+        It tries to `cd` into a folder that doesn't exist, then carries on "deploying" anyway. If the next line were `rm -rf *`, it would delete files in **the wrong folder**.
+    - title: Watch it carry on
+      say: |
+        Run it, then print its exit code.
+      run: 'bash scripts/deploy.sh; echo "exit code: $?"'
+      see: |
+        An error from `cd`, and then `deploying from /work/bash`. It kept going in the wrong place and **exited 0**, so anything running it thinks it worked. That's the worst kind of failure: a silent one.
+    - title: Strict mode
+      say: |
+        Put this line right under the shebang of every script:
+
+        ```
+        set -euo pipefail
+        ```
+
+        - `-e`: stop at the first command that fails
+        - `-u`: using a variable that was never set is an error (catches typos)
+        - `-o pipefail`: in `a | b`, fail if **any** part fails, not just the last
+
+        Let's make a safe copy of the deploy script with strict mode added. `sed` edits text: here it inserts a line after line 1.
+      run: |-
+        sed '1a set -euo pipefail' scripts/deploy.sh > ~/walk-deploy.sh && head -3 ~/walk-deploy.sh
+      check: |-
+        grep -q 'set -euo pipefail' ~/walk-deploy.sh
+      see: |
+        The shebang, then `set -euo pipefail`, then the `cd` line.
+    - title: Now it stops
+      say: |
+        Run the safe copy the same way.
+      run: 'bash ~/walk-deploy.sh; echo "exit code: $?"'
+      see: |
+        The `cd` error, and then it **stops**. No "deploying" line, and a non-zero exit code. A pipeline running this would turn red, and someone would look. That's what you want.
+    - title: A robot that reads your scripts
+      say: |
+        **ShellCheck** reads a script and points out mistakes, each with a code like `SC2086`. Let's run it on the broken copy script.
+      run: |-
+        shellcheck scripts/broken.sh
+      see: |
+        Several warnings, each with a line number, a code and a short explanation. SC2086 means "double-quote this to stop it splitting". Fixing them is your first task. Search "shellcheck SC2086" any time you want the full explanation.
+      ask:
+        q: A script runs `cd /backups` (which fails), then `rm -rf old/`. What stops the `rm` from running in the wrong folder?
+        choices: ["`set -e` at the top", "Running it with `sudo`", "Putting it in a folder called scripts", "`echo` before each line"]
+        answer: 0
+        why: "With `set -e`, the failed `cd` stops the script right there. (Even safer: `cd /backups || exit 1`.)"
+    - title: Clean up
+      say: |
+        Remove the copy you made, so your home folder stays tidy.
+      run: |-
+        rm ~/walk-deploy.sh && ls ~
+    - title: What you learned
+      say: |
+        - Variables: `name=value`, read with `"$name"`. **Always quote.**
+        - Exit codes: `0` = worked. `$?` holds the last one.
+        - Start every script with `#!/bin/bash` and `set -euo pipefail`.
+        - Run `shellcheck` on your scripts and fix what it says.
+  tools:
+    - title: Scripts need input
+      say: |
+        A useful script works on whatever you give it: a server name, a file, a setting. There are three main ways to get input in: **arguments** (words after the script's name), **environment variables**, and **files**.
+    - title: Arguments
+      say: |
+        Inside a script, `$1` is the first word after its name, `$2` the second, and `$#` how many there are. Let's write a tiny script that greets whoever you name.
+      run: |-
+        mkdir -p ~/walk && printf '#!/bin/bash\nset -euo pipefail\necho "Hello, $1! You gave me $# argument(s)."\n' > ~/walk/greet.sh && chmod +x ~/walk/greet.sh && ~/walk/greet.sh Grayson
+      check: |-
+        test -x ~/walk/greet.sh
+      see: |
+        `Hello, Grayson! You gave me 1 argument(s).`
+    - title: Forgetting the argument
+      say: |
+        Run it again with nothing after it.
+      run: |-
+        ~/walk/greet.sh
+      see: |
+        An error like `$1: unbound variable`. That's strict mode's `-u` catching it. Better than greeting nobody, but the message isn't friendly. Good scripts check first and print a **usage** line.
+    - title: Checking the input
+      say: |
+        `if [ $# -lt 1 ]` means "if the number of arguments is **l**ess **t**han 1". `>&2` sends the message to the error stream, and `exit 1` reports failure.
+      run: |-
+        printf '#!/bin/bash\nset -euo pipefail\nif [ $# -lt 1 ]; then echo "usage: greet.sh NAME" >&2; exit 1; fi\necho "Hello, $1!"\n' > ~/walk/greet.sh && ~/walk/greet.sh; echo "exit code: $?"
+      see: |
+        `usage: greet.sh NAME` and exit code `1`. Clear, and it fails properly.
+    - title: Environment variables
+      say: |
+        **Environment variables** are settings handed to a program from outside. Docker and Kubernetes configure apps this way. `${APP_ENV:-dev}` means "use `APP_ENV` if it's set, otherwise use `dev`".
+      run: "bash -c 'echo \"env=${APP_ENV:-dev}\"'; APP_ENV=prod bash -c 'echo \"env=${APP_ENV:-dev}\"'"
+      see: |
+        `env=dev` the first time (nothing set, so the default), then `env=prod`. Putting `APP_ENV=prod` in front of a command sets it for that one command only.
+    - title: Loops over a file
+      say: |
+        This lab has a list of server names, one per line. A `while read` loop handles one line at a time.
+      run: 'while read -r name; do echo "checking $name"; done < data/servers.txt'
+      see: |
+        `checking web`, `checking blog` and so on, one per server. `< file` feeds the file into the loop. Swap `echo` for a real health check and you have a monitoring script.
+    - title: Loops over a list
+      say: |
+        A `for` loop goes through a list of words you type out.
+      run: 'for n in 1 2 3; do echo "round $n"; done'
+      see: |
+        `round 1`, `round 2`, `round 3`.
+    - title: Temp files and cleanup
+      say: |
+        Scripts often need a scratch file. `mktemp` makes one with a unique name. `trap '...' EXIT` runs a command when the script ends, however it ends (finished, failed or Ctrl+C), so the scratch file is always removed.
+      run: "bash -c 'tmp=$(mktemp); trap \"rm -f $tmp; echo cleaned up $tmp\" EXIT; echo working in $tmp; false'"
+      see: |
+        `working in /tmp/tmp.XXXX`, then `cleaned up /tmp/tmp.XXXX`, even though the script failed (`false` always fails). Your backup jobs on the cluster use this same pattern, so a half-finished backup is never left lying around.
+      ask:
+        q: "Your script needs a `PORT` setting, and should use `8080` if none is given. Which line does that?"
+        choices: ['port="${PORT:-8080}"', 'port="$PORT 8080"', 'port=8080 || $PORT', 'port="${8080:-PORT}"']
+        answer: 0
+        why: "`${PORT:-8080}` uses `PORT` when it's set, and `8080` when it isn't."
+    - title: What you learned
+      say: |
+        - `$1`, `$2`, `$#`, `"$@"`: arguments. Check them, and print a usage line to `>&2`.
+        - `${VAR:-default}`: settings from the environment, with a fallback.
+        - `while read -r line; do ...; done < file` and `for x in a b c; do ...; done`.
+        - `mktemp` + `trap '...' EXIT` to always clean up.

@@ -41,6 +41,9 @@ lessons:
 
       ### Alert on the budget, not on every blip
       A good alert asks "at this rate, will we run out of budget soon?" (a **burn rate**). One failed check at 3 a.m. isn't worth waking up for. Losing 10% of the month's budget in an hour is.
+
+      ### On the job
+      SLOs are how SRE teams (and more and more DevOps teams) decide between shipping features and fixing reliability. Tools like Sloth, Pyrra, Grafana SLO, Datadog and Nobl9 turn an SLO into Prometheus rules and **multi-window burn-rate alerts**, the alerting method from Google's SRE Workbook. A good first SLO for any web service: the share of requests that succeed (not 5xx) and the share that are faster than some threshold, over 28 or 30 days.
     sources:
       - title: "Google SRE book, service level objectives"
         url: https://sre.google/sre-book/service-level-objectives/
@@ -70,6 +73,7 @@ lessons:
         text: "Your site's SLO is 99.5% over 30 days. How many minutes of downtime is the error budget? Save just the number to `~/answers/budget.txt`."
         hints: ["30 × 24 × 60 minutes in the window", "43200 × 0.005"]
         check: "[ \"$(tr -dc '0-9.' < answers/budget.txt)\" = 216 ]"
+        solve: "mkdir -p ~/answers; echo 216 > ~/answers/budget.txt"
       - title: "Availability from the log"
         text: "Work out the availability of the site in `~/practice/logs/access.log` (requests that weren't 5xx, as a percentage). Save it with one decimal, like `97.3`, to `~/answers/availability.txt`."
         hints: ["The status code is field 9: awk '{print $9}' practice/logs/access.log | sort | uniq -c", "awk '{t++} $9>=500{e++} END{printf \"%.1f\\n\", 100*(t-e)/t}' practice/logs/access.log > ~/answers/availability.txt"]
@@ -78,6 +82,7 @@ lessons:
         text: "With an SLO of 99.5%, did that log meet it? Write `yes` or `no` to `~/answers/met.txt`."
         hints: ["Compare your availability number with 99.5"]
         check: "r=$(awk '{t++} $9>=500{e++} END{print (100*(t-e)/t >= 99.5) ? \"yes\" : \"no\"}' practice/logs/access.log); [ \"$(tr -d ' \\n' < answers/met.txt | tr A-Z a-z)\" = \"$r\" ]"
+        solve: "awk '{t++} $9>=500{e++} END{print (100*(t-e)/t >= 99.5) ? \"yes\" : \"no\"}' ~/practice/logs/access.log > ~/answers/met.txt"
 
   - id: runbooks
     title: "Runbooks and maintenance windows"
@@ -111,6 +116,9 @@ lessons:
 
       ### Toil
       If you follow the same runbook every week, it's **toil**: manual, repetitive, automatable work. The next step is a script, a CronJob or an Ansible playbook that runs the runbook for you. SRE teams try to keep toil under half their time.
+
+      ### On the job
+      Runbooks usually live in a wiki or in the repo next to the code, and every paging alert links to one. Mature teams **automate** the runbook steps they run most (a script, a chatbot command, or a Kubernetes operator), which is where "toil reduction" comes from. Changes with real risk go through a **change calendar** or freeze windows (for example, no deploys during a big sales weekend).
     sources:
       - title: "Google SRE workbook, on-call (playbooks)"
         url: https://sre.google/workbook/on-call/
@@ -137,6 +145,7 @@ lessons:
           Write `~/runbooks/node-maintenance.md`: a runbook for taking one node of your cluster down for maintenance. It needs these headings (as `##` lines): **When**, **Impact**, **Before**, **Steps**, **Check** and **Rollback**. Its steps have to use `kubectl drain` and `kubectl uncordon`, and it needs at least 5 numbered steps.
         hints: ["mkdir -p ~/runbooks && nano ~/runbooks/node-maintenance.md", "Numbered steps look like: 1. Cordon the node: `kubectl cordon pi2`", "Use the RAM upgrade steps in the lesson as your starting point"]
         check: "f=runbooks/node-maintenance.md; [ -f $f ] && for h in when impact before steps check rollback; do grep -qiE \"^##[[:space:]]*$h\" $f || exit 1; done && grep -q 'kubectl drain' $f && grep -q 'kubectl uncordon' $f && [ \"$(grep -cE '^[[:space:]]*[0-9]+\\.' $f)\" -ge 5 ]"
+        solve: "mkdir -p ~/runbooks && printf '%s\\n' '# Node maintenance' '## When' 'RAM, disk or OS work on one node.' '## Impact' 'Pods pinned to the node stop until it is back.' '## Before' 'Backups are fresh and no Jobs are running.' '## Steps' '1. kubectl get jobs -A' '2. kubectl cordon pi2' '3. kubectl drain pi2 --ignore-daemonsets --delete-emptydir-data' '4. sudo poweroff, do the work, boot' '5. kubectl uncordon pi2' '## Check' 'kubectl get nodes shows Ready.' '## Rollback' 'Leave it cordoned and power it back on.' > ~/runbooks/node-maintenance.md"
 
   - id: incidents
     title: "Incidents and postmortems"
@@ -167,6 +176,9 @@ lessons:
       ```
 
       **Five whys**, using your real outage: the app wouldn't start. *Why?* Render couldn't pull the image. *Why?* The pull token was rejected. *Why?* It expired. *Why did that surprise us?* Nothing tracked its expiry date. **Action:** a calendar reminder a month before 2027-11-04, written down in the repo. That last "why" is the one worth fixing.
+
+      ### On the job
+      Companies run incidents with a tool (PagerDuty, incident.io, FireHydrant, Rootly) and a chat channel per incident, with clear roles, severity levels (SEV1 = everyone's down), and a **status page** for customers. Postmortems are shared widely and their action items are tracked like any other work. Google's SRE books, which are free online, describe the process most companies copy.
     sources:
       - title: "Google SRE book, postmortem culture"
         url: https://sre.google/sre-book/postmortem-culture/
@@ -197,3 +209,4 @@ lessons:
           Write a blameless postmortem for a real outage you've had (the GHCR token expiry on 2026-11-04 or the Grafana data wipe are good ones) in `~/postmortems/` (any `.md` name). It needs `##` headings for **Summary**, **Impact**, **Timeline**, **Root cause** and **Action items**, at least 3 timeline lines with times (like `14:05`), and at least 2 action items written as `- [ ]` checkboxes.
         hints: ["mkdir -p ~/postmortems && nano ~/postmortems/2026-11-04-ghcr-token.md", "Timeline lines like: - 14:05 site returns 502", "Use the five whys to find the root cause"]
         check: "f=$(ls postmortems/*.md 2>/dev/null | head -1); [ -n \"$f\" ] && for h in summary impact timeline 'root cause' 'action items'; do grep -qiE \"^##[[:space:]]*$h\" \"$f\" || exit 1; done && [ \"$(grep -cE '[0-9]{1,2}:[0-9]{2}' \"$f\")\" -ge 3 ] && [ \"$(grep -cE '^[[:space:]]*- \\[ ?\\]' \"$f\")\" -ge 2 ]"
+        solve: "mkdir -p ~/postmortems && printf '%s\\n' '# GHCR token expired' '## Summary' 'Images could not be pulled.' '## Impact' 'Site down 40 minutes.' '## Timeline' '- 14:05 pulls fail' '- 14:20 noticed' '- 14:45 new token' '## Root cause' 'Token expiry was not tracked.' '## Action items' '- [ ] calendar reminder' '- [ ] alert on ImagePullBackOff' > ~/postmortems/ghcr.md"

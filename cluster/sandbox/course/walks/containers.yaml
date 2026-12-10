@@ -1,0 +1,181 @@
+module: containers
+lessons:
+  inside:
+    - title: No magic
+      say: |
+        A container feels like a separate computer, but it's just a normal program that Linux runs with three tricks:
+
+        - **namespaces**: it gets its own view of processes, network and files
+        - **cgroups**: limits on how much CPU and memory it may use
+        - a **root file system** unpacked from the image
+
+        This terminal is itself a container. Let's look from the inside.
+    - title: Who is process number 1?
+      say: |
+        On a full computer, process 1 is the system's start-up program. In a container, process 1 is whatever the container was told to run.
+      run: "cat /proc/1/cmdline | tr '\\0' ' '; echo"
+      see: |
+        The command that started this lab container. If process 1 exits, the container stops. That's why a container's main program must keep running.
+    - title: Only your own processes
+      run: |-
+        ps aux | wc -l
+      say: |
+        Count all processes this container can see.
+      see: |
+        A small number. A Pi runs hundreds, but the PID **namespace** hides everything outside this container.
+    - title: The memory limit
+      say: |
+        **cgroups** enforce limits. This file holds this container's memory cap, in bytes (`max` means no limit).
+      run: "cat /sys/fs/cgroup/memory.max; echo \"$(( $(cat /sys/fs/cgroup/memory.max 2>/dev/null || echo 0) / 1024 / 1024 )) MiB\""
+      see: |
+        A number of bytes and the same in MiB. That's the `limits.memory` from this pod's Kubernetes file. Go over it and the kernel kills the program: the famous **OOMKilled**.
+    - title: Images are layers
+      say: |
+        An image is a stack of read-only **layers**, one per build step. `docker history` shows them, with the size each step added.
+      run: |-
+        docker pull -q python:3.13-slim >/dev/null && docker history python:3.13-slim | head -8
+      see: |
+        One row per layer: the command that made it and its size. Layers are shared between images, so a second image built on the same base downloads almost nothing.
+      ask:
+        q: Your container keeps getting killed with `OOMKilled`. What's happening?
+        choices: ["It used more memory than its limit", "It ran out of disk", "Its network broke", "The image is too old"]
+        answer: 0
+        why: OOM = out of memory. The cgroup limit was hit, and the kernel stopped the process.
+    - title: What you learned
+      say: |
+        - Container = process + namespaces (own view) + cgroups (limits) + a file system from the image.
+        - PID 1 is your app. If it exits, the container stops.
+        - Images are stacks of shared, read-only layers.
+  dockerfile:
+    - title: A recipe for an image
+      say: |
+        A **Dockerfile** is a recipe for building an image. Each line is a step:
+
+        - `FROM`: the image to start from
+        - `RUN`: run a command during the build (like installing packages)
+        - `COPY`: copy your files in
+        - `WORKDIR`: the folder to work in
+        - `CMD`: what to run when a container starts
+    - title: A beginner's Dockerfile
+      say: |
+        This lab has a small Python web app and a first-try Dockerfile. Read it.
+      run: |-
+        cat ~/app/Dockerfile
+      see: |
+        It works, but it has problems: `python:latest` (huge, and changes without warning), separate `apt-get` steps, `ADD .` (copies everything), installs before copying in the right order, and it runs as **root**. Fixing these is your task list.
+    - title: Pin and slim the base
+      say: |
+        `python:latest` is about 1 GB and could be a different Python tomorrow. `python:3.13-slim` is pinned to one version and much smaller. Compare their sizes:
+      run: "docker pull -q python:3.13-slim >/dev/null; docker images python --format '{{.Tag}}  {{.Size}}'"
+      see: |
+        `3.13-slim` at around 150 MB. Smaller images pull faster on Pis and carry fewer security holes.
+    - title: Order for the cache
+      say: |
+        Docker **caches** each step. If a step and everything before it hasn't changed, it reuses the old layer instead of running it again. So put things that change **rarely** first:
+
+        1. `COPY requirements.txt .` then `RUN pip install` (changes rarely)
+        2. `COPY . .` (your code, changes all the time)
+
+        Then editing your code doesn't reinstall every library.
+    - title: Don't run as root
+      say: |
+        By default, programs in a container run as **root**. If someone breaks into the app, they're root inside the container. Add a normal user and switch to it with `USER`:
+
+        ```
+        RUN useradd -m app
+        USER app
+        ```
+    - title: A good Dockerfile
+      say: |
+        Here's all of it together. We'll write it to a scratch folder (not `~/app`, which is for your tasks) and build it.
+      run: "mkdir -p ~/walk-app && cp ~/app/app.py ~/app/requirements.txt ~/walk-app/ && printf 'FROM python:3.13-slim\\nWORKDIR /app\\nCOPY requirements.txt .\\nRUN pip install --no-cache-dir -r requirements.txt\\nCOPY app.py .\\nRUN useradd -m app\\nUSER app\\nEXPOSE 8000\\nCMD [\"python\", \"app.py\"]\\n' > ~/walk-app/Dockerfile && cat ~/walk-app/Dockerfile"
+      check: |-
+        grep -q '^USER app' ~/walk-app/Dockerfile
+      see: |
+        A pinned slim base, requirements before code, a non-root user, and `CMD` in the JSON form (so signals like "stop" reach Python directly).
+    - title: Build it
+      say: |
+        `docker build -t name folder` builds an image and tags (names) it.
+      run: |-
+        cd ~/walk-app && docker build -t walk-app . 2>&1 | tail -4; cd ~
+      check: |-
+        docker image inspect walk-app >/dev/null 2>&1
+      see: |
+        `naming to docker.io/library/walk-app` at the end: built.
+    - title: Rebuild, and watch the cache
+      say: |
+        Change only the app code and build again. Watch for `CACHED` on the pip step.
+      run: |-
+        cd ~/walk-app && echo "# tiny change" >> app.py && docker build -t walk-app . 2>&1 | grep -E 'CACHED|pip|DONE' | head -6; cd ~
+      see: |
+        The `pip install` step says `CACHED`. Only the `COPY app.py` step and after re-ran. That's the ordering paying off.
+      ask:
+        q: Which order makes rebuilds fastest when you edit code often?
+        choices: ["Copy requirements, install, then copy the code", "Copy the code, then install", "Install after CMD", "Order doesn't matter"]
+        answer: 0
+        why: Steps after a change re-run. Putting the slow install before the often-changing code keeps it cached.
+    - title: Lint it
+      say: |
+        **hadolint** is ShellCheck for Dockerfiles. Run it on the beginner one.
+      run: |-
+        hadolint ~/app/Dockerfile || true
+      see: |
+        Warnings with codes like `DL3007` (using `latest`) and `DL3025` (use JSON for CMD). Each one is something your tasks fix.
+    - title: What you learned
+      say: |
+        - FROM, WORKDIR, COPY, RUN, USER, EXPOSE, CMD.
+        - Pin a slim base. Dependencies before code for the cache. Don't run as root. JSON-form CMD.
+        - `docker build -t name .`, and `hadolint` to check it.
+  ship:
+    - title: From image to running app
+      say: |
+        You've built an image. Now run it, then see how your real cluster gets images onto your Pis.
+    - title: Run your image
+      say: |
+        Use the image from the last walk-through. (If it's missing, the first part builds it.)
+      run: "docker image inspect walk-app >/dev/null 2>&1 || { mkdir -p ~/walk-app && cp ~/app/app.py ~/app/requirements.txt ~/walk-app/ && printf 'FROM python:3.13-slim\\nWORKDIR /app\\nCOPY requirements.txt .\\nRUN pip install --no-cache-dir -r requirements.txt\\nCOPY app.py .\\nUSER 1000\\nCMD [\"python\", \"app.py\"]\\n' > ~/walk-app/Dockerfile && docker build -q -t walk-app ~/walk-app; }; docker rm -f walk-app 2>/dev/null; docker run -d --name walk-app -p 8092:8000 walk-app && sleep 2 && curl -s localhost:8092"
+      check: |-
+        curl -s localhost:8092 | grep -q "hello from a container"
+      see: |
+        `hello from a container`. Your own app, in your own image.
+    - title: Layers and their cost
+      run: |-
+        docker history walk-app | head -8
+      say: |
+        See what each step of your Dockerfile added.
+      see: |
+        Your steps at the top (small), the Python base below (most of the size).
+    - title: How images reach your Pis
+      say: |
+        Your real pipeline:
+
+        1. You **push** code to GitHub.
+        2. **GitHub Actions** builds the image for both ARM (Pis) and x86 (mini PC).
+        3. It pushes the image to a **registry**: GitHub's, at `ghcr.io`.
+        4. Kubernetes **pulls** the image when a pod starts.
+
+        Let's see which images your website pods are running right now.
+      run: "kubectl -n graysoncodes get pods -o jsonpath='{range .items[*]}{.metadata.name}{\"  \"}{.spec.containers[0].image}{\"\\n\"}{end}'"
+      see: |
+        Pod names next to images like `ghcr.io/g39832/portfolio-web:latest`.
+    - title: Tags vs. digests
+      say: |
+        A **tag** like `latest` is a label that can be moved to a new build. A **digest** (`sha256:...`) is a fingerprint of the exact image content and never changes. Production should pin something precise, so you always know what's running.
+      run: "kubectl -n graysoncodes get pods -o jsonpath='{range .items[*]}{.status.containerStatuses[0].imageID}{\"\\n\"}{end}' | head -3"
+      see: |
+        The exact digests your pods are running, even though the YAML only says `latest`.
+      ask:
+        q: You deploy `myapp:latest` on Monday and again on Friday. Is it the same code?
+        choices: ["Not necessarily: latest can point to a new build", "Yes, always", "Only on weekdays", "Only if the digest is latest"]
+        answer: 0
+        why: Tags move. Pin a version tag or a digest when you need to know exactly what's running.
+    - title: Clean up
+      run: |-
+        docker rm -f walk-app
+      say: |
+        Stop the test container.
+    - title: What you learned
+      say: |
+        - `docker run -p` your own image; `docker history` shows the layers.
+        - Push → CI builds → registry (ghcr.io) → Kubernetes pulls.
+        - Tags move, digests don't.

@@ -1,0 +1,286 @@
+id: cloud
+title: Cloud foundations
+badge: Cloud Native
+lab: iac
+summary: What the cloud really is, how AWS, Azure and Google Cloud line up, IAM policies, availability, cost, and one codebase for many environments.
+intro: |
+  Most DevOps jobs run on a public cloud, usually AWS, then Azure and Google Cloud. You don't need an account for this module: the ideas carry across all three, and the tasks use real policy files, a real bill and real OpenTofu modules. When you're ready for a real account, the AWS and Google Cloud free tiers are enough to practise on, as long as you set a budget alert first.
+lessons:
+  - id: models
+    title: What the cloud is
+    minutes: 25
+    teach: |
+      "The cloud" is someone else's data centres, rented by the minute and controlled through an **API**. That last part is what matters for DevOps: every server, network, database and permission can be created, changed and deleted by code, which is why infrastructure as code and CI/CD fit it so well.
+
+      ### Who manages what
+      - **IaaS** (infrastructure as a service): you rent virtual machines, disks and networks, and you look after the operating system and everything on it. AWS EC2, Azure Virtual Machines, Google Compute Engine.
+      - **Containers / managed Kubernetes**: the provider runs the Kubernetes control plane, and you run your workloads on it. EKS, AKS, GKE. (Your k3s cluster is the self-managed version.)
+      - **PaaS** (platform): you hand over code or a container, and the platform runs and scales it. Heroku, Render, Google Cloud Run, AWS App Runner.
+      - **Serverless functions**: you upload a function, and it runs per request, billed per millisecond. AWS Lambda, Azure Functions, Google Cloud Run functions.
+      - **SaaS**: finished software you just use (GitHub, Slack, Datadog).
+
+      Going down the list you manage less and control less. Teams mix them: managed databases and Kubernetes for the core app, serverless for small jobs, SaaS for everything that isn't their business.
+
+      ### The shared responsibility model
+      The provider secures **the cloud itself** (buildings, hardware, the hypervisor, their managed services). You secure **what you put in it**: your data, who has access (IAM), your network rules, your OS patches on IaaS, your app. Almost every cloud breach in the news is on the customer's side: a public storage bucket, a leaked access key, an admin role given to everything.
+
+      ### Regions and availability zones
+      A **region** is a geographic area (`us-east-1`, `eu-west-2`). Each region has several **availability zones (AZs)**: separate data centres with their own power and networking, a few miles apart, linked by fast private connections. Put copies of your app in at least two AZs and one building failing doesn't take you down. Pick a region close to your users, and check that it has the services you need and that the data is allowed to live there.
+
+      ### The same ideas, three names
+      ```
+      what                  AWS             Azure                 Google Cloud
+      virtual machines      EC2             Virtual Machines      Compute Engine
+      object storage        S3              Blob Storage          Cloud Storage
+      managed Kubernetes    EKS             AKS                   GKE
+      functions             Lambda          Functions             Cloud Run functions
+      private network       VPC             Virtual Network       VPC
+      SQL databases         RDS / Aurora    Azure SQL Database    Cloud SQL
+      permissions           IAM             Entra ID + RBAC       IAM
+      metrics and logs      CloudWatch      Azure Monitor         Cloud Monitoring / Logging
+      infrastructure code   CloudFormation  Bicep / ARM           Infrastructure Manager
+      ```
+      Terraform / OpenTofu works with all of them, which is a big part of why it's the most asked-for IaC tool.
+
+      ### Availability is maths
+      If one copy of something is up 99.9% of the time:
+      - two things **in a chain** (the app needs both, like an app server and its database) are up `0.999 × 0.999 = 99.8%`. Every dependency lowers it.
+      - two copies **side by side** (either one can serve, like two AZs) are only both down `0.001 × 0.001` of the time, so they're up `99.9999%`, if their failures are truly independent.
+
+      ```
+      $ python3 -c 'print(0.999 * 0.999)'
+      $ python3 -c 'print(1 - 0.001 * 0.001)'
+      ```
+    sources:
+      - title: AWS, shared responsibility model
+        url: https://aws.amazon.com/compliance/shared-responsibility-model/
+      - title: AWS docs, Regions and Availability Zones
+        url: https://aws.amazon.com/about-aws/global-infrastructure/regions_az/
+      - title: Google Cloud, compare AWS and Azure services to Google Cloud
+        url: https://cloud.google.com/docs/get-started/aws-azure-gcp-service-comparison
+      - title: NIST, the definition of cloud computing (SP 800-145)
+        url: https://csrc.nist.gov/pubs/sp/800/145/final
+    quiz:
+      - q: Under the shared responsibility model, who is responsible for an S3 bucket being left open to the public?
+        choices: ["AWS", "The customer", "Nobody, it's a default", "The internet provider"]
+        answer: 1
+        why: AWS secures the service. Who can read your data is your configuration.
+      - q: What is an availability zone?
+        choices: ["A country", "One or more separate data centres inside a region, with their own power and network", "A pricing tier", "A Kubernetes namespace"]
+        answer: 1
+        why: Spreading copies across AZs survives a data centre failure.
+      - q: Your app needs its server AND its database, each 99.9% available. Roughly how available is the app?
+        choices: ["99.9%", "99.8%", "99.99%", "100%"]
+        answer: 1
+        why: "Dependencies in a chain multiply: 0.999 × 0.999 ≈ 0.998."
+      - q: Which is the managed Kubernetes service on Azure?
+        choices: ["EKS", "GKE", "AKS", "ECS"]
+        answer: 2
+        why: Azure Kubernetes Service. EKS is AWS, GKE is Google, ECS is AWS's own (non-Kubernetes) container service.
+      - q: Going from IaaS to PaaS to serverless, what changes?
+        choices: ["Everything gets cheaper", "You manage less (OS, scaling, servers) and control less", "You need more servers", "Nothing, they're names for the same thing"]
+        answer: 1
+        why: It's a trade of control for convenience.
+    tasks:
+      - title: Availability maths
+        text: |
+          A web shop has a load balancer (99.99%), app servers, and a database (99.95%), all needed for an order to go through. The app servers are two copies in two AZs, each 99.9% and independent, and either one is enough.
+
+          Work out the whole shop's availability as a percentage and save it to ~/answers/availability.txt (like `99.93`, two decimal places is fine).
+        hints:
+          - "The two app copies side by side: 1 - 0.001 * 0.001"
+          - "Then everything in a chain: 0.9999 * (that) * 0.9995, times 100 for a percentage"
+          - "python3 -c 'print(round(100 * 0.9999 * (1 - 0.001 ** 2) * 0.9995, 2))'"
+        check: "a=$(tr -d ' %\\n' < answers/availability.txt); awk -v a=\"$a\" 'BEGIN {w = 100 * 0.9999 * (1 - 0.001 ^ 2) * 0.9995; exit !(a != \"\" && a - w < 0.006 && w - a < 0.006)}'"
+        solve: "mkdir -p ~/answers; python3 -c 'print(round(100 * 0.9999 * (1 - 0.001 ** 2) * 0.9995, 2))' > ~/answers/availability.txt"
+      - title: Same idea, other clouds
+        text: |
+          You know a team runs on AWS. Their new project is on Google Cloud. Write ~/answers/gcp.txt with the Google Cloud names for these three AWS services, one `aws gcp` pair per line, using single words joined by dashes (`EKS GKE` is an example of the format, so don't use that one): `EC2`, `S3`, `RDS`.
+        hints:
+          - "The table in the lesson has all three."
+          - "printf 'EC2 Compute-Engine\\nS3 Cloud-Storage\\nRDS Cloud-SQL\\n' > ~/answers/gcp.txt"
+        check: "python3 - <<'P'\nimport sys\nok = {'ec2': {'compute-engine', 'gce', 'computeengine'}, 's3': {'cloud-storage', 'gcs', 'cloudstorage'}, 'rds': {'cloud-sql', 'cloudsql'}}\ngot = {}\nfor line in open('answers/gcp.txt'):\n    p = line.lower().split()\n    if len(p) == 2: got[p[0]] = p[1]\nsys.exit(0 if all(got.get(k) in v for k, v in ok.items()) else 1)\nP"
+        solve: "printf 'EC2 Compute-Engine\\nS3 Cloud-Storage\\nRDS Cloud-SQL\\n' > ~/answers/gcp.txt"
+
+  - id: iam
+    title: IAM, least privilege in the cloud
+    minutes: 30
+    teach: |
+      **IAM** (identity and access management) decides who can do what to which resource. In the cloud it's the most important security control there is, because everything, even deleting a database, is an API call that IAM checks.
+
+      ### Who
+      - **Users**: people, with a password and MFA. In companies they usually sign in through single sign-on (SSO) instead of having their own cloud users.
+      - **Roles**: a set of permissions that someone or something *assumes* for a while, getting **temporary credentials** that expire. Servers, Lambda functions, Kubernetes pods and CI pipelines should all use roles.
+      - **Long-lived access keys** (`AKIA...`) are what leaks on GitHub. Avoid them: a CI pipeline can get short-lived credentials through **OIDC** instead (GitHub Actions trusts your cloud, your cloud trusts GitHub's signed token, and no secret is stored anywhere).
+
+      ### What: policies
+      An AWS IAM policy is JSON. Each **statement** says: *Effect* (Allow or Deny), *Action* (API calls like `s3:GetObject`), *Resource* (ARNs, the cloud's IDs) and optionally a *Condition*:
+
+      ```
+      {
+        "Version": "2012-10-17",
+        "Statement": [{
+          "Effect": "Allow",
+          "Action": ["s3:GetObject"],
+          "Resource": "arn:aws:s3:::app-logs/*"
+        }]
+      }
+      ```
+
+      ### How a request is decided
+      1. Everything starts **denied** (an implicit deny).
+      2. A matching **Allow** lets it through...
+      3. ...unless any matching **Deny** says no. **An explicit deny always wins**, wherever it comes from.
+
+      The trap everyone falls into once: in S3, **the bucket and the objects in it are different resources**. `s3:ListBucket` acts on `arn:aws:s3:::app-logs`, while `s3:GetObject` acts on `arn:aws:s3:::app-logs/*`. A policy with only the `/*` resource can read files but can't list them.
+
+      ### Least privilege, for real
+      Start with nothing and add what's needed. Never `"Action": "*"` on `"Resource": "*"` for an app. Use separate roles for separate jobs, and separate accounts (or projects/subscriptions) for dev and prod, so a mistake in dev can't touch production.
+
+      ### Try it
+      `iam-sim` is a small simulator for this lab: it reads policy files and tells you whether a request is allowed, and why. AWS has a real one (the IAM policy simulator) that works the same way.
+
+      ```
+      $ cat $SANDBOX/data/cloud/team-policy.json
+      $ iam-sim s3:PutObject arn:aws:s3:::shop-dev/a.txt $SANDBOX/data/cloud/team-policy.json
+      $ iam-sim s3:DeleteObject arn:aws:s3:::shop-prod/a.txt $SANDBOX/data/cloud/team-policy.json
+      ```
+
+      Kubernetes RBAC (the Kubernetes module) is the same idea with different words: Roles list verbs on resources, and RoleBindings give them to users or ServiceAccounts.
+    sources:
+      - title: AWS docs, policy evaluation logic
+        url: https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html
+      - title: AWS docs, security best practices in IAM
+        url: https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html
+      - title: GitHub Docs, configuring OpenID Connect in AWS
+        url: https://docs.github.com/en/actions/security-for-github-actions/security-hardening-your-deployments/configuring-openid-connect-in-amazon-web-services
+    quiz:
+      - q: One policy allows `s3:*` on a bucket, another attached to the same role denies `s3:DeleteObject` on it. Can the role delete objects?
+        choices: ["Yes, the allow is broader", "No, an explicit deny always wins", "Only the newest policy counts", "Yes, if it has MFA"]
+        answer: 1
+        why: Explicit deny beats any allow.
+      - q: A policy allows `s3:ListBucket` and `s3:GetObject` on `arn:aws:s3:::app-logs/*` only. What fails?
+        choices: ["Reading a file", "Listing the bucket, because ListBucket acts on the bucket ARN without /*", "Nothing", "Everything"]
+        answer: 1
+        why: The bucket and its objects are different resources.
+      - q: What's the best way for a GitHub Actions pipeline to deploy to AWS?
+        choices: ["Store an admin user's access key as a repository secret", "OIDC: the pipeline assumes a role with short-lived credentials, and no key is stored", "Put the key in the workflow YAML", "Use the root account"]
+        answer: 1
+        why: No long-lived secret to leak, and the role can be limited to that one repo and branch.
+      - q: A request matches no statement at all. What happens?
+        choices: ["It's allowed", "It's denied (implicit deny)", "It's logged and allowed", "It depends on the region"]
+        answer: 1
+        why: Default deny. You only get what something explicitly allows.
+    tasks:
+      - title: Read the team policy
+        text: |
+          Use `iam-sim` with `$SANDBOX/data/cloud/team-policy.json` to answer three questions. Write ~/answers/iam.txt with three lines, each `allow` or `deny`:
+
+          1. `s3:DeleteObject` on `arn:aws:s3:::shop-dev/old.csv`
+          2. `s3:DeleteObject` on `arn:aws:s3:::shop-prod/old.csv`
+          3. `s3:GetObject` on `arn:aws:s3:::billing-reports/nov.pdf`
+
+          Then read the policy and make sure you understand *why* for each one.
+        hints:
+          - "iam-sim s3:DeleteObject arn:aws:s3:::shop-dev/old.csv $SANDBOX/data/cloud/team-policy.json"
+          - "Explicit deny wins, and anything nothing allows is an implicit deny."
+        check: "[ \"$(tr 'A-Z' 'a-z' < answers/iam.txt | tr -d ' \\r' | grep -v '^$' | tr '\\n' ' ')\" = 'allow deny deny ' ]"
+        solve: "mkdir -p ~/answers; printf 'allow\\ndeny\\ndeny\\n' > ~/answers/iam.txt"
+      - title: Write a least-privilege policy
+        text: |
+          A log-shipping job needs to **list** the bucket `app-logs` and **read** objects in it, and nothing else. Write the policy to ~/cloud/reader.json.
+
+          The check runs `iam-sim` with your policy: listing and reading `app-logs` must be allowed, and writing to it, deleting from it, or reading any other bucket must be denied. No `*` actions allowed.
+        hints:
+          - "mkdir -p ~/cloud. Two statements, or one with both actions and both resources."
+          - "s3:ListBucket on arn:aws:s3:::app-logs, and s3:GetObject on arn:aws:s3:::app-logs/*"
+          - "Test it: iam-sim s3:ListBucket arn:aws:s3:::app-logs ~/cloud/reader.json"
+        check: "p=cloud/reader.json; ! grep -q '\"\\*\"\\|s3:\\*' $p && iam-sim s3:ListBucket arn:aws:s3:::app-logs $p >/dev/null && iam-sim s3:GetObject arn:aws:s3:::app-logs/2026/12/05.log $p >/dev/null && ! iam-sim s3:PutObject arn:aws:s3:::app-logs/x $p >/dev/null && ! iam-sim s3:DeleteObject arn:aws:s3:::app-logs/x $p >/dev/null && ! iam-sim s3:GetObject arn:aws:s3:::app-logs-private/x $p >/dev/null && ! iam-sim s3:ListBucket arn:aws:s3:::other-bucket $p >/dev/null"
+        solve: "mkdir -p ~/cloud && printf '%s\\n' '{\"Version\": \"2012-10-17\", \"Statement\": [' '{\"Effect\": \"Allow\", \"Action\": \"s3:ListBucket\", \"Resource\": \"arn:aws:s3:::app-logs\"},' '{\"Effect\": \"Allow\", \"Action\": \"s3:GetObject\", \"Resource\": \"arn:aws:s3:::app-logs/*\"}]}' > ~/cloud/reader.json"
+
+  - id: build
+    title: Cost and many environments
+    minutes: 30
+    teach: |
+      ### Cloud bills are an engineering problem
+      In a data centre you buy servers once. In the cloud every running thing costs money every hour, so **cost is part of the design**, and DevOps engineers are expected to watch it. That practice is called **FinOps**. The usual wins:
+
+      - **Tag everything** (`team`, `env`, `service`) so the bill can be split. Untagged spend is spend nobody owns.
+      - **Turn off what's idle**: dev and test machines at night, forgotten load-test rigs, staging databases nobody uses.
+      - **Right-size**: a server averaging 3% CPU is paying for 97% air. Move it to a smaller size.
+      - **Commit for steady load** (AWS Savings Plans / Reserved Instances, Azure reservations, Google committed use discounts) for a big discount, and use **spot / preemptible** machines (cheap, but can be taken back any time) for work that can be interrupted, like CI runners and batch jobs.
+      - Watch **data transfer**: traffic *out* of the cloud and through NAT gateways is billed per GB and surprises everyone once.
+      - Set a **budget alert** before anything else.
+
+      ```
+      $ column -s, -t < $SANDBOX/data/cloud/bill.csv
+      $ awk -F, 'NR>1 {s[$3]+=$5} END {for (t in s) printf "%-10s %8.2f\n", (t==""?"(untagged)":t), s[t]}' $SANDBOX/data/cloud/bill.csv
+      ```
+
+      ### One codebase, many environments
+      Dev, staging and prod should be built from the **same** infrastructure code with different settings, so staging really is like production. With Terraform / OpenTofu the common layout is a **module** (the reusable building block) plus one small folder per environment that calls it:
+
+      ```
+      envs/
+        modules/app/main.tf     the building block: variables in, resources out
+        dev/main.tf             module "app" { env = "dev",  instances = 1, size = "small" }
+        prod/main.tf            module "app" { env = "prod", instances = 3, size = "large" }
+      ```
+
+      Each environment folder has **its own state**, so a mistake in dev can't touch prod. In a team the state lives in a **remote backend** (an S3 bucket, Azure Storage, Google Cloud Storage, or Terraform Cloud) with **locking**, so two people can't apply at once. And applies run from CI, after someone reviewed the plan in a pull request.
+
+      ```
+      $ cat $SANDBOX/data/cloud/envs/modules/app/main.tf
+      $ cat $SANDBOX/data/cloud/envs/dev/main.tf
+      ```
+    sources:
+      - title: FinOps Foundation, what is FinOps?
+        url: https://www.finops.org/introduction/what-is-finops/
+      - title: AWS Well-Architected, cost optimization pillar
+        url: https://docs.aws.amazon.com/wellarchitected/latest/cost-optimization-pillar/welcome.html
+      - title: OpenTofu docs, modules
+        url: https://opentofu.org/docs/language/modules/
+      - title: OpenTofu docs, state locking and backends
+        url: https://opentofu.org/docs/language/settings/backends/configuration/
+    quiz:
+      - q: A dev database averages 4% CPU and nobody uses it at night. Best first move?
+        choices: ["Buy a 3-year reservation for it", "Right-size it and stop it outside working hours", "Move it to a bigger instance", "Nothing, databases must run 24/7"]
+        answer: 1
+        why: Reservations are for steady production load. Idle dev resources should shrink or switch off.
+      - q: Which work suits spot / preemptible machines?
+        choices: ["The production database", "CI runners and batch jobs that can be retried", "The only copy of the website", "DNS servers"]
+        answer: 1
+        why: Spot capacity can be taken back at short notice, so use it for work that can restart.
+      - q: Why does each environment get its own Terraform state?
+        choices: ["State files have a size limit", "So applying in dev can never change or destroy prod resources", "Terraform requires it", "To save money"]
+        answer: 1
+        why: Separate state limits the blast radius of any mistake.
+      - q: What does state locking prevent?
+        choices: ["Reading the state", "Two applies running at the same time and corrupting the state", "Secrets in state", "Drift"]
+        answer: 1
+        why: The backend holds a lock during plan/apply, so a second run waits or fails.
+    tasks:
+      - title: Read the bill
+        text: |
+          `$SANDBOX/data/cloud/bill.csv` is one month of a small company's cloud bill. Columns: resource, service, team tag, env, monthly cost in USD, average CPU %.
+
+          1. Which team (by tag) spends the most? Save the team name to ~/answers/top-team.txt.
+          2. How much is untagged (empty team)? Save the amount (like `123.45`) to ~/answers/untagged.txt.
+          3. Which resources average under 5% CPU? Save their resource IDs (the first word, like `i-0c01`) to ~/answers/idle.txt, one per line. These are the right-sizing and switch-off candidates.
+        hints:
+          - "awk -F, 'NR>1 {s[$3]+=$5} END {for (t in s) print s[t], t}' $SANDBOX/data/cloud/bill.csv | sort -rn"
+          - "awk -F, 'NR>1 && $3==\"\" {s+=$5} END {printf \"%.2f\\n\", s}' $SANDBOX/data/cloud/bill.csv"
+          - "awk -F, 'NR>1 && $6!=\"\" && $6<5 {split($1, a, \" \"); print a[1]}' $SANDBOX/data/cloud/bill.csv"
+        check: "f=$SANDBOX/data/cloud/bill.csv; [ \"$(tr -d ' \\n' < answers/top-team.txt | tr 'A-Z' 'a-z')\" = \"$(awk -F, 'NR>1 && $3!=\"\" {s[$3]+=$5} END {for (t in s) print s[t], t}' $f | sort -rn | awk 'NR==1{print $2}')\" ] && awk -v a=\"$(tr -d ' $\\n' < answers/untagged.txt)\" -v w=\"$(awk -F, 'NR>1 && $3==\"\" {s+=$5} END {print s}' $f)\" 'BEGIN {exit !(a != \"\" && a-w < 0.01 && w-a < 0.01)}' && [ \"$(tr -d ' \\r' < answers/idle.txt | grep -v '^$' | sort | tr '\\n' ' ')\" = \"$(awk -F, 'NR>1 && $6!=\"\" && $6<5 {split($1, a, \" \"); print a[1]}' $f | sort | tr '\\n' ' ')\" ]"
+        solve: "f=$SANDBOX/data/cloud/bill.csv; mkdir -p ~/answers; awk -F, 'NR>1 && $3!=\"\" {s[$3]+=$5} END {for (t in s) print s[t], t}' $f | sort -rn | awk 'NR==1{print $2}' > ~/answers/top-team.txt; awk -F, 'NR>1 && $3==\"\" {s+=$5} END {printf \"%.2f\\n\", s}' $f > ~/answers/untagged.txt; awk -F, 'NR>1 && $6!=\"\" && $6<5 {split($1, a, \" \"); print a[1]}' $f > ~/answers/idle.txt"
+      - title: Add a prod environment
+        text: |
+          Copy the example to your home: `cp -r $SANDBOX/data/cloud/envs ~/envs`. Apply dev (`cd ~/envs/dev && tofu init && tofu apply`). Then make `~/envs/prod/main.tf` that uses the **same module** with `env = "prod"`, `instances = 3` and `size = "large"`, and apply it in its own folder.
+
+          The check wants both `out/app.conf` files to match their settings, both folders to have their own state, and prod to use the shared module (not a copy of it).
+        hints:
+          - "mkdir ~/envs/prod && cp ~/envs/dev/main.tf ~/envs/prod/main.tf, then change the three values"
+          - "cd ~/envs/prod && tofu init && tofu apply"
+          - "cat ~/envs/prod/out/app.conf   and   tofu output"
+        check: "grep -qx 'env=dev' envs/dev/out/app.conf && grep -qx 'instances=1' envs/dev/out/app.conf && grep -qx 'env=prod' envs/prod/out/app.conf && grep -qx 'instances=3' envs/prod/out/app.conf && grep -qx 'size=large' envs/prod/out/app.conf && [ -f envs/dev/terraform.tfstate ] && [ -f envs/prod/terraform.tfstate ] && grep -q 'source *= *\"../modules/app\"' envs/prod/main.tf"
+        solve: "rm -rf ~/envs && cp -r $SANDBOX/data/cloud/envs ~/envs && cd ~/envs/dev && tofu init -input=false >/dev/null && tofu apply -auto-approve -input=false >/dev/null && mkdir -p ../prod && sed -e 's/\"dev\"/\"prod\"/' -e 's/instances = 1/instances = 3/' -e 's/\"small\"/\"large\"/' main.tf > ../prod/main.tf && cd ../prod && tofu init -input=false >/dev/null && tofu apply -auto-approve -input=false"

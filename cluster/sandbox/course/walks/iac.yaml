@@ -1,0 +1,115 @@
+module: iac
+lessons:
+  ansible:
+    - title: Why write setup down as code
+      say: |
+        Setting up a server by hand works once. The second time you forget a step, and the two servers end up a little different. **Infrastructure as code** (IaC) writes the setup down as files that a tool applies the same way every time, and that you can review in Git.
+
+        **Ansible** is the most common tool for setting up machines. Your homelab uses it to reach all three nodes.
+    - title: Inventory
+      say: |
+        An **inventory** lists the machines Ansible manages. This lab's has one: the lab itself (`localhost`).
+      run: |-
+        cat ~/ansible/inventory.ini
+      see: |
+        A group `[lab]` with `localhost`. On your Pi 5 the real inventory has `minipc`, `raspberrypi` and `pi2`.
+    - title: Ping
+      say: |
+        `ansible -m ping` checks Ansible can reach every machine. (It's not a network ping; it logs in and runs a tiny test.)
+      run: |-
+        ansible -i ~/ansible/inventory.ini lab -m ping
+      see: |
+        `localhost | SUCCESS` and `"ping": "pong"`.
+    - title: A playbook
+      say: |
+        A **playbook** is a list of **tasks**. Each task uses a **module** (`file`, `copy`, `apt`, `service`...) and says what the end result should be, not the steps.
+      run: |-
+        cat ~/ansible/site.yml
+      see: |
+        One task: a folder called `managed` should exist, with mode 0755.
+    - title: Run it
+      run: |-
+        cd ~ && ansible-playbook -i ansible/inventory.ini ansible/site.yml
+      say: |
+        Apply the playbook.
+      check: |-
+        test -d ~/managed
+      see: |
+        `changed: [localhost]` and at the bottom `changed=1`. The folder was made.
+    - title: Run it again
+      run: |-
+        cd ~ && ansible-playbook -i ansible/inventory.ini ansible/site.yml | tail -3
+      say: |
+        Run the exact same thing a second time.
+      see: |
+        `ok=1 changed=0`. Nothing to do: the folder is already right. This is **idempotence**: running it 1 time or 100 times gives the same result. That's what makes it safe.
+      ask:
+        q: What does idempotent mean?
+        choices: ["Running it again changes nothing if it's already right", "It runs very fast", "It only runs once ever", "It needs no inventory"]
+        answer: 0
+        why: Idempotent tasks describe the end state, so repeat runs only fix what drifted.
+    - title: What you learned
+      say: |
+        - IaC: setup as files, reviewed in Git, applied the same way every time.
+        - Ansible: inventory (which machines), playbook (tasks using modules), `ansible-playbook`.
+        - Idempotent: the second run reports `changed=0`.
+  tofu:
+    - title: Building things, not configuring them
+      say: |
+        Ansible sets up machines. **OpenTofu** (the open-source version of **Terraform**) **creates** things: cloud servers, DNS records, buckets. You describe the **resources** you want in `.tf` files; Tofu works out what to create, change or delete.
+
+        This lab practises with the simplest resource there is: a local file.
+    - title: The file
+      run: |-
+        cat ~/tofu/main.tf
+      say: |
+        Read it.
+      see: |
+        A **variable** `greeting` with a default, and a **resource** `local_file` that writes it to `out/hello.txt`.
+    - title: init
+      say: |
+        `tofu init` downloads the **providers** (plugins that know how to talk to things like AWS or, here, files).
+      run: |-
+        cd ~/tofu && tofu init -input=false | tail -3; cd ~
+      see: |
+        `OpenTofu has been successfully initialized!`
+    - title: plan
+      say: |
+        `tofu plan` shows what **would** change, without changing anything. Always read the plan.
+      run: |-
+        cd ~/tofu && tofu plan -input=false | tail -12; cd ~
+      see: |
+        `+ create` for `local_file.hello`, and `Plan: 1 to add, 0 to change, 0 to destroy.`
+    - title: apply
+      say: |
+        `tofu apply` makes it real. `-auto-approve` skips the "are you sure?" (fine for practice, not for production).
+      run: |-
+        cd ~/tofu && tofu apply -auto-approve -input=false | tail -2 && cat out/hello.txt; cd ~
+      check: |-
+        test -f ~/tofu/out/hello.txt
+      see: |
+        `Apply complete! Resources: 1 added` and the file's content: `hello from tofu`.
+    - title: State
+      say: |
+        Tofu remembers what it made in a **state** file. That's how it knows what to change next time.
+      run: |-
+        cd ~/tofu && tofu state list; cd ~
+      see: |
+        `local_file.hello`. In a team, state lives somewhere shared (like a bucket) so everyone sees the same thing.
+    - title: Plan again
+      run: |-
+        cd ~/tofu && tofu plan -input=false | tail -2; cd ~
+      say: |
+        Nothing changed in the code, so:
+      see: |
+        `No changes. Your infrastructure matches the configuration.` Change something by hand and plan would show the difference. That's called **drift**, and it's one of your tasks.
+      ask:
+        q: Before running `tofu apply` on real infrastructure, what should you always do?
+        choices: ["Read `tofu plan`", "Delete the state file", "Run it twice", "Turn off the servers"]
+        answer: 0
+        why: The plan shows exactly what will be created, changed and destroyed. Surprises in a plan are how you catch mistakes.
+    - title: What you learned
+      say: |
+        - OpenTofu/Terraform create resources from `.tf` files.
+        - init → plan (read it!) → apply. State remembers what exists.
+        - Drift = reality changed outside the code; plan shows it.

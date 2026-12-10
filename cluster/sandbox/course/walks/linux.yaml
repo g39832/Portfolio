@@ -1,0 +1,311 @@
+module: linux
+lessons:
+  around:
+    - title: What you're looking at
+      say: |
+        The black box on the right (or the **Terminal** tab on a phone) is a **terminal**. It's a text window into a real Linux computer: a container on your cluster.
+
+        Instead of clicking icons, you type a **command** and press **Enter**. The computer runs it and prints the answer underneath. Then it waits for the next one.
+
+        The text at the start of the line (ending in `$`) is the **prompt**. It means "ready, type something". You never type the `$` yourself.
+    - title: Your very first command
+      say: |
+        Let's ask the computer one simple question: *which user am I logged in as?* The command is `whoami` ("who am I").
+      run: |-
+        whoami
+      see: |
+        One word, the name of the account you're using in this lab. That's it: you typed a command, Linux ran it, and printed the answer.
+    - title: Where am I?
+      say: |
+        Files on Linux live in **folders** (also called **directories**), inside other folders, like a tree. At every moment the terminal is "standing" inside one folder. That's your **working directory**.
+
+        `pwd` means **p**rint **w**orking **d**irectory.
+      run: |-
+        pwd
+      see: |
+        Something like `/work/linux`. Read it from left to right: start at `/` (the very top of everything), go into `work`, then into `linux`. A path like this, starting with `/`, is called an **absolute path**: it works from anywhere.
+    - title: What's in here?
+      say: |
+        `ls` (**l**i**s**t) shows what's inside the folder you're standing in.
+      run: |-
+        ls
+      see: |
+        A few names, like `README.txt`, `answers` and `practice`. On most terminals folders are shown in a different colour from files.
+    - title: Flags change how a command behaves
+      say: |
+        Most commands take **flags**: little options that start with a dash. `ls -l` means "list, in the **l**ong format". `-a` means "show **a**ll, including hidden files". You can stack them: `-la`.
+
+        Hidden files are just files whose name starts with a dot, like `.bashrc`. Linux hides them to keep things tidy, and they're usually settings.
+      run: |-
+        ls -la
+      see: |
+        One line per item. Reading a line from left to right: the **permissions** (like `drwxr-xr-x`, a `d` at the start means it's a folder), the owner, the size in bytes, the date it changed, and the name. You also see `.` (this folder) and `..` (the folder above).
+      ask:
+        q: In `ls -la practice`, what is `-la`?
+        choices: [Flags that change how ls lists things, The folder to list, A second command, A typo]
+        answer: 0
+        why: Things starting with `-` are flags (options). `practice` is the **argument**, the thing the command works on.
+    - title: Moving around
+      say: |
+        `cd` (**c**hange **d**irectory) walks into a folder. `cd ..` goes back up one level, and `cd` on its own always takes you home.
+
+        Let's walk into `practice`, look around, and check where we are, all in one line. A `&&` between commands means "then, if that worked, do this".
+      run: |-
+        cd practice && pwd && ls
+      see: |
+        `pwd` now ends in `/practice`, and `ls` shows what's in it: `etc`, `logs` and a key file. Because you didn't start the name with `/`, `cd` looked for `practice` **relative** to where you were.
+    - title: Back home
+      say: |
+        Your home folder has a nickname: `~` (tilde). `cd` with nothing after it, or `cd ~`, takes you there from anywhere.
+      run: |-
+        cd ~ && pwd
+      see: |
+        You're back to `/work/linux`, your home in this lab.
+    - title: Making a folder
+      say: |
+        `mkdir` (**m**a**k**e **dir**ectory) creates a folder. With `-p` it also makes any missing folders on the way, and it doesn't complain if they already exist.
+
+        We'll keep everything from these walk-throughs in a folder called `walk`, so it never gets in the way of your graded tasks.
+      run: |-
+        mkdir -p ~/walk/notes && ls ~/walk
+      check: |-
+        test -d ~/walk/notes
+      see: |
+        `notes`. You just made two folders at once: `walk`, and `notes` inside it.
+    - title: Making a file
+      say: |
+        `echo` prints text. The `>` sign **redirects** that text into a file instead of the screen (it creates the file, or replaces it). `cat` prints a file's contents.
+      run: |-
+        echo "my first file" > ~/walk/notes/hello.txt && cat ~/walk/notes/hello.txt
+      check: |-
+        grep -q "my first file" ~/walk/notes/hello.txt
+      see: |
+        `my first file`. You wrote a file and read it back without opening an editor. Servers have no mouse, so this is how config files often get made.
+    - title: Seeing the whole tree
+      say: |
+        `tree` draws folders and files as a tree, so you can see how everything fits. `-L 2` means "only go 2 levels deep".
+      run: |-
+        tree -L 2 ~
+      see: |
+        Your home folder at the top, then branches: `answers`, `practice` (with `etc` and `logs` inside), and your new `walk` folder.
+    - title: Finding files
+      say: |
+        On a real server you often know a file's name but not where it is. `find` searches a folder and everything inside it. Here: "in `practice`, find things whose **name** ends in `.conf`".
+
+        The `*` is a **wildcard**: "any characters". The quotes around `'*.conf'` matter. Without them, the shell would try to expand the `*` itself before `find` ever saw it.
+      run: |-
+        find practice -name '*.conf'
+      see: |
+        A list of paths ending in `.conf`, such as `practice/etc/nginx/nginx.conf` and `practice/etc/app/app.conf`. These are the config files for a pretend web server and app.
+    - title: Reading a config file
+      say: |
+        Config files are plain text. Let's read one.
+      run: |-
+        cat practice/etc/app/app.conf
+      see: |
+        Two settings: `PORT=5050` and `DEBUG=false`. Real apps on your cluster are configured exactly like this, through files and environment variables.
+    - title: The help is built in
+      say: |
+        You never need to memorise flags. Almost every command explains itself with `--help`, and `man` opens the full manual (press `q` to leave it).
+
+        Let's look at the first lines of `ls`'s help. The `|` sends the output into `head`, which shows only the top. (Pipes are the next lesson.)
+      run: |-
+        ls --help | head -15
+      see: |
+        Usage, then a list of flags with a one-line explanation each. When you're stuck on any command, this is the first place to look.
+    - title: What you learned
+      say: |
+        That's the core of moving around Linux:
+
+        - `pwd`: where am I? `ls -la`: what's here? `cd folder`, `cd ..`, `cd ~`: move around.
+        - `mkdir -p`: make folders. `echo "text" > file`: write a file. `cat file`: read it.
+        - `find folder -name 'pattern'`: search. `command --help`: ask for help.
+
+        Paths starting with `/` are absolute; everything else is relative to where you stand. Next come the quiz and the tasks. They use these same commands, so scroll back up here if you get stuck.
+  pipes:
+    - title: The big idea
+      say: |
+        On Linux almost everything is **text**: logs, configs, and the output of every command. So instead of one giant program that does everything, Linux gives you lots of small tools that each do one job, and you **chain** them together.
+
+        The chain link is the **pipe**: `|`. `a | b` means "take what `a` prints and feed it into `b`".
+    - title: A real log file
+      say: |
+        Web servers write one line to an **access log** for every visit. Let's look at the first 3 lines of the practice one with `head -3`.
+      run: |-
+        head -3 practice/logs/access.log
+      see: |
+        Three long lines. Each one is a visit: the visitor's IP address first, then the date, the request (like `GET /index.html`), the **status code** (200 = OK, 404 = not found), and more.
+    - title: How big is it?
+      say: |
+        `wc -l` (**w**ord **c**ount, **l**ines) counts lines. One line is one visit, so this counts the visits.
+      run: |-
+        wc -l practice/logs/access.log
+      see: |
+        A number and the file name. That's how many requests are in the log. Far too many to read by hand, which is why we need the tools below.
+    - title: Searching with grep
+      say: |
+        `grep` prints only the lines that contain some text. Let's find requests that got a **404** (page not found). The spaces around `404` stop it from matching a 404 hidden inside a bigger number.
+      run: |-
+        grep ' 404 ' practice/logs/access.log | head -5
+      see: |
+        Up to 5 lines, each with `404` in it. `| head -5` cut it down so it fits on screen: your first pipe.
+    - title: Count instead of print
+      say: |
+        Often you don't want the lines, you want **how many**. Pipe `grep` into `wc -l`:
+      run: |-
+        grep ' 404 ' practice/logs/access.log | wc -l
+      see: |
+        Just a number: how many 404s there are. (`grep -c` does the same thing in one step.)
+    - title: Pulling out one column
+      say: |
+        `awk '{print $1}'` prints the **first word** of every line. In an access log, the first word is the visitor's IP address. `$2` would be the second word, and so on.
+      run: |-
+        awk '{print $1}' practice/logs/access.log | head -5
+      see: |
+        Five IP addresses, one per line. The rest of each line is gone.
+    - title: Building a pipeline one step at a time
+      say: |
+        Question: **which IP visits the most?** Never write the whole pipeline at once. Add one piece, look, then add the next.
+
+        Step 1: `sort` puts lines in order, so the same IPs end up next to each other.
+      run: |-
+        awk '{print $1}' practice/logs/access.log | sort | head -8
+      see: |
+        Sorted IPs, with repeats grouped together.
+    - title: Counting repeats
+      say: |
+        Step 2: `uniq -c` squashes repeated lines into one and puts a **c**ount in front. It only works on sorted input, which is why we sorted first.
+      run: |-
+        awk '{print $1}' practice/logs/access.log | sort | uniq -c | head -8
+      see: |
+        Lines like `   12 10.0.0.7`: that IP appears 12 times.
+    - title: Biggest first
+      say: |
+        Step 3: `sort -rn` sorts by **n**umber, in **r**everse (biggest first). Then `head -5` keeps the top five.
+      run: |-
+        awk '{print $1}' practice/logs/access.log | sort | uniq -c | sort -rn | head -5
+      see: |
+        The five busiest visitors, busiest at the top. Read it left to right: take the IP column, sort, count, biggest first, top 5. You'll use this exact shape on real logs for the rest of your career.
+    - title: Saving the answer
+      say: |
+        `>` saves output to a file instead of the screen. `>>` **adds** to the end of a file instead of replacing it.
+      run: |-
+        grep -c ' 404 ' practice/logs/access.log > ~/walk/404s.txt && cat ~/walk/404s.txt
+      check: |-
+        test -s ~/walk/404s.txt
+      see: |
+        The number of 404s, now saved in a file. Scripts and tasks use files like this to pass answers along.
+    - title: Errors go somewhere else
+      say: |
+        Commands have two outputs: normal output and **error** output (stream number 2). `>` only catches the normal one. To save errors, use `2>`.
+
+        This asks `ls` for a folder that doesn't exist:
+      run: |-
+        ls /nope 2> ~/walk/errors.txt; cat ~/walk/errors.txt
+      see: |
+        Nothing appeared when `ls` ran, because the error went into the file. Then `cat` showed it: "No such file or directory". The `;` means "then run this, whether or not the first one worked".
+    - title: The same skills on your real cluster
+      say: |
+        Your website's server writes the exact same kind of log. On the job you'd look at it with `kubectl logs` (Kubernetes) or a tool like Grafana Loki, but the thinking is identical: filter, pull out a column, count, sort.
+      ask:
+        q: You want to know how many lines in `app.log` contain `ERROR`. Which works?
+        choices: ["`grep ERROR app.log | wc -l`", "`wc -l ERROR app.log`", "`sort ERROR app.log`", "`awk ERROR app.log`"]
+        answer: 0
+        why: "`grep` keeps only the matching lines, and `wc -l` counts them. (`grep -c ERROR app.log` is the shortcut.)"
+    - title: What you learned
+      say: |
+        - `|` feeds one command's output into the next.
+        - `head`, `tail`, `wc -l`, `grep`, `grep -c`, `awk '{print $1}'`, `sort`, `uniq -c`, `sort -rn`.
+        - `>` saves to a file, `>>` adds to one, `2>` saves the errors.
+        - Build pipelines one step at a time and look at the output after each step.
+  perms:
+    - title: Why permissions exist
+      say: |
+        Linux is built for many users sharing one machine. Every file says **who owns it** and **who may read, change, or run it**. That's how a private key stays private, and why a hacked web server can't read your SSH keys.
+    - title: Reading the permission string
+      say: |
+        Let's look at the practice key file in long format.
+      run: |-
+        ls -l practice/secret.key
+      see: |
+        Something like `-rw-r--r-- 1 learner learner 45 ... practice/secret.key`. The first part, `-rw-r--r--`, is the permissions. Ignore the first character (`-` means a normal file, `d` a folder). The next nine come in three groups of three:
+
+        - `rw-`: the **owner** can **r**ead and **w**rite
+        - `r--`: the **group** can only read
+        - `r--`: **everyone else** can only read
+
+        So right now anyone on this machine could read your secret key. Bad.
+    - title: Permissions as numbers
+      say: |
+        Each letter has a value: **r = 4**, **w = 2**, **x = 1** (x means execute, or "run it"). Add them up for each group:
+
+        - `rw-` = 4 + 2 = **6**
+        - `r--` = **4**
+        - `---` = **0**
+
+        So `rw-r--r--` is **644**, and "only the owner can read and write" (`rw-------`) is **600**.
+      ask:
+        q: What number is `rwxr-xr-x`?
+        choices: ["755", "644", "777", "700"]
+        answer: 0
+        why: "rwx = 4+2+1 = 7, r-x = 4+1 = 5, r-x = 5. 755 is normal for scripts and folders: you can change it, everyone can run it."
+    - title: Locking it down
+      say: |
+        `chmod` (**ch**ange **mod**e) sets permissions. Let's make a copy of the key in your walk folder and lock that copy to 600. (Locking the real one is one of your tasks.)
+      run: |-
+        cp practice/secret.key ~/walk/key && chmod 600 ~/walk/key && ls -l ~/walk/key
+      check: '[ "$(stat -c %a ~/walk/key)" = 600 ]'
+      see: |
+        `-rw-------`: now only you can read it. SSH and many other tools **refuse** to use a private key that others can read. That's a safety feature.
+    - title: A script is just a text file
+      say: |
+        A **script** is a text file full of commands. Its first line, the **shebang** (`#!/bin/bash`), says which program should run it. Let's write a two-line script.
+      run: |-
+        printf '#!/bin/bash\necho "Hello from my script, $(whoami)"\n' > ~/walk/hello.sh && cat ~/walk/hello.sh
+      check: |-
+        test -f ~/walk/hello.sh
+      see: |
+        Two lines: the shebang, then an `echo`. (`printf` is like `echo`, but `\n` becomes a new line.)
+    - title: Making it runnable
+      say: |
+        Try to run it. `./` means "the file in **this** folder".
+      run: |-
+        cd ~/walk && ./hello.sh; cd ~
+      see: |
+        **Permission denied.** The file isn't allowed to run yet: it has no `x` permission.
+    - title: Adding the x
+      say: |
+        `chmod +x` adds execute permission. Now run it again.
+      run: |-
+        chmod +x ~/walk/hello.sh && ~/walk/hello.sh
+      check: |-
+        test -x ~/walk/hello.sh
+      see: |
+        `Hello from my script, ...`. You just wrote and ran your first program. Every deploy script on your Pis started exactly like this.
+    - title: Why some commands don't need ./
+      say: |
+        When you type `ls`, how does Linux find it? It looks through a list of folders stored in a **variable** called `PATH`. `echo $PATH` prints it. Folders are separated by `:`.
+      run: |-
+        echo $PATH
+      see: |
+        Several folders, such as `/usr/local/bin:/usr/bin:/bin`. Put your script in one of them (in this lab, `~/bin` is first in the list) and you can run it by name, like a real command.
+    - title: Processes
+      say: |
+        Every running program is a **process** with an ID number (the **PID**). `ps aux` lists all of them: the user, the PID, CPU and memory use, and the command.
+      run: |-
+        ps aux | head -8
+      see: |
+        Only a handful of processes. This lab is a **container**, and a container can only see its own processes. On a full Pi you'd see hundreds.
+    - title: How busy is the machine?
+      say: |
+        The **load average** is roughly "how many things wanted the CPU" over the last 1, 5 and 15 minutes. `nproc` says how many CPU cores there are. Compare the two: load 2 on 4 cores = half busy. Load 8 on 4 cores = work is waiting in line.
+      run: |-
+        uptime; nproc
+      see: |
+        `load average: a, b, c` (1, 5 and 15 minutes), then the number of cores. If the first number is far above the core count, that machine is overloaded.
+    - title: What you learned
+      say: |
+        - `ls -l` shows permissions: owner / group / everyone, each **r**ead **w**rite e**x**ecute.
+        - Numbers: r=4, w=2, x=1. `600` = private, `644` = normal file, `755` = script or folder.
+        - `chmod 600 file`, `chmod +x script`. Scripts start with `#!/bin/bash`, and `./script` runs one from here.
+        - `$PATH` is where commands are looked up. `ps aux` lists processes. `uptime` + `nproc` tell you how busy a machine is.

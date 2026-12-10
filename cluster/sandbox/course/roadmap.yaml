@@ -19,8 +19,11 @@ stages:
       Every other DevOps tool assumes you can move around a Linux box, read logs, and fix a
       script. This is the part people skip and regret. Your Pis and mini PC are all Linux, so
       every minute here pays off straight away.
-    modules: [linux, bash, git]
+    modules: [devops, linux, bash, git]
     milestones:
+      - id: f-loop
+        text: "Explain the DevOps loop and the four DORA metrics out loud, using your own homelab as the example."
+        how: "Which step of the loop does each tool you run belong to? How often do you deploy, and how long does a change take to go live?"
       - id: f-top
         text: "SSH into the Pi 5 and find the 3 processes using the most memory (top, htop or ps)."
         how: "`ps aux --sort=-%mem | head -4`"
@@ -112,9 +115,34 @@ stages:
       - "Take a node down for maintenance without surprising anyone"
       - "Go from \"it's broken\" to the cause with get, describe, logs and events"
 
+  - id: cloud
+    title: "Cloud"
+    weeks: "Weeks 16–17"
+    goal: "Speak cloud: map what you run at home onto AWS, Azure or Google Cloud, write IAM policies, and keep a bill under control."
+    why: |
+      Most DevOps job adverts name a cloud. Your homelab already has the same pieces (machines,
+      networks, Kubernetes, storage, permissions), so this stage is mostly learning the cloud's
+      names for them, plus the two things a homelab can't teach: IAM at scale and the monthly bill.
+    modules: [cloud]
+    milestones:
+      - id: cl-map
+        text: "Draw your homelab as if it ran on AWS: which service replaces each piece (Pis, Cloudflare tunnel, k3s, local-path storage, B2 backups, Tailscale)?"
+        how: "EC2 or EKS nodes, an ALB or CloudFront, EKS, EBS, S3, a VPN or SSM Session Manager. Put it in Project Binder."
+      - id: cl-account
+        text: "Open a free-tier AWS (or Google Cloud) account, turn on MFA for the root user, make a budget alert, and never use root again."
+        how: "AWS Budgets: a $5 monthly budget with an email alert at 80%. Then an IAM Identity Center user for daily use."
+      - id: cl-tofu
+        text: "Use OpenTofu to create (and then destroy) one small real cloud resource: an S3 bucket with versioning on, from a GitHub Actions workflow that logs in with OIDC."
+        how: "aws_s3_bucket + aws_s3_bucket_versioning. The OIDC role trusts only your repo. Run tofu destroy when you're done."
+    ready:
+      - "Explain IaaS vs. managed Kubernetes vs. serverless, and the shared responsibility model"
+      - "Read an IAM policy and say whether a request is allowed, including explicit denies"
+      - "Explain regions, availability zones and why you spread copies across them"
+      - "Find the biggest waste in a cloud bill and say how you'd cut it"
+
   - id: operate
     title: "Operating it"
-    weeks: "Weeks 16–19"
+    weeks: "Weeks 18–21"
     goal: "Know when things break before your users do, fix them calmly, and never lose data."
     why: |
       Anyone can start an app. Keeping it running is the job. This is the SRE side of DevOps:
@@ -140,7 +168,7 @@ stages:
 
   - id: automate
     title: "Automate and secure"
-    weeks: "Weeks 20–24"
+    weeks: "Weeks 22–26"
     goal: "Every change goes through Git and a pipeline. Machines are set up by code, and secrets stay secret."
     why: |
       This is where your homelab starts looking like a company's platform. You already push to
@@ -164,7 +192,7 @@ stages:
 
   - id: jobready
     title: "Capstone and job-ready"
-    weeks: "Weeks 25+"
+    weeks: "Weeks 27+"
     goal: "Prove it. Real projects on your real cluster, written up so someone hiring can see them."
     why: |
       Your homelab is already better than most junior portfolios. The last step is doing the

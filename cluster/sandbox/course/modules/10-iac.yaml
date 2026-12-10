@@ -39,6 +39,9 @@ lessons:
       `--check --diff` is a dry run: what *would* change, and how.
 
       > Your `setup-docker.sh` does by hand what an Ansible role would do. Rewriting it as a playbook for both Pis is a great capstone project.
+
+      ### On the job
+      Ansible configures servers: packages, users, config files, services. Teams use it to build machine images (often with **Packer**), set up on-premises fleets and network gear, and run repeatable operations like rolling OS patches. Roles are shared through Ansible Galaxy. With containers and managed services, there's less server configuration than there used to be, but every company still has machines that need it.
     sources:
       - title: Ansible docs, getting started
         url: https://docs.ansible.com/ansible/latest/getting_started/index.html
@@ -95,6 +98,9 @@ lessons:
 
       ### Variables and outputs
       `variable` blocks are inputs (`-var greeting=hi`, or a `.tfvars` file). `output` blocks print useful values after apply, like an IP or a URL.
+
+      ### On the job
+      **Terraform** (and its open-source fork OpenTofu, which works the same way) is the most asked-for IaC tool in DevOps job adverts. Real setups keep state in a **remote backend with locking** (S3 + a lock, Azure Storage, GCS, Terraform Cloud / HCP), split code into **modules**, keep each environment in its own state, and run `plan` in CI on every pull request so reviewers see exactly what will change before anyone applies it. Alternatives you'll meet: **Pulumi** (real programming languages), **CloudFormation** (AWS only) and **Bicep** (Azure only). The Cloud module has a task where you build a dev and prod environment from one module.
     sources:
       - title: OpenTofu docs, the core workflow
         url: https://opentofu.org/docs/intro/core-workflow/

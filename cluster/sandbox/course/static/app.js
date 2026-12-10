@@ -197,7 +197,7 @@
     view.innerHTML = `
       <p class="eyebrow">Your DevOps course</p>
       <h1 class="page-title">${st.lessons_done ? "Welcome back." : "Let's start."}</h1>
-      <p class="sub">Read a short lesson, see it on your own cluster, answer a quiz, then do the tasks in a real terminal. Every task is checked for you.</p>
+      <p class="sub">Each lesson starts from zero with a step-by-step walk-through: read one small idea, run a command in the terminal, see what it printed, keep going. Then a quiz and hands-on tasks, each checked for you.</p>
       ${nx ? `<a class="continue" href="#/l/${nx.key}" style="text-decoration:none;color:inherit">
         <span class="eyebrow">${isDone(nx.key) ? "Review" : lessonState(nx.key).read ? "Continue" : "Up next"} · Module ${nx.mi + 1}: ${esc(nx.m.title)}</span>
         <h2>${esc(nx.l.title)}</h2>
@@ -271,9 +271,12 @@
       <h1 class="page-title">${esc(l.title)}</h1>
       <div class="row muted" style="font-size:14px">${l.minutes || 15} min · terminal: ${esc(LAB_NAMES[m.lab] || m.lab)}
         <button type="button" class="btn ghost small open-term">Show terminal</button></div>
-      <div class="steps"><span class="${read ? "on" : ""}">${read ? "✓" : "1"} Learn</span>${l.quiz.length ? `<span class="${quizPassed ? "on" : ""}">${quizPassed ? "✓" : "2"} Quiz</span>` : ""}<span class="${tasksDone === l.tasks.length ? "on" : ""}">${tasksDone === l.tasks.length ? "✓" : "3"} Tasks ${tasksDone}/${l.tasks.length}</span></div>
+      <div class="steps"><span class="${read ? "on" : ""}">${read ? "✓" : "1"} ${l.walk && l.walk.length ? "Walk-through" : "Learn"}</span>${l.quiz.length ? `<span class="${quizPassed ? "on" : ""}">${quizPassed ? "✓" : "2"} Quiz</span>` : ""}<span class="${tasksDone === l.tasks.length ? "on" : ""}">${tasksDone === l.tasks.length ? "✓" : "3"} Tasks ${tasksDone}/${l.tasks.length}</span></div>
 
-      <article class="prose section" style="margin-top:18px">${md(l.teach)}</article>
+      ${l.walk && l.walk.length ? `<section class="section walk" id="walk" aria-label="Step-by-step walk-through"></section>
+      <details class="section notes"${read ? " open" : ""}><summary>The full notes for this lesson${read ? "" : " (optional: the walk-through covers them)"}</summary>
+        <article class="prose" style="margin-top:12px">${md(l.teach)}</article></details>`
+      : `<article class="prose section" style="margin-top:18px">${md(l.teach)}</article>`}
 
       ${l.live.length ? `<section class="section"><h2>On your cluster, right now</h2>
         <p class="muted" style="margin-top:-6px">Pulled live from your Pis when you open the lesson (read-only).</p>
@@ -284,7 +287,7 @@
         <p class="muted" style="margin-top:-6px">The lesson is drawn from these. Open one when you want the full story.</p>
         <div class="sources">${l.sources.map((src) => `<a class="card" href="${esc(src.url)}" target="_blank" rel="noopener"><span>${esc(src.title)}<small>${esc(src.url.replace(/^https?:\/\//, ""))}</small></span><span>↗</span></a>`).join("")}</div></section>` : ""}
 
-      <div class="section">${read ? "" : `<button type="button" class="btn" id="readbtn">I've read it, on to the ${l.quiz.length ? "quiz" : "tasks"} →</button>`}</div>
+      <div class="section">${read || (l.walk && l.walk.length) ? "" : `<button type="button" class="btn" id="readbtn">I've read it, on to the ${l.quiz.length ? "quiz" : "tasks"} →</button>`}</div>
 
       ${l.quiz.length ? `<section class="section" id="quiz"><h2>Quiz</h2><p class="muted" style="margin-top:-6px">Get them all right to pass. Wrong answers come back later in Review.</p>
         <form id="quizform">${l.quiz.map((q, qi) => `<div class="card q" data-q="${qi}"><fieldset><legend>${qi + 1}. ${inline(q.q)}</legend>
@@ -301,6 +304,7 @@
         ${nextL ? `<a class="btn ghost" href="#/l/${nextL.key}">${esc(nextL.l.title)} →</a>` : ""}</div>`;
     window.scrollTo(0, 0);
     paintFinish(key);
+    if (l.walk && l.walk.length) paintWalk(key);
 
     // live panels
     const loadLive = async (n) => {
@@ -348,6 +352,68 @@
       if (hidden.length) hidden[0].hidden = false;
       if (hidden.length <= 1) b.remove(); else b.textContent = `Another hint (${hidden.length - 1} more)`;
     }));
+  };
+
+  // ---------- walk-through: one small step at a time, with breaks to run things in the terminal ----------
+  const paintWalk = (key, scrollTo) => {
+    const box = $("#walk"); if (!box) return;
+    const { l } = find(key), steps = l.walk, pos = Math.min(lessonState(key).walk || 0, steps.length);
+    const total = steps.length, shown = steps.slice(0, Math.min(pos + 1, total));
+    const stepHtml = (st, i) => {
+      const done = i < pos;
+      const ask = st.ask ? `<div class="walk-ask" data-ask="${i}"><p class="walk-label">Quick check</p><p>${inline(st.ask.q)}</p>
+        ${st.ask.choices.map((c, ci) => `<button type="button" class="choice-btn" data-pick="${ci}">${inline(c)}</button>`).join("")}<div class="why" hidden></div></div>` : "";
+      const run = st.run ? `<div class="walk-run"><p class="walk-label">Your turn: run this in the terminal</p>
+        <div class="walk-cmd"><code>${esc(st.run)}</code><button type="button" class="btn small" data-run="${esc(st.run)}" data-walkran="${i}">Run it ▸</button></div>
+        ${isPhone() ? `<p class="muted small">It opens the Terminal tab. Come back with the Lesson tab.</p>` : ""}</div>` : "";
+      const see = st.see ? `<div class="walk-see" ${done ? "" : "hidden"} data-see="${i}"><p class="walk-label">What you should see</p><div class="prose">${md(st.see)}</div></div>` : "";
+      const cont = done ? "" : `<div class="row walk-next"><button type="button" class="btn ${st.ask ? "" : ""}" data-next="${i}" ${st.ask ? "disabled" : ""}>${i === total - 1 ? "Finish the walk-through ✓" : st.run ? "I ran it, keep going →" : "Got it, keep going →"}</button>
+        ${st.see && st.run ? `<button type="button" class="btn ghost small" data-peek="${i}">Show what I should see</button>` : ""}<span class="result" data-wres="${i}"></span></div>`;
+      return `<div class="card walk-step ${done ? "done" : "current"}" data-step="${i}">
+        <div class="walk-n">${done ? "✓ " : ""}Step ${i + 1} of ${total}${st.title ? ` · <b>${esc(st.title)}</b>` : ""}</div>
+        <div class="prose">${md(st.say)}</div>${run}${see}${ask}${cont}</div>`;
+    };
+    box.innerHTML = `<h2>Walk-through</h2><p class="muted" style="margin-top:-6px">One small idea at a time. When a step says <b>Your turn</b>, run the command, look at what it printed, then keep going.</p>
+      <div class="bar ok walk-bar"><i style="width:${Math.round((100 * pos) / total)}%"></i></div>
+      ${shown.map(stepHtml).join("")}
+      ${pos >= total ? `<div class="card walk-step done"><p style="margin:0"><b>Walk-through done.</b> ${l.quiz.length ? "Now the quiz below" : "Now the tasks below"}: same ideas, no hand-holding.</p>
+        <button type="button" class="btn ghost small" data-walkredo>Do the walk-through again</button></div>` : ""}`;
+    if (scrollTo != null) { const el = box.querySelector(`[data-step="${scrollTo}"]`) || box.lastElementChild; el && el.scrollIntoView({ behavior: "smooth", block: "start" }); }
+    box.querySelectorAll("[data-walkran]").forEach((b) => b.addEventListener("click", () => { const s = box.querySelector(`[data-see="${b.dataset.walkran}"]`); if (s) s.hidden = false; }));
+    box.querySelectorAll("[data-peek]").forEach((b) => b.addEventListener("click", () => { box.querySelector(`[data-see="${b.dataset.peek}"]`).hidden = false; b.remove(); }));
+    box.querySelectorAll("[data-ask]").forEach((a) => a.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => {
+      const st = steps[+a.dataset.ask], ok = +b.dataset.pick === st.ask.answer, why = a.querySelector(".why");
+      a.querySelectorAll("[data-pick]").forEach((x) => x.classList.remove("right", "wrong"));
+      b.classList.add(ok ? "right" : "wrong");
+      why.hidden = false; why.className = "why " + (ok ? "right" : "wrong");
+      why.innerHTML = (ok ? "<b>Right.</b> " : "<b>Not quite.</b> ") + inline(st.ask.why);
+      const nb = box.querySelector(`[data-next="${a.dataset.ask}"]`); if (nb && ok) nb.disabled = false;
+    })));
+    box.querySelectorAll("[data-next]").forEach((b) => b.addEventListener("click", () => walkNext(key, +b.dataset.next, b)));
+    const redo = box.querySelector("[data-walkredo]");
+    if (redo) redo.addEventListener("click", () => { S.progress.lessons[key].walk = 0; paintWalk(key, 0); });
+  };
+  const walkNext = async (key, i, btn, skip) => {
+    const res = view.querySelector(`[data-wres="${i}"]`), st = find(key).l.walk[i];
+    btn.disabled = true;
+    if (st.checked && !skip) res.innerHTML = '<span class="spin"></span> checking…';
+    try {
+      const wasRead = !!lessonState(key).read;
+      const r = await api("walk", { lesson: key, step: i, skip: !!skip });
+      if (!r.ok) {
+        res.innerHTML = `<span class="result bad">I don't see it yet. Did you press Enter in the terminal?</span> <button type="button" class="btn ghost small" data-skip>Skip this step</button>`;
+        res.querySelector("[data-skip]").addEventListener("click", () => walkNext(key, i, btn, true));
+        btn.disabled = false; btn.textContent = "Check again"; return;
+      }
+      await refresh();
+      if (!S.progress.lessons[key]) S.progress.lessons[key] = { tasks: {} };
+      S.progress.lessons[key].walk = r.pos;
+      paintWalk(key, i + 1); paintSteps(key); paintFinish(key);
+      if (!wasRead && lessonState(key).read) {
+        const sp = view.querySelector(".steps span"); sp.className = "on"; sp.textContent = "✓ Walk-through";
+        toast("Walk-through done");
+      }
+    } catch { res.innerHTML = '<span class="result bad">That didn\'t save. Try again.</span>'; btn.disabled = false; }
   };
 
   const taskCard = (key, t, s) => {

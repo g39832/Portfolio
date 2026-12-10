@@ -1,0 +1,23 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ShopBuckets",
+      "Effect": "Allow",
+      "Action": "s3:*",
+      "Resource": ["arn:aws:s3:::shop-*", "arn:aws:s3:::shop-*/*"]
+    },
+    {
+      "Sid": "NeverDeleteProd",
+      "Effect": "Deny",
+      "Action": ["s3:DeleteObject", "s3:DeleteBucket"],
+      "Resource": ["arn:aws:s3:::shop-prod", "arn:aws:s3:::shop-prod/*"]
+    },
+    {
+      "Sid": "ReadOwnLogs",
+      "Effect": "Allow",
+      "Action": ["logs:GetLogEvents", "logs:FilterLogEvents"],
+      "Resource": "arn:aws:logs:us-east-1:111122223333:log-group:/shop/*"
+    }
+  ]
+}

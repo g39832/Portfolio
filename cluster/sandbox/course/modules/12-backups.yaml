@@ -32,6 +32,9 @@ lessons:
       ```
 
       `forget` removes snapshot records, and `--prune` frees the data nothing uses any more. Your real CronJob runs `--keep-daily 7 --keep-weekly 4 --keep-monthly 12`.
+
+      ### On the job
+      In the cloud, backups are often **snapshots** (of disks and managed databases), copied to another region and ideally another account, plus versioned object storage with **object lock** (immutable, so ransomware or a bad script can't delete them). Kubernetes clusters are backed up with **Velero** (objects plus volume snapshots). restic, Borg and Kopia are common for file-level backups. The 3-2-1 rule still applies, and so does testing restores.
     live:
       - title: Your real backup jobs
         cmd: "kubectl get cronjobs -A -o custom-columns='NS:.metadata.namespace,NAME:.metadata.name,SCHEDULE:.spec.schedule,TZ:.spec.timeZone,LAST-RUN:.status.lastScheduleTime,LAST-OK:.status.lastSuccessfulTime'"
@@ -86,6 +89,9 @@ lessons:
       ### RPO and RTO
       - **RPO** (recovery point objective): how much data you can afford to lose. Nightly backups mean up to about 24 hours of it.
       - **RTO** (recovery time objective): how long the restore may take. Practice it once, so you know the real number.
+
+      ### On the job
+      **Disaster recovery** plans are built from RPO and RTO. The four standard strategies, cheapest and slowest first: **backup and restore**, **pilot light** (a minimal copy always running in another region), **warm standby** (a scaled-down full copy), and **multi-site active/active**. Teams prove their numbers with scheduled restore tests and DR drills, because a plan that's never been run usually fails the first time.
     sources:
       - title: SQLite, the online backup API
         url: https://www.sqlite.org/backup.html

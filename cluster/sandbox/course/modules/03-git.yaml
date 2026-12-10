@@ -30,6 +30,9 @@ lessons:
       `git blame file` shows the last commit to touch each line. `git log -p file` shows every change to the file. Good commit messages are a gift to the person debugging at 2am, which is usually future you.
 
       > A good message says *why*: "Pin nginx to 1.29 so the probe path stays stable" beats "update yaml".
+
+      ### On the job
+      In a DevOps team, **everything** goes through Git: app code, Dockerfiles, Kubernetes YAML, Terraform, CI workflows, even dashboards and alert rules. A change to production is a commit that someone reviewed, CI tested, and that can be reverted. That's what auditors mean by change management, and what GitOps tools like Argo CD and Flux build on.
     live:
       - title: The latest commits in your Portfolio repo (from GitHub)
         cmd: "curl -fsS 'https://api.github.com/repos/g39832/Portfolio/commits?per_page=6' | jq -r '.[] | \"\\(.sha[0:7])  \\(.commit.author.date[0:10])  \\(.commit.message | split(\"\\n\")[0])\"'"
@@ -89,6 +92,9 @@ lessons:
 
       ### Releases
       A **tag** names a commit forever: `v1.0.0`. Annotated tags (`-a`) store who tagged it, when and why. CI pipelines often build and publish a release when a `v*` tag is pushed.
+
+      ### On the job
+      Most companies use **pull requests** on GitHub, GitLab (where they're called merge requests) or Bitbucket, with **branch protection** on `main`: CI must pass and someone must approve before a merge. **Trunk-based development** (short branches, merged daily, unfinished work hidden behind feature flags) is what DORA's research links to high-performing teams. GitFlow, with long-lived `develop` and `release/*` branches, still shows up in older projects.
     sources:
       - title: Pro Git, basic branching and merging
         url: https://git-scm.com/book/en/v2/Git-Branching-Basic-Branching-and-Merging
@@ -138,6 +144,9 @@ lessons:
       The `gh` tool does pull requests, issues and CI runs from the shell: `gh pr create`, `gh run list`, `gh run watch`. You'll use it in the CI module.
 
       > If a secret ever gets committed, reverting isn't enough: it's still in history. **Rotate the secret first** (make a new one, kill the old one). Cleaning history comes second.
+
+      ### On the job
+      `git revert` is how teams roll back a bad change in GitOps: revert the commit, merge it, and the pipeline (or Argo CD) applies the old state. Force-pushing to a shared branch is usually blocked by branch protection, and that's on purpose.
     sources:
       - title: Pro Git, undoing things
         url: https://git-scm.com/book/en/v2/Git-Basics-Undoing-Things

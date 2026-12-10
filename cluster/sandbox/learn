@@ -11,6 +11,7 @@
 Missions live in /opt/sandbox/envs/<lab>/missions.md:
   # Title, an intro paragraph, then one "## Mission" heading per mission with its text,
   "hint:" lines and one "check:" line (a bash test run from the lab's home folder).
+  "solve:" lines are the answer, used only by test-labs.py (never shown).
 """
 import json, os, shutil, subprocess, sys, textwrap
 
@@ -68,6 +69,8 @@ def load():
             cur["hints"].append(line[6:].rstrip() if line[5:6] == " " else line[5:].rstrip())
         elif line.startswith("check:"):
             cur["check"] = line[6:].strip()
+        elif line.startswith("solve:"):
+            continue            # the answer, only for test-labs.py
         else:
             cur["body"].append(line)
     for m in missions:

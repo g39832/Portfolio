@@ -102,7 +102,39 @@ def load_course():
             prep_tasks(lesson["key"], lesson.get("tasks", []), mod["lab"], problems)
             prep_quiz(lesson["key"], lesson.get("quiz", []), problems)
         modules.append(mod)
+    load_walks(modules, problems)
     return modules, problems
+
+
+def load_walks(modules, problems):
+    """walks/<module>.yaml: the step-by-step walk-through for each lesson (say, run, see, check, ask).
+    Kept apart from the module files so lesson ids and saved progress never move."""
+    by_id = {m["id"]: m for m in modules}
+    for path in sorted(glob.glob(os.path.join(HERE, "walks", "*.yaml"))):
+        doc = yaml.safe_load(open(path, encoding="utf-8")) or {}
+        mod = by_id.get(doc.get("module"))
+        if not mod:
+            problems.append(f"{os.path.basename(path)}: no module {doc.get('module')!r}")
+            continue
+        lessons = {l["id"]: l for l in mod["lessons"]}
+        for lid, steps in (doc.get("lessons") or {}).items():
+            where = f"walk {mod['id']}/{lid}"
+            if lid not in lessons:
+                problems.append(f"{where}: no such lesson")
+                continue
+            for i, st in enumerate(steps or []):
+                if not st.get("say"):
+                    problems.append(f"{where} step {i + 1}: needs say")
+                if st.get("check") and not st.get("run"):
+                    problems.append(f"{where} step {i + 1}: a check needs a run")
+                if st.get("ask"):
+                    a = st["ask"]
+                    if not (a.get("q") and a.get("choices") and 0 <= a.get("answer", -1) < len(a["choices"]) and a.get("why")):
+                        problems.append(f"{where} step {i + 1}: ask needs q, choices, answer in range, why")
+                    else:
+                        prep_quiz(where, [a], problems)
+                st.setdefault("lab", mod["lab"])
+            lessons[lid]["walk"] = steps or []
 
 
 COURSE, PROBLEMS = load_course()
@@ -345,7 +377,9 @@ def public_course():
         mm = {k: v for k, v in m.items() if k != "lessons"}
         mm["lessons"] = []
         for l in m["lessons"]:
-            ll = {k: v for k, v in l.items() if k not in ("tasks", "quiz", "live")}
+            ll = {k: v for k, v in l.items() if k not in ("tasks", "quiz", "live", "walk")}
+            ll["walk"] = [{k: v for k, v in st.items() if k != "check"} | {"checked": bool(st.get("check"))}
+                          for st in l.get("walk", [])]
             ll["tasks"] = [{k: t.get(k) for k in ("id", "title", "text", "hints", "lab")} for t in l.get("tasks", [])]
             ll["quiz"] = [{"q": q["q"], "choices": q["choices"]} for q in l.get("quiz", [])]
             ll["live"] = [{"title": x["title"], "note": x.get("note", "")} for x in l.get("live", [])]
@@ -716,6 +750,35 @@ def act_read(body):
         settle(p, key)
         save_progress(p)
     return {"ok": True}
+
+
+def act_walk(body):
+    """Move through a lesson's walk-through. A step with a check only counts once the check passes
+    (or the learner chooses to skip it). Finishing the last step counts as reading the lesson."""
+    key, i = body["lesson"], int(body["step"])
+    _, l = LESSONS[key]
+    steps = l.get("walk", [])
+    if not 0 <= i < len(steps):
+        return {"ok": False}
+    st, out, ok = steps[i], "", True
+    if st.get("check") and not body.get("skip"):
+        try:
+            code, out = run_in_lab(st["lab"], st["check"], timeout=20)
+        except OSError as e:          # the lab's folder couldn't be made: count it as "not yet"
+            code, out = 1, str(e)
+        ok = code == 0
+    with LOCK:
+        p = load_progress()
+        s = lp(p, key)
+        p["last"] = key
+        if ok:
+            s["walk"] = max(s.get("walk", 0), i + 1)
+            if s["walk"] >= len(steps) and not s.get("read"):
+                s["read"] = int(time.time())
+                event(p, "read", key, 0)
+            settle(p, key)
+        save_progress(p)
+    return {"ok": ok, "pos": lp(p, key).get("walk", 0), "out": "" if ok else out[-600:]}
 
 
 def act_open(body):
@@ -1417,7 +1480,7 @@ def act_resource(body):
     return {"ok": True, "xp": gained}
 
 
-ACTIONS = {"read": act_read, "open": act_open, "check": act_check, "quiz": act_quiz,
+ACTIONS = {"read": act_read, "walk": act_walk, "open": act_open, "check": act_check, "quiz": act_quiz,
            "review-answer": act_review_answer, "settings": act_settings, "reset-lesson": act_reset_lesson,
            "feed-seen": act_feed_seen, "feed-answer": act_feed_answer, "feed-like": act_feed_like,
            "feed-save": act_feed_save, "feed-folder": act_feed_folder, "feed-settings": act_feed_settings,

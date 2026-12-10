@@ -35,6 +35,9 @@ lessons:
       1. **Revoke or rotate it at once.** Assume it's already been copied.
       2. Check the provider's logs for use.
       3. Then clean up the code and history.
+
+      ### On the job
+      Companies keep secrets in a **secret manager**: HashiCorp Vault, AWS Secrets Manager or Parameter Store, Azure Key Vault, Google Secret Manager. Apps get them at run time, and Kubernetes gets them through the External Secrets Operator or a CSI driver, so the secret never sits in Git. Pipelines use **OIDC** to get short-lived cloud credentials instead of storing keys. And every repo runs a secret scanner (GitHub secret scanning, gitleaks) in CI.
     live:
       - title: Can this lab read your real Secrets?
         cmd: "for ns in ledger graysoncodes crowdsec; do printf '%-14s get secrets: ' $ns; kubectl auth can-i get secrets -n $ns; done"
@@ -95,6 +98,9 @@ lessons:
       ```
 
       Store them in a password manager. Your sandbox `deploy.sh` makes its login exactly this way.
+
+      ### On the job
+      Hashes and signatures are the base of **supply-chain security**: checking downloads against published checksums, signing container images with **Sigstore cosign**, producing an **SBOM** (a list of everything inside an image, with Syft or Trivy) and following the **SLSA** levels for how builds are protected. SSH keys for people are increasingly replaced by short-lived certificates or SSO-based access (AWS SSM, Teleport, Tailscale SSH).
     sources:
       - title: GitHub Docs, generating a new SSH key
         url: https://docs.github.com/en/authentication/connecting-to-github-with-ssh/generating-a-new-ssh-key-and-adding-it-to-the-ssh-agent
@@ -145,6 +151,9 @@ lessons:
       If an app running as root inside a container is broken into, the attacker is root *in the container*, and a kernel bug or a bad mount away from the host. Running as UID 1000 with no capabilities shrinks that a lot.
 
       > The one privileged container on your cluster is this lab's Docker engine. That's why it lives in its own `sandbox` namespace, with a socket only and no network port.
+
+      ### On the job
+      **DevSecOps** means security checks run inside the pipeline instead of in a review at the end ("shift left"): SAST (static code analysis, like Semgrep or CodeQL), dependency scanning (Dependabot, Trivy), image scanning, IaC scanning (Checkov, tfsec / Trivy config), and secret scanning, all on every pull request. In Kubernetes, **Pod Security Admission**, policy engines like **Kyverno** or OPA Gatekeeper, NetworkPolicies and RBAC enforce least privilege, and in the cloud, IAM does (see the Cloud module).
     live:
       - title: Which pods run privileged or as root?
         cmd: "kubectl get pods -A -o json | jq -r '.items[] | .metadata.namespace as $ns | .metadata.name as $p | (.spec.securityContext.runAsUser // \"-\") as $pu | .spec.containers[] | [$ns, $p, .name, (.securityContext.runAsUser // $pu | tostring), ((.securityContext.privileged // false) | tostring)] | @tsv' | column -t -N NS,POD,CONTAINER,RUN-AS,PRIVILEGED | head -30"

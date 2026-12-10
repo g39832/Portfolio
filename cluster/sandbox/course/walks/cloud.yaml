@@ -1,0 +1,119 @@
+module: cloud
+lessons:
+  models:
+    - title: What "the cloud" is
+      say: |
+        "The cloud" is someone else's data centres, rented by the minute. Amazon (**AWS**), Google (**Google Cloud**, GCP) and Microsoft (**Azure**) are the big three.
+
+        The important part for DevOps: everything there (a server, a network, a database, a permission) is created and deleted by an **API call**. So it can all be done by code.
+    - title: Who manages what
+      say: |
+        Three levels, from "you do more" to "they do more":
+
+        - **IaaS** (infrastructure): you rent virtual machines and look after the operating system. Like renting an empty apartment.
+        - **PaaS** (platform): you give them your app, they run it. Render, where your Bluegrass CRM lives, is a PaaS. Like a furnished apartment.
+        - **SaaS** (software): you just use the finished product, like Gmail. Like a hotel.
+      ask:
+        q: You upload your code and the provider runs, scales and patches everything under it. Which model is that?
+        choices: [PaaS, IaaS, SaaS, On-premises]
+        answer: 0
+        why: Platform as a service. You own the app; they own the servers and OS.
+    - title: Regions and zones
+      say: |
+        Clouds are split into **regions** (a city or area, like `us-east-1` in Virginia) and each region into **availability zones** (AZs): separate buildings with their own power and network.
+
+        Run two copies of your app in two zones, and one building losing power doesn't take you down. Your homelab version: pods spread across the mini PC and two Pis.
+    - title: Availability maths
+      say: |
+        When **every** part is needed, multiply their availabilities. 99.9% × 99.9% = 99.8%. Things in a chain get **less** reliable.
+
+        When **either** of two copies is enough, the chance both fail is (1 − 0.999) × (1 − 0.999) = 0.000001, so availability is 99.9999%. Copies get **more** reliable.
+      run: |-
+        awk 'BEGIN { printf "chain: %.4f%%\n", 0.999*0.999*100; printf "two copies: %.6f%%\n", (1-(1-0.999)^2)*100 }'
+      see: |
+        `chain: 99.8001%` and `two copies: 99.999900%`. Your first task uses exactly this on a web shop.
+    - title: Same idea, different names
+      say: |
+        Each cloud names things differently, but they're the same building blocks:
+
+        - Virtual machines: AWS **EC2**, GCP **Compute Engine**, Azure **Virtual Machines**
+        - Object storage: AWS **S3**, GCP **Cloud Storage**, Azure **Blob Storage**. (Backblaze B2, your backup store, is the same idea.)
+        - Kubernetes: AWS **EKS**, GCP **GKE**, Azure **AKS**
+        - Networks: a **VPC** on AWS and GCP, a **VNet** on Azure
+    - title: What you learned
+      say: |
+        - Cloud = rented data centres controlled by API. IaaS, PaaS, SaaS.
+        - Regions and zones. Chains multiply down; copies multiply up.
+        - Same building blocks, different names on each cloud.
+  iam:
+    - title: Who can do what
+      say: |
+        **IAM** (identity and access management) decides who may do what to which thing. In the cloud everything is an API call, even "delete the database", and IAM checks every one. It's the most important security control there is.
+    - title: A policy is JSON
+      say: |
+        Permissions are written as **policies** in JSON. Each **statement** has an **Effect** (Allow or Deny), **Actions** (like `s3:GetObject`) and **Resources** (which bucket or file). Let's read the team's policy, formatted by `jq`.
+      run: |-
+        jq . $SANDBOX/data/cloud/team-policy.json
+      see: |
+        A list of statements. Read each one as a sentence: "Allow these actions on these resources".
+    - title: The rules for deciding
+      say: |
+        How the cloud decides, in order:
+
+        1. Everything starts **denied**.
+        2. An **Allow** that matches lets it through...
+        3. ...unless any **Deny** matches. An explicit Deny always wins.
+      ask:
+        q: One statement allows `s3:*` on a bucket, another denies `s3:DeleteObject` on it. Can you delete a file there?
+        choices: ["No, an explicit Deny always wins", "Yes, the Allow came first", "Yes, `*` covers everything", "Only on weekdays"]
+        answer: 0
+        why: Deny beats Allow, no matter the order.
+    - title: Try the simulator
+      say: |
+        This lab has `iam-sim`, a small checker that answers "would this be allowed?" for a policy. Run it with no arguments to see how to use it.
+      run: |-
+        iam-sim 2>&1 | head -12
+      see: |
+        Its usage line. Your tasks use it to answer questions about the team policy and to test a policy you write.
+    - title: Least privilege
+      say: |
+        **Least privilege** means give only what's needed. A job that reads logs gets "list and read this one bucket", not `s3:*` on everything. If its key leaks, the damage is small.
+
+        Your cluster does the same: this lab's account can only change the `playground` namespace.
+    - title: What you learned
+      say: |
+        - IAM policies: Effect + Action + Resource, written in JSON.
+        - Default deny, Allow lets through, explicit Deny always wins.
+        - Least privilege: only what's needed, so a leak does little damage.
+  build:
+    - title: Every hour costs money
+      say: |
+        In the cloud, everything that's running costs money every hour. So cost is part of the engineer's job. This practice is called **FinOps**.
+
+        The usual wins: **tag** everything (team, environment) so the bill can be split, **turn off** idle things, and **right-size** servers that are mostly idle.
+    - title: Read a bill
+      say: |
+        Here's a month of a small company's bill. `column` lines it up.
+      run: |-
+        column -s, -t < $SANDBOX/data/cloud/bill.csv | head -12
+      see: |
+        Columns: resource, service, team, env, monthly cost, average CPU %. A big server at 3% CPU is money thrown away.
+    - title: Add it up
+      say: |
+        `awk` can total a column. `-F,` splits on commas, `NR>1` skips the header, and `$5` is the cost.
+      run: |-
+        awk -F, 'NR>1 { total += $5 } END { printf "total: $%.2f\n", total }' $SANDBOX/data/cloud/bill.csv
+      see: |
+        The whole month's bill. Your task splits it by team.
+    - title: Many environments, one module
+      say: |
+        Teams describe infrastructure as code (the next module) and reuse one **module** for dev, staging and prod, changing only a few settings: how many servers, how big. That keeps environments alike, so what works in staging works in prod.
+      run: |-
+        ls -R $SANDBOX/data/cloud/envs | head -20
+      see: |
+        A `modules` folder and a `dev` folder that uses it. Your task adds `prod`.
+    - title: What you learned
+      say: |
+        - FinOps: tag, turn off idle, right-size.
+        - `awk -F,` totals CSV columns.
+        - One module, many environments, different settings.

@@ -44,6 +44,11 @@ lessons:
       A **symbolic link** is a signpost to another path: `ln -s target linkname`. Kubernetes uses them all over the place. ConfigMaps mounted as files are symlinks, which is how they can update without restarting the pod.
 
       > Lost? `pwd` tells you where you are, `cd` alone takes you home, and `man ls` (or `ls --help`) explains any command. Press `q` to leave `man`.
+
+      ### On the job
+      Almost every server in a company is Linux: cloud VMs, Kubernetes nodes, and nearly every container image. You'll mostly reach them over SSH, or with a cloud's browser console (AWS Systems Manager Session Manager, Google Cloud's SSH button) when no SSH port is open at all. Day to day that means finding a config file under `/etc`, checking free disk with `df -h`, and reading logs, quickly, on a machine you've never seen before.
+
+      Interview favourite: *"The disk is full. What do you do?"* `df -h` to see which file system, then `du -sh /var/* | sort -h` to find what's big, and usually it's logs or old container images.
     live:
       - title: Your Pis, as Kubernetes sees them
         cmd: kubectl get nodes -o wide
@@ -105,6 +110,11 @@ lessons:
       On your Pis, `journalctl -u k3s` shows the k3s service's log and `kubectl logs` shows a pod's. Same skills: `kubectl -n graysoncodes logs deploy/web | grep ' 404 ' | wc -l` counts 404s on your real site.
 
       > `tail -f file` keeps printing new lines as they arrive. Ctrl+C stops it. On a phone, use the Ctrl key on the key bar.
+
+      ### On the job
+      On a real team you'll search logs in a central tool (Grafana Loki, Elasticsearch / OpenSearch, Splunk, Datadog, CloudWatch Logs), but their query languages are these same ideas: filter lines, pull out a field, count, sort. And when the logging tool itself is down, or the box isn't sending logs, `grep | awk | sort | uniq -c` on the server is what still works.
+
+      Every log line with a timestamp, a level and a request ID makes this easier. That's why teams ask apps to log **structured JSON**: `jq` can then filter by any field.
     live:
       - title: The last few requests to your real website
         cmd: "kubectl -n graysoncodes logs deploy/web --tail=200 2>/dev/null | awk '$9 ~ /^[0-9][0-9][0-9]$/ {print $9}' | sort | uniq -c | sort -rn | head; echo '(status code counts from the last 200 log lines)'"
@@ -163,6 +173,11 @@ lessons:
       Every running program is a process with a number (PID). `ps aux` lists them, `top` shows them live, and `kill PID` asks one to stop. Containers are just processes with their own view of the system. That's why this lab shows only a handful.
 
       The **load average** in `/proc/loadavg` (and in `uptime`) is how many processes, on average, wanted the CPU over the last 1, 5 and 15 minutes. Compare it with `nproc`: a load of 4 on a 4-core Pi means it's fully busy, and more than that means work is waiting.
+
+      ### On the job
+      Permissions are a security control you'll set on every server and in every Dockerfile: private keys at `600`, config readable only by the service's own user, and services that run as their own non-root user (`systemd` units have `User=`, containers have `USER`). Cloud agents, SSH and Kubernetes all refuse or warn about loose permissions on secrets.
+
+      "Why is this server slow?" starts with the load average and `top` (or `htop`): is it CPU, memory (look for swapping), or disk (look at `wa`, time spent waiting on I/O)? The same three questions apply to a container: they're just processes.
     live:
       - title: How busy your Pis are
         cmd: kubectl top nodes

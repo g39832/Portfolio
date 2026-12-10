@@ -237,3 +237,21 @@ body.lesson-page { --tabs: 57px; }
 .ready li { position: relative; padding-left: 22px; color: var(--ink-2); }
 .ready li::before { content: "→"; position: absolute; left: 0; color: var(--accent); }
 .stage { scroll-margin-top: calc(var(--top) + 12px); }
+
+/* walk-through */
+.walk .walk-bar { margin: 4px 0 14px; }
+.walk-step { margin-bottom: 12px; }
+.walk-step.done { opacity: .72; }
+.walk-step.done .walk-next, .walk-step.done .walk-ask .choice-btn { display: none; }
+.walk-step.current { border-color: var(--accent, #3b82f6); }
+.walk-n { font-size: 13px; color: var(--ink-3); margin-bottom: 6px; }
+.walk-label { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); margin: 14px 0 6px; }
+.walk-cmd { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.walk-cmd code { flex: 1 1 240px; display: block; padding: 10px 12px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line-2); font: 14.5px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.walk-see { border-left: 3px solid var(--ok, #22a06b); padding-left: 12px; margin-top: 10px; }
+.walk-next { margin-top: 14px; }
+.walk-ask .choice-btn { display: block; width: 100%; text-align: left; margin: 6px 0; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line-2); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.walk-ask .choice-btn.right { border-color: var(--ok, #22a06b); }
+.walk-ask .choice-btn.wrong { border-color: var(--bad, #d64545); }
+details.notes > summary { cursor: pointer; font-weight: 600; }
+.small { font-size: 13px; }

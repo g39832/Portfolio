@@ -1,0 +1,231 @@
+module: git
+lessons:
+  commits:
+    - title: What Git is
+      say: |
+        **Git** keeps the full history of a folder. Every time you save a checkpoint (a **commit**), Git remembers exactly what every file looked like, who changed it, when, and why. You can always go back.
+
+        In DevOps, **everything** lives in Git: code, Dockerfiles, Kubernetes files. Your whole cluster can be rebuilt from one Git repo.
+    - title: Make a practice repo
+      say: |
+        A **repository** ("repo") is a folder that Git is tracking. We'll make a fresh one just for this walk-through, so the lab's own `~/repo` stays ready for your tasks.
+
+        `git init` turns a folder into a repo.
+      run: |-
+        mkdir -p ~/walk-repo && cd ~/walk-repo && git init
+      check: |-
+        test -d ~/walk-repo/.git
+      see: |
+        `Initialized empty Git repository in /work/git/walk-repo/.git/`. Git keeps all its history in that hidden `.git` folder.
+    - title: Asking Git what's going on
+      say: |
+        `git status` is the command you'll run most. It tells you what has changed.
+      run: |-
+        cd ~/walk-repo && git status
+      see: |
+        `On branch main`, `No commits yet`, `nothing to commit`. An empty repo.
+    - title: Make a file
+      say: |
+        Create a file, then ask for the status again.
+      run: |-
+        cd ~/walk-repo && echo "# My homelab notes" > README.md && git status
+      check: |-
+        test -f ~/walk-repo/README.md
+      see: |
+        `Untracked files: README.md`. Git sees the file, but isn't saving its history yet.
+    - title: The three places
+      say: |
+        Git has three places a change can be:
+
+        1. **Working folder**: the files as you edit them.
+        2. **Staging area**: the changes you've picked for the next commit. `git add` puts them here.
+        3. **History**: the saved commits. `git commit` moves staged changes here.
+
+        It's like packing a box (staging) before you seal and label it (commit).
+      run: |-
+        cd ~/walk-repo && git add README.md && git status
+      see: |
+        `Changes to be committed: new file: README.md`. It's in the box, but not sealed yet.
+    - title: Your first commit
+      say: |
+        `git commit -m "message"` seals the box. The message says **why** you made the change.
+      run: |-
+        cd ~/walk-repo && git commit -m "Start my notes"
+      check: |-
+        git -C ~/walk-repo log --oneline | grep -q .
+      see: |
+        A line like `[main (root-commit) a1b2c3d] Start my notes`. `a1b2c3d` is the commit's **ID**, a short version of a unique fingerprint (a hash).
+    - title: Change it again
+      say: |
+        Add a line to the file. `>>` adds to the end of a file. Then `git diff` shows exactly what changed since the last commit.
+      run: |-
+        cd ~/walk-repo && echo "- Pi 5 runs Kubernetes" >> README.md && git diff
+      see: |
+        The new line with a `+` in front of it, in green. Removed lines would show a `-`.
+    - title: Second commit
+      say: |
+        `git commit -am` is a shortcut: **a**dd every file Git already knows about, then commit with a **m**essage.
+      run: 'cd ~/walk-repo && git commit -am "Note what the Pi 5 does"'
+      check: '[ "$(git -C ~/walk-repo rev-list --count HEAD)" -ge 2 ]'
+    - title: Reading history
+      say: |
+        `git log --oneline` shows one line per commit, newest first.
+      run: |-
+        cd ~/walk-repo && git log --oneline
+      see: |
+        Two commits with their IDs and messages. That's your history. Anyone can see what changed and why.
+    - title: Things Git should ignore
+      say: |
+        Some files should **never** go into Git: logs, build output, and especially **secrets** like `.env` files full of passwords. A file called `.gitignore` lists patterns for Git to pretend it can't see.
+      run: |-
+        cd ~/walk-repo && echo "SECRET=hunter2" > .env && echo ".env" > .gitignore && git status --short
+      check: |-
+        grep -qx '.env' ~/walk-repo/.gitignore
+      see: |
+        Only `?? .gitignore` shows up. The `.env` file is invisible to Git, so it can never be committed by accident.
+      ask:
+        q: You accidentally committed a password and pushed it to GitHub. What should you do **first**?
+        choices: ["Change the password (make the old one useless)", "Delete the commit", "Add the file to .gitignore", "Nothing, the repo is private"]
+        answer: 0
+        why: Once it's pushed, assume someone has it. Rotate the secret first. Cleaning up Git history comes second.
+    - title: What you learned
+      say: |
+        - `git init`, `git status`, `git add`, `git commit -m "why"`, `git diff`, `git log --oneline`.
+        - Working folder → staging (`add`) → history (`commit`).
+        - `.gitignore` keeps logs and secrets out. Leaked a secret? Rotate it first.
+
+        Your tasks use the lab's real `~/repo`, which already has some history in it.
+  branches:
+    - title: What a branch is
+      say: |
+        A **branch** is a separate line of work. You make one, try things on it, and `main` stays safe and working. When you're happy, you **merge** it back.
+
+        Under the hood a branch is just a label pointing at a commit, which is why making one is instant.
+    - title: Make a branch
+      say: |
+        `git switch -c name` **c**reates a branch and switches to it. We'll use the practice repo from the last lesson.
+      run: |-
+        cd ~/walk-repo 2>/dev/null || { mkdir -p ~/walk-repo && cd ~/walk-repo && git init -q && echo "# notes" > README.md && git add . && git commit -qm start; }; git switch -C feature/pi4 && git branch
+      check: |-
+        git -C ~/walk-repo rev-parse --verify -q feature/pi4
+      see: |
+        Two branches. The `*` marks the one you're on: `feature/pi4`. (If you skipped the last walk-through, the first part quietly made a repo for you.)
+    - title: Work on the branch
+      say: |
+        Make a change and commit it on this branch.
+      run: 'cd ~/walk-repo && echo "- Pi 4 runs Pi-hole" >> README.md && git commit -qam "Note what the Pi 4 does" && git log --oneline'
+      see: |
+        Your new commit on top.
+    - title: Main didn't change
+      say: |
+        Switch back to `main` and look at the file.
+      run: |-
+        cd ~/walk-repo && git switch main && cat README.md
+      see: |
+        No Pi 4 line. That work only exists on the branch so far. This is how you keep `main` deployable while you experiment.
+    - title: Merge it in
+      say: |
+        `git merge feature/pi4` brings the branch's commits into the branch you're on.
+      run: |-
+        cd ~/walk-repo && git merge feature/pi4 && cat README.md
+      check: |-
+        grep -q "Pi 4" ~/walk-repo/README.md
+      see: |
+        `Fast-forward`, and now the Pi 4 line is in `main`. "Fast-forward" means `main` hadn't moved, so Git just slid the label forward.
+    - title: When both sides change the same line
+      say: |
+        If two branches change the **same line** differently, Git can't guess which one you want. It stops and asks you. That's a **merge conflict**. It looks scary, but it's just a question.
+
+        Let's make one on purpose. Two branches each change the title line.
+      run: 'cd ~/walk-repo && git switch -qC feature/title && sed -i "1s/.*/# Grayson homelab/" README.md && git commit -qam "Title A" && git switch -q main && sed -i "1s/.*/# The Pi cluster/" README.md && git commit -qam "Title B" && git merge feature/title'
+      see: |
+        `CONFLICT (content): Merge conflict in README.md`. Git paused the merge and is waiting for you.
+    - title: Reading the conflict
+      say: |
+        Look at the file.
+      run: |-
+        cd ~/walk-repo && cat README.md
+      see: |
+        ```
+        <<<<<<< HEAD
+        # The Pi cluster
+        =======
+        # Grayson homelab
+        >>>>>>> feature/title
+        ```
+        The top half (`HEAD`) is your current branch. The bottom half is the branch you're merging in. You decide what the line should be, and delete the marker lines.
+    - title: Fix it
+      say: |
+        We'll keep a mix of both. This rewrites the first five lines (the conflict) as one title, then marks the file fixed (`add`) and finishes the merge (`commit`).
+      run: 'cd ~/walk-repo && sed -i "1,5d" README.md && sed -i "1i # Grayson homelab: the Pi cluster" README.md && cat README.md && git add README.md && git commit -qm "Merge title" && git log --oneline --graph'
+      check: "! grep -q '<<<<<<<' ~/walk-repo/README.md && git -C ~/walk-repo log -1 --pretty=%P | grep -q ' '"
+      see: |
+        A clean title, and a little graph where two lines of history join into one merge commit. Normally you'd fix the file in an editor; it's the same idea. If you ever panic mid-merge, `git merge --abort` puts everything back.
+    - title: Pull requests and tags
+      say: |
+        On GitHub you don't usually merge on your own machine. You push your branch and open a **pull request**: a proposal to merge, where CI runs tests and someone reviews it.
+
+        A **tag** names a commit forever, like `v1.0.0`. Pipelines often publish a release when a tag is pushed.
+      run: |-
+        cd ~/walk-repo && git tag -fa v0.1.0 -m "First notes release" && git tag
+      see: |
+        `v0.1.0`.
+    - title: What you learned
+      say: |
+        - `git switch -c name`, `git switch main`, `git branch`, `git merge name`.
+        - Conflicts: read both halves, edit the file to what it should be, delete the markers, `git add`, `git commit`.
+        - Pull requests are how teams merge. Tags (`git tag -a v1.0.0`) mark releases.
+  undo:
+    - title: Everyone makes mistakes
+      say: |
+        Committing something wrong is normal. Git gives you several "undo" buttons. The trick is picking the right one, so you don't wreck history that other people already have.
+    - title: Set up a mistake
+      say: |
+        Let's commit a bad change on purpose in the practice repo.
+      run: 'cd ~/walk-repo 2>/dev/null || { mkdir -p ~/walk-repo && cd ~/walk-repo && git init -q && echo "# notes" > README.md && git add . && git commit -qm start; }; echo "BROKEN LINE" >> README.md && git commit -qam "Oops, bad change" && git log --oneline -3'
+      check: |-
+        git -C ~/walk-repo log -1 --pretty=%s | grep -q Oops
+      see: |
+        "Oops, bad change" at the top.
+    - title: Undo safely with revert
+      say: |
+        `git revert` makes a **new** commit that does the exact opposite of an old one. Nothing is erased, so it's safe even after you've pushed. This is how teams roll back a bad deploy in GitOps: revert, push, and the pipeline deploys the old version again.
+
+        `HEAD` means "the commit I'm on right now". `--no-edit` keeps the automatic message.
+      run: |-
+        cd ~/walk-repo && git revert --no-edit HEAD && git log --oneline -3 && tail -2 README.md
+      check: "! grep -q 'BROKEN LINE' ~/walk-repo/README.md"
+      see: |
+        A new commit, `Revert "Oops, bad change"`, and the broken line is gone from the file. Both commits stay in history, so anyone can see what happened.
+    - title: Throwing away unsaved edits
+      say: |
+        If you edited a file but haven't committed, and want it back the way it was: `git restore file`.
+      run: |-
+        cd ~/walk-repo && echo "junk" >> README.md && git restore README.md && git status --short && echo "clean"
+      see: |
+        Just `clean`. Your uncommitted edit is gone.
+    - title: Putting work on a shelf
+      say: |
+        Halfway through something and need to switch to another task? `git stash` puts your unfinished changes on a shelf. `git stash pop` brings them back.
+      run: |-
+        cd ~/walk-repo && echo "half done" >> README.md && git stash && git status --short && echo "(shelved)" && git stash pop && tail -1 README.md && git restore README.md
+      see: |
+        After `stash` the folder is clean (`(shelved)`). After `pop` your `half done` line is back. (The final `restore` tidies up.)
+    - title: The safety net
+      say: |
+        `git reflog` lists everywhere you've been, even commits you "deleted". If you ever lose work, it's almost always still in here for about 30 days.
+      run: |-
+        cd ~/walk-repo && git reflog | head -6
+      see: |
+        Every move you made: commits, merges, switches. Find the ID of what you lost, then `git switch -c rescue <id>` gets it back.
+      ask:
+        q: A bad commit is already pushed to `main`, and your teammates have pulled it. How do you undo it?
+        choices: ["`git revert` that commit", "`git reset --hard` and force-push", "Delete the repo", "`git stash`"]
+        answer: 0
+        why: "`revert` adds a new commit, so nobody's history is rewritten. `reset` + force-push breaks everyone else's copy."
+    - title: What you learned
+      say: |
+        - `git revert <id>`: safe undo with a new commit. Use it on anything pushed.
+        - `git reset`: moves the branch back. Only for commits you haven't pushed.
+        - `git restore file`: drop uncommitted edits. `git stash` / `git stash pop`: shelve work.
+        - `git reflog`: your safety net.

@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""iam-sim: a small AWS-style IAM policy simulator, for the Cloud lessons.
+
+  iam-sim ACTION RESOURCE POLICY.json [MORE.json ...]
+
+  iam-sim s3:GetObject arn:aws:s3:::app-logs/2026/12/05.log ~/cloud/reader.json
+
+It follows the core of AWS's evaluation logic for identity policies:
+  1. Everything starts as an implicit deny.
+  2. A matching statement with "Effect": "Allow" allows it...
+  3. ...unless any matching statement says "Effect": "Deny". An explicit deny always wins.
+Action and Resource may be a string or a list, and use * and ? wildcards. Action names ignore case
+(like AWS), resources don't. NotAction / NotResource work too. Conditions are not evaluated: a
+statement with a Condition is reported and skipped, so don't rely on them here.
+Exit code: 0 if allowed, 1 if denied, 2 if a policy file is broken.
+"""
+import json, re, sys
+
+
+def as_list(v):
+    return v if isinstance(v, list) else [v]
+
+
+def match(pattern, value, ignore_case):
+    if ignore_case:
+        pattern, value = pattern.lower(), value.lower()
+    # fnmatch treats [ ] as character classes; IAM doesn't.
+    rx = "".join(".*" if c == "*" else "." if c == "?" else re.escape(c) for c in pattern)
+    return re.fullmatch(rx, value, re.S) is not None
+
+
+def applies(st, action, resource):
+    if "Action" in st:
+        a = any(match(p, action, True) for p in as_list(st["Action"]))
+    elif "NotAction" in st:
+        a = not any(match(p, action, True) for p in as_list(st["NotAction"]))
+    else:
+        raise ValueError("a statement needs Action or NotAction")
+    if "Resource" in st:
+        r = any(match(p, resource, False) for p in as_list(st["Resource"]))
+    elif "NotResource" in st:
+        r = not any(match(p, resource, False) for p in as_list(st["NotResource"]))
+    else:
+        raise ValueError("a statement needs Resource or NotResource")
+    return a and r
+
+
+def main(argv):
+    if len(argv) < 3 or argv[0] in ("-h", "--help"):
+        print(__doc__.strip()); return 2
+    action, resource, files = argv[0], argv[1], argv[2:]
+    allowed_by, denied_by = [], []
+    for f in files:
+        try:
+            doc = json.load(open(f, encoding="utf-8"))
+            sts = as_list(doc["Statement"])
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            print(f"{f}: not a valid policy ({e})", file=sys.stderr); return 2
+        for i, st in enumerate(sts):
+            name = f"{f} statement {st.get('Sid', i + 1)}"
+            if st.get("Effect") not in ("Allow", "Deny"):
+                print(f"{name}: Effect must be Allow or Deny", file=sys.stderr); return 2
+            try:
+                hit = applies(st, action, resource)
+            except ValueError as e:
+                print(f"{name}: {e}", file=sys.stderr); return 2
+            if hit and "Condition" in st:
+                print(f"  (skipped {name}: it has a Condition, which this simulator doesn't evaluate)")
+                continue
+            if hit:
+                (allowed_by if st["Effect"] == "Allow" else denied_by).append(name)
+    if denied_by:
+        print(f"DENY (explicit)  {action} on {resource}\n  denied by: " + ", ".join(denied_by)); return 1
+    if allowed_by:
+        print(f"ALLOW  {action} on {resource}\n  allowed by: " + ", ".join(allowed_by)); return 0
+    print(f"DENY (implicit)  {action} on {resource}\n  no statement allows it"); return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

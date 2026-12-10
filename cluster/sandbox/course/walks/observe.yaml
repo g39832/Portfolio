@@ -1,0 +1,94 @@
+module: observe
+lessons:
+  signals:
+    - title: How do you know it's working?
+      say: |
+        You can't stare at servers all day. **Monitoring** watches them for you and answers "is it up?". **Observability** goes further and answers "**why** is it acting like this?".
+
+        Both come from three kinds of data, called **signals**: logs, metrics and traces.
+    - title: Logs
+      say: |
+        **Logs** are lines of text an app prints when something happens. In Kubernetes, `kubectl logs` reads them. Here's your website's.
+      run: |-
+        kubectl -n graysoncodes logs deploy/web --tail=5
+      see: |
+        The last five visits to graysoncodes.org: who, when, which page, and the status code.
+    - title: Metrics
+      say: |
+        **Metrics** are numbers over time: CPU %, memory, requests per second. Cheap to store, easy to graph and alert on. `kubectl top` shows the current ones.
+      run: |-
+        kubectl top pods -A --sort-by=memory | head -8
+      see: |
+        The pods using the most memory right now, across the whole cluster.
+    - title: Prometheus collects them
+      say: |
+        Your cluster runs **Prometheus**. Every 30 seconds it visits each app's `/metrics` page and saves the numbers. You ask it questions in a language called **PromQL**. Let's ask: "is each thing Prometheus watches up?" (1 = up, 0 = down).
+      run: "kubectl get --raw '/api/v1/namespaces/monitoring/services/monitoring-kube-prometheus-prometheus:http-web/proxy/api/v1/query?query=count(up==1)' | jq -r '.data.result[0].value[1] + \" targets up\"'"
+      see: |
+        A number like `25 targets up`: how many things Prometheus is scraping successfully right now.
+    - title: A real question in PromQL
+      say: |
+        "How much memory is each node using, in percent?" This query does the maths from two node metrics.
+      run: "kubectl get --raw '/api/v1/namespaces/monitoring/services/monitoring-kube-prometheus-prometheus:http-web/proxy/api/v1/query?query=round(100*(1-node_memory_MemAvailable_bytes/node_memory_MemTotal_bytes))' | jq -r '.data.result[] | .metric.instance + \": \" + .value[1] + \"%\"'"
+      see: |
+        Each node with its memory use. This is exactly what your Grafana dashboard draws as a graph.
+    - title: Traces
+      say: |
+        **Traces** follow one request through many services ("the page took 2 s: 1.8 s of it was the database"). Big systems with many small services need them; your homelab doesn't yet. The standard for all three signals is **OpenTelemetry**.
+      ask:
+        q: You want an alert when the error rate goes over 5%. Which signal do you use?
+        choices: [Metrics, Logs, Traces, None]
+        answer: 0
+        why: Metrics are numbers over time, perfect for thresholds and alerts. Logs explain what happened after you're alerted.
+    - title: Grafana and Loki
+      say: |
+        **Grafana** draws dashboards from Prometheus, and **Loki** stores logs from every pod so you can search them all at once. Both run in your `monitoring` namespace.
+      run: |-
+        kubectl -n monitoring get pods
+      see: |
+        Prometheus, Alertmanager, Grafana, Loki, node-exporter (one per node) and more, all Running. You built this.
+    - title: What you learned
+      say: |
+        - Logs (what happened), metrics (numbers over time), traces (one request's journey).
+        - Prometheus scrapes metrics, PromQL asks questions, Grafana graphs them, Loki keeps logs.
+  alerts:
+    - title: What an alert is for
+      say: |
+        An alert should mean **"a person needs to do something now"**. If the right reaction is "ignore it", it trains you to ignore alerts. That's **alert fatigue**, and it's how real outages get missed.
+    - title: Symptoms, not causes
+      say: |
+        Alert on what **users feel**: the site is down, errors are high, a backup didn't run. Not on every cause: CPU at 80% for a minute is usually fine.
+
+        Every alert should say what's wrong and link to the steps to fix it (a **runbook**).
+      ask:
+        q: Which is the better alert?
+        choices: ["The website has returned errors for 5 minutes", "CPU went above 70% once", "A pod restarted one time", "Disk is at 40%"]
+        answer: 0
+        why: It's a symptom users feel, and it has a time window, so a single blip doesn't wake you up.
+    - title: Your alert rules
+      say: |
+        Your cluster's own alert rules live in Prometheus. Let's list their names.
+      run: "kubectl get --raw '/api/v1/namespaces/monitoring/services/monitoring-kube-prometheus-prometheus:http-web/proxy/api/v1/rules?type=alert' | jq -r '.data.groups[].rules[].name' | grep -E '^(Pi|Backup|PodRestarting|ArgoCD)' | sort -u"
+      see: |
+        `PiTooHot`, `PiDiskAlmostFull`, `PiMemoryLow`, `BackupFailed`, `BackupMissing`, `PodRestartingALot`, `ArgoCDSyncFailed`... the ones you added for your homelab.
+    - title: Firing right now?
+      say: |
+        Ask Prometheus which alerts are firing at this moment.
+      run: "kubectl get --raw '/api/v1/namespaces/monitoring/services/monitoring-kube-prometheus-prometheus:http-web/proxy/api/v1/alerts' | jq -r '.data.alerts[] | select(.state==\"firing\") | .labels.alertname' | sort | uniq -c"
+      see: |
+        Probably just `Watchdog`. That one fires **on purpose**, all the time, to prove the alert pipeline works. Anything else is a real problem worth a look.
+    - title: Where alerts go
+      say: |
+        **Alertmanager** receives firing alerts, groups them (one message, not fifty), and sends them on. Yours goes to Discord and to your phone through ntfy.
+    - title: A health check script
+      say: |
+        A simple check you can write yourself: list pods that aren't Running or finished. `--field-selector` filters on the pod's phase.
+      run: |-
+        kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded
+      see: |
+        "No resources found" if everything is healthy. Your task turns this into a script that **exits 1** when something is wrong, which is what a monitoring tool needs.
+    - title: What you learned
+      say: |
+        - Alert only when a human must act. Symptoms over causes, with a time window.
+        - Prometheus rules → Alertmanager → Discord / phone. Watchdog proves the pipeline works.
+        - A check is just a command that exits 0 (fine) or non-zero (problem).

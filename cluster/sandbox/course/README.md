@@ -43,6 +43,39 @@ lessons:
 ```
 
 A lesson is done when it's been read, its quiz is passed and every task's check has passed once.
+
+## Walk-throughs (`walks/<module>.yaml`)
+
+Every lesson opens with a beginner-friendly walk-through: one small idea per step, with breaks to run a
+command in the terminal and see what it printed. They live apart from the module files so lesson ids and
+saved progress never move. Finishing the walk-through counts as reading the lesson; the full `teach` notes
+stay underneath as reference.
+
+```yaml
+module: linux
+lessons:
+  around:                       # a lesson id in that module
+    - title: Where am I?        # optional, shown after "Step 3 of 14"
+      say: |                    # Markdown: the idea, in plain words. Define every new term.
+        ...
+      run: pwd                  # optional: "Your turn" box with a Run button (types it into the terminal)
+      see: |                    # optional: "What you should see", shown after Run (or on request)
+        ...
+      check: test -d ~/walk     # optional, needs run: bash in the lab's home; the step only counts once it
+                                # exits 0 (the learner can still skip). Never sent to the page.
+      ask:                      # optional check-in question; Continue opens once it's answered right
+        q: ...
+        choices: [a, b, c]
+        answer: 0
+        why: ...
+      lab: k8s                  # optional, defaults to the module's lab (only used by check)
+```
+
+Rules: walk-through files and cluster objects are named `walk*` (`~/walk/`, `walk-web`...) so they never touch
+a graded task, every walk-through cleans up after itself, and commands must work when re-run. Keep `run` and
+`check` as block strings (`|-`) when they contain `: ` or `#`. Test them all in the real pod: copy `modules/`
+and `walks/` in, then run each step's run + check in order with a scratch HOME per lab (seeded with
+`envs/<lab>/seed.sh`), and read every non-zero exit. Some steps fail on purpose ("watch it break").
 Lessons open one at a time unless "Open every lesson" is on (Home → Settings).
 
 ## Rules for content

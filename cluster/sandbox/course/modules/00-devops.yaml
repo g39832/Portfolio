@@ -1,0 +1,276 @@
+id: devops
+title: What DevOps is
+badge: Flow Keeper
+lab: linux
+summary: The ideas behind every tool in this course. Culture, the delivery loop, how teams measure it, and how changes reach production safely.
+intro: |
+  Tools change every few years. The ideas in this module don't, and they're what interviewers and teams mean when they say "DevOps". Every later module is one part of the loop you'll meet here.
+lessons:
+  - id: what
+    title: The problem DevOps solves
+    minutes: 20
+    teach: |
+      For a long time, software companies had two teams with opposite goals. **Developers** were rewarded for shipping changes. **Operations** was rewarded for keeping things stable, and every change is a risk to stability. So changes piled up, releases happened a few times a year, each one was huge and scary, and when it broke each side blamed the other. People call this the **wall of confusion**: code gets "thrown over the wall" to ops.
+
+      **DevOps** is the set of practices that took that wall down. It isn't a tool, and it isn't really a job title either (even though "DevOps engineer" is one). It's a way of working where the people who build a service also care about how it runs, and where getting a change safely to users is fast, boring and automated.
+
+      ### CALMS: the five parts
+      - **Culture**: shared responsibility. "You build it, you run it." Blameless when things go wrong.
+      - **Automation**: anything done twice by hand is a candidate for a script, a pipeline or code (builds, tests, servers, deploys).
+      - **Lean**: small batches, less waiting, less work sitting half-finished. A one-line change should reach production in minutes, not wait for a monthly release.
+      - **Measurement**: decide with data. How often do we deploy? How often does it break? How fast do we recover? (Next lesson.)
+      - **Sharing**: knowledge, tools and on-call duty are shared, written down and reused.
+
+      ### The Three Ways
+      From *The Phoenix Project* and *The DevOps Handbook*:
+      1. **Flow**: make work move quickly from idea to production (small changes, automation, no hand-offs that wait days).
+      2. **Feedback**: find out fast when something is wrong (tests on every push, monitoring and alerts in production).
+      3. **Continual learning**: try things, learn from failures (postmortems), and keep improving the system.
+
+      ### The loop
+      DevOps is usually drawn as an infinity loop, because it never ends:
+
+      ```
+      plan -> code -> build -> test -> release -> deploy -> operate -> monitor -> (back to plan)
+      ```
+
+      Every module in this course is a piece of it. Git and Bash are *code*. Docker images and CI are *build*, *test* and *release*. Kubernetes, Argo CD and Ansible/OpenTofu are *deploy* and *operate*. Observability and SRE are *monitor*, and what you learn there feeds the next *plan*.
+
+      ### The jobs you'll see
+      - **DevOps engineer**: builds and runs the pipelines, infrastructure code and tooling that let developers ship.
+      - **Site reliability engineer (SRE)**: Google's version: software engineers who run production, with SLOs and error budgets (the SRE module).
+      - **Platform engineer**: builds an internal platform (often on Kubernetes) so every team gets deploys, logs and databases "self-service" instead of filing tickets.
+      - **Cloud engineer**: designs and runs the AWS / Azure / Google Cloud side (the Cloud module).
+
+      The day-to-day overlaps a lot. All of them need Linux, networking, Git, containers, CI/CD, infrastructure as code, a cloud, and monitoring, which is this course.
+
+      > Your homelab is a small version of a real platform: Git is the source of truth, CI builds the images, Argo CD deploys them, Prometheus watches them. Keep that picture in mind as you go.
+    sources:
+      - title: Atlassian, what is DevOps?
+        url: https://www.atlassian.com/devops
+      - title: Google Cloud, DevOps capabilities (DORA research)
+        url: https://dora.dev/capabilities/
+      - title: AWS, what is DevOps?
+        url: https://aws.amazon.com/devops/what-is-devops/
+    quiz:
+      - q: Which is the best short description of DevOps?
+        choices: ["A team that runs the servers", "A way of working where building and running software are shared, automated and measured, so changes reach users quickly and safely", "Using Kubernetes", "Developers doing ops work so the company can hire fewer people"]
+        answer: 1
+        why: Tools come and go. DevOps is the practice of shared responsibility, automation and fast feedback.
+      - q: Why did big, rare releases cause so many outages?
+        choices: ["Servers were slower then", "Each release bundled months of changes, so it was hard to test, risky to deploy and hard to tell which change broke things", "Developers didn't test", "There was no internet"]
+        answer: 1
+        why: Small batches are easier to test, review, deploy and roll back. That's the Lean part of CALMS.
+      - q: In the Three Ways, what does "feedback" mean in practice?
+        choices: ["Customer surveys", "Finding out fast that something is wrong: tests on every push, alerts in production", "Code review comments only", "Annual performance reviews"]
+        answer: 1
+        why: The sooner you find a problem, the cheaper it is to fix.
+      - q: "\"You build it, you run it\" means:"
+        choices: ["Developers must buy their own servers", "The team that builds a service is also responsible for how it behaves in production, including on-call", "There's no ops team at all", "Every developer needs root on production"]
+        answer: 1
+        why: Owning production makes teams build things that are easy to run and debug.
+    tasks:
+      - title: Draw the loop
+        text: |
+          Write the eight stages of the DevOps loop into ~/answers/loop.txt, one per line, in order, starting with `plan`. Use these words: build, code, deploy, monitor, operate, plan, release, test.
+        hints:
+          - "The lesson has the loop in a code block."
+          - "printf 'plan\\ncode\\nbuild\\ntest\\nrelease\\ndeploy\\noperate\\nmonitor\\n' > ~/answers/loop.txt"
+        check: "[ \"$(tr -d ' \\r' < answers/loop.txt | tr 'A-Z' 'a-z' | grep -v '^$' | tr '\\n' ' ')\" = 'plan code build test release deploy operate monitor ' ]"
+        solve: "mkdir -p ~/answers; printf 'plan\\ncode\\nbuild\\ntest\\nrelease\\ndeploy\\noperate\\nmonitor\\n' > ~/answers/loop.txt"
+      - title: Where does each tool live?
+        text: |
+          Match each tool to the loop stage it's mostly used in. Write ~/answers/tools.txt with one `tool stage` pair per line, for these six tools: `git`, `docker`, `pytest`, `argocd`, `prometheus`, `ansible`. Use the stage words from the loop (code, build, test, release, deploy, operate, monitor).
+
+          Some tools are used in more than one place. Pick the main one: the check accepts the sensible answers.
+        hints:
+          - "git = code. pytest = test. prometheus = monitor."
+          - "docker builds images (build). Argo CD puts them on the cluster (deploy). Ansible sets up and changes machines (deploy or operate)."
+        check: "python3 - <<'P'\nimport sys\nok = {'git': {'code'}, 'docker': {'build', 'release'}, 'pytest': {'test'}, 'argocd': {'deploy', 'release'}, 'prometheus': {'monitor'}, 'ansible': {'deploy', 'operate'}}\ngot = {}\nfor line in open('answers/tools.txt'):\n    p = line.lower().split()\n    if len(p) == 2: got[p[0].replace('-', '')] = p[1]\nsys.exit(0 if all(got.get(t) in s for t, s in ok.items()) else 1)\nP"
+        solve: "printf 'git code\\ndocker build\\npytest test\\nargocd deploy\\nprometheus monitor\\nansible operate\\n' > ~/answers/tools.txt"
+
+  - id: dora
+    title: Measuring delivery (DORA metrics)
+    minutes: 25
+    teach: |
+      "Are we good at shipping software?" used to be a matter of opinion. For about ten years the **DORA** research program (DevOps Research and Assessment, now part of Google Cloud) has surveyed tens of thousands of teams every year and found a small set of measures that predict how well a team delivers. Interviewers and engineering managers use them constantly.
+
+      ### The four keys
+      Two measure **speed** (throughput):
+      - **Deployment frequency**: how often you deploy to production. Elite teams: on demand, many times a day.
+      - **Change lead time**: how long from a commit to that commit running in production. Elite: under a day.
+
+      Two measure **stability**:
+      - **Change failure rate**: the share of deployments that cause a failure in production (a rollback, a hotfix, an incident). Elite: around 5% or lower.
+      - **Failed deployment recovery time** (it used to be called *time to restore service*, or MTTR): how long it takes to recover when a deploy does fail. Elite: under an hour.
+
+      Since 2024 DORA also reports **rework rate**: how many deployments were unplanned, done to fix a problem users hit.
+
+      ### The surprising finding
+      You'd expect a trade-off: go faster, break more. The data says the opposite. The best teams are **both** faster and more stable, because the practices that make you fast (small changes, automated tests, automated deploys, good monitoring) are the same ones that make each change safe and easy to undo.
+
+      ### Measure, don't guess
+      These come straight from data you already have: Git commit times, your CI/CD system's deploy log, and your incident tracker. Here's four weeks of one team's production deploys:
+
+      ```
+      $ head -5 $SANDBOX/data/deploys.csv
+      $ column -s, -t < $SANDBOX/data/deploys.csv | head -12
+      $ grep -c ',failed,' $SANDBOX/data/deploys.csv
+      ```
+
+      Each row is one deploy: which service, when its newest commit was made, when it reached production, whether it failed, and when it was fixed.
+
+      > A metric that becomes a target stops being a good metric. Use DORA numbers to find what's slowing a team down, never to rank people.
+    sources:
+      - title: DORA, the four keys (dora.dev)
+        url: https://dora.dev/guides/dora-metrics-four-keys/
+      - title: DORA research program
+        url: https://dora.dev/research/
+      - title: Google Cloud blog, use Four Keys to measure your DevOps performance
+        url: https://cloud.google.com/blog/products/devops-sre/using-the-four-keys-to-measure-your-devops-performance
+    quiz:
+      - q: Which two DORA metrics measure speed?
+        choices: ["Change failure rate and recovery time", "Deployment frequency and change lead time", "Uptime and latency", "Lines of code and story points"]
+        answer: 1
+        why: Frequency and lead time are throughput. Failure rate and recovery time are stability.
+      - q: What did DORA's research find about speed and stability?
+        choices: ["You have to pick one", "The best teams are better at both, because small automated changes are fast AND safe", "Faster teams always break more", "Stability only matters for banks"]
+        answer: 1
+        why: It's the most quoted finding of the research.
+      - q: 20 deploys in 4 weeks, 3 of them caused failures. What's the change failure rate?
+        choices: ["3%", "15%", "20%", "60%"]
+        answer: 1
+        why: 3 / 20 = 0.15.
+      - q: A commit made Monday 09:00 reaches production Wednesday 09:00. What's its change lead time?
+        choices: ["2 hours", "48 hours", "It depends on the deploy frequency", "0, it's the same commit"]
+        answer: 1
+        why: Lead time runs from commit to running in production.
+    tasks:
+      - title: Change failure rate
+        text: |
+          Using `$SANDBOX/data/deploys.csv`, work out the change failure rate: failed deploys divided by all deploys, as a percentage. Save just the number (like `12.5`) to ~/answers/cfr.txt.
+        hints:
+          - "grep -c ',failed,' $SANDBOX/data/deploys.csv   and   tail -n +2 $SANDBOX/data/deploys.csv | wc -l"
+          - "awk -F, 'NR>1 {n++} $5==\"failed\" {f++} END {print 100*f/n}' $SANDBOX/data/deploys.csv"
+        check: "a=$(tr -d ' %\\n' < answers/cfr.txt); want=$(awk -F, 'NR>1 {n++} $5==\"failed\" {f++} END {print 100*f/n}' $SANDBOX/data/deploys.csv); awk -v a=\"$a\" -v w=\"$want\" 'BEGIN {exit !(a != \"\" && a-w < 0.5 && w-a < 0.5)}'"
+        solve: "mkdir -p ~/answers; awk -F, 'NR>1 {n++} $5==\"failed\" {f++} END {print 100*f/n}' $SANDBOX/data/deploys.csv > ~/answers/cfr.txt"
+      - title: Deployment frequency
+        text: |
+          The file covers four weeks. How many deploys per week is that, on average? Save the number to ~/answers/per-week.txt.
+        hints:
+          - "tail -n +2 $SANDBOX/data/deploys.csv | wc -l   then divide by 4"
+        check: "a=$(tr -d ' \\n' < answers/per-week.txt); want=$(awk -F, 'NR>1 {n++} END {print n/4}' $SANDBOX/data/deploys.csv); awk -v a=\"$a\" -v w=\"$want\" 'BEGIN {exit !(a != \"\" && a-w < 0.1 && w-a < 0.1)}'"
+        solve: "awk -F, 'NR>1 {n++} END {print n/4}' $SANDBOX/data/deploys.csv > ~/answers/per-week.txt"
+      - title: Lead time and recovery time
+        text: |
+          Two more of the four keys, from the same file:
+
+          1. The **median change lead time** in hours (from `committed` to `deployed`), rounded to a whole number. Save it to ~/answers/lead-hours.txt.
+          2. The **average recovery time** in minutes for the failed deploys (from `deployed` to `restored`), rounded to a whole number. Save it to ~/answers/recovery-min.txt.
+
+          Python is the easy way to do date maths. Start with `python3`, then `import csv, datetime, statistics`.
+        hints:
+          - "rows = list(csv.DictReader(open('/opt/sandbox/data/deploys.csv')))   (use your $SANDBOX path)"
+          - "t = lambda s: datetime.datetime.fromisoformat(s)   then   statistics.median((t(r['deployed']) - t(r['committed'])).total_seconds() / 3600 for r in rows)"
+          - "For recovery, use only rows where r['result'] == 'failed', and (t(r['restored']) - t(r['deployed'])).total_seconds() / 60"
+        check: "python3 - <<'P'\nimport csv, datetime, os, statistics, sys\nrows = list(csv.DictReader(open(os.environ['SANDBOX'] + '/data/deploys.csv')))\nt = datetime.datetime.fromisoformat\nlead = statistics.median((t(r['deployed']) - t(r['committed'])).total_seconds() / 3600 for r in rows)\nrec = statistics.mean((t(r['restored']) - t(r['deployed'])).total_seconds() / 60 for r in rows if r['result'] == 'failed')\ngot = lambda f: float(open(f).read().split()[0])\nsys.exit(0 if abs(got('answers/lead-hours.txt') - lead) <= 1 and abs(got('answers/recovery-min.txt') - rec) <= 1 else 1)\nP"
+        solve: "python3 -c \"import csv,datetime,os,statistics as s; r=list(csv.DictReader(open(os.environ['SANDBOX']+'/data/deploys.csv'))); t=datetime.datetime.fromisoformat; open(os.path.expanduser('~/answers/lead-hours.txt'),'w').write(str(round(s.median((t(x['deployed'])-t(x['committed'])).total_seconds()/3600 for x in r)))); open(os.path.expanduser('~/answers/recovery-min.txt'),'w').write(str(round(s.mean((t(x['restored'])-t(x['deployed'])).total_seconds()/60 for x in r if x['result']=='failed'))))\""
+
+  - id: release
+    title: Environments and release strategies
+    minutes: 30
+    teach: |
+      Shipping safely is a design problem, not luck. Teams use a few standard patterns, and you'll be asked about all of them.
+
+      ### Environments
+      Most teams have at least **dev** (anything goes), **staging** (as close to production as you can afford, for final checks) and **production** (real users). The golden rule: **build once, deploy many**. The *same* image (same digest) moves from staging to production. Only its configuration changes, through environment variables, ConfigMaps or Secrets. If you rebuild for production, you're shipping something you never tested.
+
+      ### Deployment strategies
+      - **Recreate**: stop the old version, start the new one. Simple, with downtime. Fine for a single-copy app that can't run two versions at once.
+      - **Rolling update**: replace pods a few at a time. Kubernetes' default. No downtime, but for a while both versions serve traffic.
+      - **Blue/green**: run the new version (green) next to the old one (blue), test it, then switch all traffic at once by flipping a load balancer or a Service selector. Rolling back is flipping it back. It costs double the capacity during the switch.
+      - **Canary**: send a small share of traffic (say 5%) to the new version, watch error rates and latency, then increase step by step. Problems hit few users. Tools like Argo Rollouts and Flagger automate the steps and the rollback.
+      - **Feature flags**: deploy the code switched off, then turn it on for some users from a settings service. This separates *deploying* (a technical event) from *releasing* (a business decision).
+
+      ### Rolling back vs. rolling forward
+      **Roll back** to the last good version when you can: it's fast and known. **Roll forward** (ship a quick fix) when going back isn't possible, which is usually because of a database change.
+
+      ### Database changes: expand and contract
+      The new and old versions run at the same time during any rollout, so a schema change must work with both. Rename a column in three steps: **expand** (add the new column and write to both), **migrate** (backfill, switch reads), **contract** (drop the old column, in a later release).
+
+      ### Try blue/green on Kubernetes
+      A Service sends traffic to whichever pods match its selector, so changing the selector is a blue/green switch:
+
+      ```
+      apiVersion: v1
+      kind: Service
+      metadata: {name: shop}
+      spec:
+        selector: {app: shop, version: blue}     # change blue to green = the switch
+        ports: [{port: 80, targetPort: 8080}]
+      ```
+
+      The tasks below build it in the playground, with a `version` label on each colour. Look at how your real apps are labelled first:
+
+      ```
+      $ kubectl get pods -A --show-labels | head -8
+      ```
+    sources:
+      - title: Kubernetes docs, Deployments (rolling updates)
+        url: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
+      - title: Martin Fowler, blue-green deployment
+        url: https://martinfowler.com/bliki/BlueGreenDeployment.html
+      - title: Martin Fowler, canary release
+        url: https://martinfowler.com/bliki/CanaryRelease.html
+      - title: Martin Fowler, feature toggles
+        url: https://martinfowler.com/articles/feature-toggles.html
+      - title: The Twelve-Factor App, config
+        url: https://12factor.net/config
+    quiz:
+      - q: Why should production run the exact image that was tested in staging?
+        choices: ["It's cheaper to store one image", "Rebuilding can produce something different (new base image, new dependency), so you'd ship something you never tested", "Kubernetes requires it", "Staging images are faster"]
+        answer: 1
+        why: Build once, deploy many. Only configuration differs between environments.
+      - q: Which strategy lets you switch ALL traffic to the new version at once, and back again just as fast?
+        choices: ["Rolling update", "Blue/green", "Recreate", "Canary"]
+        answer: 1
+        why: Both versions run side by side, and the switch is one change to the load balancer or Service.
+      - q: You want 5% of users on the new version first, watching error rates before going further. Which strategy?
+        choices: ["Blue/green", "Canary", "Recreate", "Big bang"]
+        answer: 1
+        why: A canary limits the blast radius and gives you real production feedback.
+      - q: A release renames a database column. Why not just rename it in one migration?
+        choices: ["SQL can't rename columns", "During the rollout the old version still runs, and it would break the moment its column disappears", "It's too slow", "Renames lose data"]
+        answer: 1
+        why: Expand, migrate, contract. Every step has to work with both versions.
+      - q: What do feature flags separate?
+        choices: ["Frontend and backend", "Deploying code from releasing a feature to users", "Dev and prod databases", "Tests and builds"]
+        answer: 1
+        why: The code can sit in production switched off, and turning it on is a separate, reversible decision.
+    tasks:
+      - title: Blue/green with a Service
+        lab: k8s
+        text: |
+          In the playground, make two Deployments of the same app: `shop-blue` with image `nginxinc/nginx-unprivileged:1.28-alpine` and `shop-green` with `nginxinc/nginx-unprivileged:1.29-alpine`. Give their pods the labels `app=shop` plus `version=blue` or `version=green`.
+
+          Then make a Service `shop` (port 80 to targetPort 8080) that selects `app=shop,version=blue`, and switch it to green. The check wants both Deployments ready and the Service pointing at green only.
+
+          `kubectl create deployment` labels pods `app=<name>`, so write YAML for this one (`kubectl create deployment shop-blue --image=... --port=8080 --dry-run=client -o yaml > blue.yaml` gives you a start to edit).
+        hints:
+          - "In blue.yaml, set both spec.selector.matchLabels and spec.template.metadata.labels to {app: shop, version: blue}, then kubectl apply -f blue.yaml. Copy it to green.yaml and change the name, label and image."
+          - "kubectl create service clusterip shop --tcp=80:8080 --dry-run=client -o yaml > svc.yaml, then set spec.selector to {app: shop, version: blue} and apply"
+          - "The switch: kubectl patch service shop -p '{\"spec\":{\"selector\":{\"app\":\"shop\",\"version\":\"green\"}}}'"
+        check: "[ \"$(kubectl get svc shop -o jsonpath='{.spec.selector.version}')\" = green ] && [ \"$(kubectl get svc shop -o jsonpath='{.spec.selector.app}')\" = shop ] && for c in blue green; do [ \"$(kubectl get deploy shop-$c -o jsonpath='{.status.readyReplicas}')\" -ge 1 ] && [ \"$(kubectl get deploy shop-$c -o jsonpath='{.spec.template.metadata.labels.version}')\" = $c ] || exit 1; done && kubectl get deploy shop-green -o jsonpath='{.spec.template.spec.containers[0].image}' | grep -q '1.29' && ips=$(kubectl get endpointslices -l kubernetes.io/service-name=shop -o jsonpath='{.items[*].endpoints[*].addresses[*]}') && [ -n \"$ips\" ] && green=$(kubectl get pods -l app=shop,version=green -o jsonpath='{.items[*].status.podIP}') && for ip in $ips; do echo \" $green \" | grep -q \" $ip \" || exit 1; done"
+        solve: "for c in blue green; do t=1.28; [ $c = green ] && t=1.29; printf 'apiVersion: apps/v1\\nkind: Deployment\\nmetadata: {name: shop-%s}\\nspec:\\n  selector: {matchLabels: {app: shop, version: %s}}\\n  template:\\n    metadata: {labels: {app: shop, version: %s}}\\n    spec:\\n      containers: [{name: web, image: \"nginxinc/nginx-unprivileged:%s-alpine\", ports: [{containerPort: 8080}]}]\\n' $c $c $c $t | kubectl apply -f -; done; printf 'apiVersion: v1\\nkind: Service\\nmetadata: {name: shop}\\nspec:\\n  selector: {app: shop, version: blue}\\n  ports: [{port: 80, targetPort: 8080}]\\n' | kubectl apply -f - && kubectl rollout status deploy/shop-blue --timeout=120s && kubectl rollout status deploy/shop-green --timeout=120s && kubectl patch service shop -p '{\"spec\":{\"selector\":{\"app\":\"shop\",\"version\":\"green\"}}}' && sleep 5"
+      - title: A 25% canary
+        lab: k8s
+        text: |
+          Now a canary, the simple Kubernetes way: one Service in front of two Deployments, where the share of traffic follows the number of pods. Make a Service `shop-canary` that selects only `app=shop` (no version), scale `shop-blue` to **3** replicas and keep `shop-green` at **1**. About one request in four now reaches green.
+
+          (Real canaries use a service mesh, an ingress controller or Argo Rollouts to set exact percentages. The pod-count trick is the same idea with no extra tools.)
+        hints:
+          - "kubectl scale deployment shop-blue --replicas=3"
+          - "kubectl create service clusterip shop-canary --tcp=80:8080 --dry-run=client -o yaml, then change its selector to {app: shop}, and apply"
+          - "kubectl get endpointslices -l kubernetes.io/service-name=shop-canary   (4 addresses)"
+        check: "[ \"$(kubectl get svc shop-canary -o jsonpath='{.spec.selector}')\" = '{\"app\":\"shop\"}' ] && [ \"$(kubectl get deploy shop-blue -o jsonpath='{.status.readyReplicas}')\" = 3 ] && [ \"$(kubectl get deploy shop-green -o jsonpath='{.status.readyReplicas}')\" = 1 ] && [ \"$(kubectl get endpointslices -l kubernetes.io/service-name=shop-canary -o jsonpath='{.items[*].endpoints[*].addresses[*]}' | wc -w)\" = 4 ]"
+        solve: "printf 'apiVersion: v1\\nkind: Service\\nmetadata: {name: shop-canary}\\nspec:\\n  selector: {app: shop}\\n  ports: [{port: 80, targetPort: 8080}]\\n' | kubectl apply -f - && kubectl scale deployment shop-blue --replicas=3 && kubectl scale deployment shop-green --replicas=1 && kubectl rollout status deploy/shop-blue --timeout=120s && sleep 8"

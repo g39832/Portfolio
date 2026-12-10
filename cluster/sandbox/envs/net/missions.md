@@ -12,27 +12,32 @@ Inside the cluster, every Service has a name. Find the IP of the web Service in 
 hint: dig +short web.graysoncodes.svc.cluster.local
 hint: cat /etc/resolv.conf   (see the search domains that make short names work)
 check: [ "$(tr -d ' \n' < answers/web-ip.txt)" = "$(dig +short web.graysoncodes.svc.cluster.local | head -1)" ]
+solve: dig +short web.graysoncodes.svc.cluster.local | head -1 > ~/answers/web-ip.txt
 
 ## Watch Pi-hole block an ad
 Ask your Pi-hole on the Pi 4 (192.168.1.36) for doubleclick.net. Save the answer it gives to ~/answers/blocked.txt. Then ask 1.1.1.1 for the same name and compare.
 hint: dig @192.168.1.36 doubleclick.net +short
 hint: dig @1.1.1.1 doubleclick.net +short
 check: grep -qx '0.0.0.0' answers/blocked.txt
+solve: dig @192.168.1.36 doubleclick.net +short | head -1 > ~/answers/blocked.txt
 
 ## HTTP status codes
 What status code does https://graysoncodes.org/blog return? Save it to ~/answers/status.txt.
 hint: curl -s -o /dev/null -w '%{http_code}\n' https://graysoncodes.org/blog
 check: [ "$(tr -d ' \n' < answers/status.txt)" = "$(curl -s -o /dev/null -w '%{http_code}' https://graysoncodes.org/blog)" ]
+solve: curl -s -o /dev/null -w '%{http_code}\n' https://graysoncodes.org/blog > ~/answers/status.txt
 
 ## Read the headers
 Look at the response headers from https://graysoncodes.org. Which company does the server header name? Save that word to ~/answers/server.txt.
 hint: curl -sI https://graysoncodes.org
 check: grep -qix cloudflare answers/server.txt
+solve: curl -sI https://graysoncodes.org | awk -F': ' 'tolower($1)=="server"{print $2}' | tr -d '\r' > ~/answers/server.txt
 
 ## Who signed the certificate?
 Use openssl to read graysoncodes.org's TLS certificate. Save the issuer's organisation (the O= part) to ~/answers/issuer.txt, and look at the expiry dates too.
 hint: openssl s_client -connect graysoncodes.org:443 -servername graysoncodes.org </dev/null 2>/dev/null | openssl x509 -noout -issuer -dates
 check: a=$(head -1 answers/issuer.txt | tr -d '\n'); [ ${#a} -ge 3 ] && openssl s_client -connect graysoncodes.org:443 -servername graysoncodes.org </dev/null 2>/dev/null | openssl x509 -noout -issuer | grep -qiF "$a"
+solve: openssl s_client -connect graysoncodes.org:443 -servername graysoncodes.org </dev/null 2>/dev/null | openssl x509 -noout -issuer | sed -n 's/.*O *= *\([^,]*\).*/\1/p' > ~/answers/issuer.txt
 
 ## Your way out
 Every packet that leaves this pod goes to a default gateway first. Save its IP to ~/answers/gateway.txt. (It's on the cni0 bridge on the Pi 5, not your router.)
@@ -44,6 +49,7 @@ check: [ "$(tr -d ' \n' < answers/gateway.txt)" = "$(ip route | awk '/default/ {
 The start page is reachable on every Pi at one port number. Find the start Service's nodePort in namespace start and save it to ~/answers/nodeport.txt.
 hint: kubectl -n start get svc start
 check: [ "$(tr -d ' \n' < answers/nodeport.txt)" = "$(kubectl -n start get svc start -o jsonpath='{.spec.ports[0].nodePort}')" ]
+solve: kubectl -n start get svc start -o jsonpath='{.spec.ports[0].nodePort}' > ~/answers/nodeport.txt
 
 ## Talk to a port by hand
 HTTP is just text. Use nc to open port 80 on the web Service and type a request yourself:

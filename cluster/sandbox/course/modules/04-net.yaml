@@ -34,6 +34,11 @@ lessons:
       ```
       $ cat /etc/resolv.conf
       ```
+
+      ### On the job
+      DNS problems cause a surprising share of real outages, at every size of company. In the cloud you'll manage records with **AWS Route 53**, **Azure DNS**, **Google Cloud DNS** or Cloudflare, usually through Terraform so every record is reviewed in Git. Inside Kubernetes, CoreDNS is a common bottleneck: when "random requests time out", check DNS early.
+
+      Classic interview question: *"What happens when you type a URL into a browser?"* Start with DNS (resolver, cache, TTL), then TCP, TLS, the HTTP request, the load balancer, and the app.
     live:
       - title: Your Pi-hole vs. the internet, asked right now
         cmd: "echo 'Pi-hole (pi2):'; dig @192.168.1.36 doubleclick.net +short +time=3 +tries=1; echo; echo '1.1.1.1:'; dig @1.1.1.1 doubleclick.net +short +time=3 +tries=1 | head -3"
@@ -93,6 +98,9 @@ lessons:
       ```
       $ kubectl get svc -A
       ```
+
+      ### On the job
+      In the cloud, routes live in **route tables** attached to subnets, and "the instance can't reach the internet" is very often a missing route to an internet or NAT gateway. Load balancers (AWS ALB/NLB, Azure Load Balancer, Google Cloud Load Balancing) or a Kubernetes **Ingress / Gateway** usually sit in front of services, so NodePorts are rare in production. Being fluent with `ip route`, `ss -tlnp`, `curl -v` and `traceroute` is what lets you say *which* hop is broken.
     live:
       - title: Every Service on your cluster and its ports
         cmd: "kubectl get svc -A -o custom-columns='NAMESPACE:.metadata.namespace,NAME:.metadata.name,TYPE:.spec.type,PORTS:.spec.ports[*].port,NODEPORT:.spec.ports[*].nodePort'"
@@ -162,6 +170,9 @@ lessons:
       Borrow host bits to make more, smaller subnets. `10.10.0.0/24` split into /26s gives four blocks of 64: `.0`, `.64`, `.128`, `.192`. Cloud VPCs work the same way: one big block for the VPC, carved into subnets.
 
       > Rule that saves outages: plan ranges so they never overlap. If your home LAN and a VPC both use `10.0.0.0/16`, a VPN between them can't route.
+
+      ### On the job
+      Cloud engineers plan CIDR ranges up front: one block per VPC, subnets per availability zone and tier (public, private, database), and **no overlaps** with offices, VPNs or other VPCs you might peer with later. Kubernetes in the cloud needs its own planning too: on AWS EKS, pods get real VPC addresses by default, so a small subnet can run out of IPs long before it runs out of CPU.
     live:
       - title: Each node's slice of the pod network
         cmd: "kubectl get nodes -o custom-columns='NODE:.metadata.name,LAN IP:.status.addresses[0].address,POD CIDR:.spec.podCIDR'"
@@ -202,6 +213,7 @@ lessons:
           - "kubectl get nodes -o custom-columns=NODE:.metadata.name,IP:.status.addresses[0].address,PODS:.spec.podCIDR"
           - "printf '192.168.1.0/24\\n10.42.0.0/16\\n10.43.0.0/16\\n100.64.0.0/10\\n' > ~/answers/spaces.txt"
         check: "f=answers/spaces.txt; for c in 192.168.1.0/24 10.42.0.0/16 10.43.0.0/16 100.64.0.0/10; do grep -qxF \"$c\" <(tr -d ' \\r' < $f) || exit 1; done"
+        solve: "mkdir -p ~/answers; printf '192.168.1.0/24\\n10.42.0.0/16\\n10.43.0.0/16\\n100.64.0.0/10\\n' > ~/answers/spaces.txt"
       - title: Which Pi is the blog on?
         text: |
           Find the IP address of the running blog pod in namespace graysoncodes. Then, using only that IP and the node pod ranges, work out which node it runs on. Save the node name to ~/answers/blog-node.txt.
@@ -212,6 +224,7 @@ lessons:
           - "kubectl -n graysoncodes get pods -l app=blog -o jsonpath='{.items[0].status.podIP}'"
           - "kubectl get nodes -o custom-columns=NODE:.metadata.name,PODS:.spec.podCIDR"
         check: "[ \"$(tr -d ' \\n' < answers/blog-node.txt)\" = \"$(kubectl -n graysoncodes get pods -l app=blog --field-selector=status.phase=Running -o jsonpath='{.items[0].spec.nodeName}')\" ]"
+        solve: "ip=$(kubectl -n graysoncodes get pods -l app=blog --field-selector=status.phase=Running -o jsonpath='{.items[0].status.podIP}'); kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name} {.spec.podCIDR}{\"\\n\"}{end}' | python3 -c \"import sys, ipaddress; ip = ipaddress.ip_address('$ip'); print(next(n for n, c in (l.split() for l in sys.stdin if l.strip()) if ip in ipaddress.ip_network(c)))\" > ~/answers/blog-node.txt"
       - title: Split a network into four
         text: |
           Split `10.10.0.0/24` into four equal subnets. Write each one in CIDR form into ~/answers/split.txt, one per line, lowest first.
@@ -221,6 +234,7 @@ lessons:
           - "Four pieces = borrow 2 bits, so /24 becomes /26 (64 addresses each)."
           - "ipcalc 10.10.0.0/24 /26"
         check: "[ \"$(tr -d ' \\r' < answers/split.txt | grep -v '^$')\" = \"$(printf '10.10.0.0/26\\n10.10.0.64/26\\n10.10.0.128/26\\n10.10.0.192/26')\" ]"
+        solve: "printf '10.10.0.0/26\\n10.10.0.64/26\\n10.10.0.128/26\\n10.10.0.192/26\\n' > ~/answers/split.txt"
 
   - id: nat
     title: "NAT: many devices, one address"
@@ -257,6 +271,9 @@ lessons:
       ```
       iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE
       ```
+
+      ### On the job
+      Cloud **NAT gateways** (AWS, Azure, Google Cloud NAT) are managed versions of the MASQUERADE rule you wrote, and their per-GB data charges are a famous surprise on cloud bills. When an app in a private subnet "can't reach the internet", the checklist is: is there a route to the NAT gateway, does the NAT gateway sit in a public subnet, and do the security group / firewall rules allow the traffic out?
     sources:
       - title: Cloudflare Learning, what is NAT?
         url: https://www.cloudflare.com/learning/network-layer/what-is-nat/
@@ -291,6 +308,7 @@ lessons:
           - "docker exec nat-router iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE"
           - "docker exec nat-router iptables -t nat -S POSTROUTING   (see the rule you added)"
         check: "docker exec nat-router iptables -t nat -S POSTROUTING 2>/dev/null | grep -q MASQUERADE && docker exec nat-client ping -c 1 -W 2 203.0.113.10 >/dev/null"
+        solve: "netlab nat up >/dev/null && docker exec nat-router iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE"
       - title: Catch the disguise
         text: |
           Watch the packets arrive at the internet server with tcpdump, in one go:
@@ -304,6 +322,7 @@ lessons:
           - "The first IP on the tcpdump line, before the >, is the source."
           - "echo 10.20.0.2 > ~/answers/nat-source.txt   (only once you've seen it yourself)"
         check: "[ \"$(tr -d ' \\n' < answers/nat-source.txt)\" = 10.20.0.2 ]"
+        solve: "docker exec nat-server timeout 5 tcpdump -lni eth0 -c 1 icmp 2>/dev/null > /tmp/td.$$ & sleep 1; docker exec nat-client ping -c 1 203.0.113.10 >/dev/null; wait; awk '{print $3}' /tmp/td.$$ | head -1 > ~/answers/nat-source.txt; cat ~/answers/nat-source.txt"
       - title: Port forwarding is NAT too
         text: |
           Publish a port and find the DNAT rule Docker writes for it. Start an nginx with `-p 8088:80`, then look at Docker's NAT rules from a container that shares the Docker engine's network:
@@ -315,6 +334,7 @@ lessons:
         hints:
           - "docker run --rm --net host --cap-add NET_ADMIN nicolaka/netshoot:v0.14 iptables -t nat -S DOCKER | grep 8088 > ~/answers/dnat.txt"
         check: "grep -q 'DNAT' answers/dnat.txt && grep -q 'dport 8088' answers/dnat.txt && grep -q ':80' answers/dnat.txt"
+        solve: "docker rm -f pf-web >/dev/null 2>&1; docker run -d --name pf-web -p 8088:80 nginx:1.29-alpine >/dev/null && docker run --rm --net host --cap-add NET_ADMIN nicolaka/netshoot:v0.14 iptables -t nat -S DOCKER | grep 8088 > ~/answers/dnat.txt; docker rm -f pf-web >/dev/null; cat ~/answers/dnat.txt"
 
   - id: firewalls
     title: Firewalls and network policies
@@ -363,6 +383,9 @@ lessons:
       $ netlab fw up
       $ docker exec fw-guest curl -s -m 2 -o /dev/null -w '%{http_code}\n' http://fw-web/
       ```
+
+      ### On the job
+      You'll write firewall rules in many places: **security groups** and network ACLs in AWS, NSGs in Azure, VPC firewall rules in Google Cloud, Kubernetes **NetworkPolicies** (or Cilium / Calico policies), and host firewalls. Teams keep them in Terraform or YAML in Git, default to deny, and review every new open port. "Allow 0.0.0.0/0 on port 22" is a finding in every security audit.
     live:
       - title: NetworkPolicies on your cluster
         cmd: kubectl get networkpolicy -A
@@ -409,6 +432,7 @@ lessons:
           - "nft add rule inet lab input tcp dport 80 ip saddr 10.30.0.5 accept ; then: nft add rule inet lab input tcp dport 80 drop"
           - "nft list table inet lab   (see what you built. Order matters.)"
         check: "[ \"$(docker exec fw-admin curl -s -m 2 -o /dev/null -w '%{http_code}' http://fw-web/)\" = 200 ] && ! docker exec fw-guest curl -s -m 2 -o /dev/null http://fw-web/ && docker exec fw-guest ping -c 1 -W 2 fw-web >/dev/null"
+        solve: "netlab fw up >/dev/null && docker exec fw-web sh -c \"nft add table inet lab && nft add chain inet lab input '{ type filter hook input priority 0; policy accept; }' && nft add rule inet lab input tcp dport 80 ip saddr 10.30.0.5 accept && nft add rule inet lab input tcp dport 80 drop\""
       - title: A firewall for pods
         text: |
           In the `playground` namespace, run an nginx Deployment called `web` (label `app=web`) and write a NetworkPolicy that only lets pods labelled `role=admin` reach it on port 80. Save the policy as ~/policy.yaml and apply it.
@@ -424,6 +448,7 @@ lessons:
           - kubectl apply -f ~/policy.yaml
           - "kubectl describe networkpolicy   (reads it back in plain words)"
         check: "kubectl -n playground get deploy web >/dev/null 2>&1 && kubectl -n playground get networkpolicy -o json | python3 -c \"import json,sys; ps=json.load(sys.stdin)['items']; ok=lambda p: p['spec'].get('podSelector',{}).get('matchLabels',{}).get('app')=='web' and any(f.get('podSelector',{}).get('matchLabels',{}).get('role')=='admin' for r in p['spec'].get('ingress',[]) for f in r.get('from',[])); sys.exit(0 if any(ok(p) for p in ps) else 1)\""
+        solve: "kubectl create deployment web --image=nginx:1.29-alpine 2>/dev/null; kubectl expose deployment web --port 80 2>/dev/null; printf 'apiVersion: networking.k8s.io/v1\\nkind: NetworkPolicy\\nmetadata: {name: web-admins-only}\\nspec:\\n  podSelector: {matchLabels: {app: web}}\\n  policyTypes: [Ingress]\\n  ingress:\\n    - from:\\n        - podSelector: {matchLabels: {role: admin}}\\n      ports: [{port: 80}]\\n' > ~/policy.yaml && kubectl apply -f ~/policy.yaml"
 
   - id: vpc
     title: Your home as a VPC
@@ -456,6 +481,9 @@ lessons:
       ```
 
       Terraform (later in your path) is how you'd write all of this down as code: `aws_vpc`, `aws_subnet`, `aws_route_table`, `aws_nat_gateway`, `aws_security_group`. Same pieces, same names.
+
+      ### On the job
+      Designing a VPC is a standard cloud-engineering task and a standard interview question: *"Lay out a VPC for a web app with a database."* Two or three AZs, a public subnet in each for load balancers, private subnets for app servers, separate private subnets for databases, NAT gateways for outbound traffic, security groups that only let each tier talk to the next one, and everything written in Terraform. Teams with many VPCs connect them with peering or a **transit gateway**.
     sources:
       - title: AWS docs, how Amazon VPC works
         url: https://docs.aws.amazon.com/vpc/latest/userguide/how-it-works.html
@@ -498,6 +526,7 @@ lessons:
         hints:
           - docker exec nat-server ping -c 2 -W 2 10.10.0.10
         check: "grep -qix 'no' answers/inbound.txt"
+        solve: "echo no > ~/answers/inbound.txt"
 
   - id: k8spath
     title: Follow one request through your cluster
@@ -532,6 +561,9 @@ lessons:
 
       ### When it breaks, go layer by layer
       Name doesn't resolve? It's DNS. Service has **no endpoints**? Your selector doesn't match, or the pods aren't Ready. Pod IP works but the Service doesn't? Check `port` vs `targetPort`. Works on one node but not another? Flannel or the node's network. Same steps, every time.
+
+      ### On the job
+      In a cloud Kubernetes cluster the outside part changes, but the inside is the same: DNS points at a cloud **load balancer** (made by a Service of type `LoadBalancer`, or by an Ingress / Gateway controller), which forwards to the nodes or straight to pod IPs, and then it's Services, kube-proxy (or eBPF with Cilium) and the CNI, exactly as here. Debugging goes the same way in every cluster: DNS, then the Service and its endpoints, then the pod, then the node's network.
     live:
       - title: The web Service and the pods behind it
         cmd: "kubectl -n graysoncodes get svc web; echo; kubectl -n graysoncodes get endpointslices -l kubernetes.io/service-name=web; echo; kubectl -n graysoncodes get pods -l app=web -o wide"
@@ -577,6 +609,7 @@ lessons:
           - kubectl -n kube-system get svc kube-dns
           - dig @10.43.0.10 +short web.graysoncodes.svc.cluster.local
         check: "[ \"$(tr -d ' \\n' < answers/coredns.txt)\" = \"$(kubectl -n graysoncodes get svc web -o jsonpath='{.spec.clusterIP}')\" ]"
+        solve: "dig @10.43.0.10 +short web.graysoncodes.svc.cluster.local | head -1 > ~/answers/coredns.txt"
       - title: Skip the Service
         text: |
           Talk to one web pod straight on its pod IP and its container port (the Service's targetPort), skipping the Service and kube-proxy completely. Save the HTTP status code you get to ~/answers/direct.txt.
@@ -584,6 +617,7 @@ lessons:
           - "kubectl -n graysoncodes get svc web -o jsonpath='{.spec.ports[0].targetPort}'"
           - "curl -s -o /dev/null -w '%{http_code}\\n' http://<a pod IP>:<targetPort>/"
         check: "ip=$(kubectl -n graysoncodes get endpointslices -l kubernetes.io/service-name=web -o jsonpath='{.items[0].endpoints[0].addresses[0]}'); tp=$(kubectl -n graysoncodes get svc web -o jsonpath='{.spec.ports[0].targetPort}'); [ \"$(tr -d ' \\n' < answers/direct.txt)\" = \"$(curl -s -m 5 -o /dev/null -w '%{http_code}' http://$ip:$tp/)\" ]"
+        solve: "ip=$(kubectl -n graysoncodes get endpointslices -l kubernetes.io/service-name=web -o jsonpath='{.items[0].endpoints[0].addresses[0]}'); tp=$(kubectl -n graysoncodes get svc web -o jsonpath='{.spec.ports[0].targetPort}'); curl -s -m 5 -o /dev/null -w '%{http_code}' http://$ip:$tp/ > ~/answers/direct.txt"
 
   - id: http
     title: HTTP and TLS
@@ -612,6 +646,9 @@ lessons:
       ```
       $ openssl s_client -connect graysoncodes.org:443 -servername graysoncodes.org </dev/null 2>/dev/null | openssl x509 -noout -subject -issuer -dates
       ```
+
+      ### On the job
+      Most production traffic passes through a **reverse proxy or load balancer** (nginx, Envoy, HAProxy, a cloud load balancer, a CDN like Cloudflare or CloudFront), so knowing which layer returned a status code is half of any outage. Certificates are automated now: **cert-manager** with Let's Encrypt in Kubernetes, or the cloud's certificate manager (AWS ACM). An alert on certificate expiry is still standard, because automation fails quietly.
     live:
       - title: Your public site from the outside
         cmd: "curl -s -o /dev/null -w 'status %{http_code}, %{time_total}s total, from %{remote_ip}\\n' https://graysoncodes.org; curl -sI https://graysoncodes.org | grep -iE '^(server|cf-ray|content-type|cache-control):'"

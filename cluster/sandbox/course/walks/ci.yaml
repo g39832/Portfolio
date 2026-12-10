@@ -1,0 +1,143 @@
+module: ci
+lessons:
+  yaml:
+    - title: The languages of config
+      say: |
+        Nearly every DevOps tool is set up with **YAML** (Kubernetes, GitHub Actions, Docker Compose, Ansible) or talks in **JSON** (APIs, `kubectl -o json`). They hold the same kinds of data: keys with values, lists, and things nested inside things.
+    - title: YAML basics
+      say: |
+        Look at a small YAML file from this lab.
+      run: |-
+        cat ~/data/app.yaml
+      see: |
+        - `key: value` pairs
+        - **Indentation** (spaces, never tabs) shows what's inside what
+        - Lines starting with `- ` are items in a list
+        - `#` starts a comment
+    - title: The same thing as JSON
+      say: |
+        `yq` reads YAML and, in this lab, prints it back as JSON, so you can see they're two ways of writing the same data. (`yq -y` prints YAML instead.)
+      run: |-
+        yq . ~/data/app.yaml
+      see: |
+        The same data with `{ }` for objects, `[ ]` for lists, and quotes around every key. JSON is stricter and has no comments.
+    - title: Asking questions with jq
+      say: |
+        `jq` pulls values out of JSON. `.` is the whole thing, `.services` is one field, and `[]` goes through each item of a list.
+      run: |-
+        jq '.' ~/data/services.json | head -15
+      see: |
+        Nicely indented JSON. Now pick out just the names:
+    - title: Just the names
+      run: |-
+        jq -r '.services[].name' ~/data/services.json
+      say: |
+        `.services[].name` means: take the `services` list, go through each item, print its `name`. `-r` prints plain text instead of quoted strings.
+      see: |
+        One service name per line. You'll use this pattern with `kubectl get ... -o json | jq` all the time.
+    - title: A YAML trap
+      say: |
+        YAML guesses types. `1.10` becomes the **number** 1.1, and `no` can become `false`. Version numbers must be quoted: `"1.10"`.
+      run: "printf 'a: 1.10\\nb: \"1.10\"\\n' | yq ."
+      see: |
+        `"a": 1.1` and `"b": "1.10"`. A real outage has come from an unquoted version number.
+      ask:
+        q: "Why write `tag: \"1.10\"` with quotes?"
+        choices: ["Without quotes YAML reads it as the number 1.1", "Quotes make it faster", "Kubernetes requires quotes everywhere", "It's just style"]
+        answer: 0
+        why: Unquoted, it's a number and the trailing zero disappears, so you'd pull the wrong version.
+    - title: What you learned
+      say: |
+        - YAML: key: value, indentation, `- ` lists, `#` comments. Quote versions.
+        - JSON: `{}` and `[]`, no comments.
+        - `jq '.field'`, `jq -r '.services[].name'`, `yq .` (YAML in, JSON out).
+  actions:
+    - title: CI in one sentence
+      say: |
+        **Continuous integration** (CI): every time you push code, a robot builds and tests it automatically, so mistakes show up in minutes. **Continuous delivery/deployment** (CD): good builds are shipped automatically too.
+
+        **GitHub Actions** is GitHub's robot. Your homelab uses it to build every container image.
+    - title: The anatomy of a workflow
+      say: |
+        A workflow is a YAML file in `.github/workflows/`. Here's a broken one from this lab. Read the shape of it.
+      run: |-
+        cat ~/workflows/broken.yml
+      see: |
+        - `on:` **when** it runs (on a push, a pull request, a timer)
+        - `jobs:` one or more jobs, each on a fresh machine (`runs-on: ubuntu-latest`)
+        - `steps:` in order: `uses:` borrows a ready-made action (like checking out your code), `run:` runs shell commands
+
+        Something in it is wrong. Fixing it is a task.
+    - title: Check a workflow before pushing
+      say: |
+        **actionlint** checks workflow files, like ShellCheck does for scripts.
+      run: |-
+        actionlint ~/workflows/broken.yml || true
+      see: |
+        Errors with line numbers. These are the bugs to fix.
+    - title: Your real workflow
+      say: |
+        Here's the actual workflow that builds your homelab's images. Look at when it runs.
+      run: |-
+        yq '.on' ~/real/cluster-images.yml
+      see: |
+        `push` to `main`, but only when certain **paths** change (the site, the blog, `cluster/`). A push that only touches other files builds nothing, which saves time.
+    - title: Matrix builds
+      say: |
+        A **matrix** runs the same job several times with different values: here, once per image.
+      run: |-
+        yq '.jobs[].strategy.matrix' ~/real/cluster-images.yml
+      see: |
+        A list of images (web, blog, sandbox...). One job definition, many builds in parallel.
+      ask:
+        q: You push a commit that only changes a README outside the watched paths. What does the image workflow do?
+        choices: ["Nothing, it doesn't run", "Builds everything", "Builds only the README", "Fails"]
+        answer: 0
+        why: The `paths` filter means it only runs when matching files change.
+    - title: What you learned
+      say: |
+        - CI = build + test on every push. CD = ship good builds automatically.
+        - Workflow: `on` → `jobs` → `steps` (`uses` / `run`). Check with `actionlint`.
+        - `paths` filters and `matrix` builds keep it fast.
+  pipeline:
+    - title: Push to live, link by link
+      say: |
+        When you push to your Portfolio repo, a chain of machines takes over. Knowing every link is how you fix it when one breaks:
+
+        1. **GitHub Actions** builds the images (for ARM and x86) and pushes them to **ghcr.io**.
+        2. **Argo CD**, inside your cluster, notices the change in `cluster/k8s` and applies it.
+        3. **Kubernetes** rolls out new pods, waiting for each to be ready.
+        4. **Prometheus** watches, and alerts you if something breaks.
+    - title: Link 1, the build
+      say: |
+        Images are built for a **platform**: `linux/arm64` for the Pis, `linux/amd64` for the mini PC. Find that setting in the workflow.
+      run: |-
+        grep -n "platforms\|buildx\|ghcr" ~/real/cluster-images.yml | head
+      see: |
+        `platforms: linux/arm64` and the `ghcr.io` tags. This lab's copy is the **old** version that only built for the Pis. Your live workflow now builds `linux/arm64,linux/amd64`, so images also run on the mini PC. Making that change yourself is one of this lesson's tasks.
+    - title: Link 2, Argo CD
+      say: |
+        Argo CD runs in its own namespace and keeps the cluster matching Git.
+      run: |-
+        kubectl -n argocd get pods
+      see: |
+        Argo CD's server, repo server and application controller, all Running.
+    - title: Link 3, the rollout
+      say: |
+        After a deploy, Kubernetes swaps pods. The age of your website's pods tells you when it last rolled out.
+      run: |-
+        kubectl -n graysoncodes get pods -l app=web -o wide
+      see: |
+        The web pods and their `AGE`. A young pod = a recent deploy.
+    - title: Test before you build
+      say: |
+        A good pipeline runs **tests first** and only builds if they pass. In a workflow, one job waits for another with `needs:`. If tests fail, nothing ships.
+      ask:
+        q: Where should a broken unit test stop a bad change?
+        choices: ["In CI, before the image is built and deployed", "In production", "After users report it", "In the monitoring dashboard"]
+        answer: 0
+        why: The earlier a problem is caught, the cheaper it is. CI is the first gate.
+    - title: What you learned
+      say: |
+        - Push → Actions (multi-arch build, ghcr.io) → Argo CD (sync) → Kubernetes (rollout) → Prometheus (watch).
+        - `needs:` makes tests gate the build.

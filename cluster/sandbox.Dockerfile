@@ -11,6 +11,7 @@ ARG HELM_VERSION=v4.3.2
 ARG HADOLINT_VERSION=v2.15.1
 ARG ACTIONLINT_VERSION=1.7.12
 ARG TOFU_VERSION=1.13.10
+ARG KUBESEAL_VERSION=0.41.2
 ARG XTERM_VERSION=6.0.0
 ARG XTERM_FIT_VERSION=0.11.0
 
@@ -31,6 +32,7 @@ RUN set -eux; \
     curl -fsSL "https://get.helm.sh/helm-${HELM_VERSION}-linux-${TARGETARCH}.tar.gz" | tar -xz -C /usr/local/bin --strip-components=1 "linux-${TARGETARCH}/helm"; \
     curl -fsSL "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_${TARGETARCH}.tar.gz" | tar -xz -C /usr/local/bin actionlint; \
     curl -fsSL "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_linux_${TARGETARCH}.tar.gz" | tar -xz -C /usr/local/bin tofu; \
+    curl -fsSL "https://github.com/bitnami/sealed-secrets/releases/download/v${KUBESEAL_VERSION}/kubeseal-${KUBESEAL_VERSION}-linux-${TARGETARCH}.tar.gz" | tar -xz -C /usr/local/bin kubeseal; \
     chmod +x /usr/local/bin/*; \
     kubectl completion bash > /etc/bash_completion.d/kubectl; \
     helm completion bash > /etc/bash_completion.d/helm
@@ -50,8 +52,8 @@ RUN set -eux; cd /tmp; \
     curl -fsSL -o fit.js    "https://cdn.jsdelivr.net/npm/@xterm/addon-fit@${XTERM_FIT_VERSION}/lib/addon-fit.js"; \
     python3 /opt/sandbox/inline.py /opt/sandbox/terminal.html xterm.css xterm.js fit.js > /opt/sandbox/index.html; \
     rm -f xterm.js xterm.css fit.js; \
-    chmod +x /opt/sandbox/enter.sh /opt/sandbox/prep.sh /opt/sandbox/start.sh /opt/sandbox/learn /opt/sandbox/netlab /opt/sandbox/course/server.py /opt/sandbox/envs/*/seed.sh; \
-    ln -s /opt/sandbox/learn /usr/local/bin/learn; ln -s /opt/sandbox/netlab /usr/local/bin/netlab; \
+    chmod +x /opt/sandbox/enter.sh /opt/sandbox/prep.sh /opt/sandbox/start.sh /opt/sandbox/learn /opt/sandbox/netlab /opt/sandbox/course/server.py /opt/sandbox/envs/*/seed.sh /opt/sandbox/data/cloud/iam-sim; \
+    ln -s /opt/sandbox/learn /usr/local/bin/learn; ln -s /opt/sandbox/netlab /usr/local/bin/netlab; ln -s /opt/sandbox/data/cloud/iam-sim /usr/local/bin/iam-sim; \
     useradd -u 1000 -m -s /bin/bash learner; mkdir -p /work && chown 1000:1000 /work
 
 ENV LANG=en_US.UTF-8 TERM=xterm-256color

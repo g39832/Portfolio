@@ -96,6 +96,7 @@ videos:
           - "Start with: #!/bin/bash and set -euo pipefail, then echo a heading before each section (CPU, Memory, Disk, Docker)."
           - "chmod +x ~/pi-health.sh && shellcheck ~/pi-health.sh && ~/pi-health.sh"
         check: "f=pi-health.sh; [ -x $f ] && head -1 $f | grep -q '^#!.*bash' && grep -q 'set -euo pipefail' $f && shellcheck $f && out=$(timeout 20 ./$f 2>&1) && echo \"$out\" | grep -qi cpu && echo \"$out\" | grep -qi mem && echo \"$out\" | grep -qi disk && echo \"$out\" | grep -qi docker"
+        solve: "printf '%s\\n' '#!/bin/bash' 'set -euo pipefail' 'echo \"CPU load: $(cut -d\" \" -f1-3 /proc/loadavg)\"' 'echo \"Memory:\"; free -h' 'echo \"Disk:\"; df -h /' 'echo \"Docker containers:\"; docker ps --format \"{{.Names}}: {{.Status}}\" || true' > ~/pi-health.sh && chmod +x ~/pi-health.sh && shellcheck ~/pi-health.sh"
 
   - id: chuck-git
     section: Git and GitHub
@@ -165,12 +166,13 @@ videos:
         text: |
           The practice from your plan (do it here, then for real on the minipc if you like): write ~/app/compose.yaml with **two services**, an app and a **database** (postgres, mariadb, mysql, redis or mongo), where the database keeps its data in a **named volume**. Start it with `docker compose up -d`.
 
-          A simple pair that works: `adminer` (a web UI for databases) on port 8082, plus `postgres:17-alpine` with `POSTGRES_PASSWORD` set and a volume on `/var/lib/postgresql/data`. Log in to Adminer with server `db` and see the service name resolve.
+          A simple pair that works: `adminer` (a web UI for databases) on port 8083, plus `postgres:17-alpine` with `POSTGRES_PASSWORD` set and a volume on `/var/lib/postgresql/data`. Log in to Adminer with server `db` and see the service name resolve.
         hints:
           - "mkdir -p ~/app && cd ~/app && nano compose.yaml"
           - "docker compose up -d && docker compose ps"
-          - "curl -s localhost:8082 | head -5"
+          - "curl -s localhost:8083 | head -5"
         check: "cd app && docker compose config -q && [ \"$(docker compose ps --status running -q | wc -l)\" -ge 2 ] && docker compose config --format json | python3 -c \"import json,sys,re; c=json.load(sys.stdin); s=c.get('services',{}); db=[n for n,v in s.items() if re.search(r'(postgres|mariadb|mysql|redis|mongo)', v.get('image',''))]; sys.exit(0 if db and any(v.get('type')=='volume' for n in db for v in s[n].get('volumes',[])) and c.get('volumes') else 1)\""
+        solve: "mkdir -p ~/app && printf '%s\\n' 'services:' '  web:' '    image: adminer:5' '    ports: [\"8083:8080\"]' '  db:' '    image: postgres:17-alpine' '    environment:' '      POSTGRES_PASSWORD: example' '    volumes:' '      - dbdata:/var/lib/postgresql/data' 'volumes:' '  dbdata: {}' > ~/app/compose.yaml && cd ~/app && docker compose up -d && sleep 8"
 
   - id: nana-actions
     section: CI/CD and GitHub Actions

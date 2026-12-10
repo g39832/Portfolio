@@ -12,7 +12,9 @@ lessons:
     title: "Project: GitOps with Argo CD"
     minutes: 60
     teach: |
-      Right now, updating your cluster means SSH, `git pull`, and running a deploy script. **GitOps** flips that around: an agent *inside* the cluster watches your Git repo and makes the cluster match it. Git becomes the only way to change things. Every change is reviewed, logged and easy to undo with `git revert`.
+      > **Done on 2026-12-02.** Argo CD runs in your cluster and syncs `cluster/k8s` from your Portfolio repo. The walk-through above shows it live; the plan below is how it was built, kept so you can explain it in an interview.
+
+      Before GitOps, updating your cluster meant SSH, `git pull`, and running a deploy script. **GitOps** flips that around: an agent *inside* the cluster watches your Git repo and makes the cluster match it. Git becomes the only way to change things. Every change is reviewed, logged and easy to undo with `git revert`.
 
       **Argo CD** is the most popular GitOps tool. An `Application` says "keep namespace X in sync with folder Y of repo Z".
 
@@ -34,6 +36,9 @@ lessons:
       Then open `https://100.120.223.33:8443` (accept the self-signed certificate) and log in as `admin`.
 
       > Argo CD takes about 500 MB of memory. Check `kubectl top nodes` before and after. Keeping an eye on that is part of running a platform.
+
+      ### On the job
+      GitOps is now the standard way to deploy to Kubernetes in many companies, with **Argo CD** or **Flux**. The setup you'd see at work: one Git repo (or folder) per environment, an Argo CD `Application` or `ApplicationSet` per app and environment, automated sync with self-healing in dev and staging, a manual sync or approval for production, and CI that opens a pull request bumping the image tag. Being able to explain why the cluster pulls from Git instead of CI pushing to the cluster (no cluster credentials in CI, drift gets fixed, Git is the audit log) is a common interview topic.
     live:
       - title: Is Argo CD there yet?
         lab: k8s
@@ -63,7 +68,9 @@ lessons:
     title: "Project: metrics and dashboards in the cluster"
     minutes: 60
     teach: |
-      Your Prometheus and Grafana run in Docker on the Pi 5, outside Kubernetes. Moving monitoring *into* the cluster means it sees every pod and node automatically, and it's set up as code like everything else.
+      > **Done on 2026-11-30.** kube-prometheus-stack and Loki run in the `monitoring` namespace, with your own alerts going to Discord and ntfy. The walk-through above shows it live; the plan below is how it was built.
+
+      Prometheus and Grafana used to run in Docker on the Pi 5, outside Kubernetes. Moving monitoring *into* the cluster means it sees every pod and node automatically, and it's set up as code like everything else.
 
       **kube-prometheus-stack** is the standard Helm chart: Prometheus, Alertmanager, Grafana, node-exporter on every Pi, kube-state-metrics, and dozens of ready-made dashboards and alerts. On Pis, trim it down:
 
@@ -82,6 +89,9 @@ lessons:
       Then open Grafana on `:30030` over Tailscale. The admin password is in the `mon-grafana` Secret. Find the **Kubernetes / Compute Resources / Cluster** dashboard: those are the golden signals for your whole cluster.
 
       Stretch goal: put the Helm values in a file in the repo and install it with k3s's HelmChart resource, the way CrowdSec is installed (`k8s/80-crowdsec.yaml`).
+
+      ### On the job
+      **kube-prometheus-stack** is what many companies run too, sometimes with long-term storage behind it (Thanos, Mimir, or a managed service like Amazon Managed Prometheus or Grafana Cloud). Dashboards and alert rules live in Git like everything else, and the alert rules start from the "four golden signals" for each service plus cluster health (nodes, disk, pods restarting).
     live:
       - title: Monitoring pods
         lab: k8s
@@ -117,7 +127,7 @@ lessons:
       helm install sealed-secrets sealed-secrets/sealed-secrets -n kube-system
       ```
 
-      Install `kubeseal` on the Pi (from the project's GitHub releases, arm64), then:
+      `kubeseal` is already installed in these lab terminals. On the Pi you'd download it from the project's GitHub releases (arm64). Then:
 
       ```
       kubectl create secret generic demo -n playground --from-literal=hello=world --dry-run=client -o yaml \
@@ -127,6 +137,9 @@ lessons:
       ```
 
       > Back up the controller's key (`kubectl -n kube-system get secret -l sealedsecrets.bitnami.com/sealed-secrets-key -o yaml`) somewhere safe, off the Pi. Without it, a rebuilt cluster can't decrypt your sealed secrets. That's the backups lesson again.
+
+      ### On the job
+      Sealed Secrets is one answer to "secrets in GitOps". The other common ones: **SOPS** (encrypt values in the YAML with age or a cloud KMS key, and decrypt in Argo CD or Flux), and the **External Secrets Operator**, which keeps the secret in a real secret manager (Vault, AWS Secrets Manager, Google Secret Manager) and only a *reference* in Git. Bigger companies mostly use the third, because rotating a secret then doesn't need a commit.
     sources:
       - title: Sealed Secrets
         url: https://github.com/bitnami-labs/sealed-secrets
@@ -137,12 +150,14 @@ lessons:
         hints:
           - helm install sealed-secrets sealed-secrets/sealed-secrets -n kube-system
         check: "kubectl get deploy -A -l app.kubernetes.io/name=sealed-secrets -o jsonpath='{.items[*].status.readyReplicas}' 2>/dev/null | grep -q '[1-9]'"
+        solve: "skip"
       - title: A sealed secret in the playground
         lab: k8s
         text: A SealedSecret you applied has been unsealed into a real Secret in the `playground` namespace. (The check looks at who owns the Secret, not at its value.)
         hints:
           - kubectl create secret generic demo -n playground --from-literal=hello=world --dry-run=client -o yaml | kubeseal -o yaml | kubectl apply -f -
         check: "kubectl -n playground get secrets -o json 2>/dev/null | jq -e '[.items[] | select(any(.metadata.ownerReferences[]?; .kind == \"SealedSecret\"))] | length > 0' >/dev/null"
+        solve: "skip"
 
   - id: postmortem
     title: "Project: break it on purpose, then write the postmortem"
@@ -170,6 +185,9 @@ lessons:
       ```
 
       The action items are the point. Things like "add a second Pi-hole to Tailscale DNS" or "set PodDisruptionBudgets". Then do one of them.
+
+      ### On the job
+      Chaos engineering is practised at companies like Netflix (which built Chaos Monkey), and through tools like **LitmusChaos**, **Chaos Mesh** and **AWS Fault Injection Service**. Teams run **game days**: a planned session where they break something in staging (or carefully in production) and practise the response. The output is always the same as yours: a timeline, what surprised you, and action items.
     sources:
       - title: Google SRE book, postmortem culture
         url: https://sre.google/sre-book/postmortem-culture/
@@ -184,3 +202,4 @@ lessons:
         hints:
           - nano ~/postmortem.md
         check: "f=postmortem.md; [ -f $f ] && for s in Summary Timeline Impact 'What went well' 'What went wrong' 'Action items'; do grep -qi \"^##* *$s\" $f || exit 1; done && [ $(sed -n '/^##* *[Aa]ction items/,/^##* /p' $f | grep -c '^ *[-*] ') -ge 2 ]"
+        solve: "printf '%s\\n' '# Pi 4 offline drill' '## Summary' 'x' '## Timeline' 'x' '## Impact' 'x' '## What went well' 'x' '## What went wrong' 'x' '## Action items' '- second Pi-hole' '- PodDisruptionBudgets' > ~/postmortem.md"

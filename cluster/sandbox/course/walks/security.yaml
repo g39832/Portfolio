@@ -1,0 +1,129 @@
+module: security
+lessons:
+  secrets:
+    - title: How breaches really happen
+      say: |
+        Most break-ins aren't clever hacks. They're a password left in a Git repo, a key printed in a log, or an account that could do far more than it needed to. Good habits stop almost all of it.
+    - title: Kubernetes Secrets aren't secret
+      say: |
+        A Kubernetes **Secret** stores passwords, but only **base64-encoded**. That's a way of writing data, not encryption. Look at this one.
+      run: |-
+        cat ~/files/secret.yaml
+      see: |
+        A `data:` section with values like `aHVudGVyMg==`. Looks scrambled, but isn't.
+    - title: Decode it
+      run: |-
+        echo 'aHVudGVyMg==' | base64 -d; echo
+      say: |
+        `base64 -d` decodes.
+      see: |
+        `hunter2`. Anyone who can read the Secret can read the password. That's why access to Secrets must be tightly limited. (This lab's account can't read your cluster's Secrets, on purpose.)
+    - title: Finding leaked keys
+      say: |
+        Leaked cloud keys have a recognisable shape. AWS access keys start with `AKIA`. `grep -r` searches every file in a folder.
+      run: |-
+        grep -rn "AKIA" ~/project
+      see: |
+        A file in `config/` with an AWS key in it. In a real repo you'd now: **1.** disable the key, **2.** make a new one, **3.** clean it out of the code and history. Scanners like **gitleaks** do this check on every push.
+      ask:
+        q: Your teammate says "it's fine, the repo is private". Is the leaked key safe?
+        choices: ["No, rotate it now", "Yes, private repos are safe", "Only if nobody cloned it", "Yes, if you delete the file"]
+        answer: 0
+        why: Private repos get shared, cloned and leaked, and history keeps the key even after you delete the file. Rotate first.
+    - title: What you learned
+      say: |
+        - base64 is not encryption. Limit who can read Secrets.
+        - Leaked key? Rotate first, clean up second. Scan with tools like gitleaks.
+  keys:
+    - title: Keys beat passwords
+      say: |
+        An **SSH key** is a pair: a **private** key that never leaves your computer, and a **public** key you can give to any server. The server checks you hold the private half without it ever being sent. It can't be guessed like a password.
+    - title: Make a key pair
+      say: |
+        `ssh-keygen` makes one. `-t ed25519` is the modern type. `-N ""` means no passphrase (fine for practice). We'll put it in a scratch folder.
+      run: |-
+        mkdir -p ~/walk-keys && ssh-keygen -t ed25519 -N "" -C walk -f ~/walk-keys/id_walk -q && ls -l ~/walk-keys
+      check: |-
+        test -f ~/walk-keys/id_walk.pub
+      see: |
+        `id_walk` (private, `-rw-------`) and `id_walk.pub` (public, `-rw-r--r--`). ssh-keygen set the safe permissions for you.
+    - title: The public half
+      run: |-
+        cat ~/walk-keys/id_walk.pub
+      say: |
+        This is what you'd paste into GitHub or a server's `~/.ssh/authorized_keys`.
+      see: |
+        One line: `ssh-ed25519 AAAA... walk`. Safe to share.
+    - title: Hashes
+      say: |
+        A **hash** is a fingerprint of a file. Change one byte and the hash is completely different. Download pages publish hashes so you can check a file wasn't tampered with.
+      run: |-
+        sha256sum ~/files/release.tar.gz; echo "a" > ~/walk-keys/t.txt; sha256sum ~/walk-keys/t.txt; echo "b" > ~/walk-keys/t.txt; sha256sum ~/walk-keys/t.txt
+      see: |
+        Three long hex strings. The two tiny files differ by one letter, and their hashes share nothing.
+    - title: Strong random passwords
+      run: |-
+        openssl rand -base64 24
+      say: |
+        For passwords machines use, let the computer pick.
+      see: |
+        32 random characters. Your backup password was made this way.
+      ask:
+        q: Which file do you put on a server so you can log in with your key?
+        choices: ["The `.pub` (public) key", "The private key", "Both", "Neither, SSH uses passwords"]
+        answer: 0
+        why: The public key goes on the server. The private key never leaves your machine.
+    - title: Clean up
+      run: |-
+        rm -rf ~/walk-keys
+      say: |
+        Delete the practice keys.
+    - title: What you learned
+      say: |
+        - SSH keys: private stays home, public goes on servers. Use ed25519.
+        - `sha256sum` fingerprints files. `openssl rand -base64 24` makes strong secrets.
+  least:
+    - title: Two big ideas
+      say: |
+        **Least privilege**: everything (people, apps, accounts) gets only the access it needs.
+
+        **Defence in depth**: several layers of protection, so when one fails, the next still holds.
+    - title: Least privilege on your cluster
+      say: |
+        This lab's account was set up with least privilege. Ask what it may do.
+      run: "for ns in playground graysoncodes; do echo \"$ns: create pods=$(kubectl auth can-i create pods -n $ns), read secrets=$(kubectl auth can-i get secrets -n $ns)\"; done"
+      see: |
+        It can create pods only in `playground`, and read Secrets nowhere. If this terminal were hacked, the damage stops there.
+    - title: Not running as root
+      say: |
+        Containers should run as a normal user, not **root** (user 0). Check which user this lab runs as.
+      run: |-
+        id
+      see: |
+        `uid=1000(learner)`: not root.
+    - title: Your layers
+      say: |
+        Your homelab has many layers already:
+
+        1. **Cloudflare Tunnel**: no ports open on your router.
+        2. **CrowdSec**: reads logs, bans attackers at Cloudflare.
+        3. **Tailscale**: admin tools are only reachable from your own devices.
+        4. **RBAC**: accounts like this one can only touch what they need.
+        5. **Non-root containers** and pod security rules.
+        6. **Backups**: if everything else fails, you can restore.
+
+        Let's see the watchman, CrowdSec.
+      run: |-
+        kubectl -n crowdsec get pods -o wide
+      see: |
+        An agent on every node reading logs, and the LAPI that makes ban decisions.
+      ask:
+        q: An attacker finds a bug in your website. What stops them reaching your Pi-hole admin page?
+        choices: ["It's only reachable over Tailscale, not the internet", "Nothing", "The website's password", "Cloudflare's cache"]
+        answer: 0
+        why: Defence in depth. Only the website is public; everything else needs your Tailscale network.
+    - title: What you learned
+      say: |
+        - Least privilege: `kubectl auth can-i` shows what an account may do.
+        - Run containers as non-root.
+        - Defence in depth: tunnel, CrowdSec, Tailscale, RBAC, non-root, backups.

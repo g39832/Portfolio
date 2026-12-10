@@ -40,6 +40,9 @@ lessons:
 
       ### Versions aren't plain text
       `sort` puts `1.10.0` before `1.9.7`. Use `sort -V` (version sort), and filter out pre-releases like `-rc1` when you want "newest stable".
+
+      ### On the job
+      YAML is the most common language you'll write in DevOps (Kubernetes, Helm values, CI, Compose, Ansible), and JSON is what every API and `-o json` returns. Teams catch YAML mistakes before they ship with linters (`yamllint`), schema checks (`kubeconform` for Kubernetes) and `--dry-run=server` applies. The `yq` here is the Python one (it wraps `jq`). Many teams use the Go version by Mike Farah instead, whose syntax for edits is slightly different (`yq -i '.spec.replicas = 3' file`).
     live:
       - title: Your cluster, asked with jq
         cmd: "kubectl get pods -A -o json | jq -r '[.items[] | {ns: .metadata.namespace, node: .spec.nodeName}] | group_by(.node) | map({node: .[0].node, pods: length, namespaces: (map(.ns) | unique | length)})'"
@@ -108,6 +111,9 @@ lessons:
       $ actionlint workflows/broken.yml
       $ less real/cluster-images.yml
       ```
+
+      ### On the job
+      GitHub Actions is the most common CI system today, followed by **GitLab CI**, Jenkins (older, still everywhere in big companies), CircleCI, Azure Pipelines and Bitbucket Pipelines. They all share the ideas you just learned: triggers, jobs, steps, a matrix, secrets, and caching. A typical pipeline on a pull request runs lint, unit tests, a build, a security scan, and sometimes deploys a **preview environment**. Pin third-party actions to a commit SHA: a compromised action tag is a real supply-chain attack.
     live:
       - title: Your Portfolio repo's latest CI runs (from GitHub)
         cmd: "curl -fsS 'https://api.github.com/repos/g39832/Portfolio/actions/runs?per_page=6' | jq -r '.workflow_runs[] | \"\\(.conclusion // .status)\\t\\(.name)\\t\\(.head_sha[0:7])\\t\\(.created_at[0:16])\"' | column -t -s $'\\t'"
@@ -177,6 +183,9 @@ lessons:
         build:
           needs: test        # only runs if test passed
       ```
+
+      ### On the job
+      A typical company pipeline: a pull request runs tests and scans; merging to `main` builds one image tagged with the commit SHA and pushes it to a registry; that image is deployed to **staging** automatically, tested, then **promoted** to production (same image, different config), either automatically (continuous deployment) or with an approval step (continuous delivery). With GitOps, "deploying" means a commit that changes the image tag in the environment's YAML, which Argo CD or Flux then applies. Every step is logged, so you can answer "what's running in prod, and since when?".
     live:
       - title: "The images your site is running right now (with digests)"
         cmd: "kubectl -n graysoncodes get pods -o custom-columns=POD:.metadata.name,NODE:.spec.nodeName,IMAGE:.spec.containers[0].image,DIGEST:.status.containerStatuses[0].imageID | cut -c1-150"
@@ -215,11 +224,14 @@ lessons:
         text: "Read the `on:` section of `~/real/cluster-images.yml`. If a push to main only changes `docs/notes.md`, does the workflow run? Write `yes` or `no` to `~/answers/docs-push.txt`."
         hints: ["Look at the paths list under on: push:", "grep -A8 '^on:' real/cluster-images.yml"]
         check: "[ \"$(tr -d ' \n' < answers/docs-push.txt | tr A-Z a-z)\" = no ]"
+        solve: "mkdir -p ~/answers; echo no > ~/answers/docs-push.txt"
       - title: "Make it multi-platform"
         text: "Copy `~/real/cluster-images.yml` to `~/workflows/images.yml` and change it to build for **both** `linux/arm64` and `linux/amd64`, like your real repo does now. It must still pass actionlint."
         hints: ["cp ~/real/cluster-images.yml ~/workflows/images.yml", "platforms: linux/arm64,linux/amd64", "actionlint ~/workflows/images.yml"]
         check: "actionlint workflows/images.yml && grep -E '^[[:space:]]*platforms:' workflows/images.yml | grep -q arm64 && grep -E '^[[:space:]]*platforms:' workflows/images.yml | grep -q amd64"
+        solve: "sed 's|platforms: linux/arm64$|platforms: linux/arm64,linux/amd64|' ~/real/cluster-images.yml > ~/workflows/images.yml"
       - title: "Test before you build"
         text: "Write `~/workflows/gated.yml`: on push, a `test` job (ubuntu-latest, checks out the code, runs `bash scripts/test.sh`) and a `build` job that **needs** `test` (it can just `echo building`). It must pass actionlint."
         hints: ["jobs: test: ... build: needs: test", "Each job needs runs-on and steps", "yq '.jobs.build.needs' ~/workflows/gated.yml"]
         check: "actionlint workflows/gated.yml && yq -r '.jobs.build.needs' workflows/gated.yml | grep -qw test && grep -q 'scripts/test.sh' workflows/gated.yml"
+        solve: "printf '%s\\n' 'name: Gated' 'on: push' 'jobs:' '  test:' '    runs-on: ubuntu-latest' '    steps:' '      - uses: actions/checkout@v5' '      - run: bash scripts/test.sh' '  build:' '    needs: test' '    runs-on: ubuntu-latest' '    steps:' '      - run: echo building' > ~/workflows/gated.yml"

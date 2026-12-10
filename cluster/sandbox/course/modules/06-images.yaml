@@ -30,6 +30,9 @@ lessons:
       ```
 
       Your cluster images are built for `linux/arm64` because the Pis have ARM CPUs. An amd64-only image just won't run on them.
+
+      ### On the job
+      "A container is just a process with namespaces and cgroups" is a classic interview answer, and it explains real bugs: OOMKilled pods (the cgroup memory limit), slow apps (CPU throttling from a limit) and Java or Node apps that read the host's memory instead of the container's. **Multi-architecture** images matter more every year, because ARM cloud servers (AWS Graviton, Azure Cobalt, Google Axion) are cheaper for the same work.
     live:
       - title: This very terminal's limits, from its pod spec
         cmd: "kubectl -n sandbox get pod -l app=sandbox -o jsonpath='{range .items[0].spec.containers[*]}{.name}: requests {.resources.requests} limits {.resources.limits}{\"\\n\"}{end}'; echo; echo -n 'memory.max seen from inside: '; cat /sys/fs/cgroup/memory.max"
@@ -97,6 +100,9 @@ lessons:
       ```
       $ cd ~/app && hadolint Dockerfile
       ```
+
+      ### On the job
+      Teams treat Dockerfiles like code: linted with **hadolint** in CI, base images pinned (often by digest) and kept fresh with **Renovate** or **Dependabot**, images scanned with **Trivy** or Grype for known vulnerabilities, and small distroless or `-slim` base images where possible. "Make this Dockerfile production-ready" is a common take-home test: you now know the five fixes they're looking for.
     live:
       - title: How your real sandbox image is built (first lines)
         cmd: "curl -fsS https://raw.githubusercontent.com/g39832/Portfolio/main/cluster/sandbox.Dockerfile | grep -E '^(FROM|ARG|USER|COPY --from|RUN apt)' | head -15"
@@ -154,6 +160,9 @@ lessons:
       ```
 
       The pod lands on one of your Pis. Note which one in the `-o wide` output. In the next module you'll stop making single pods and let Deployments manage them.
+
+      ### On the job
+      In a company, images live in a private **registry**: GitHub Container Registry, AWS ECR, Google Artifact Registry, Azure Container Registry, or a self-hosted Harbor. CI builds and pushes them, tagged with the Git commit SHA, and the deploy step points Kubernetes at that exact tag or digest. Nobody builds production images on their laptop.
     live:
       - title: Where your real images come from
         cmd: "kubectl get pods -A -o jsonpath='{range .items[*]}{range .spec.containers[*]}{.image}{\"\\n\"}{end}{end}' | sed -E 's#/.*##' | sort | uniq -c | sort -rn"

@@ -1,0 +1,207 @@
+module: docker
+lessons:
+  run:
+    - title: The problem containers solve
+      say: |
+        "It works on my machine" is the oldest excuse in software. An app needs the right language version, the right libraries and the right settings, and every computer is a little different.
+
+        A **container** packs an app **together with everything it needs** into one bundle that runs the same way everywhere: your PC, a Pi, or a cloud server.
+    - title: Image vs. container
+      say: |
+        Two words you'll use constantly:
+
+        - An **image** is the packed bundle: files plus instructions for how to start. Like a recipe, or an app installer. It never changes.
+        - A **container** is a running copy of an image. Like a meal cooked from the recipe. You can start many containers from one image.
+
+        A container isn't a full virtual machine. It's a normal program that Linux fences off, which is why it starts in milliseconds.
+    - title: Is Docker ready?
+      say: |
+        **Docker** is the tool that builds images and runs containers. `docker version` shows that both halves are working: the **client** (the command you type) and the **server** (the engine that does the work).
+      run: |-
+        docker version --format 'client {{.Client.Version}}, engine {{.Server.Version}}'
+      see: |
+        Two version numbers. If it says it can't connect, the engine is still starting: wait 10 seconds and try again.
+    - title: Your first container
+      say: |
+        `docker run` downloads an image (if needed) and starts a container from it. `hello-world` is a tiny test image that prints a message and exits. `--rm` deletes the container when it's done.
+      run: |-
+        docker run --rm hello-world
+      see: |
+        `Unable to find image... Pulling from library/hello-world` the first time (it's downloading), then `Hello from Docker!` and a short explanation of what just happened.
+    - title: Images you have
+      say: |
+        Downloaded images stay on the machine, so the next run is instant. `docker images` lists them.
+      run: |-
+        docker images
+      see: |
+        `hello-world` with its tag (`latest`), ID and size (tiny, a few KB).
+    - title: A real web server
+      say: |
+        Now something useful: **nginx**, a web server.
+
+        - `-d`: run in the background (**d**etached)
+        - `--name walk-web`: give it a name
+        - `-p 8090:80`: connect port 8090 on this machine to port 80 inside the container
+      run: |-
+        docker run -d --name walk-web -p 8090:80 nginx:1.29-alpine
+      check: |-
+        docker ps --format '{{.Names}}' | grep -qx walk-web
+      see: |
+        A long ID. The container is running in the background.
+    - title: Is it running?
+      say: |
+        `docker ps` lists running containers.
+      run: |-
+        docker ps
+      see: |
+        `walk-web` with `Up X seconds` and `0.0.0.0:8090->80/tcp`: the port mapping.
+    - title: Visit it
+      say: |
+        `curl` fetches a web page from the terminal. `localhost` means this machine.
+      run: |-
+        curl -s localhost:8090 | head -5
+      see: |
+        The start of nginx's welcome page (`<title>Welcome to nginx!</title>`). You just ran a web server without installing anything.
+    - title: Logs
+      say: |
+        A container's output (its **logs**) is kept by Docker. `docker logs` shows it.
+      run: |-
+        docker logs walk-web | tail -3
+      see: |
+        nginx's startup messages, and a line for the visit you just made with `curl` (`"GET / HTTP/1.1" 200`).
+    - title: Going inside
+      say: |
+        `docker exec` runs a command **inside** a running container. Let's ask it which Linux it is.
+      run: |-
+        docker exec walk-web cat /etc/os-release | head -2
+      see: |
+        `Alpine Linux`. The container has its own small Linux file system, separate from this lab's.
+    - title: Stop and remove
+      say: |
+        `docker rm -f` stops and deletes a container in one go. Containers are meant to be **disposable**: throw them away and start fresh ones.
+      run: |-
+        docker rm -f walk-web && docker ps -a
+      check: "! docker ps -a --format '{{.Names}}' | grep -qx walk-web"
+      see: |
+        `walk-web`, then a list without it.
+      ask:
+        q: "In `-p 8090:80`, which number is the port **inside** the container?"
+        choices: ["80", "8090", "Both", "Neither"]
+        answer: 0
+        why: "It's always host:container. 8090 is on this machine, 80 is inside the container."
+    - title: What you learned
+      say: |
+        - Image = the recipe. Container = a running copy.
+        - `docker run --rm`, `-d`, `--name`, `-p host:container`.
+        - `docker ps`, `docker images`, `docker logs`, `docker exec`, `docker rm -f`.
+  networks:
+    - title: Containers need to talk
+      say: |
+        Real apps are made of several containers: a website, an API, a database. They need to find each other. Docker gives containers their own little networks, using the same ideas as the networking module: IP addresses and DNS.
+    - title: The networks you have
+      run: |-
+        docker network ls
+      say: |
+        Let's list Docker's networks.
+      see: |
+        `bridge` (the default), `host` and `none`. Containers join `bridge` unless you say otherwise.
+    - title: Make your own network
+      say: |
+        On the **default** bridge, containers can only reach each other by IP address. On a network **you** create, Docker adds a DNS server, so containers find each other **by name**. Always make your own.
+      run: |-
+        docker network create walk-net
+      check: |-
+        docker network inspect walk-net >/dev/null 2>&1
+      see: |
+        An ID. The network exists.
+    - title: Put a server on it
+      run: |-
+        docker run -d --name walk-api --network walk-net nginx:1.29-alpine
+      say: |
+        Start nginx on that network, named `walk-api`. No `-p` this time: other containers can reach it directly, without going through the host.
+      check: |-
+        docker ps --format '{{.Names}}' | grep -qx walk-api
+    - title: Call it by name
+      say: |
+        Start a throwaway container (`busybox`, a tiny toolbox image) on the same network and fetch `http://walk-api`.
+      run: |-
+        docker run --rm --network walk-net busybox wget -qO- http://walk-api | head -4
+      see: |
+        nginx's welcome page. The name `walk-api` worked because Docker's DNS turned it into the container's IP.
+    - title: Not on the default bridge
+      say: |
+        Same thing from the default network:
+      run: |-
+        docker run --rm busybox sh -c 'wget -qO- -T 3 http://walk-api || echo "could not find walk-api"'
+      see: |
+        `bad address 'walk-api'` and `could not find walk-api`. Different network, no shared DNS. Docker Compose and Kubernetes both give you name-based DNS automatically, which is why apps there use names instead of IPs.
+      ask:
+        q: Two containers are on a network you created. How should one reach the other?
+        choices: ["By the other container's name", "By guessing its IP", "Through localhost", "They can't"]
+        answer: 0
+        why: User-defined networks have DNS, so container names work as hostnames. IPs change whenever a container is recreated.
+    - title: Clean up
+      run: |-
+        docker rm -f walk-api && docker network rm walk-net
+      say: |
+        Remove the container and the network.
+    - title: What you learned
+      say: |
+        - `docker network create`, `--network name`.
+        - On your own networks, containers reach each other by name. The default bridge has no names.
+        - No `-p` needed between containers: `-p` is only for reaching a container from outside.
+  data:
+    - title: Containers forget
+      say: |
+        When you delete a container, every file it wrote is deleted with it. That's on purpose: containers are disposable. But a database's data must survive. So data lives **outside** the container, in a **volume**.
+    - title: Prove it forgets
+      say: |
+        Write a file inside a throwaway container, then start a fresh one and look for it.
+      run: "docker run --rm alpine sh -c 'echo hi > /note.txt; cat /note.txt'; docker run --rm alpine sh -c 'cat /note.txt || echo GONE'"
+      see: |
+        `hi` from the first container, then `GONE` from the second. Each container started fresh from the image.
+    - title: A volume remembers
+      say: |
+        `-v walk-notes:/data` attaches a **volume** called `walk-notes` at the folder `/data` inside the container. Docker creates it the first time.
+      run: "docker run --rm -v walk-notes:/data alpine sh -c 'echo saved > /data/note.txt'; docker run --rm -v walk-notes:/data alpine cat /data/note.txt"
+      check: |-
+        docker volume inspect walk-notes >/dev/null 2>&1
+      see: |
+        `saved`. A brand-new container found the file, because it lives in the volume, not in the container.
+    - title: Bind mounts
+      say: |
+        A **bind mount** puts a folder from **this machine** inside the container. Great for config files, or a web page you're editing. `:ro` makes it read-only inside.
+      run: 'mkdir -p ~/walk-site && echo "<h1>My own page</h1>" > ~/walk-site/index.html && docker run -d --name walk-site -p 8091:80 -v ~/walk-site:/usr/share/nginx/html:ro nginx:1.29-alpine && sleep 1 && curl -s localhost:8091'
+      check: |-
+        curl -s localhost:8091 | grep -q "My own page"
+      see: |
+        `<h1>My own page</h1>`: nginx is serving **your** file.
+    - title: Edit live
+      say: |
+        Change the file on this machine. The container sees it straight away.
+      run: |-
+        echo "<h1>Edited without restarting</h1>" > ~/walk-site/index.html && curl -s localhost:8091
+      see: |
+        The new text. No rebuild, no restart.
+    - title: Compose
+      say: |
+        Typing long `docker run` commands gets old. **Docker Compose** describes several containers in one YAML file, and `docker compose up -d` starts them all. Look at the one in this lab.
+      run: |-
+        cat ~/stack/compose.yaml
+      see: |
+        Two **services**: `whoami` (2 copies) and `proxy` (nginx in front). Making it work is your last task.
+      ask:
+        q: Where should a database container keep its data?
+        choices: ["In a volume", "Inside the container", "In the image", "In /tmp"]
+        answer: 0
+        why: Volumes outlive containers. Anything written inside the container is lost when it's removed, and images are read-only.
+    - title: Clean up
+      run: |-
+        docker rm -f walk-site; docker volume rm walk-notes; rm -rf ~/walk-site
+      say: |
+        Tidy up what this walk-through made.
+    - title: What you learned
+      say: |
+        - Containers forget. Volumes (`-v name:/path`) remember.
+        - Bind mounts (`-v /host/folder:/path:ro`) share a folder from the host.
+        - Compose: many containers in one YAML file, started with `docker compose up -d`.
