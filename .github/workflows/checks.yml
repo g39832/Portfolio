@@ -104,6 +104,8 @@ jobs:
         with:
           scan-type: fs
           scanners: secret,misconfig
+          # The course's leaked-secret exercise plants a fake key on purpose.
+          skip-files: cluster/sandbox/course/challenges.yaml
           severity: HIGH,CRITICAL
           format: sarif
           output: trivy.sarif
@@ -119,5 +121,6 @@ jobs:
         with:
           scan-type: fs
           scanners: secret
+          skip-files: cluster/sandbox/course/challenges.yaml
           exit-code: '1'
           skip-setup-trivy: true
