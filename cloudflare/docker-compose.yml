@@ -1,0 +1,31 @@
+services:
+  portfolio:
+    image: nginx:alpine
+    container_name: portfolio
+    restart: unless-stopped
+
+    volumes:
+      - ../my-react-app/dist:/usr/share/nginx/html:ro
+
+    networks:
+      - portfolio_network
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: portfolio-cloudflared
+    restart: unless-stopped
+
+    command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN}
+
+    env_file:
+      - .env
+
+    depends_on:
+      - portfolio
+
+    networks:
+      - portfolio_network
+
+networks:
+  portfolio_network:
+    driver: bridge
