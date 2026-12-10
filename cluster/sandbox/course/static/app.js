@@ -265,13 +265,13 @@
     lessonPage(true); showTab("lesson"); setTerm(m.lab);
     api("open", { lesson: key }).catch(() => {});
     const s = lessonState(key), all = allLessons(), idx = all.findIndex((y) => y.key === key), nextL = all[idx + 1];
-    const read = !!s.read, quizPassed = !!(s.quiz && s.quiz.passed), tasksDone = l.tasks.filter((t) => s.tasks && s.tasks[t.id]).length;
+    const hasWalk = !!(l.walk && l.walk.length), read = hasWalk ? (s.walk || 0) >= l.walk.length : !!s.read, quizPassed = !!(s.quiz && s.quiz.passed), tasksDone = l.tasks.filter((t) => s.tasks && s.tasks[t.id]).length;
     view.innerHTML = `
       <div class="crumbs"><a href="#/topics">Topics</a><span>/</span><a href="#/t/${m.id}">${mi + 1}. ${esc(m.title)}</a><span>/</span><span>Lesson ${li + 1} of ${m.lessons.length}</span></div>
       <h1 class="page-title">${esc(l.title)}</h1>
       <div class="row muted" style="font-size:14px">${l.minutes || 15} min · terminal: ${esc(LAB_NAMES[m.lab] || m.lab)}
         <button type="button" class="btn ghost small open-term">Show terminal</button></div>
-      <div class="steps"><span class="${read ? "on" : ""}">${read ? "✓" : "1"} ${l.walk && l.walk.length ? "Walk-through" : "Learn"}</span>${l.quiz.length ? `<span class="${quizPassed ? "on" : ""}">${quizPassed ? "✓" : "2"} Quiz</span>` : ""}<span class="${tasksDone === l.tasks.length ? "on" : ""}">${tasksDone === l.tasks.length ? "✓" : "3"} Tasks ${tasksDone}/${l.tasks.length}</span></div>
+      <div class="steps"><span class="${read ? "on" : ""}">${read ? "✓" : "1"} ${hasWalk ? (read ? "Walk-through" : "New walk-through") : "Learn"}</span>${l.quiz.length ? `<span class="${quizPassed ? "on" : ""}">${quizPassed ? "✓" : "2"} Quiz</span>` : ""}<span class="${tasksDone === l.tasks.length ? "on" : ""}">${tasksDone === l.tasks.length ? "✓" : "3"} Tasks ${tasksDone}/${l.tasks.length}</span></div>
 
       ${l.walk && l.walk.length ? `<section class="section walk" id="walk" aria-label="Step-by-step walk-through"></section>
       <details class="section notes"${read ? " open" : ""}><summary>The full notes for this lesson${read ? "" : " (optional: the walk-through covers them)"}</summary>
