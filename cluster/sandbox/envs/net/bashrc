@@ -1,0 +1,11 @@
+# Networking lab. OpenSSH ignores $HOME and reads ~/.ssh from the passwd entry (/home/learner,
+# which isn't kept), so ssh and scp are pointed at this lab's own ~/.ssh/config when it exists.
+# The volume's fsGroup makes files group-writable again on every mount, and ssh refuses a config
+# or key like that, so the modes are put back each time a shell starts.
+if [ -d "$HOME/.ssh" ]; then
+  chmod 700 "$HOME/.ssh" 2>/dev/null
+  chmod go-w "$HOME/.ssh/config" 2>/dev/null
+  for k in "$HOME"/.ssh/*; do case "$k" in *.pub|*/config|*/known_hosts) ;; *) [ -f "$k" ] && chmod 600 "$k";; esac; done
+fi
+ssh() { if [ -f "$HOME/.ssh/config" ]; then command ssh -F "$HOME/.ssh/config" "$@"; else command ssh "$@"; fi; }
+scp() { if [ -f "$HOME/.ssh/config" ]; then command scp -F "$HOME/.ssh/config" "$@"; else command scp "$@"; fi; }

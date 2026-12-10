@@ -205,3 +205,184 @@ lessons:
         - Containers forget. Volumes (`-v name:/path`) remember.
         - Bind mounts (`-v /host/folder:/path:ro`) share a folder from the host.
         - Compose: many containers in one YAML file, started with `docker compose up -d`.
+
+  why:
+    - title: Works on my machine
+      say: |
+        An app runs on your laptop and breaks on the server: different versions, missing libraries. **Containers** ship the app together with everything it needs.
+
+        ![From a Dockerfile to a running container](img/docker-flow.svg)
+    - title: Images on this machine
+      say: |
+        `docker images` lists the images stored locally: frozen packages, ready to run.
+      run: |-
+        docker images --format 'table {{.Repository}}\t{{.Tag}}\t{{.Size}}' | head -8
+      see: |
+        Names, tags and sizes. `alpine` is a whole tiny Linux in a few MB.
+    - title: Run one command in a container
+      say: |
+        `docker run IMAGE COMMAND` starts a container and runs the command in it. `--rm` throws the container away afterwards.
+      run: |-
+        docker run --rm alpine cat /etc/os-release
+      see: |
+        `Alpine Linux`, even though this lab itself is Debian. The container has its **own** files.
+      ask:
+        q: The lab is Debian, the container says Alpine. Why?
+        choices: [The container sees the image's files, not the host's, Docker converts Debian to Alpine, The lab is secretly Alpine]
+        answer: 0
+        why: Each container gets the filesystem from its image.
+    - title: Same kernel, though
+      say: |
+        Now ask the container for its **kernel** version, and compare with the host.
+      run: |-
+        echo "host:      $(uname -r)"; echo "container: $(docker run --rm alpine uname -r)"
+      see: |
+        **Identical.** Containers aren't virtual machines: they share the host's kernel. Only the files are different.
+    - title: A language without installing it
+      run: |-
+        docker run --rm python:3.13-slim python -c "import sys; print('Python', sys.version.split()[0], 'says', 2**100)"
+      say: |
+        Need Python 3.13 for one command? Run it from an image.
+      see: |
+        A Python version and a huge number. Nothing was installed on the machine.
+    - title: Running containers
+      say: |
+        `docker ps` lists running containers. Start one in the background (`-d`) and look.
+      run: |-
+        docker run -d --name walk-sleeper alpine sleep 120 && docker ps --format '{{.Names}}  {{.Image}}  {{.Status}}' | grep walk-
+      see: |
+        `walk-sleeper  alpine  Up 1 second`.
+      check: |-
+        docker inspect walk-sleeper >/dev/null 2>&1
+    - title: It's just a process
+      say: |
+        `docker top` shows the processes inside a container.
+      run: |-
+        docker top walk-sleeper; docker rm -f walk-sleeper
+      see: |
+        One process: `sleep 120`. A container is a fenced-off process, nothing more. Then we remove it.
+      ask:
+        q: What is a container, really?
+        choices: [A fenced-off process sharing the host kernel, A small virtual machine, A zip file]
+        answer: 0
+        why: Namespaces fence it off, cgroups limit it, the kernel is shared.
+
+  lifecycle:
+    - title: Born, stopped, gone
+      say: |
+        Containers move through states: running, exited, removed.
+
+        ![A container's life](img/container-states.svg)
+    - title: Start a server
+      run: |-
+        docker rm -f walk-web >/dev/null 2>&1; docker run -d --name walk-web nginx:1.29-alpine && docker ps --format '{{.Names}} {{.Status}}' | grep walk-web
+      say: |
+        `-d` runs it in the background; `--name` gives it a name instead of a random one.
+      see: |
+        `walk-web Up ...`.
+      check: |-
+        docker inspect walk-web >/dev/null 2>&1
+    - title: Stop it
+      run: |-
+        docker stop walk-web && docker ps -a --format '{{.Names}} {{.Status}}' | grep walk-web
+      say: |
+        `docker stop` sends SIGTERM, waits up to 10 seconds, then SIGKILL.
+      see: |
+        `Exited (0)`. It's stopped but **still exists**: `docker ps -a` shows it.
+    - title: Start it again
+      run: |-
+        docker start walk-web && docker ps --format '{{.Names}} {{.Status}}' | grep walk-web
+      say: |
+        An exited container can be started again, with its own files intact.
+      see: |
+        `Up` again.
+    - title: Name already taken
+      run: |-
+        docker run -d --name walk-web nginx:1.29-alpine
+      say: |
+        Try to create another container with the same name.
+      see: |
+        `Conflict. The container name "/walk-web" is already in use`. Names are unique; remove the old one first.
+    - title: A crash, with no restart policy
+      run: |-
+        docker exec walk-web kill 1; sleep 2; docker ps -a --format '{{.Names}} {{.Status}}' | grep walk-web
+      say: |
+        Simulate the app dying: `docker exec` runs `kill 1` **inside** the container, which ends nginx (PID 1 in there).
+      see: |
+        `Exited (0)`. It stays down: the default restart policy is `no`.
+    - title: Now with unless-stopped
+      run: |-
+        docker rm -f walk-web >/dev/null; docker run -d --name walk-web --restart unless-stopped nginx:1.29-alpine >/dev/null; sleep 1; docker exec walk-web kill 1; sleep 3; docker ps --format '{{.Names}} {{.Status}}' | grep walk-web
+      say: |
+        Same crash, but with a restart policy.
+      see: |
+        `Up 1 second` (or 2): Docker brought it back by itself. (A `docker stop` or `docker kill` from outside counts as stopping it on purpose, so those are **not** restarted.)
+      ask:
+        q: Which policy restarts after crashes and reboots, but not after docker stop?
+        choices: [unless-stopped, always, "no"]
+        answer: 0
+        why: unless-stopped respects a deliberate stop.
+    - title: Clean up
+      run: |-
+        docker rm -f walk-web && docker ps -a --format '{{.Names}}' | grep -c walk- || true
+      say: |
+        `docker rm -f` stops and removes in one step.
+      see: |
+        `walk-web`, then `0`: nothing left.
+
+  config:
+    - title: One image, many settings
+      say: |
+        The same image runs in test and in production. What changes is **configuration**, passed in from outside.
+
+        ![Limits: one machine's CPU and memory, shared out](img/container-limits.svg)
+    - title: Environment variables
+      run: |-
+        docker run --rm -e GREETING=hello -e WHO=Grayson alpine sh -c 'echo "$GREETING, $WHO"'
+      say: |
+        `-e NAME=value` sets an environment variable inside the container. (Single quotes so the **container's** shell expands them, not yours.)
+      see: |
+        `hello, Grayson`.
+    - title: An env file
+      run: |-
+        printf 'PORT=8080\nDEBUG=false\n' > walk.env && docker run --rm --env-file walk.env alpine env | grep -E 'PORT|DEBUG'; rm walk.env
+      say: |
+        Many settings live in an env file, one `NAME=value` per line.
+      see: |
+        `PORT=8080` and `DEBUG=false`, inside the container.
+    - title: Usage right now
+      run: |-
+        docker run -d --name walk-lim --memory 64m --cpus 0.5 nginx:1.29-alpine >/dev/null && docker stats --no-stream walk-lim --format '{{.Name}}  mem {{.MemUsage}}  cpu {{.CPUPerc}}'
+      say: |
+        Start nginx with a 64 MB memory limit and half a CPU, then read `docker stats`.
+      see: |
+        Memory used out of **64MiB**: the limit is enforced by the kernel (cgroups).
+      check: |-
+        docker inspect walk-lim >/dev/null 2>&1
+    - title: Over the limit
+      run: |-
+        docker rm -f walk-lim >/dev/null; docker run --name walk-oom --memory 16m --memory-swap 16m busybox:1.37 sh -c 'head -c 100m /dev/zero | tail'; echo "exit code: $?"
+      say: |
+        Now a container that tries to hold 100 MB with only 16 MB allowed.
+      see: |
+        `Killed` and `exit code: 137`.
+    - title: Confirm it was memory
+      run: |-
+        docker inspect -f 'exit={{.State.ExitCode}} OOMKilled={{.State.OOMKilled}}' walk-oom; docker rm walk-oom >/dev/null
+      say: |
+        `docker inspect` shows the container's final state.
+      see: |
+        `exit=137 OOMKilled=true`. When a pod restarts with OOMKilled, this is what happened.
+      ask:
+        q: A container keeps exiting with 137 and OOMKilled=true. What are the two fixes?
+        choices: [Fix the memory leak or raise the memory limit, Change the port or the name, Use --rm or -d]
+        answer: 0
+        why: It's using more memory than allowed. Use less, or allow more.
+    - title: A health check
+      run: |-
+        docker run -d --name walk-health --health-cmd 'wget -qO- http://localhost/ >/dev/null || exit 1' --health-interval 2s nginx:1.29-alpine >/dev/null; sleep 5; docker ps --format '{{.Names}}  {{.Status}}' | grep walk-health; docker rm -f walk-health >/dev/null
+      say: |
+        A health check is a command Docker runs regularly inside the container.
+      see: |
+        `Up 5 seconds (healthy)`: Docker now knows nginx is actually answering, not just running.
+

@@ -60,6 +60,121 @@ lessons:
       - mission: A container is just a process
       - mission: Look inside a real image
 
+  - id: registry
+    title: "Tags, digests and registries"
+    minutes: 30
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - read a full image reference: registry, owner, name, tag, digest
+      - explain why tags can change but digests can't, and why `latest` is risky
+      - tag an image and explain what pushing to a registry does
+      - inspect an image in a registry without downloading it
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Tag** | A human name for one version of an image, like `1.29-alpine`. Can be moved. |
+      | **Digest** | `sha256:…`, a hash of the image's content. Can never change. |
+      | **Repository** | All the versions (tags) of one image name. |
+      | **Multi-arch image** | One tag pointing at builds for several CPUs (amd64, arm64…). |
+      | **GHCR** | GitHub Container Registry, `ghcr.io`, where your cluster's images live. |
+
+      ### Anatomy of a reference
+      ```
+      ghcr.io / g39832 / portfolio-sandbox : latest @ sha256:9c7e…
+      registry   owner      name              tag      digest
+      ```
+      Leave out the registry and Docker uses Docker Hub; leave out the tag and it uses `latest`.
+
+      ### Tags move, digests don't
+      ![A tag is a movable name: nginx:1.29-alpine used to point at the March build and now points at the April rebuild. A digest names exact content.](img/tag-digest.svg)
+
+      A **tag** is a pointer the publisher can move: `nginx:1.29-alpine` is rebuilt when Alpine gets a security fix. A **digest** is computed from the bytes; the same digest always means the same image.
+
+      `latest` is nothing special: it's the tag you get by default, and publishers move it to each new release. A deploy that says `image: myapp:latest` can run different code next week without anyone changing a line. In production, pin a **version tag**, or a digest for full certainty.
+
+      ### Tagging and pushing
+      ```
+      docker build -t myapp:1.4.0 .
+      docker tag myapp:1.4.0 ghcr.io/g39832/myapp:1.4.0
+      docker push ghcr.io/g39832/myapp:1.4.0          # needs docker login
+      ```
+      `docker tag` doesn't copy anything; it adds another name to the same image (same ID). Pushing uploads only the layers the registry doesn't already have.
+
+      ### Looking without pulling
+      `skopeo` reads a registry directly:
+      ```
+      skopeo inspect docker://docker.io/library/alpine:latest | jq '.Digest, .Architecture'
+      skopeo inspect --raw docker://docker.io/library/alpine:latest | jq '.manifests[].platform'
+      ```
+      The second command lists every CPU the tag was built for: a **multi-arch** image is a list that points at one image per platform, and Docker picks the one for your machine.
+
+      ### Worked example: what am I really running?
+      ```
+      $ docker image inspect -f '{{.Id}}' alpine:latest
+      $ docker image inspect -f '{{index .RepoDigests 0}}' alpine:latest
+      $ docker tag alpine:latest lab/alpine:1.0
+      $ docker images --digests | grep alpine
+      ```
+      `lab/alpine:1.0` and `alpine:latest` show the same image ID: two names, one image.
+
+      ### Common mistakes
+      - **`latest` in production**: silent changes, and no easy rollback ("which latest?").
+      - **Re-using a version tag** for different code. Once `1.4.0` is published, never move it; make `1.4.1`.
+      - **Forgetting multi-arch**: an image built on an amd64 laptop won't run on the Pis unless built for arm64 too.
+      - **Public images with secrets in them.** Everything in an image is readable by anyone who can pull it.
+
+      ### On the job
+      Your CI builds `ghcr.io/g39832/portfolio-sandbox` for arm64 on every push, and the deploy uses that tag. Teams that care about exact reproducibility pin digests, and tools like Renovate open PRs when a newer version tag appears.
+
+      ### Summary
+      - registry/owner/name:tag@digest; Docker Hub and `latest` are the defaults.
+      - Tags are movable names; digests are content hashes and never change.
+      - `docker tag` adds a name; `docker push` uploads missing layers.
+      - `skopeo inspect` reads a registry without pulling.
+    sources:
+      - title: Docker Docs, image tags and digests
+        url: https://docs.docker.com/reference/cli/docker/image/tag/
+      - title: GitHub Docs, working with the Container registry
+        url: https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry
+      - title: skopeo on GitHub (README)
+        url: https://github.com/containers/skopeo
+    quiz:
+      - q: "Why is `image: myapp:latest` risky in production?"
+        choices: ["The tag can be moved, so the code can change without anyone editing the deploy", "latest images are slower", "latest is always broken", "Registries delete latest"]
+        answer: 0
+        why: A tag is a movable pointer. Pin a version (or a digest) instead.
+      - q: What does `docker tag alpine:latest lab/alpine:1.0` do?
+        choices: ["Adds a second name to the same image", "Copies the image", "Pushes it to a registry", "Builds a new image"]
+        answer: 0
+        why: Tags are names. The image ID stays the same.
+      - q: What is a digest?
+        choices: ["A hash of the image's contents that never changes", "A compressed image", "The image's size", "A tag for the newest build"]
+        answer: 0
+        why: Same digest, same bytes, always.
+      - q: How does one tag like `alpine:latest` work on both your Pi and an Intel laptop?
+        choices: ["It's a multi-arch list with one image per CPU type", "Docker translates the code", "Alpine has no machine code", "It doesn't, you need two tags"]
+        answer: 0
+        why: The registry stores a manifest list; Docker picks the right platform.
+    tasks:
+      - title: What exactly is alpine:latest?
+        text: |
+          Save the full **repo digest** of your local `alpine:latest` image (it looks like `alpine@sha256:…`) to `~/answers/alpine-digest.txt`.
+        hints:
+          - "docker image inspect can print RepoDigests"
+          - "docker image inspect -f '{{index .RepoDigests 0}}' alpine:latest > ~/answers/alpine-digest.txt"
+        check: "[ \"$(tr -d ' \\n' < answers/alpine-digest.txt)\" = \"$(docker image inspect -f '{{index .RepoDigests 0}}' alpine:latest)\" ]"
+        solve: "mkdir -p ~/answers && docker image inspect -f '{{index .RepoDigests 0}}' alpine:latest > ~/answers/alpine-digest.txt"
+      - title: Your own version tag
+        text: |
+          Give `alpine:latest` a second name, **lab/alpine:1.0**. Check with `docker images` that both names show the same image ID.
+        hints:
+          - "docker tag SOURCE NEWNAME"
+          - "docker tag alpine:latest lab/alpine:1.0"
+        check: "[ \"$(docker image inspect -f '{{.Id}}' lab/alpine:1.0 2>/dev/null)\" = \"$(docker image inspect -f '{{.Id}}' alpine:latest)\" ]"
+        solve: "docker tag alpine:latest lab/alpine:1.0"
+
   - id: dockerfile
     title: Writing good Dockerfiles
     minutes: 30
@@ -133,6 +248,118 @@ lessons:
       - mission: Cache-friendly order
       - mission: Don't run as root
       - mission: Multi-stage builds
+
+  - id: crash
+    title: "When a container won't stay up: exit codes and debugging"
+    minutes: 35
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - read a container's exit code and know what the common ones mean
+      - get the logs and state of a container that already died
+      - debug a crashing image by starting it with a shell instead
+      - recognise the same failures as `CrashLoopBackOff` in Kubernetes
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Exit code** | The number the container's main process ended with. |
+      | **Entrypoint / CMD** | The command an image runs when it starts. |
+      | **Crash loop** | Start, crash, restart, crash… (Kubernetes calls it `CrashLoopBackOff`). |
+      | **`--entrypoint`** | Override the image's start command, for example with a shell. |
+
+      ### Exit codes tell you a lot
+      | Code | Usually means |
+      | --- | --- |
+      | `0` | finished normally (fine for a job, odd for a server) |
+      | `1` | the app reported an error: read the logs |
+      | `126` | the command isn't executable (permissions) |
+      | `127` | command not found (typo in CMD, missing binary) |
+      | `137` | killed by SIGKILL: out of memory (OOMKilled) or a forced stop |
+      | `139` | segmentation fault: the program crashed |
+      | `143` | stopped by SIGTERM (a normal `docker stop`) |
+
+      Codes above 128 mean "killed by signal (code − 128)": 137 − 128 = 9 = SIGKILL, 143 − 128 = 15 = SIGTERM.
+
+      ### Investigating a dead container
+      ```
+      docker ps -a                                     # find it and its status
+      docker logs NAME                                 # what it printed before dying
+      docker inspect -f '{{.State.ExitCode}} {{.State.OOMKilled}} {{.State.Error}}' NAME
+      ```
+      Logs and state survive until the container is removed, so **don't use `--rm` while debugging**.
+
+      ### Get inside an image that keeps crashing
+      If the app dies at once, you can't `docker exec` into it. Start the image with a shell instead of its normal command:
+      ```
+      docker run --rm -it --entrypoint sh myapp
+      # now look around: is the config there? does the binary run by hand?
+      ```
+
+      ### Worked example: three broken containers
+      ```
+      $ docker run --name c1 busybox sh -c 'echo "config missing" >&2; exit 1'
+      $ docker run --name c2 busybox not-a-command
+      $ docker run --name c3 --memory 16m busybox sh -c 'head -c 100m /dev/zero | tail'
+      $ docker ps -a --format '{{.Names}} {{.Status}}'
+      ```
+      `c1` exited 1: its logs say why. `c2` exited 127: the command doesn't exist. `c3` exited 137 with `OOMKilled true`. Three different fixes: the config, the command, the memory limit.
+
+      ### Common mistakes
+      - **Debugging with `--rm`**: the evidence is deleted the moment it dies.
+      - **Reading only the last log line.** The real error is often a few lines up.
+      - **Raising the memory limit forever** instead of finding the leak.
+      - **Restart loops hiding the problem.** `RESTARTS: 47` in Kubernetes means it's been crashing all day.
+
+      ### On the job
+      `kubectl describe pod` shows `Last State: Terminated, Reason: OOMKilled, Exit Code: 137`, and `kubectl logs --previous` shows the logs of the crashed run. They're the same facts as `docker inspect` and `docker logs`, and this chapter's table is the decoder ring.
+
+      ### Summary
+      - Exit codes: 0 fine, 1 app error, 126/127 command problems, 137 killed (often OOM), 143 SIGTERM.
+      - Above 128 = killed by signal (code − 128).
+      - `docker logs` + `docker inspect` on the dead container; don't use `--rm` while debugging.
+      - `--entrypoint sh` gets you inside an image that won't start.
+    sources:
+      - title: Docker Docs, docker container inspect
+        url: https://docs.docker.com/reference/cli/docker/container/inspect/
+      - title: Kubernetes Docs, debug running pods
+        url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/
+      - title: Bash manual, exit status (why 128 + signal)
+        url: https://www.gnu.org/software/bash/manual/html_node/Exit-Status.html
+    quiz:
+      - q: A container exits with code 127. What's the likely cause?
+        choices: ["The command it tries to run doesn't exist", "It ran out of memory", "It finished normally", "It was stopped with docker stop"]
+        answer: 0
+        why: 127 is "command not found", the same as in a shell.
+      - q: Exit code 143 means…
+        choices: ["Stopped by SIGTERM (143 - 128 = 15), usually a normal docker stop", "Out of memory", "Segfault", "Permission denied"]
+        answer: 0
+        why: Codes over 128 are 128 + the signal number.
+      - q: The app crashes instantly so `docker exec` can't reach it. How do you look inside the image?
+        choices: ["docker run -it --entrypoint sh IMAGE", "docker exec -it --force", "docker logs -it", "Rebuild it with --debug"]
+        answer: 0
+        why: Overriding the entrypoint starts a shell instead of the crashing app.
+      - q: Why avoid `--rm` while debugging?
+        choices: ["The container, its logs and exit code are deleted as soon as it dies", "--rm makes it crash", "--rm hides errors", "It uses more memory"]
+        answer: 0
+        why: You want the dead container around to inspect.
+    tasks:
+      - title: Decode an exit
+        text: |
+          Run a container named **lab-crash** from `busybox:1.37` with the command `sh -c 'exit 3'` (no `--rm`). Then use `docker inspect` to save its **exit code** to `~/answers/crash-code.txt`.
+        hints:
+          - "docker run --name lab-crash busybox:1.37 sh -c 'exit 3'"
+          - "docker inspect -f '{{.State.ExitCode}}' lab-crash > ~/answers/crash-code.txt"
+        check: "[ \"$(docker inspect -f '{{.State.ExitCode}}' lab-crash 2>/dev/null)\" = 3 ] && [ \"$(tr -d ' \\n' < answers/crash-code.txt)\" = 3 ]"
+        solve: "mkdir -p ~/answers; docker rm -f lab-crash >/dev/null 2>&1; docker run --name lab-crash busybox:1.37 sh -c 'exit 3'; docker inspect -f '{{.State.ExitCode}}' lab-crash > ~/answers/crash-code.txt"
+      - title: Catch an OOM kill
+        text: |
+          Run a container named **lab-oom** from `busybox:1.37` with a **16m** memory limit (and `--memory-swap 16m`) that tries to hold 100 MB: `sh -c 'head -c 100m /dev/zero | tail'`. Then save what `docker inspect` says for **OOMKilled** (true or false) to `~/answers/oom.txt`.
+        hints:
+          - "docker run --name lab-oom --memory 16m --memory-swap 16m busybox:1.37 sh -c 'head -c 100m /dev/zero | tail'"
+          - "docker inspect -f '{{.State.OOMKilled}}' lab-oom > ~/answers/oom.txt"
+        check: "[ \"$(docker inspect -f '{{.State.OOMKilled}}' lab-oom 2>/dev/null)\" = true ] && [ \"$(tr -d ' \\n' < answers/oom.txt)\" = true ]"
+        solve: "mkdir -p ~/answers; docker rm -f lab-oom >/dev/null 2>&1; docker run --name lab-oom --memory 16m --memory-swap 16m busybox:1.37 sh -c 'head -c 100m /dev/zero | tail'; docker inspect -f '{{.State.OOMKilled}}' lab-oom > ~/answers/oom.txt"
 
   - id: ship
     title: Build, run, then run it on the cluster

@@ -179,3 +179,107 @@ lessons:
         - `docker run -p` your own image; `docker history` shows the layers.
         - Push → CI builds → registry (ghcr.io) → Kubernetes pulls.
         - Tags move, digests don't.
+
+  registry:
+    - title: Names that move
+      say: |
+        An image name like `nginx:1.29-alpine` is a **tag**: a label that can be moved to a newer build. A **digest** names exact content.
+
+        ![Tags move; digests don't](img/tag-digest.svg)
+    - title: ID and digest
+      run: |-
+        docker image inspect -f 'id:     {{.Id}}{{println}}digest: {{index .RepoDigests 0}}' alpine:latest
+      say: |
+        Every local image has an ID, and images pulled from a registry also have a repo digest.
+      see: |
+        Two long `sha256:` hashes. The digest is what the registry calls this exact image.
+    - title: Add a name
+      run: |-
+        docker tag alpine:latest walk/alpine:demo && docker images --format '{{.Repository}}:{{.Tag}}  {{.ID}}' | grep alpine
+      say: |
+        `docker tag` adds a second name. Nothing is copied.
+      see: |
+        `alpine:latest` and `walk/alpine:demo` with the **same** ID.
+      ask:
+        q: How much disk space did docker tag use?
+        choices: [Almost none: it's just another name, A full copy of the image, Half the image]
+        answer: 0
+        why: Tags are pointers to the same image.
+    - title: Ask the registry directly
+      run: |-
+        skopeo inspect docker://docker.io/library/alpine:latest | jq -r '.Digest, .Architecture, .Created'
+      say: |
+        `skopeo` reads image details straight from the registry, without pulling.
+      see: |
+        The digest **in the registry**, the architecture, and when it was built. If it differs from your local digest, a newer build has been pushed under the same tag.
+    - title: One tag, many CPUs
+      run: |-
+        skopeo inspect --raw docker://docker.io/library/alpine:latest | jq -r '.manifests[] | .platform.architecture + " " + (.platform.variant // "")' | head -8
+      say: |
+        A multi-arch tag is really a list: one image per CPU type.
+      see: |
+        `amd64`, `arm64 v8`, `arm v7`… Docker picks the right one for your Pi automatically.
+    - title: Clean up
+      run: |-
+        docker rmi walk/alpine:demo
+      say: |
+        `docker rmi` on a tag only removes that **name**; the image stays because `alpine:latest` still points at it.
+      see: |
+        `Untagged: walk/alpine:demo`, and nothing deleted.
+
+  crash:
+    - title: Reading the body
+      say: |
+        When a container dies, it leaves evidence: an **exit code**, its **logs**, and its final **state**. This walk-through makes three containers fail on purpose and reads the evidence.
+    - title: An app error
+      run: |-
+        docker rm -f walk-c1 walk-c2 walk-c3 >/dev/null 2>&1; docker run --name walk-c1 busybox:1.37 sh -c 'echo "starting"; echo "ERROR: config file missing" >&2; exit 1'; echo "exit code $?"
+      say: |
+        A container that prints an error and exits 1, like an app that can't find its config.
+      see: |
+        Its output, then `exit code 1`.
+    - title: Its logs survive
+      run: |-
+        docker logs walk-c1
+      say: |
+        The container is dead, but not removed, so its logs are still there.
+      see: |
+        `starting` and the ERROR line. In real life, this is where you read why.
+    - title: A missing command
+      run: |-
+        docker run --name walk-c2 busybox:1.37 not-a-command; echo "exit code $?"
+      say: |
+        A container whose start command doesn't exist.
+      see: |
+        An error about the executable not being found, and exit code **127**.
+      ask:
+        q: Exit code 127 means…
+        choices: [Command not found, Out of memory, Finished normally]
+        answer: 0
+        why: Same as in a shell.
+    - title: Out of memory
+      run: |-
+        docker run --name walk-c3 --memory 16m --memory-swap 16m busybox:1.37 sh -c 'head -c 100m /dev/zero | tail'; echo "exit code $?"
+      say: |
+        A container that needs more memory than its limit.
+      see: |
+        `Killed`, exit code **137** (128 + 9, SIGKILL).
+    - title: Side by side
+      run: |-
+        for c in walk-c1 walk-c2 walk-c3; do docker inspect -f '{{.Name}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}}' $c; done
+      say: |
+        `docker inspect` gives the facts for each.
+      see: |
+        `exit=1 oom=false`, `exit=127 oom=false`, `exit=137 oom=true`: three different causes, three different fixes.
+    - title: Get inside a broken image
+      run: |-
+        docker run --rm --entrypoint sh busybox:1.37 -c 'echo "I am a shell instead of the app"; ls /bin | head -5'
+      say: |
+        When an image's app dies instantly, start it with a **shell** as the entrypoint and look around.
+      see: |
+        A shell ran instead of the image's normal command. Interactively you'd use `-it` and explore.
+    - title: Clean up
+      run: |-
+        docker rm walk-c1 walk-c2 walk-c3
+      say: |
+        Remove the dead containers. In Kubernetes, `kubectl describe pod` and `kubectl logs --previous` give you the same evidence.

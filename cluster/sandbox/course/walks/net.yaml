@@ -377,3 +377,170 @@ lessons:
         - Request: method + path + headers. Reply: status + headers + body.
         - 2xx OK, 3xx redirect, 4xx client mistake, 5xx server mistake.
         - `curl -sI`, `curl -w '%{http_code}'`, and `openssl s_client` for certificates.
+
+  layers:
+    - title: A letter inside envelopes
+      say: |
+        Sending data is like posting a letter inside several envelopes. Each envelope has its own address for its own job.
+
+        ![Layers: each one wraps the one above it](img/net-layers.svg)
+    - title: "Link layer: your network card"
+      say: |
+        `ip -br link` lists network interfaces with their **MAC** (hardware) addresses.
+      run: |-
+        ip -br link
+      see: |
+        `lo` (loopback, talks only to itself) and `eth0`, with a MAC like `66:60:8a:...`. MACs only matter on the local network.
+    - title: "Internet layer: your IP"
+      say: |
+        `ip -br addr` shows the IP addresses.
+      run: |-
+        ip -br addr
+      see: |
+        `eth0` has an address like `10.42.0.x/24`: this lab is a pod, and pods get addresses from your cluster's pod network.
+    - title: Packet size
+      say: |
+        Every link has an **MTU**: the biggest packet it carries.
+      run: |-
+        ip link show eth0 | head -1
+      see: |
+        `mtu 1450`, not the usual 1500. Your cluster wraps pod traffic in an extra VXLAN header (50 bytes) to carry it between Pis.
+      ask:
+        q: Why is the MTU smaller inside the cluster?
+        choices: [The overlay network adds its own header, Pis are slow, Kubernetes compresses packets]
+        answer: 0
+        why: Flannel wraps each packet for the trip between nodes, using 50 bytes of every 1500.
+    - title: Can I reach the outside?
+      say: |
+        `ping` sends a tiny packet and waits for the echo. It tests the IP layer.
+      run: |-
+        ping -c 3 1.1.1.1
+      see: |
+        Three replies with times in milliseconds, and `0% packet loss`.
+    - title: Does naming work?
+      say: |
+        DNS is an application-layer service. `dig +short` asks for a name's address.
+      run: |-
+        dig +short example.com
+      see: |
+        One or more IP addresses.
+    - title: Does the web work?
+      say: |
+        Top of the stack: an HTTP request.
+      run: |-
+        curl -sI https://example.com | head -1
+      see: |
+        `HTTP/2 200`. Every layer worked: link, IP, DNS, TCP, TLS and HTTP.
+      ask:
+        q: ping works but dig returns nothing. Which layer is broken?
+        choices: [DNS (application), The link, IP routing]
+        answer: 0
+        why: Ping proves link and IP. Names failing points at DNS.
+
+  tcpudp:
+    - title: Phone calls and postcards
+      say: |
+        **TCP** is a phone call: set up the line, confirm everything, hang up politely. **UDP** is a postcard: just send it.
+
+        ![TCP: a three-way handshake, then data, then goodbye](img/tcp-handshake.svg)
+    - title: Who is listening here?
+      say: |
+        `ss -tln` lists **t**CP ports that are **l**istening, as **n**umbers.
+      run: |-
+        ss -tln
+      see: |
+        Lines with `LISTEN`: this pod runs a terminal server, the course and nginx, each on its own port.
+    - title: Open a port yourself
+      say: |
+        `nc -l` makes a tiny server that listens on a port. We start one in the background on 9099 and look again.
+      run: |-
+        (nc -l -p 9099 > /tmp/walk-nc.txt &) ; sleep 0.5; ss -tln | grep 9099
+      see: |
+        `LISTEN ... *:9099` or `0.0.0.0:9099`: your listener.
+    - title: Connect to it
+      say: |
+        `nc host port` connects as a client. We send one line, then read what the server received.
+      run: |-
+        echo "hello over TCP" | nc -q 1 127.0.0.1 9099; sleep 0.3; cat /tmp/walk-nc.txt; rm -f /tmp/walk-nc.txt
+      see: |
+        `hello over TCP`: a handshake, your data, and a goodbye, all in a blink.
+    - title: Refused vs open
+      say: |
+        `nc -zv` only checks whether a port accepts connections.
+      run: |-
+        nc -zv -w 2 127.0.0.1 9099; nc -zv -w 2 127.0.0.1 9098
+      see: |
+        Nothing listens on either any more, so both say **Connection refused**. Refused means the machine answered "nobody here". A firewall would make it **time out** instead.
+      ask:
+        q: Connection refused means…
+        choices: [The machine answered but nothing listens on that port, The machine is off, A firewall dropped the packet]
+        answer: 0
+        why: Refused is an active reply. A silent drop gives a timeout.
+    - title: Speak HTTP by hand
+      say: |
+        HTTP is just text over TCP. Send a request yourself with nc.
+      run: |-
+        printf 'HEAD / HTTP/1.0\r\nHost: example.com\r\n\r\n' | timeout 10 nc example.com 80 | head -5
+      see: |
+        `HTTP/1.1 200 OK` and headers. That's what your browser does under the hood (plus TLS for https).
+    - title: The path across the internet
+      say: |
+        `traceroute` shows each router (hop) between here and a destination.
+      run: |-
+        traceroute -n -m 6 -w 1 1.1.1.1
+      see: |
+        Hop 1 is the cluster's pod gateway (`10.42.0.1`), hop 2 your home router (`192.168.1.1`), then your internet provider.
+
+  ssh:
+    - title: Remote shells
+      say: |
+        SSH is how you reach every server: an encrypted terminal on another machine. You use it for your Pis already.
+
+        ![SSH key login: prove you hold the private key, never send it](img/ssh-keys.svg)
+    - title: Make a key pair
+      say: |
+        `ssh-keygen` makes a private and a public key. We make a throwaway pair in `/tmp`.
+      run: |-
+        rm -f /tmp/walk_key /tmp/walk_key.pub; ssh-keygen -q -t ed25519 -f /tmp/walk_key -N '' -C walk-demo && ls -l /tmp/walk_key*
+      see: |
+        Two files. The private one is `-rw-------` (600): only you can read it.
+      check: |-
+        test -f /tmp/walk_key.pub
+    - title: The public half
+      say: |
+        The `.pub` file is one line, safe to share. This is what you paste into GitHub or a server's `authorized_keys`.
+      run: |-
+        cat /tmp/walk_key.pub
+      see: |
+        `ssh-ed25519 AAAA... walk-demo`: type, the key, and a comment.
+    - title: The private half
+      say: |
+        Look at the private key's first line only. Never paste the whole thing anywhere.
+      run: |-
+        head -1 /tmp/walk_key
+      see: |
+        `-----BEGIN OPENSSH PRIVATE KEY-----`. If this ever leaks, delete the key everywhere it's authorized and make a new one.
+      ask:
+        q: Which file goes onto the server?
+        choices: [walk_key.pub (the public key), walk_key (the private key), Both]
+        answer: 0
+        why: The server only needs the public key to check your signatures.
+    - title: A fingerprint
+      say: |
+        Keys are long, so people compare **fingerprints**: a short hash of the key.
+      run: |-
+        ssh-keygen -lf /tmp/walk_key.pub
+      see: |
+        `256 SHA256:... walk-demo (ED25519)`. Host keys are shown like this the first time you connect to a server.
+    - title: A config entry
+      say: |
+        `~/.ssh/config` gives machines short names. `ssh -G name` prints the settings SSH would use, without connecting.
+      run: |-
+        printf 'Host walkpi\n  HostName 192.168.1.35\n  User grayson\n  IdentityFile /tmp/walk_key\n' > /tmp/walk_sshcfg; ssh -F /tmp/walk_sshcfg -G walkpi | grep -E '^(hostname|user|port|identityfile) '
+      see: |
+        `hostname 192.168.1.35`, `user grayson`, `port 22` and the key file. With this in your real `~/.ssh/config`, `ssh walkpi` would be enough.
+    - title: Clean up
+      run: |-
+        rm -f /tmp/walk_key /tmp/walk_key.pub /tmp/walk_sshcfg
+      say: |
+        Remove the throwaway key. (On your laptop, your real key in `~/.ssh/id_ed25519` is what lets you into your Pis.)

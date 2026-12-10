@@ -4,6 +4,120 @@ badge: Packet Tracer
 lab: net
 summary: DNS, IPs, subnets, routing, NAT, firewalls, VPCs, Kubernetes networking, HTTP and TLS, on your real network and cluster.
 lessons:
+  - id: layers
+    title: "Layers and packets: how data really travels"
+    minutes: 35
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - name the four layers of the TCP/IP model and what each one is for
+      - explain how a message is wrapped (encapsulated) on its way out
+      - tell a MAC address from an IP address from a port
+      - use the layers to narrow down where a network problem is
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Packet** | A small chunk of data with addresses on it. Big messages are cut into many packets. |
+      | **Protocol** | An agreed set of rules for talking: HTTP, TCP, IP, Ethernet. |
+      | **Layer** | One job in the stack of networking jobs, each built on the one below. |
+      | **Encapsulation** | Each layer wrapping the data from the layer above in its own header. |
+      | **MAC address** | A network card's hardware address, used on the local network only. |
+      | **MTU** | The biggest packet a link carries, usually 1500 bytes. |
+
+      ### Why layers?
+      Sending a web page across the world involves many separate problems: what to say (HTTP), which program should get it (ports), which computer, across dozens of networks (IP), and how to get bits across *this* cable or Wi-Fi to the next box (Ethernet). Layers split those problems so each can be solved, and changed, on its own. Your browser doesn't care whether you're on Wi-Fi or Ethernet; your router doesn't care whether you're loading a web page or a game.
+
+      ### The four layers (TCP/IP model)
+      ![Each layer wraps the one above it: HTTP data inside a TCP segment inside an IP packet inside an Ethernet frame.](img/net-layers.svg)
+
+      | Layer | Job | Addresses | Examples |
+      | --- | --- | --- | --- |
+      | Application | what the programs say | URLs, names | HTTP, DNS, SSH |
+      | Transport | which program, reliably or not | **ports** | TCP, UDP |
+      | Internet | which computer, across networks | **IP addresses** | IPv4, IPv6 |
+      | Link | the next hop on this wire or radio | **MAC addresses** | Ethernet, Wi-Fi |
+
+      You'll also hear about the 7-layer **OSI model**. It's the same idea with more slices; people still say "layer 7" for application-level things (like an HTTP load balancer) and "layer 4" for TCP/UDP-level things.
+
+      ### Encapsulation, step by step
+      When your browser asks for a page:
+      1. **Application**: the browser writes `GET /blog HTTP/1.1`.
+      2. **Transport**: TCP adds a header with the ports, say 51344 → 443.
+      3. **Internet**: IP adds a header with the IPs: 192.168.1.20 → 172.67.210.186.
+      4. **Link**: Ethernet adds the MAC addresses of your laptop and **your router**, the next hop, not the final server.
+
+      Every router on the way unwraps the link layer, reads the IP header, picks the next hop, and wraps it in a new link header. The IP addresses stay the same end to end (except where NAT rewrites them); the MAC addresses change at every hop.
+
+      ### Sizes: MTU
+      A link carries packets up to its **MTU**, usually 1500 bytes. A 2 MB image becomes well over a thousand packets, each numbered so TCP can put them back in order. Tunnels and overlays add headers, which is why your cluster's pod network uses an MTU of 1450: Flannel's VXLAN wrapper takes 50 bytes.
+
+      ### Worked example: troubleshoot by layer
+      "The website doesn't load." Work up the stack:
+      ```
+      $ ip -br link              # Link: is the interface UP?
+      $ ip -br addr              # Internet: do I have an IP?
+      $ ping -c 2 1.1.1.1        # Internet: can I reach anything outside?
+      $ dig +short example.com   # Application: does DNS work?
+      $ curl -sI https://example.com | head -1   # Application: does HTTP work?
+      ```
+      The first command that fails tells you which layer is broken, and who to talk to: cable, Wi-Fi, router, DNS, or the website itself.
+
+      ### Common mistakes
+      - **Mixing up MAC and IP.** MAC = this network only, changes every hop. IP = end to end.
+      - **Assuming "can't load the site" means the site is down.** It's often DNS, or your own link.
+      - **Ignoring MTU.** Big packets silently dropped in a tunnel look like random hangs.
+
+      ### On the job
+      "Is it layer 3 or layer 7?" is everyday language in ops: a layer-4 load balancer forwards TCP connections, a layer-7 one (like your nginx ingress) reads HTTP and routes by path. Troubleshooting from the bottom of the stack up is the habit that solves outages fastest.
+
+      ### Summary
+      - Four layers: application, transport (ports), internet (IPs), link (MACs).
+      - Each layer wraps the one above: encapsulation.
+      - IPs stay end to end; MACs change at every hop; MTU limits packet size.
+      - Troubleshoot bottom-up: link → IP → ping → DNS → HTTP.
+    sources:
+      - title: Cloudflare Learning, what is the OSI model?
+        url: https://www.cloudflare.com/learning/ddos/glossary/open-systems-interconnection-model-osi/
+      - title: MDN, how does the Internet work?
+        url: https://developer.mozilla.org/en-US/docs/Learn_web_development/Howto/Web_mechanics/How_does_the_Internet_work
+      - title: Julia Evans, networking zines and posts (free blog)
+        url: https://jvns.ca/categories/networking/
+    quiz:
+      - q: Which layer uses port numbers?
+        choices: ["Transport (TCP/UDP)", "Link (Ethernet)", "Internet (IP)", "Application (HTTP)"]
+        answer: 0
+        why: Ports pick the program on a computer, which is the transport layer's job.
+      - q: As a packet crosses three routers, which addresses change at each hop?
+        choices: ["The MAC addresses", "The IP addresses", "The ports", "Nothing changes"]
+        answer: 0
+        why: Each hop re-wraps the packet for the next link. IPs stay the same end to end (unless NAT rewrites them).
+      - q: ping 1.1.1.1 works but the website doesn't load and dig gets no answer. Which layer is the likely problem?
+        choices: ["DNS (application layer)", "The cable", "Your IP address", "The MTU"]
+        answer: 0
+        why: Ping proves the lower layers work. No DNS answer means names can't be turned into addresses.
+      - q: What is the MTU?
+        choices: ["The biggest packet a link will carry", "The number of hops", "The speed of the link", "A type of address"]
+        answer: 0
+        why: Usually 1500 bytes; tunnels lower it because they add headers.
+    tasks:
+      - title: Your card's hardware address
+        text: |
+          Save the **MAC address** of this lab's `eth0` interface (like `66:60:8a:ad:33:8a`) to `~/answers/mac.txt`.
+        hints:
+          - "ip link show eth0 prints a line starting with link/ether"
+          - "cat /sys/class/net/eth0/address > ~/answers/mac.txt"
+        check: "[ \"$(tr -d ' \\n' < answers/mac.txt)\" = \"$(cat /sys/class/net/eth0/address)\" ]"
+        solve: "mkdir -p ~/answers && cat /sys/class/net/eth0/address > ~/answers/mac.txt"
+      - title: How big can a packet be?
+        text: |
+          Save the **MTU** of `eth0` (just the number) to `~/answers/mtu.txt`. Is it the usual 1500? If not, why might it be smaller?
+        hints:
+          - "ip link show eth0 shows mtu N"
+          - "cat /sys/class/net/eth0/mtu > ~/answers/mtu.txt"
+        check: "[ \"$(tr -d ' \\n' < answers/mtu.txt)\" = \"$(cat /sys/class/net/eth0/mtu)\" ]"
+        solve: "mkdir -p ~/answers && cat /sys/class/net/eth0/mtu > ~/answers/mtu.txt"
+
   - id: dns
     title: Names to addresses (DNS)
     minutes: 20
@@ -135,6 +249,120 @@ lessons:
         check: "true"
         title: How far is the internet? (look and learn)
         text: "Trace the route to 1.1.1.1 and count the hops. Then ping your Pi 4 (192.168.1.36) and the internet and compare the times. Nothing to save: press Check when you've looked."
+
+  - id: tcpudp
+    title: "TCP, UDP and testing connections"
+    minutes: 35
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - explain how TCP sets up a reliable connection, and why UDP doesn't bother
+      - see which programs are listening on which ports with `ss`
+      - test reachability with `ping`, the path with `traceroute`, and a port with `nc`
+      - speak a protocol by hand over a raw TCP connection
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **TCP** | Reliable, ordered delivery: lost packets are re-sent, order is fixed. Used by HTTP, SSH, databases. |
+      | **UDP** | Fire-and-forget packets: no setup, no re-sending. Used by DNS, video calls, games. |
+      | **Handshake** | The SYN, SYN-ACK, ACK exchange that opens a TCP connection. |
+      | **Listening** | A server program waiting for connections on a port. |
+      | **Socket** | One end of a connection: an IP plus a port. |
+      | **Hop** | One router along the path. |
+
+      ### TCP: a phone call
+      Before any data moves, TCP does a **three-way handshake**. Then every chunk of data is acknowledged, and anything lost is sent again. Finally both sides say goodbye.
+
+      ![TCP's handshake: SYN, SYN-ACK, ACK opens the connection; data flows both ways; FIN closes it. UDP skips all of it.](img/tcp-handshake.svg)
+
+      That costs a round trip before the first byte, but you get every byte, in order. That's what you want for a web page or a database query.
+
+      ### UDP: a postcard
+      UDP just sends. No handshake, no acknowledgement, no re-sending. If a packet is lost, it's gone. That sounds bad, but for a DNS lookup (one small question, one small answer, just ask again) or a video call (a late frame is useless anyway) it's faster and simpler.
+
+      ### Who is listening?
+      `ss` (socket statistics) shows the ports on this machine:
+      ```
+      ss -tlnp     # TCP (-t), listening (-l), numbers not names (-n), with process (-p)
+      ss -ulnp     # the same for UDP
+      ```
+      A line like `LISTEN 0 511 0.0.0.0:80` means something accepts connections on port 80 on **every** address. `127.0.0.1:5432` means only from this machine, a common safety setting for databases.
+
+      ### The three test tools
+      | Tool | Answers | Example |
+      | --- | --- | --- |
+      | `ping` | can I reach that computer, and how fast? | `ping -c 3 192.168.1.1` |
+      | `traceroute` | which routers are on the way? | `traceroute -n 1.1.1.1` |
+      | `nc -zv host port` | is that **port** open? | `nc -zv 192.168.1.35 22` |
+
+      Important: some servers and firewalls block ping. A failed ping doesn't prove a machine is down; a working `nc` to a port proves the service is up.
+
+      ### Worked example: HTTP by hand
+      HTTP is just text over TCP. You can speak it yourself:
+      ```
+      $ printf 'HEAD / HTTP/1.0\r\nHost: example.com\r\n\r\n' | nc example.com 80
+      HTTP/1.1 200 OK
+      Content-Type: text/html
+      ...
+      ```
+      `nc` opened a TCP connection to port 80 (handshake and all), sent your three lines, and printed what came back. Every web request you've ever made looks like this underneath; HTTPS just wraps it in TLS encryption first.
+
+      ### Common mistakes
+      - **"Ping fails, so the server is down."** Try the actual port with `nc -zv`.
+      - **Service listening on 127.0.0.1 only.** Works on the box, unreachable from outside. Check `ss -tlnp`.
+      - **Forgetting UDP.** DNS problems won't show up in a TCP-only check: `ss -ulnp`, `dig`.
+      - **Confusing "connection refused" with "timeout".** Refused = the machine answered, nothing listens on that port. Timeout = no answer at all (wrong IP, firewall, machine down).
+
+      ### On the job
+      "Connection refused" vs "timed out" is one of the most useful clues in ops. Kubernetes TCP probes, load balancer health checks and Uptime Kuma's monitors are all automated versions of `nc -zv`.
+
+      ### Summary
+      - TCP = reliable, ordered, handshake first; UDP = fast, no guarantees.
+      - `ss -tlnp` lists listening ports and their programs.
+      - `ping` (reachable?), `traceroute` (path), `nc -zv` (port open?).
+      - Refused = nothing listening; timeout = no answer at all.
+    sources:
+      - title: Cloudflare Learning, what is TCP/IP?
+        url: https://www.cloudflare.com/learning/ddos/glossary/tcp-ip/
+      - title: Cloudflare Learning, what is UDP?
+        url: https://www.cloudflare.com/learning/ddos/glossary/user-datagram-protocol-udp/
+      - title: ss(8) manual page
+        url: https://man7.org/linux/man-pages/man8/ss.8.html
+    quiz:
+      - q: Why does DNS usually use UDP?
+        choices: ["One small question and answer; if it's lost, just ask again", "UDP is encrypted", "TCP can't carry names", "UDP is more reliable"]
+        answer: 0
+        why: A handshake would cost more than the whole lookup.
+      - q: "`nc -zv 10.0.0.5 5432` says Connection refused. What does that tell you?"
+        choices: ["The machine answered, but nothing is listening on 5432", "The machine is switched off", "A firewall dropped it silently", "DNS failed"]
+        answer: 0
+        why: Refused is an active answer from the host. A timeout would suggest a firewall or a dead machine.
+      - q: In `ss -tlnp`, a database shows `127.0.0.1:5432`. Who can connect?
+        choices: ["Only programs on the same machine", "Anyone on the internet", "Only computers on the LAN", "Nobody"]
+        answer: 0
+        why: 127.0.0.1 is the loopback address, reachable only from the machine itself.
+      - q: What does the TCP three-way handshake do?
+        choices: ["Opens a connection before any data is sent", "Encrypts the data", "Looks up the IP", "Closes the connection"]
+        answer: 0
+        why: SYN, SYN-ACK, ACK sets up the connection. TLS does the encrypting.
+    tasks:
+      - title: HTTP by hand
+        text: |
+          Use `nc` to send a raw `HEAD / HTTP/1.0` request to `example.com` on port 80, and save the reply to `~/answers/raw-http.txt`. Its first line should be a status line like `HTTP/1.1 200 OK`.
+        hints:
+          - "HTTP lines end in \\r\\n, and a blank line ends the request"
+          - "printf 'HEAD / HTTP/1.0\\r\\nHost: example.com\\r\\n\\r\\n' | nc example.com 80 > ~/answers/raw-http.txt"
+        check: "head -1 answers/raw-http.txt | grep -Eq '^HTTP/1\\.[01] [0-9]{3}'"
+        solve: "mkdir -p ~/answers && printf 'HEAD / HTTP/1.0\\r\\nHost: example.com\\r\\n\\r\\n' | timeout 10 nc example.com 80 > ~/answers/raw-http.txt"
+      - title: Hops to the internet
+        text: |
+          Run `traceroute -n -m 6 1.1.1.1` and save the output to `~/answers/hops.txt`. The first hop is your cluster's pod gateway and the second is your home router; look at them.
+        hints:
+          - "-n skips name lookups (faster), -m 6 stops after 6 hops"
+          - "traceroute -n -m 6 1.1.1.1 > ~/answers/hops.txt"
+        check: "grep -q '^traceroute to 1.1.1.1' answers/hops.txt && grep -Eq '^ *1 ' answers/hops.txt && grep -Eq '^ *2 ' answers/hops.txt"
+        solve: "mkdir -p ~/answers && traceroute -n -m 6 -w 1 1.1.1.1 > ~/answers/hops.txt 2>&1"
 
   - id: subnets
     title: Subnets and CIDR math
@@ -449,6 +677,122 @@ lessons:
           - "kubectl describe networkpolicy   (reads it back in plain words)"
         check: "kubectl -n playground get deploy web >/dev/null 2>&1 && kubectl -n playground get networkpolicy -o json | python3 -c \"import json,sys; ps=json.load(sys.stdin)['items']; ok=lambda p: p['spec'].get('podSelector',{}).get('matchLabels',{}).get('app')=='web' and any(f.get('podSelector',{}).get('matchLabels',{}).get('role')=='admin' for r in p['spec'].get('ingress',[]) for f in r.get('from',[])); sys.exit(0 if any(ok(p) for p in ps) else 1)\""
         solve: "kubectl create deployment web --image=nginx:1.29-alpine 2>/dev/null; kubectl expose deployment web --port 80 2>/dev/null; printf 'apiVersion: networking.k8s.io/v1\\nkind: NetworkPolicy\\nmetadata: {name: web-admins-only}\\nspec:\\n  podSelector: {matchLabels: {app: web}}\\n  policyTypes: [Ingress]\\n  ingress:\\n    - from:\\n        - podSelector: {matchLabels: {role: admin}}\\n      ports: [{port: 80}]\\n' > ~/policy.yaml && kubectl apply -f ~/policy.yaml"
+
+  - id: ssh
+    title: "SSH: logging in to other computers"
+    minutes: 35
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - explain what SSH is and why it replaced older remote logins
+      - make an SSH key pair and explain public vs private keys
+      - set up key login, and recognise the host-key warning and what it means
+      - write an `~/.ssh/config` so `ssh pi5` just works, and copy files with `scp`
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **SSH** | Secure Shell: an encrypted connection for running a shell on another computer (port 22). |
+      | **Key pair** | A private key (secret, stays with you) and a public key (safe to share). |
+      | **authorized_keys** | The server's list of public keys allowed to log in as a user. |
+      | **Host key** | The server's own key, proving you reached the right machine. |
+      | **known_hosts** | Your list of host keys you've trusted before. |
+
+      ### What SSH does
+      SSH gives you a terminal on another machine, encrypted end to end. You've used it every time you typed `ssh grayson@192.168.1.35` to reach your Pi. The same connection can also copy files (`scp`), run one command (`ssh pi5 uptime`) and tunnel ports.
+
+      ### Keys instead of passwords
+      ![SSH key login: your public key is copied to the server once; at login the server challenges you, your private key signs the challenge, and the key itself never leaves your laptop.](img/ssh-keys.svg)
+
+      - `ssh-keygen -t ed25519` makes the pair: `~/.ssh/id_ed25519` (**private**, `chmod 600`, never share) and `id_ed25519.pub` (**public**).
+      - `ssh-copy-id grayson@192.168.1.35` appends your public key to the Pi's `~/.ssh/authorized_keys`.
+      - From then on, the Pi sends a challenge, your private key signs it, and the Pi checks the signature with your public key. The private key itself never crosses the network.
+
+      Keys can't be guessed or phished the way passwords can, which is why servers on the internet often turn passwords off entirely (`PasswordAuthentication no`).
+
+      ### The host-key question
+      The first time you connect, SSH shows the server's fingerprint and asks if you trust it. It's saved in `~/.ssh/known_hosts`. If it ever **changes**, you get a loud warning:
+      ```
+      WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!
+      ```
+      Either the server was reinstalled (common in a homelab: you re-flashed a Pi) or someone is pretending to be it. If you know it was reinstalled, remove the old entry with `ssh-keygen -R 192.168.1.35` and connect again.
+
+      ### ~/.ssh/config: names for your machines
+      ```
+      Host pi5
+          HostName 192.168.1.35
+          User grayson
+          IdentityFile ~/.ssh/id_ed25519
+
+      Host minipc
+          HostName 192.168.1.39
+          User grayson
+      ```
+      Now `ssh pi5`, `scp notes.txt pi5:~/` and even Ansible use these settings. `ssh -G pi5` prints the settings SSH would use, which is handy for checking.
+
+      ### Worked example: copy a file to the Pi and back
+      ```
+      $ scp backup.tar.gz pi5:/tmp/          # laptop → Pi
+      $ ssh pi5 'ls -lh /tmp/backup.tar.gz'  # run one command there
+      $ scp pi5:/etc/hostname ./             # Pi → laptop
+      ```
+      `host:path` is the remote side; a plain path is local.
+
+      ### Common mistakes
+      - **Sharing the private key** (pasting it in chat, committing it). Share only the `.pub`.
+      - **Wrong permissions.** SSH refuses keys that others can read: `chmod 600 ~/.ssh/id_ed25519`, `chmod 700 ~/.ssh`.
+      - **Blindly accepting a changed host key** without knowing why it changed.
+      - **Running SSH on the open internet with passwords on.** Use keys, or put it behind Tailscale like your Pis.
+
+      ### On the job
+      SSH is how you reach every server, how Ansible configures them, how Git talks to GitHub (`git@github.com:...`), and how CI deploys to machines. Your homelab reaches the Pis over Tailscale with SSH keys: exactly the setup companies use.
+
+      ### Summary
+      - SSH = encrypted remote shell on port 22; `scp` copies files over it.
+      - Key pair: private stays home (600), public goes into the server's `authorized_keys`.
+      - The host key proves the server's identity; a changed key needs an explanation.
+      - `~/.ssh/config` gives machines short names; `ssh -G name` shows the result.
+    sources:
+      - title: GitHub Docs, generating a new SSH key
+        url: https://docs.github.com/en/authentication/connecting-to-github-with-ssh/generating-a-new-ssh-key-and-adding-it-to-the-ssh-agent
+      - title: Arch Wiki, SSH keys
+        url: https://wiki.archlinux.org/title/SSH_keys
+      - title: ssh_config(5) manual page
+        url: https://man7.org/linux/man-pages/man5/ssh_config.5.html
+    quiz:
+      - q: Which file do you put on the server so you can log in with your key?
+        choices: ["Your public key, in ~/.ssh/authorized_keys", "Your private key, in ~/.ssh/authorized_keys", "Your private key, in known_hosts", "Your password, in ~/.ssh/config"]
+        answer: 0
+        why: The server only ever needs the public key.
+      - q: "SSH warns REMOTE HOST IDENTIFICATION HAS CHANGED after you re-flashed the Pi's SD card. What's going on?"
+        choices: ["The reinstall made a new host key; remove the old one with ssh-keygen -R", "Your private key expired", "The Pi's IP changed", "SSH is broken"]
+        answer: 0
+        why: A fresh install generates new host keys. If you know that's why, it's safe to replace the entry.
+      - q: "What does `scp app.log pi5:/tmp/` do?"
+        choices: ["Copies app.log from here to /tmp on pi5", "Copies /tmp from pi5 to here", "Moves app.log on pi5", "Logs in to pi5"]
+        answer: 0
+        why: "host:path is the remote side; the source comes first."
+      - q: Why are SSH keys safer than passwords?
+        choices: ["They can't be guessed or phished, and the private key never leaves your machine", "They're longer to type", "They expire daily", "They work without encryption"]
+        answer: 0
+        why: Only a signature crosses the network, and the key is far too long to guess.
+    tasks:
+      - title: Make a key pair
+        text: |
+          Create an **ed25519** key pair at `~/.ssh/lab_key` (and `~/.ssh/lab_key.pub`) with no passphrase. The private key must be readable only by you.
+        hints:
+          - "ssh-keygen -t ed25519 -f ~/.ssh/lab_key -N ''"
+          - "-N '' means an empty passphrase (fine for a lab, use one for real keys)"
+        check: "a=$(stat -c %a .ssh/lab_key 2>/dev/null) && [ \"${a: -3}\" = 600 ] && grep -q '^ssh-ed25519 ' .ssh/lab_key.pub"
+        solve: "mkdir -p ~/.ssh && chmod 700 ~/.ssh && rm -f ~/.ssh/lab_key ~/.ssh/lab_key.pub && ssh-keygen -q -t ed25519 -f ~/.ssh/lab_key -N ''"
+      - title: A name for the Pi
+        text: |
+          Add a `Host pi5` entry to `~/.ssh/config` so that `ssh pi5` would connect to **192.168.1.35** as user **grayson** using **~/.ssh/lab_key**. Check it with `ssh -G pi5 | head`.
+        hints:
+          - "Four lines: Host pi5, then indented HostName, User and IdentityFile"
+          - "printf 'Host pi5\\n  HostName 192.168.1.35\\n  User grayson\\n  IdentityFile ~/.ssh/lab_key\\n' >> ~/.ssh/config"
+        check: "chmod go-w .ssh/config 2>/dev/null; c=$(ssh -F ~/.ssh/config -G pi5 2>/dev/null) && echo \"$c\" | grep -qx 'hostname 192.168.1.35' && echo \"$c\" | grep -qx 'user grayson' && echo \"$c\" | grep -q '^identityfile .*lab_key$'"
+        solve: "mkdir -p ~/.ssh && printf 'Host pi5\\n  HostName 192.168.1.35\\n  User grayson\\n  IdentityFile ~/.ssh/lab_key\\n' >> ~/.ssh/config && chmod 600 ~/.ssh/config"
 
   - id: vpc
     title: Your home as a VPC

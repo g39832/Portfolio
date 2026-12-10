@@ -6,6 +6,116 @@ summary: Run containers, publish ports, wire up networks and keep data, on a rea
 intro: |
   This lab has its own private Docker engine (Docker-in-Docker next to the terminal), not the Pi 5's real one, so break whatever you like. `docker system prune -a --volumes` wipes it clean.
 lessons:
+  - id: why
+    title: "Why containers: images, containers and registries"
+    minutes: 35
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - explain the "works on my machine" problem and how containers solve it
+      - tell an image from a container from a registry
+      - pull an image and run a container from it
+      - explain why a container uses the host's kernel and CPU type
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Image** | A read-only package: a filesystem (the app and everything it needs) plus settings like which command to run. |
+      | **Container** | A running copy of an image: an ordinary process, fenced off from the rest of the machine. |
+      | **Registry** | A server that stores images: Docker Hub, GitHub's GHCR. |
+      | **Dockerfile** | The recipe that builds an image, step by step. |
+      | **Docker engine** | The background service (`dockerd`) that pulls images and runs containers. |
+
+      ### The problem
+      An app works on your laptop. On the server it crashes: wrong Python version, a missing library, a different config path. Every machine is a little different, and "works on my machine" costs teams days.
+
+      A **container image** packs the app **together with everything it needs**: the right Python, the libraries, the files. The same image runs the same way on your laptop, in CI, and on your Pis.
+
+      ### Image → container → registry
+      ![From a Dockerfile to a running container: build an image from the Dockerfile, push it to a registry, and run containers from it on any machine.](img/docker-flow.svg)
+
+      | Thing | Like… | Command |
+      | --- | --- | --- |
+      | Dockerfile | a recipe | `docker build -t myapp .` |
+      | Image | a frozen meal in the freezer | `docker images` |
+      | Registry | the supermarket | `docker pull` / `docker push` |
+      | Container | the meal, heated and on a plate | `docker run`, `docker ps` |
+
+      One image can be the source of any number of containers, each with its own process and its own writable layer on top.
+
+      ### Not a virtual machine
+      A container is not a small computer. It's a **normal Linux process** that the kernel fences off: it sees its own files, its own process list, its own network. All containers on a machine **share the host's kernel**. That's why they start in a second and use little memory, and also why an image must match the host's CPU type: your Pis are `aarch64` (ARM), so images must be built for ARM (most popular images are built for several architectures).
+
+      ### Names of images
+      `ghcr.io/g39832/portfolio-sandbox:latest` reads as **registry** / **owner** / **name** : **tag**. With no registry, Docker assumes Docker Hub: `nginx:1.29-alpine` is really `docker.io/library/nginx:1.29-alpine`.
+
+      ### Worked example: run something without installing it
+      ```
+      $ docker pull alpine
+      $ docker run --rm alpine cat /etc/os-release
+      $ docker run --rm python:3.13-slim python -c "print(2**100)"
+      $ docker images
+      ```
+      1. `pull` downloads the image (`run` would do it automatically).
+      2. `run` starts a container, runs one command, and `--rm` deletes the container when it ends.
+      3. A full Python, used once, without installing anything on the machine.
+      4. `docker images` lists what's stored locally.
+
+      ### Common mistakes
+      - **Thinking a container is a VM.** No kernel of its own, no boot; it's a process.
+      - **Editing files inside a running container to "fix" it.** The next container from the image won't have the fix. Change the image (Dockerfile) instead.
+      - **Wrong architecture.** `exec format error` means the image was built for another CPU (amd64 vs arm64).
+      - **Assuming `latest` means newest.** It's just a tag name (next chapters).
+
+      ### On the job
+      Almost everything in your cluster runs as a container: the portfolio, the blog, Pi-hole, Jellyfin, this course. CI builds an image on every push, stores it in GHCR, and Kubernetes pulls and runs it. Docker is the hands-on way to learn the pieces.
+
+      ### Summary
+      - Image = packaged app + everything it needs; container = a running copy; registry = where images live.
+      - Containers are fenced-off processes sharing the host kernel, not VMs.
+      - `docker pull`, `docker run --rm`, `docker images`, `docker ps`.
+      - Image names: registry/owner/name:tag; Docker Hub is the default.
+    sources:
+      - title: Docker Docs, what is a container?
+        url: https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-container/
+      - title: Docker Docs, what is an image?
+        url: https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-an-image/
+      - title: Docker Docs, what is a registry?
+        url: https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-registry/
+    quiz:
+      - q: What's the difference between an image and a container?
+        choices: ["An image is the read-only package; a container is a running copy of it", "They're the same thing", "A container is stored in a registry; an image runs", "An image is a VM"]
+        answer: 0
+        why: You build and store images; you run containers from them.
+      - q: Why can't you run an amd64-only image on your Raspberry Pi?
+        choices: ["Containers share the host's kernel and CPU, so the code must be built for ARM", "Pis can't run Docker", "The image is too big", "Registries block Pis"]
+        answer: 0
+        why: A container is a process on the host CPU. It needs instructions for that CPU.
+      - q: Where does `docker pull nginx` download from by default?
+        choices: ["Docker Hub (docker.io)", "GitHub", "Your Pi", "Nowhere, it builds it"]
+        answer: 0
+        why: Without a registry name, Docker uses docker.io.
+      - q: What does `--rm` do in `docker run --rm alpine date`?
+        choices: ["Deletes the container when it exits", "Removes the image", "Runs it as root", "Restarts it on failure"]
+        answer: 0
+        why: Handy for one-off commands so stopped containers don't pile up.
+    tasks:
+      - title: Which Alpine?
+        text: |
+          Run a throwaway `alpine` container that prints the file `/etc/alpine-release`, and save that version (like `3.22.2`) to `~/answers/alpine-version.txt`.
+        hints:
+          - "docker run --rm alpine cat /etc/alpine-release"
+          - "Add > ~/answers/alpine-version.txt at the end"
+        check: "[ \"$(tr -d ' \\n' < answers/alpine-version.txt)\" = \"$(docker run --rm alpine cat /etc/alpine-release | tr -d ' \\n')\" ]"
+        solve: "mkdir -p ~/answers && docker run --rm alpine cat /etc/alpine-release > ~/answers/alpine-version.txt"
+      - title: Whose CPU?
+        text: |
+          Ask a container which CPU architecture it runs on (`uname -m`) and save the answer to `~/answers/container-arch.txt`. Compare it with `uname -m` outside the container.
+        hints:
+          - "docker run --rm alpine uname -m > ~/answers/container-arch.txt"
+        check: "[ \"$(tr -d ' \\n' < answers/container-arch.txt)\" = \"$(uname -m)\" ]"
+        solve: "mkdir -p ~/answers && docker run --rm alpine uname -m > ~/answers/container-arch.txt"
+
   - id: run
     title: Your first containers
     minutes: 20
@@ -75,6 +185,249 @@ lessons:
       - mission: An interactive shell
       - mission: Run it in the background, with a port
       - mission: Logs, exec and inspect
+
+  - id: lifecycle
+    title: "The container lifecycle: start, stop, restart, remove"
+    minutes: 30
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - name a container's states and the commands that move it between them
+      - list running and stopped containers and clean them up
+      - choose a restart policy so a service survives crashes and reboots
+      - explain why a container's own files disappear when it's removed
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Detached** (`-d`) | Run in the background and give the prompt back. |
+      | **Exited** | Stopped, but still on disk with its logs and files until removed. |
+      | **Restart policy** | What Docker does when a container stops: `no`, `on-failure`, `always`, `unless-stopped`. |
+      | **Prune** | Delete everything of a kind that isn't in use. |
+
+      ### States
+      ![A container's life: created, running, exited (files kept), removed. Containers can be started again from exited.](img/container-states.svg)
+
+      | Command | From → to |
+      | --- | --- |
+      | `docker run -d --name web nginx` | (nothing) → running |
+      | `docker stop web` | running → exited (SIGTERM, then SIGKILL after 10 s) |
+      | `docker start web` | exited → running |
+      | `docker restart web` | running → running (stop + start) |
+      | `docker rm web` | exited → gone (`-f` stops it first) |
+
+      Note how `docker stop` uses the same SIGTERM-then-SIGKILL dance as the Linux chapter on signals.
+
+      ### Seeing them
+      ```
+      docker ps                      # running
+      docker ps -a                   # running and exited
+      docker ps -a --format '{{.Names}}  {{.Status}}'
+      ```
+      An exited container keeps its logs (`docker logs name`) and its exit code, so you can find out why it stopped.
+
+      ### Restart policies
+      | Policy | After a crash | After a reboot | After `docker stop` |
+      | --- | --- | --- | --- |
+      | `no` (default) | stays down | stays down | stays down |
+      | `on-failure` | restarted (if exit code ≠ 0) | stays down | stays down |
+      | `always` | restarted | restarted | restarted on reboot |
+      | `unless-stopped` | restarted | restarted | stays down |
+
+      `--restart unless-stopped` is the usual choice for a service on a home server: it comes back by itself, but respects you stopping it on purpose. (Your old Pi setup ran the portfolio and cloudflared exactly like this.)
+
+      ### Disposable by design
+      Each container gets a thin writable layer on top of the image. Write a file inside, and it's there until the container is **removed**, then gone. That's a feature: you can always throw a container away and start a clean one. Anything that must survive goes in a **volume** (the Data chapter).
+
+      ### Cleaning up
+      ```
+      docker container prune     # remove all exited containers
+      docker image prune         # remove unused, untagged images
+      docker system df           # how much space Docker uses
+      ```
+
+      ### Worked example: a self-healing web server
+      ```
+      $ docker run -d --name web --restart unless-stopped -p 8088:80 nginx:1.29-alpine
+      $ docker ps --format '{{.Names}} {{.Status}}'
+      $ docker exec web kill 1   # the app inside dies (nginx is PID 1 in there)
+      $ docker ps -a --format '{{.Names}} {{.Status}}'
+      $ docker rm -f web
+      ```
+      After the app dies, the status shows it restarted on its own. A `docker stop` or `docker kill` from outside counts as a deliberate stop, so it would have stayed down.
+
+      ### Common mistakes
+      - **A pile of exited containers** from runs without `--rm`. `docker ps -a`, then prune.
+      - **"Name already in use"**: an exited container still holds the name. `docker rm` it first.
+      - **Data inside the container layer** that vanishes on `docker rm`. Use volumes.
+      - **`--restart always` on something you're debugging**: it keeps coming back.
+
+      ### On the job
+      Kubernetes does the restarting for you (that's the `RESTARTS` column in `kubectl get pods`), but on a single server or a Pi without a cluster, restart policies are how services stay up.
+
+      ### Summary
+      - run → running → stop → exited → rm → gone; `start` brings an exited one back.
+      - `docker ps -a` shows everything; exited containers keep logs and exit codes.
+      - `--restart unless-stopped` for services; `--rm` for one-offs.
+      - The container layer is disposable; prune cleans up.
+    sources:
+      - title: Docker Docs, start containers automatically (restart policies)
+        url: https://docs.docker.com/engine/containers/start-containers-automatically/
+      - title: Docker Docs, docker container run reference
+        url: https://docs.docker.com/reference/cli/docker/container/run/
+      - title: Docker Docs, prune unused objects
+        url: https://docs.docker.com/engine/manage-resources/pruning/
+    quiz:
+      - q: Which restart policy brings a service back after a crash or a reboot, but not after you stop it on purpose?
+        choices: ["unless-stopped", "always", "on-failure", "no"]
+        answer: 0
+        why: unless-stopped respects a manual stop; always would start it again at boot.
+      - q: "`docker run --name web nginx` fails with \"name is already in use\". Why?"
+        choices: ["An old (maybe exited) container still has that name", "nginx is broken", "Port 80 is taken", "You need sudo"]
+        answer: 0
+        why: Exited containers keep their names until removed. docker ps -a shows them.
+      - q: You wrote a file inside a container, then ran docker rm and started a new one. Where's the file?
+        choices: ["Gone: it lived in the removed container's layer", "In the image", "In /tmp on the host", "Docker keeps it for a day"]
+        answer: 0
+        why: Each container's changes are thrown away with it. Use a volume for data.
+      - q: What does `docker stop` send first?
+        choices: ["SIGTERM, then SIGKILL after a timeout", "SIGKILL", "Ctrl+Z", "Nothing, it deletes the container"]
+        answer: 0
+        why: It gives the app 10 seconds to shut down cleanly.
+    tasks:
+      - title: A web server that heals itself
+        text: |
+          Run `nginx:1.29-alpine` in the background as a container named **lab-web**, with the restart policy **unless-stopped**. Leave it running.
+        hints:
+          - "docker run -d --name lab-web --restart unless-stopped nginx:1.29-alpine"
+          - "If the name is taken, docker rm -f lab-web first"
+        check: "[ \"$(docker inspect -f '{{.State.Running}} {{.HostConfig.RestartPolicy.Name}}' lab-web 2>/dev/null)\" = 'true unless-stopped' ]"
+        solve: "docker rm -f lab-web >/dev/null 2>&1; docker run -d --name lab-web --restart unless-stopped nginx:1.29-alpine"
+      - title: Read a stopped container
+        text: |
+          Run a container named **lab-done** from `busybox:1.37` that prints `finished` and exits (no `--rm`). Then save its **logs** to `~/answers/lab-done.log` using `docker logs`.
+        hints:
+          - "docker run --name lab-done busybox:1.37 echo finished"
+          - "docker logs lab-done > ~/answers/lab-done.log"
+        check: "[ \"$(docker inspect -f '{{.State.Status}}' lab-done 2>/dev/null)\" = exited ] && grep -qx finished answers/lab-done.log"
+        solve: "mkdir -p ~/answers; docker rm -f lab-done >/dev/null 2>&1; docker run --name lab-done busybox:1.37 echo finished >/dev/null && docker logs lab-done > ~/answers/lab-done.log"
+
+  - id: config
+    title: "Configuring containers: environment, limits and health"
+    minutes: 35
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - pass settings into a container with environment variables and env files
+      - limit a container's memory and CPU, and read `docker stats`
+      - explain exit code 137 and what an OOM kill is
+      - add a health check so Docker knows whether the app really works
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Environment variable** | A setting passed in at start: `-e PORT=8080`. |
+      | **Env file** | A file of `NAME=value` lines: `--env-file app.env`. |
+      | **Limit** | A cap on memory (`--memory 256m`) or CPU (`--cpus 1.5`). |
+      | **OOM kill** | The kernel killing a process that went over its memory limit ("out of memory"). |
+      | **Health check** | A command Docker runs regularly to see if the app is healthy. |
+
+      ### One image, many configurations
+      The same image should run in development, testing and production. What changes is **configuration**: ports, database addresses, feature flags, passwords. Those come in from outside, as environment variables (the "twelve-factor app" rule):
+      ```
+      docker run -d -e PORT=8080 -e DEBUG=false myapp
+      docker run -d --env-file prod.env myapp
+      ```
+      Never bake passwords into an image: anyone who can pull the image can read them.
+
+      ### Limits
+      ![One host's CPU and memory shared between containers: each gets a limit, and a container with no limit can starve the rest.](img/container-limits.svg)
+
+      Without limits, one leaky container can eat all the memory and take the whole machine down. With limits:
+      ```
+      docker run -d --memory 256m --cpus 1 nginx:1.29-alpine
+      docker stats --no-stream      # live CPU / memory per container
+      ```
+      - Over the **CPU** limit: the container is slowed down (throttled).
+      - Over the **memory** limit: the kernel kills it. The exit code is **137** (128 + 9, meaning SIGKILL), and `docker inspect` shows `OOMKilled: true`.
+
+      These are exactly the `resources.limits` you set on pods in Kubernetes.
+
+      ### Health checks
+      "Running" only means the process exists. It may be stuck. A health check asks the app:
+      ```
+      docker run -d --name api \
+        --health-cmd 'wget -qO- http://localhost:8080/health || exit 1' \
+        --health-interval 10s myapp
+      docker ps          # STATUS shows (healthy) or (unhealthy)
+      ```
+      Kubernetes has the same idea in readiness and liveness probes.
+
+      ### Worked example: catch an OOM kill
+      ```
+      $ docker run --name hog --memory 16m busybox sh -c 'head -c 100m /dev/zero | tail'
+      Killed
+      $ docker inspect -f '{{.State.ExitCode}} {{.State.OOMKilled}}' hog
+      137 true
+      $ docker rm hog
+      ```
+      `tail` tries to hold 100 MB in memory with a 16 MB limit, so the kernel kills it. When a pod shows `OOMKilled` in your cluster, this is what happened.
+
+      ### Common mistakes
+      - **Secrets in the image** (`ENV PASSWORD=...` in a Dockerfile). Pass them at run time.
+      - **No memory limit** on anything leaky: one container takes down the host.
+      - **Limits too tight**: constant OOM kills. Watch `docker stats`, then set the limit with headroom.
+      - **Trusting "Up 3 days"**: a stuck app still looks up. Add a health check.
+
+      ### On the job
+      Exit code 137 / OOMKilled is one of the most common reasons pods restart. Knowing to check `docker inspect` (or `kubectl describe pod`) for it, then either fix the leak or raise the limit, is everyday ops work.
+
+      ### Summary
+      - Configuration comes in through `-e` and `--env-file`, never baked into images.
+      - `--memory` and `--cpus` set limits; `docker stats` shows usage.
+      - Over the memory limit → killed, exit 137, `OOMKilled: true`.
+      - Health checks tell Docker (and Kubernetes) whether the app works, not just whether it runs.
+    sources:
+      - title: The Twelve-Factor App, config
+        url: https://12factor.net/config
+      - title: Docker Docs, resource constraints
+        url: https://docs.docker.com/engine/containers/resource_constraints/
+      - title: Docker Docs, Dockerfile HEALTHCHECK
+        url: https://docs.docker.com/reference/dockerfile/#healthcheck
+    quiz:
+      - q: A container exits with code 137 and docker inspect shows OOMKilled true. What happened?
+        choices: ["It went over its memory limit and the kernel killed it", "It finished successfully", "Someone ran docker stop", "The image is broken"]
+        answer: 0
+        why: "137 = 128 + 9 (SIGKILL). OOMKilled confirms it was the memory limit."
+      - q: Where should a database password for a container come from?
+        choices: ["An environment variable or secret given at run time", "An ENV line in the Dockerfile", "A comment in the code", "The image name"]
+        answer: 0
+        why: Anything baked into an image can be read by anyone who can pull it.
+      - q: A container goes over its CPU limit. What happens?
+        choices: ["It's slowed down (throttled)", "It's killed with 137", "It's moved to another machine", "Nothing"]
+        answer: 0
+        why: CPU is throttled; memory is the one that gets killed.
+      - q: Why add a health check if docker ps already says "Up"?
+        choices: ["Up only means the process exists; the app could be stuck", "Health checks make it faster", "docker ps is often wrong", "It's required to start"]
+        answer: 0
+        why: A health check asks the app itself if it's working.
+    tasks:
+      - title: Pass in a setting
+        text: |
+          Run a background container named **lab-env** from `busybox:1.37` with the command `sleep 3600` and the environment variable **GREETING=hello**.
+        hints:
+          - "-e NAME=value sets an environment variable"
+          - "docker run -d --name lab-env -e GREETING=hello busybox:1.37 sleep 3600"
+        check: "docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' lab-env 2>/dev/null | grep -qx 'GREETING=hello' && [ \"$(docker inspect -f '{{.State.Running}}' lab-env)\" = true ]"
+        solve: "docker rm -f lab-env >/dev/null 2>&1; docker run -d --name lab-env -e GREETING=hello busybox:1.37 sleep 3600"
+      - title: A memory limit
+        text: |
+          Run a background container named **lab-small** from `nginx:1.29-alpine` with a memory limit of **64 MB** (`64m`).
+        hints:
+          - "--memory 64m"
+          - "docker run -d --name lab-small --memory 64m nginx:1.29-alpine"
+        check: "[ \"$(docker inspect -f '{{.HostConfig.Memory}}' lab-small 2>/dev/null)\" = 67108864 ]"
+        solve: "docker rm -f lab-small >/dev/null 2>&1; docker run -d --name lab-small --memory 64m nginx:1.29-alpine"
 
   - id: networks
     title: Container networking
