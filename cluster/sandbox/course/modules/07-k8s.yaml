@@ -6,6 +6,371 @@ summary: Deployments, Services, config, rollouts, probes and limits, on your rea
 intro: |
   kubectl in this lab can **read** your whole cluster (not Secrets) and can only **change** the `playground` namespace, so your real apps are safe. `tidy` empties the playground when it fills up (20 pods max).
 lessons:
+  - id: why
+    title: "Why Kubernetes: from one container to a cluster"
+    minutes: 35
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - explain what problems appear when you run containers on several machines
+      - name the parts of the control plane and of a node, and what each does
+      - explain "desired state" and the reconcile loop in your own words
+      - look at your own cluster's nodes and system pods with kubectl
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Cluster** | A group of machines (nodes) run together as one. |
+      | **Node** | One machine in the cluster: your Pi 5, Pi 4 and mini PC. |
+      | **Control plane** | The brain: stores what you want and makes it happen. |
+      | **API server** | The single front door; kubectl and everything else talk to it. |
+      | **kubelet** | The agent on each node that runs the pods it is given. |
+      | **Desired state** | What you asked for ("3 copies of web"), stored in the cluster. |
+
+      ### The problem
+      Docker runs containers on **one** machine. Real services need more:
+      - If the machine dies, who starts the containers somewhere else?
+      - With three machines, which one has room for a new container?
+      - How do you update ten copies without downtime?
+      - How do other services find containers whose addresses keep changing?
+
+      Doing that by hand, with scripts and SSH, is what teams did before. **Kubernetes** (k8s: k, 8 letters, s) does it for you.
+
+      ### Desired state
+      You don't tell Kubernetes *what to do*; you tell it *what you want*: "three copies of this image, reachable on port 80". Kubernetes stores that, then **controllers** compare what you want with what exists, over and over, and fix any difference. A pod crashes? The difference is noticed and a new pod is started. A node dies? Its pods are recreated elsewhere. This **reconcile loop** is the core idea of the whole system.
+
+      ### The parts
+      ![A Kubernetes cluster: you talk to the API server; etcd stores the desired state; the scheduler picks nodes; controllers fix differences; the kubelet on each node runs the pods.](img/k8s-arch.svg)
+
+      | Part | Where | Job |
+      | --- | --- | --- |
+      | API server | control plane | receives every request, checks permissions |
+      | etcd | control plane | the database of everything you asked for |
+      | scheduler | control plane | decides which node each new pod goes on |
+      | controller manager | control plane | the reconcile loops |
+      | kubelet | every node | starts and watches the pods assigned to it |
+      | container runtime | every node | actually runs containers (containerd) |
+      | kube-proxy / CNI | every node | pod networking and Service routing |
+
+      Your cluster runs **k3s**, a small, complete Kubernetes made for small machines. The **mini PC** (`minipc`) runs the control plane (k3s packs it all into one program) and also runs pods; the two Pis (`raspberrypi`, `pi2`) are worker nodes, running the k3s agent.
+
+      ### Worked example: look at your cluster
+      ```
+      $ kubectl get nodes -o wide
+      $ kubectl get pods -n kube-system
+      $ kubectl api-resources | head
+      ```
+      1. Three nodes, their roles, versions, internal IPs and OS.
+      2. The cluster's own system pods: CoreDNS (names), the metrics server, Traefik, the local storage provisioner.
+      3. The kinds of objects the API server knows about: pods, services, deployments and many more.
+
+      ### Common mistakes
+      - **Thinking Kubernetes runs your app.** It runs containers; your image still has to work.
+      - **Editing things by hand on a node.** The control plane doesn't know, and will undo or ignore it.
+      - **Using Kubernetes for one small app on one machine.** It's powerful but complex; Docker Compose is often enough.
+
+      ### On the job
+      Kubernetes is the standard platform at most companies that run containers, and every cloud sells it (EKS, GKE, AKS). Your three-node k3s cluster is a real cluster: the same API, the same objects, the same kubectl.
+
+      ### Summary
+      - Kubernetes runs containers across many machines and keeps them the way you asked.
+      - You declare desired state; controllers reconcile reality to match it, forever.
+      - Control plane: API server, etcd, scheduler, controllers. Nodes: kubelet, runtime, networking.
+      - `kubectl get nodes`, `kubectl get pods -n kube-system` show your cluster.
+    live:
+      - title: Your cluster's nodes
+        cmd: kubectl get nodes -o wide
+        note: The three machines in your homelab, as Kubernetes sees them.
+    sources:
+      - title: Kubernetes Docs, cluster architecture
+        url: https://kubernetes.io/docs/concepts/architecture/
+      - title: Kubernetes Docs, overview (what Kubernetes is and isn't)
+        url: https://kubernetes.io/docs/concepts/overview/
+      - title: The Illustrated Children's Guide to Kubernetes (CNCF, free)
+        url: https://www.cncf.io/phippy/the-childrens-illustrated-guide-to-kubernetes/
+    quiz:
+      - q: Which part decides which node a new pod runs on?
+        choices: ["The scheduler", "etcd", "The kubelet", "kubectl"]
+        answer: 0
+        why: The scheduler looks at free resources and rules, then assigns a node.
+      - q: A pod's node loses power. What makes a replacement pod appear elsewhere?
+        choices: ["Controllers see fewer pods than desired and create new ones", "The kubelet on the dead node", "You must run kubectl again", "etcd restarts the node"]
+        answer: 0
+        why: The reconcile loop keeps comparing desired and actual state.
+      - q: What runs on every node and starts the pods it's assigned?
+        choices: ["The kubelet", "The API server", "etcd", "The scheduler"]
+        answer: 0
+        why: The kubelet is the node's agent.
+      - q: What does "desired state" mean?
+        choices: ["What you asked for, which Kubernetes keeps making true", "The current state of the pods", "A backup of the cluster", "The newest image"]
+        answer: 0
+        why: You declare the goal; controllers do the work.
+    tasks:
+      - title: How many nodes?
+        text: |
+          Save the number of nodes in your cluster (just the number) to `~/answers/nodes.txt`.
+        hints:
+          - "kubectl get nodes lists them; --no-headers drops the title line"
+          - "kubectl get nodes --no-headers | wc -l > ~/answers/nodes.txt"
+        check: "[ \"$(tr -d ' \\n' < answers/nodes.txt)\" = \"$(kubectl get nodes --no-headers | wc -l | tr -d ' ')\" ]"
+        solve: "mkdir -p ~/answers && kubectl get nodes --no-headers | wc -l > ~/answers/nodes.txt"
+      - title: Which Kubernetes?
+        text: |
+          Save the cluster's server version (like `v1.37.2+k3s1`) to `~/answers/k8s-version.txt`.
+        hints:
+          - "kubectl version prints client and server versions"
+          - "kubectl version -o json | jq -r .serverVersion.gitVersion > ~/answers/k8s-version.txt"
+        check: "[ \"$(tr -d ' \\n' < answers/k8s-version.txt)\" = \"$(kubectl version -o json | jq -r .serverVersion.gitVersion)\" ]"
+        solve: "mkdir -p ~/answers && kubectl version -o json | jq -r .serverVersion.gitVersion > ~/answers/k8s-version.txt"
+
+  - id: pods
+    title: "Pods from zero"
+    minutes: 35
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - explain what a pod is and why it, not the container, is Kubernetes's unit
+      - create, list, inspect and delete a pod with kubectl
+      - read a pod's logs, run a command inside it, and reach it with port-forward
+      - name the pod phases and the most common failure states
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Pod** | One or more containers that share a network address and run on the same node. |
+      | **Namespace** | A folder for objects. This lab works in `playground`. |
+      | **Phase** | A pod's overall state: Pending, Running, Succeeded, Failed. |
+      | **Events** | Kubernetes's diary of what happened to an object. |
+      | **Port-forward** | A tunnel from your terminal to a pod's port. |
+
+      ### What a pod is
+      ![Inside a pod: usually one app container, sometimes a helper, sharing one IP and optional volumes. Pods are disposable.](img/pod-anatomy.svg)
+
+      Kubernetes never runs a bare container: it runs **pods**. Most pods hold one container. Containers in the same pod share one IP (they reach each other on `localhost`) and can share volumes; that's used for helpers ("sidecars") like log shippers.
+
+      Pods are **disposable**. When one is replaced it gets a new name and a new IP. That's why, in practice, you don't create pods directly: a Deployment creates them (next chapters), and a Service gives them one stable address.
+
+      ### The everyday commands
+      | Command | Does |
+      | --- | --- |
+      | `kubectl run hello --image=nginx:1.29-alpine` | create a single pod |
+      | `kubectl get pods` (`-o wide` for IP and node) | list pods |
+      | `kubectl describe pod hello` | details plus **events** at the bottom |
+      | `kubectl logs hello` (`-f` to follow) | what the container printed |
+      | `kubectl exec -it hello -- sh` | a shell inside it |
+      | `kubectl port-forward pod/hello 8080:80` | reach it on localhost:8080 |
+      | `kubectl delete pod hello` | delete it |
+
+      ### Phases and problems
+      | You see | Means | Look at |
+      | --- | --- | --- |
+      | `Pending` | not started yet: no node chosen or image still pulling | `describe` events |
+      | `ContainerCreating` | image pulling, volumes mounting | wait, then events |
+      | `Running` | at least one container is running | logs |
+      | `ImagePullBackOff` | can't download the image: typo, private, wrong arch | image name |
+      | `CrashLoopBackOff` | starts, crashes, waits, retries | `logs --previous` |
+      | `Completed` | the main process exited 0 (normal for jobs) | – |
+
+      The `RESTARTS` column counts how often its containers were restarted. A rising number means a crash loop.
+
+      ### Worked example: a pod's whole life
+      ```
+      $ kubectl run hello --image=nginx:1.29-alpine
+      $ kubectl get pods -o wide             # Running, with an IP and a node
+      $ kubectl describe pod hello | tail    # events: Scheduled, Pulled, Created, Started
+      $ kubectl exec hello -- nginx -v       # run a command inside
+      $ kubectl logs hello
+      $ kubectl delete pod hello             # gone, and nothing recreates it
+      ```
+      That last line is the lesson: a lone pod isn't looked after. Delete it (or lose its node) and it's gone for good. Deployments fix that.
+
+      ### Common mistakes
+      - **Running real apps as bare pods.** Nothing restarts them on another node. Use a Deployment.
+      - **Reading only `get pods`.** The reason for a problem is almost always in `describe` events or logs.
+      - **Hard-coding a pod IP.** It changes on every restart. Use a Service name.
+      - **Forgetting `--` before the command** in `kubectl exec pod -- cmd`.
+
+      ### On the job
+      `get`, `describe`, `logs`, `exec` are the four commands you'll type most when something is wrong in a cluster. Your Grafana alerts point you at a pod; these tell you why.
+
+      ### Summary
+      - A pod = one or more containers sharing an IP; the unit Kubernetes runs.
+      - Pods are disposable: new name, new IP when replaced.
+      - get → describe (events) → logs → exec is the debugging order.
+      - Pending, ImagePullBackOff, CrashLoopBackOff each point at a different cause.
+    sources:
+      - title: Kubernetes Docs, pods
+        url: https://kubernetes.io/docs/concepts/workloads/pods/
+      - title: Kubernetes Docs, pod lifecycle
+        url: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/
+      - title: kubectl quick reference
+        url: https://kubernetes.io/docs/reference/kubectl/quick-reference/
+    quiz:
+      - q: Two containers in the same pod. How do they talk to each other?
+        choices: ["On localhost: they share one network address", "Through a Service", "They can't", "Through the node's IP"]
+        answer: 0
+        why: Containers in a pod share the network namespace.
+      - q: A pod shows ImagePullBackOff. What's the most likely cause?
+        choices: ["The image name is wrong, private, or not built for this CPU", "The app crashed", "It ran out of memory", "The node is full"]
+        answer: 0
+        why: The kubelet can't download the image. describe shows the exact error.
+      - q: You delete a pod you made with `kubectl run`. What happens?
+        choices: ["It's gone; nothing recreates it", "A new one starts at once", "It moves to another node", "It restarts in place"]
+        answer: 0
+        why: Only controllers like Deployments recreate pods.
+      - q: Where do you find the reason a pod is stuck in Pending?
+        choices: ["The events at the bottom of kubectl describe pod", "kubectl logs", "kubectl get nodes", "The image"]
+        answer: 0
+        why: A pending pod hasn't started, so there are no logs; events say why (no room, no node, volume waiting).
+    tasks:
+      - title: Your first pod
+        text: |
+          Create a pod named **lab-pod** running `nginx:1.29-alpine` (in this lab's own namespace) and wait until it's **Running**.
+        hints:
+          - "kubectl run NAME --image=IMAGE"
+          - "kubectl run lab-pod --image=nginx:1.29-alpine, then kubectl get pods until it says Running"
+        check: "[ \"$(kubectl get pod lab-pod -o jsonpath='{.status.phase}' 2>/dev/null)\" = Running ]"
+        solve: "kubectl delete pod lab-pod --ignore-not-found --wait=true >/dev/null 2>&1; kubectl run lab-pod --image=nginx:1.29-alpine >/dev/null && kubectl wait --for=condition=Ready pod/lab-pod --timeout=90s >/dev/null"
+      - title: Where does it live?
+        text: |
+          Save the **node name** that lab-pod is running on to `~/answers/pod-node.txt`.
+        hints:
+          - "kubectl get pod lab-pod -o wide has a NODE column"
+          - "kubectl get pod lab-pod -o jsonpath='{.spec.nodeName}' > ~/answers/pod-node.txt"
+        check: "n=$(kubectl get pod lab-pod -o jsonpath='{.spec.nodeName}' 2>/dev/null) && [ -n \"$n\" ] && [ \"$(tr -d ' \\n' < answers/pod-node.txt)\" = \"$n\" ]"
+        solve: "mkdir -p ~/answers && kubectl get pod lab-pod -o jsonpath='{.spec.nodeName}' > ~/answers/pod-node.txt"
+
+  - id: manifests
+    title: "Manifests: YAML, apply and labels"
+    minutes: 35
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - read any Kubernetes manifest by its four top-level parts
+      - create and update objects with `kubectl apply -f`
+      - generate a starting manifest instead of writing it from memory
+      - use labels and selectors to group and find objects
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Manifest** | A YAML file describing an object you want. |
+      | **Declarative** | Describe the end result in a file; the tool works out the steps. |
+      | **`apply`** | Create the object if missing, update it if it changed. |
+      | **Label** | A `key: value` tag on an object, like `app: web`. |
+      | **Selector** | A query on labels: "every pod with `app=web`". |
+
+      ### Why files, not commands
+      `kubectl run` and `kubectl create` are fine for experiments. Real setups are **YAML files in Git**: they can be reviewed in a PR, re-applied to rebuild a cluster, and compared with what's running. That's how your whole homelab is managed: the files in `cluster/k8s/` are applied by Argo CD.
+
+      ### Anatomy of a manifest
+      ![Every Kubernetes object has four parts: apiVersion, kind, metadata (name, labels) and spec (what you want). Kubernetes adds status.](img/manifest-anatomy.svg)
+
+      Don't know the fields? Ask the cluster:
+      ```
+      kubectl explain pod.spec.containers
+      kubectl explain deployment.spec --recursive | head -40
+      ```
+
+      ### apply: the one command
+      ```
+      kubectl apply -f hello.yaml        # create or update
+      kubectl diff -f hello.yaml         # what would change?
+      kubectl delete -f hello.yaml       # remove what the file describes
+      kubectl apply -f yaml/             # a whole folder
+      ```
+      Edit the file, apply again, and only the difference is changed. Applying the same file twice changes nothing: it's **idempotent**.
+
+      ### Don't start from a blank page
+      ```
+      kubectl create deployment web --image=nginx:1.29-alpine --dry-run=client -o yaml > web.yaml
+      kubectl create configmap settings --from-literal=color=blue --dry-run=client -o yaml
+      ```
+      `--dry-run=client -o yaml` prints the manifest instead of creating anything. Save it, tidy it, commit it.
+
+      ### Labels and selectors
+      Labels are how Kubernetes objects find each other:
+      ![How the everyday objects fit together: a Deployment creates a ReplicaSet, which keeps the pods; a Service finds the pods by label.](img/k8s-objects.svg)
+      ```
+      kubectl get pods -l app=web               # select by label
+      kubectl get pods --show-labels
+      kubectl label pod hello tier=frontend     # add one
+      ```
+      A Service doesn't list pods by name; it says "send traffic to every pod labelled `app=web`". New pods with that label join automatically.
+
+      ### Worked example: a ConfigMap from a file
+      ```yaml
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: settings
+        labels: {app: hello}
+      data:
+        color: blue
+        greeting: hi
+      ```
+      ```
+      $ kubectl apply -f settings.yaml     # configmap/settings created
+      $ kubectl apply -f settings.yaml     # configmap/settings unchanged
+      $ kubectl get cm -l app=hello
+      ```
+
+      ### Common mistakes
+      - **Tabs in YAML.** Use spaces only; indentation is meaning.
+      - **Mixing `create` and `apply`** on the same object: stick to `apply` for anything in files.
+      - **Changing things by hand** (`kubectl edit`) and forgetting the file. Next apply puts the file's version back.
+      - **Labels that don't match the selector**: the Service finds no pods and nothing answers.
+
+      ### On the job
+      "Everything in Git, applied by a tool" (GitOps) is how most teams run clusters now. Reading and writing manifests is the core daily skill; `explain` and `--dry-run=client -o yaml` save you from memorising fields.
+
+      ### Summary
+      - Every object: apiVersion, kind, metadata, spec (status is Kubernetes's).
+      - `kubectl apply -f` creates or updates; `diff` previews; `delete -f` removes.
+      - `--dry-run=client -o yaml` and `kubectl explain` write and explain YAML for you.
+      - Labels tag objects; selectors (`-l app=web`) find them; Services use them.
+    sources:
+      - title: Kubernetes Docs, objects in Kubernetes
+        url: https://kubernetes.io/docs/concepts/overview/working-with-objects/
+      - title: Kubernetes Docs, labels and selectors
+        url: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/
+      - title: Kubernetes Docs, declarative management with kubectl apply
+        url: https://kubernetes.io/docs/tasks/manage-kubernetes-objects/declarative-config/
+    quiz:
+      - q: Which part of a manifest says what you want?
+        choices: ["spec", "status", "metadata", "kind"]
+        answer: 0
+        why: spec is the desired state. status is filled in by Kubernetes.
+      - q: You apply the same file twice without changing it. What happens the second time?
+        choices: ["Nothing: it reports unchanged", "A second copy is created", "An error", "The object is restarted"]
+        answer: 0
+        why: apply is idempotent; only differences are changed.
+      - q: How does a Service know which pods to send traffic to?
+        choices: ["Its selector matches the pods' labels", "It lists pod names", "It uses pod IPs from a file", "It picks the newest pods"]
+        answer: 0
+        why: Any pod with matching labels is included automatically.
+      - q: What does `--dry-run=client -o yaml` do?
+        choices: ["Prints the manifest without creating anything", "Applies it twice", "Checks the YAML for tabs", "Deletes the object"]
+        answer: 0
+        why: A quick way to get a correct starting manifest.
+    tasks:
+      - title: A ConfigMap from a file
+        text: |
+          Write `~/yaml/lab-settings.yaml`: a **ConfigMap** named **lab-settings** with the data `color: blue`. Apply it with `kubectl apply -f`.
+        hints:
+          - "kubectl create configmap lab-settings --from-literal=color=blue --dry-run=client -o yaml > ~/yaml/lab-settings.yaml"
+          - "kubectl apply -f ~/yaml/lab-settings.yaml"
+        check: "grep -q 'kind: ConfigMap' yaml/lab-settings.yaml && [ \"$(kubectl get configmap lab-settings -o jsonpath='{.data.color}' 2>/dev/null)\" = blue ]"
+        solve: "mkdir -p ~/yaml && kubectl create configmap lab-settings --from-literal=color=blue --dry-run=client -o yaml > ~/yaml/lab-settings.yaml && kubectl apply -f ~/yaml/lab-settings.yaml"
+      - title: Label it, select it
+        text: |
+          Add the label **team=homelab** to your lab-settings ConfigMap, then save the output of `kubectl get configmaps -l team=homelab -o name` to `~/answers/selected.txt`.
+        hints:
+          - "kubectl label configmap lab-settings team=homelab"
+          - "kubectl get configmaps -l team=homelab -o name > ~/answers/selected.txt"
+        check: "[ \"$(kubectl get configmap lab-settings -o jsonpath='{.metadata.labels.team}' 2>/dev/null)\" = homelab ] && grep -qx 'configmap/lab-settings' answers/selected.txt"
+        solve: "mkdir -p ~/answers && kubectl label configmap lab-settings team=homelab --overwrite && kubectl get configmaps -l team=homelab -o name > ~/answers/selected.txt"
+
   - id: desired
     title: Desired state
     minutes: 20

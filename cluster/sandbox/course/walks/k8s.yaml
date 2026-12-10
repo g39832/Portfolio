@@ -398,3 +398,179 @@ lessons:
         - PVC = a request for storage. StorageClass = how it's made. local-path = one node's disk.
         - Data in a PVC outlives pods, but local-path ties the app to that node.
         - That's why backups exist.
+
+  why:
+    - title: One machine is not enough
+      say: |
+        Docker runs containers on one machine. Kubernetes runs them across **many** machines, and keeps them the way you asked, even when things break.
+
+        ![A Kubernetes cluster: the control plane and the nodes](img/k8s-arch.svg)
+    - title: Your nodes
+      run: |-
+        kubectl get nodes -o wide
+      say: |
+        `kubectl` talks to the cluster's API server. First question: which machines are in the cluster?
+      see: |
+        Your three machines, with their roles, Kubernetes version, internal IP and OS.
+    - title: The cluster's own pods
+      run: |-
+        kubectl get pods -n kube-system
+      say: |
+        Kubernetes runs its own helpers as pods, in the `kube-system` namespace.
+      see: |
+        `coredns` (names inside the cluster), `metrics-server`, `traefik` (the front door for web traffic), `local-path-provisioner` (disks).
+    - title: Namespaces
+      run: |-
+        kubectl get namespaces
+      say: |
+        Namespaces are folders for objects. Each of your apps has its own.
+      see: |
+        `graysoncodes`, `sandbox` (this course), `monitoring`, `playground` (where this lab may make things)…
+      ask:
+        q: Which namespace can this lab create things in?
+        choices: [playground, kube-system, default]
+        answer: 0
+        why: The lab's permissions only allow changes in playground.
+    - title: What can I ask for?
+      run: |-
+        kubectl api-resources --no-headers | awk '{print $NF}' | sort -u | head -20
+      say: |
+        The API server knows many kinds of objects.
+      see: |
+        `ConfigMap`, `Deployment`, `Pod`, `Secret`, `Service`… Each is something you can declare.
+    - title: Desired state, live
+      run: |-
+        kubectl get deployments -A | head -8
+      say: |
+        Every Deployment records a **desired** number of pods and how many are **ready**.
+      see: |
+        Columns `READY 1/1`: wanted 1, have 1. If a pod dies, controllers notice `0/1` and start a new one.
+      ask:
+        q: What keeps READY equal to the desired count?
+        choices: [Controllers running a reconcile loop, You running kubectl every minute, etcd]
+        answer: 0
+        why: Controllers compare wanted and actual state forever and fix differences.
+
+  pods:
+    - title: The smallest unit
+      say: |
+        Kubernetes runs **pods**, not bare containers. A pod is one (sometimes more) containers sharing one IP.
+
+        ![Inside a pod](img/pod-anatomy.svg)
+    - title: Make a pod
+      run: |-
+        kubectl delete pod walk-pod --ignore-not-found >/dev/null; kubectl run walk-pod --image=nginx:1.29-alpine
+      say: |
+        `kubectl run` creates a single pod from an image.
+      see: |
+        `pod/walk-pod created`.
+      check: |-
+        kubectl get pod walk-pod >/dev/null 2>&1
+    - title: Watch it start
+      run: |-
+        kubectl wait --for=condition=Ready pod/walk-pod --timeout=90s; kubectl get pod walk-pod -o wide
+      say: |
+        Wait until it's ready, then list it with `-o wide` for more columns.
+      see: |
+        `Running`, an IP like `10.42.x.y`, and which node it landed on.
+    - title: Its story
+      run: |-
+        kubectl describe pod walk-pod | tail -8
+      say: |
+        `describe` ends with **events**: Kubernetes's diary for this pod.
+      see: |
+        `Scheduled` (a node was picked), `Pulled`, `Created`, `Started`. When a pod is stuck, the reason is here.
+    - title: Inside it
+      run: |-
+        kubectl exec walk-pod -- sh -c 'hostname; nginx -v'
+      say: |
+        `kubectl exec POD -- COMMAND` runs a command in the pod's container. Note the `--`.
+      see: |
+        The pod's name as its hostname, and nginx's version.
+    - title: Talk to it
+      run: |-
+        kubectl exec walk-pod -- wget -qO- http://localhost/ | head -4
+      say: |
+        Fetch nginx's page from inside the pod.
+      see: |
+        The start of `Welcome to nginx!`.
+    - title: Logs
+      run: |-
+        kubectl logs walk-pod | tail -3
+      say: |
+        Everything the container printed.
+      see: |
+        nginx's startup lines and the request you just made.
+    - title: Delete it
+      run: |-
+        kubectl delete pod walk-pod; kubectl get pods
+      say: |
+        Delete the pod and look again.
+      see: |
+        Gone, and **nothing** recreates it. A bare pod has no controller looking after it. Deployments (coming up) fix that.
+      ask:
+        q: Why do real apps use Deployments instead of bare pods?
+        choices: [A Deployment recreates pods that die or get deleted, Pods are slower, Bare pods can't have IPs]
+        answer: 0
+        why: The Deployment's controller keeps the desired number of pods running.
+
+  manifests:
+    - title: Files, not commands
+      say: |
+        Real clusters are described in YAML files kept in Git. Each file is a **manifest**.
+
+        ![Every Kubernetes object has the same four parts](img/manifest-anatomy.svg)
+    - title: Let kubectl write it
+      run: |-
+        kubectl create configmap walk-settings --from-literal=color=blue --from-literal=greeting=hi --dry-run=client -o yaml | tee ~/yaml/walk-settings.yaml
+      say: |
+        `--dry-run=client -o yaml` prints a manifest instead of creating anything. `tee` shows it and saves it.
+      see: |
+        `apiVersion: v1`, `kind: ConfigMap`, `metadata` with the name, and `data` with your two settings.
+      check: |-
+        test -f ~/yaml/walk-settings.yaml
+    - title: Apply it
+      run: |-
+        kubectl apply -f ~/yaml/walk-settings.yaml
+      say: |
+        `apply` makes the cluster match the file.
+      see: |
+        `configmap/walk-settings created`.
+    - title: Apply again
+      run: |-
+        kubectl apply -f ~/yaml/walk-settings.yaml
+      say: |
+        Same file, again.
+      see: |
+        `configmap/walk-settings unchanged`. apply only changes differences.
+    - title: Change the file
+      run: |-
+        sed -i 's/color: blue/color: green/' ~/yaml/walk-settings.yaml && kubectl diff -f ~/yaml/walk-settings.yaml; kubectl apply -f ~/yaml/walk-settings.yaml
+      say: |
+        Edit the file, preview with `kubectl diff`, then apply.
+      see: |
+        A diff with `-  color: blue` and `+  color: green`, then `configured`.
+      ask:
+        q: How do you change an object managed by a file?
+        choices: [Edit the file and apply it again, kubectl delete and create, Edit it on the node]
+        answer: 0
+        why: The file stays the source of truth; apply brings the cluster in line.
+    - title: Labels
+      run: |-
+        kubectl label configmap walk-settings app=walkdemo && kubectl get configmaps -l app=walkdemo --show-labels
+      say: |
+        A **label** is a tag; `-l` selects by label.
+      see: |
+        Only `walk-settings`, with `app=walkdemo`. Services find their pods exactly like this.
+    - title: Ask the cluster about fields
+      run: |-
+        kubectl explain configmap.data | head -12
+      say: |
+        Forgot what a field means? `kubectl explain` documents every field from the cluster itself.
+      see: |
+        A description of `data`.
+    - title: Clean up
+      run: |-
+        kubectl delete -f ~/yaml/walk-settings.yaml && rm ~/yaml/walk-settings.yaml
+      say: |
+        `delete -f` removes whatever the file describes.

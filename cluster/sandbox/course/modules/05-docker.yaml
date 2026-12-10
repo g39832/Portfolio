@@ -44,7 +44,7 @@ lessons:
       One image can be the source of any number of containers, each with its own process and its own writable layer on top.
 
       ### Not a virtual machine
-      A container is not a small computer. It's a **normal Linux process** that the kernel fences off: it sees its own files, its own process list, its own network. All containers on a machine **share the host's kernel**. That's why they start in a second and use little memory, and also why an image must match the host's CPU type: your Pis are `aarch64` (ARM), so images must be built for ARM (most popular images are built for several architectures).
+      A container is not a small computer. It's a **normal Linux process** that the kernel fences off: it sees its own files, its own process list, its own network. All containers on a machine **share the host's kernel**. That's why they start in a second and use little memory, and also why an image must match the host's CPU type. Your cluster mixes both kinds: the Pis are ARM (`aarch64`/arm64) and the mini PC is Intel/AMD (`x86_64`/amd64), so an image that should run anywhere in it must be built for both (most popular images are).
 
       ### Names of images
       `ghcr.io/g39832/portfolio-sandbox:latest` reads as **registry** / **owner** / **name** : **tag**. With no registry, Docker assumes Docker Hub: `nginx:1.29-alpine` is really `docker.io/library/nginx:1.29-alpine`.
