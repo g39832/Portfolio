@@ -309,3 +309,436 @@ lessons:
         - Numbers: r=4, w=2, x=1. `600` = private, `644` = normal file, `755` = script or folder.
         - `chmod 600 file`, `chmod +x script`. Scripts start with `#!/bin/bash`, and `./script` runs one from here.
         - `$PATH` is where commands are looked up. `ps aux` lists processes. `uptime` + `nproc` tell you how busy a machine is.
+
+  reading:
+    - title: Five ways to read a file
+      say: |
+        On a server, almost everything you need to know is written in a text file somewhere: settings in `/etc`, events in logs. This chapter is about **reading** files without drowning in them.
+
+        ![Which part of a file each command shows you](img/head-tail.svg)
+    - title: How big is it?
+      say: |
+        Before opening a file, find out how long it is. `wc -l` counts its **l**ines.
+      run: |-
+        wc -l practice/logs/access.log
+      see: |
+        A number and the file name. Each line is one visit to a web server, so this is how many requests it handled. Far too many to read with your eyes.
+    - title: The first few lines
+      say: |
+        `head` shows the start of a file. `-3` means three lines.
+      run: |-
+        head -3 practice/logs/access.log
+      see: |
+        Three requests. Read one from left to right: the visitor's **IP address**, the **time**, what they asked for (`"GET /blog HTTP/1.1"`), the **status code** (200 means OK, 404 not found, 500 server error) and the **size** of the reply in bytes.
+    - title: The newest lines
+      say: |
+        Logs grow at the **end**, so the most recent events are at the bottom. `tail` shows the end.
+      run: |-
+        tail -3 practice/logs/access.log
+      see: |
+        The last three requests the server handled. When something just broke, this is where you look first.
+      ask:
+        q: A user says the site failed a minute ago. Where in the log do you look?
+        choices: [The end (tail), The start (head), Line 100]
+        answer: 0
+        why: New lines are added at the end, so recent events are at the bottom.
+    - title: Count words and bytes too
+      say: |
+        Without `-l`, `wc` prints three numbers.
+      run: |-
+        wc practice/etc/app/app.conf
+      see: |
+        **Lines, words, bytes**, then the name. That small config file has 2 lines.
+    - title: A short file? Just cat it
+      say: |
+        For short files, `cat` prints everything at once.
+      run: |-
+        cat practice/etc/app/app.conf
+      see: |
+        `PORT=5050` and `DEBUG=false`: the whole config. On a 2,000-line log, `cat` would scroll for ages. That's what `less` is for.
+    - title: Watching a file live
+      say: |
+        `tail -f` **follows** a file: it waits and prints new lines as they arrive. Here we start a small writer in the background that adds a line every second, follow the file for 4 seconds, then stop the writer. (`timeout 4` stops `tail -f` for us; normally you'd press **Ctrl+C**.)
+      run: |-
+        (for i in 1 2 3 4 5 6; do echo "event $i at $(date +%T)"; sleep 1; done > walk-live.log &) ; timeout 4 tail -f walk-live.log; rm -f walk-live.log
+      see: |
+        Lines appearing one per second while you watch. On a real server you'd leave `tail -f /var/log/...` open while you reproduce a problem.
+    - title: Your turn to choose
+      say: |
+        You've now used all the reading tools. Quick check before the chapter.
+      ask:
+        q: Which tool lets you scroll through a long file and search it with /?
+        choices: [less, cat, wc]
+        answer: 0
+        why: less is a pager. Space pages down, / searches, q quits.
+
+  grep:
+    - title: Finding the needle
+      say: |
+        A real log has thousands of lines. `grep` keeps only the lines that **contain** what you're looking for, and drops the rest.
+
+        ![grep keeps only the lines that match](img/grep-filter.svg)
+    - title: Your first grep
+      say: |
+        The pattern comes first, then the file. Let's keep only the requests for `/about`.
+      run: |-
+        grep '/about' practice/logs/access.log | head -5
+      see: |
+        Only lines containing `/about`. (`| head -5` keeps the first five so the screen doesn't fill up.)
+    - title: Count instead of print
+      say: |
+        `-c` prints how many lines matched, instead of the lines themselves.
+      run: |-
+        grep -c 'wp-login' practice/logs/access.log
+      see: |
+        One number: how many times a bot tried to find a WordPress login page. You don't run WordPress, so every one of these is a probe.
+    - title: Line numbers
+      say: |
+        `-n` puts each match's line number in front of it, so you can find the spot in the file later.
+      run: |-
+        grep -n '/\.env' practice/logs/access.log | head -3
+      see: |
+        `number:line`. The `\.` means "a real dot": without the backslash, `.` matches any character.
+    - title: Everything except
+      say: |
+        `-v` flips grep around: keep the lines that do **not** match. Here we hide every successful (200) request to see what went wrong.
+      run: |-
+        grep -v '" 200 ' practice/logs/access.log | head -5
+      see: |
+        Only 304s, 404s and 500s. Hiding the normal stuff is often the fastest way to see the problem.
+      ask:
+        q: Which flag keeps the lines that do NOT match?
+        choices: ["-v", "-c", "-n"]
+        answer: 0
+        why: -v inverts the match.
+    - title: Ignore case
+      say: |
+        Logs mix `Error`, `ERROR` and `error`. `-i` matches them all. Let's make a tiny file to see it.
+      run: |-
+        printf 'Error one\nERROR two\nerror three\nfine\n' > walk-case.txt; grep -c error walk-case.txt; grep -ic error walk-case.txt
+      see: |
+        `1` without `-i`, `3` with it.
+      check: |-
+        test -f walk-case.txt
+    - title: Search a whole folder
+      say: |
+        `-r` searches every file under a folder, and `-l` prints only the names of files that match. Which config files mention `server_name`?
+      run: |-
+        grep -rl server_name practice/etc
+      see: |
+        The two nginx site files. On a real server: `grep -rl 8080 /etc` answers "who set port 8080?" in a second.
+    - title: Start and end of the line
+      say: |
+        `^` pins a pattern to the **start** of the line, `$` to the **end**.
+      run: |-
+        grep -c '^203' practice/logs/access.log; grep 'false$' practice/etc/app/app.conf; rm -f walk-case.txt
+      see: |
+        How many requests came from an IP starting with 203, and the config line that ends with `false`.
+
+  users:
+    - title: Who's who
+      say: |
+        Linux checks **who** is asking before every file open, write and delete. That's what keeps one program's mistakes away from everything else.
+
+        ![Users, groups and root](img/users-root.svg)
+    - title: Your name and number
+      say: |
+        `id` shows your user name, your **UID** (the number the kernel really uses), and your groups.
+      run: |-
+        id
+      see: |
+        `uid=1000(learner) gid=1000(learner) groups=1000(learner)`. You're a normal user, UID 1000, in one group. On your Pi, `id` also lists groups like `sudo` and `docker`.
+    - title: Every account on the machine
+      say: |
+        Accounts live in `/etc/passwd`, one per line. Let's see the last few.
+      run: |-
+        tail -4 /etc/passwd
+      see: |
+        Fields separated by `:`. Name, `x` (the password lives elsewhere), UID, group ID, a comment, the home folder, and the shell.
+    - title: Pull out just the names
+      say: |
+        `cut -d: -f1` splits each line at `:` and keeps field 1, the names.
+      run: |-
+        cut -d: -f1 /etc/passwd | head -12
+      see: |
+        `root` first, then many accounts that aren't people: `daemon`, `bin`, `sys`, `www-data`… These are **service accounts**, which programs run as.
+    - title: Who can log in?
+      say: |
+        Service accounts have `nologin` as their shell, so nobody can log in as them.
+      run: |-
+        grep -c 'nologin$' /etc/passwd; grep -v 'nologin$' /etc/passwd
+      see: |
+        A count of service accounts, then the few that **can** log in: root and you.
+      ask:
+        q: What's the UID of root?
+        choices: ["0", "1000", "1"]
+        answer: 0
+        why: root is always UID 0, and the kernel lets UID 0 do anything.
+    - title: Every process has an owner
+      say: |
+        `ps` can show which user each process runs as.
+      run: |-
+        ps -eo user,pid,cmd | head -6
+      see: |
+        The `USER` column. In this lab nearly everything runs as `learner`. On your Pi you'd see `root`, `www-data`, `pihole`…
+    - title: Root is off limits here
+      say: |
+        Try to read a file only root may read. (`/etc/shadow` holds the password hashes.)
+      run: |-
+        cat /etc/shadow
+      see: |
+        `Permission denied`. That's the kernel's check working. On your Pi, `sudo cat /etc/shadow` would work, because sudo runs that one command as root.
+      ask:
+        q: Why use sudo for one command instead of logging in as root?
+        choices: [Root power only when needed, with a log of who used it, It's faster, Root can't run commands]
+        answer: 0
+        why: Less time as root means fewer chances for a typo to do damage, and sudo records who did what.
+
+  permbits:
+    - title: Nine switches
+      say: |
+        Every file has nine yes/no switches: **read, write, execute**, for the **owner**, the **group**, and **everyone else**.
+
+        ![Reading a permission string](img/perm-string.svg)
+    - title: See them
+      say: |
+        `ls -l` shows them as the first column.
+      run: |-
+        ls -l practice/secret.key practice/etc/app/app.conf
+      see: |
+        `-rw-r--r--`: a file (`-`), owner can read and write (`rw-`), group can read (`r--`), everyone can read (`r--`). For a **secret key**, "everyone can read" is a problem.
+    - title: The same as a number
+      say: |
+        `stat -c %a` prints the permissions as three digits. r=4, w=2, x=1, added up for each audience.
+      run: |-
+        stat -c '%a %A %n' practice/secret.key
+      see: |
+        `644`: 6 (4+2, rw) for you, 4 (r) for the group, 4 (r) for others.
+      ask:
+        q: What letters does the digit 6 stand for?
+        choices: ["rw-", "r-x", "rwx"]
+        answer: 0
+        why: "6 = 4 (r) + 2 (w)."
+    - title: Make a copy to practise on
+      say: |
+        We'll experiment on a copy so the real lab task is still yours to do later.
+      run: |-
+        mkdir -p walk-perm && cp practice/secret.key walk-perm/key && ls -l walk-perm
+      check: |-
+        test -f walk-perm/key
+    - title: Lock it down
+      say: |
+        `chmod 600` sets owner read+write and nothing for anyone else.
+      run: |-
+        chmod 600 walk-perm/key && ls -l walk-perm/key
+      see: |
+        `-rw-------`. Only you can read it now. This is the setting SSH insists on for private keys.
+    - title: Letters instead of numbers
+      say: |
+        `chmod u+x` **adds** execute for the owner (`u`) and leaves everything else alone.
+      run: |-
+        printf '#!/bin/bash\necho it runs\n' > walk-perm/hello.sh; ./walk-perm/hello.sh; chmod u+x walk-perm/hello.sh; ./walk-perm/hello.sh
+      see: |
+        First `Permission denied` (no x bit), then `it runs`.
+    - title: Folders are different
+      say: |
+        On a folder, `x` means "may enter". Take it away and even you can't get in.
+      run: |-
+        chmod 600 walk-perm; ls walk-perm/hello.sh; cd walk-perm 2>&1; chmod 755 walk-perm; cd walk-perm && pwd && cd ..
+      see: |
+        Without `x`: `Permission denied` for both. With it back (755), `cd` works again.
+      ask:
+        q: On a folder, which bit lets you cd into it?
+        choices: [x, r, w]
+        answer: 0
+        why: On folders, x means "may enter and reach the files inside".
+    - title: Clean up
+      say: |
+        Remove the practice folder.
+      run: |-
+        rm -rf walk-perm; umask
+      see: |
+        The folder is gone, and `umask` printed something like `0022`: new files lose write for group and others, which is why they come out as 644.
+
+  signals:
+    - title: Running programs
+      say: |
+        Every running program is a **process** with a **PID**. This chapter is about starting them, finding them, and stopping them properly.
+
+        ![A process's life, and the signals that end it](img/process-signals.svg)
+    - title: Run something in the background
+      say: |
+        `sleep 300` waits 5 minutes. The `&` at the end runs it in the **background**, so you get your prompt straight back.
+      run: |-
+        sleep 300 &
+      see: |
+        Something like `[1] 4182`: job number 1, PID 4182.
+    - title: List your jobs
+      say: |
+        `jobs` lists what you started in the background from this shell.
+      run: |-
+        jobs -l
+      see: |
+        Job `[1]`, its PID, `Running`, and the command.
+    - title: Find it by name
+      say: |
+        `pgrep -a` finds processes by name from anywhere, not just this shell.
+      run: |-
+        pgrep -a sleep
+      see: |
+        The PID and the full command.
+    - title: Ask it to stop
+      say: |
+        `kill %1` sends **SIGTERM** (signal 15) to job 1: "please finish and exit".
+      run: |-
+        kill %1; sleep 0.3; jobs
+      see: |
+        `Terminated`. A real server program would finish its current work first, then exit.
+      ask:
+        q: Which signal does plain kill send?
+        choices: ["SIGTERM (15)", "SIGKILL (9)", "SIGINT (2)"]
+        answer: 0
+        why: "kill asks politely by default. -9 forces it."
+    - title: A program that cleans up
+      say: |
+        Programs can **catch** SIGTERM. This one-liner prints a message when it receives SIGTERM, then exits. Watch it clean up.
+      run: |-
+        bash -c 'trap "echo got SIGTERM, saving and exiting; exit 0" TERM; while true; do sleep 0.2; done' & sleep 1; kill $!; sleep 0.5
+      see: |
+        `got SIGTERM, saving and exiting`. That's what a well-behaved app does when Kubernetes stops its pod.
+    - title: The forced way
+      say: |
+        Same program, but now we send **SIGKILL** (`-9`). It can't be caught.
+      run: |-
+        bash -c 'trap "echo got SIGTERM, saving and exiting; exit 0" TERM; while true; do sleep 0.2; done' & sleep 1; kill -9 $!; sleep 0.5; echo "(no goodbye message)"
+      see: |
+        No message: the process simply vanished. If it had been halfway through writing a file, that file would be broken. That's why `kill -9` is the last resort.
+    - title: The signal list
+      say: |
+        `kill -l` lists every signal by number.
+      run: |-
+        kill -l | head -3
+      see: |
+        `1) SIGHUP 2) SIGINT ... 9) SIGKILL ... 15) SIGTERM`. Ctrl+C sends 2, plain kill 15, kill -9 sends 9.
+      ask:
+        q: You pressed Ctrl+Z on a running command. What happened to it?
+        choices: [It's paused; fg or bg resumes it, It was killed, It was saved to disk]
+        answer: 0
+        why: Ctrl+Z sends SIGTSTP, which pauses. Nothing is lost.
+
+  services:
+    - title: Software and services
+      say: |
+        Two questions every server admin answers daily: **how did this software get here**, and **how does it keep running?** The answers are the package manager and systemd.
+
+        ![Packages and services on a real Linux server](img/packages-services.svg)
+    - title: What's installed?
+      say: |
+        `dpkg -l` lists installed packages. We count the lines that start with `ii` (installed).
+      run: |-
+        dpkg -l | grep -c '^ii'
+      see: |
+        A number, probably over a hundred. Every one was installed by the package manager, with a record of its files.
+    - title: Who owns this file?
+      say: |
+        `dpkg -S` tells you which package put a file on disk.
+      run: |-
+        dpkg -S /usr/bin/ls /usr/bin/curl
+      see: |
+        `coreutils: /usr/bin/ls` and `curl: /usr/bin/curl`.
+    - title: What's in a package?
+      say: |
+        `dpkg -L` lists every file a package installed. coreutils is the basic toolbox.
+      run: |-
+        dpkg -L coreutils | grep '/bin/' | head -15
+      see: |
+        `cat`, `cp`, `ls`, `mv`, `sort`, `wc`… All the commands from these chapters, from one package.
+      ask:
+        q: On your Pi, what must you run before apt install so it knows about the newest packages?
+        choices: [sudo apt update, sudo apt upgrade, dpkg -l]
+        answer: 0
+        why: update refreshes the package lists; install then finds current versions.
+    - title: Who is PID 1 here?
+      say: |
+        On a normal Linux machine, process number 1 is **systemd**, which starts every service. Let's see what PID 1 is in this lab.
+      run: |-
+        ps -o pid,cmd -p 1
+      see: |
+        Not systemd: a small start script. Containers usually run one program and no systemd. That's why `systemctl` doesn't exist here, and why this chapter's systemctl commands are for your real Pi.
+    - title: A unit file, read slowly
+      say: |
+        On your Pi, every service has a **unit file**. Here's a minimal one written to a scratch file so you can read it.
+      run: |-
+        printf '[Unit]\nDescription=My little web app\nAfter=network.target\n\n[Service]\nUser=www-data\nExecStart=/usr/bin/python3 /srv/app/app.py\nRestart=on-failure\n\n[Install]\nWantedBy=multi-user.target\n' > walk-app.service; cat walk-app.service; rm walk-app.service
+      see: |
+        **What** to run (`ExecStart`), **as whom** (`User`), **after what** (`After`), **restart if it crashes** (`Restart`), and **start at boot** (`WantedBy`).
+    - title: On your real Pi
+      say: |
+        Try these later in a real ssh session to your Pi 5 (`ssh grayson@192.168.1.35`). They're the commands you'd use when the cluster acts up:
+
+        ```
+        systemctl status k3s
+        journalctl -u k3s -n 30
+        systemctl list-units --type=service --state=failed
+        ```
+
+        The first shows whether k3s is **active (running)** and since when. The second shows its last 30 log lines. The third lists any broken services.
+      ask:
+        q: You started a service with systemctl start but it's gone after a reboot. What's missing?
+        choices: [systemctl enable, apt update, journalctl]
+        answer: 0
+        why: enable tells systemd to start it at every boot.
+
+  disk:
+    - title: Where files physically live
+      say: |
+        Files live on disks, but Linux shows you only one tree starting at `/`. Disks are **mounted** into that tree at folders.
+
+        ![From a physical disk to the folders you see](img/disk-layers.svg)
+    - title: The disks
+      say: |
+        `lsblk` lists block devices (disks and their partitions).
+      run: |-
+        lsblk
+      see: |
+        Your Pi's real disk (`nvme0n1` or `mmcblk0`) and its partitions, with sizes. The container can see the host's disks but uses them through overlay mounts.
+    - title: How full is everything?
+      say: |
+        `df -h` lists every mounted filesystem and how full it is.
+      run: |-
+        df -h | head -8
+      see: |
+        Each line is a mount: its size, used, available, **Use%**, and the folder it's mounted on.
+    - title: Just the one you're on
+      say: |
+        `df -h .` shows only the filesystem holding the current folder. `findmnt -T` names the mount.
+      run: |-
+        df -h . ; findmnt -T . -o TARGET,SOURCE,FSTYPE
+      see: |
+        Your home lives on its own mount: a Kubernetes volume, so your work survives restarts.
+    - title: What uses the space?
+      say: |
+        `du -sh` gives one total for a folder.
+      run: |-
+        du -sh practice; du -sh practice/logs practice/etc
+      see: |
+        The total first, then each part. Almost all of `practice` is the log folder. On real servers, logs are a usual suspect too.
+    - title: Biggest first
+      say: |
+        `du -h --max-depth=1` lists each subfolder, and `sort -h` sorts human sizes properly.
+      run: |-
+        du -h --max-depth=1 /usr 2>/dev/null | sort -h | tail -5
+      see: |
+        The five biggest folders under `/usr`, biggest last. This is the drill-down you do when a disk alert fires: one level at a time, follow the biggest.
+      ask:
+        q: df says the disk is 97% full. Which command finds what's using it?
+        choices: ["du -h --max-depth=1 | sort -h", "lsblk", "df -h again"]
+        answer: 0
+        why: df tells you how full; du tells you what's in there.
+    - title: Big single files
+      say: |
+        `find -size` finds files above a size. `+20k` means bigger than 20 KB.
+      run: |-
+        find practice -type f -size +20k -exec ls -lh {} \;
+      see: |
+        The access log. With `+100M` on a real server, this finds forgotten backups and runaway logs.

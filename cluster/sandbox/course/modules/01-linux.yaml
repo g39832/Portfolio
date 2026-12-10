@@ -81,6 +81,243 @@ lessons:
       - mission: Find every .conf file
       - mission: A shortcut to the log
 
+  - id: reading
+    title: "Reading files: cat, less, head, tail and wc"
+    minutes: 30
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - choose the right command to look at a file: all of it, part of it, or page by page
+      - read only the start or the end of a huge log file
+      - watch a log file live as new lines arrive
+      - count lines, words and bytes, and explain why that matters on a server
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Text file** | A file of readable characters split into lines: configs, logs, scripts. |
+      | **Line** | Text up to a newline character. Most Linux tools work one line at a time. |
+      | **Pager** | A program that shows long text one screen at a time (`less`). |
+      | **Log file** | A text file a program keeps adding lines to, one per event. |
+      | **Follow** | Keep a file open and print new lines as they are written (`tail -f`). |
+
+      ### Why reading files is half the job
+      On a Linux server almost everything is a text file. Settings live in text files under `/etc`. Programs write what they're doing to text files under `/var/log`. When something breaks, the first move is nearly always the same: **read the right file**. So it pays to know the five tools for reading, and when each one fits.
+
+      ![Which part of a file each command shows you: head the start, tail the end, cat all of it, less page by page, tail -f new lines as they arrive.](img/head-tail.svg)
+
+      ### cat: print the whole thing
+      `cat file` prints the entire file to the screen. The name comes from con**cat**enate: `cat a b` prints `a` then `b`, joined. Use it for **short** files, like a 5-line config. On a 2 GB log it will scroll for minutes and bury your terminal.
+
+      ### less: read a long file page by page
+      `less file` opens the file in a **pager**. Nothing scrolls away; you move through it yourself:
+
+      | Key | Does |
+      | --- | --- |
+      | `Space` / `b` | one page down / back up |
+      | `g` / `G` | jump to the start / the end |
+      | `/word` then `Enter` | search forward for *word*; `n` finds the next one |
+      | `q` | quit back to the prompt |
+
+      `less` doesn't load the whole file first, so it opens even gigantic logs instantly. `man` pages are shown in `less`, so these same keys work there.
+
+      ### head and tail: just the start or the end
+      `head file` prints the first 10 lines and `tail file` the last 10. Add `-n 3` (or just `-3`) for a different number. On a server, `tail` is the one you'll use most, because **the newest events are at the end of a log**.
+
+      ### tail -f: watch it happen
+      `tail -f file` prints the last lines and then *keeps waiting*, printing every new line the moment it's written. You leave it running in one terminal while you reproduce the bug in another, and watch the error appear. Press **Ctrl+C** to stop it. (Kubernetes has the same idea: `kubectl logs -f`.)
+
+      ### wc: count it
+      `wc file` prints three numbers: **lines, words, bytes**. `wc -l` gives only lines. Counting answers real questions fast: how many requests came in? how many errors? did the file grow since yesterday?
+
+      ### Worked example: what did my web server just do?
+      The lab has a web server log at `practice/logs/access.log`.
+      ```
+      $ wc -l practice/logs/access.log
+      $ head -3 practice/logs/access.log
+      $ tail -3 practice/logs/access.log
+      ```
+      1. `wc -l` says how big it is: a few hundred lines, too long for `cat`.
+      2. `head -3` shows the format. Each line is one request: the visitor's IP, the time, what they asked for (`GET /blog`), the status code (`200` = OK, `404` = not found), and the size of the reply.
+      3. `tail -3` shows the most recent requests: what the server was doing just now.
+
+      Three commands and you know the file's size, its format and its latest events, without scrolling through any of it.
+
+      ### Common mistakes
+      - **`cat` on a huge file.** Use `less`, or `head`/`tail`. If you already did it, Ctrl+C stops the flood.
+      - **Getting stuck inside `less`.** Press `q`. (In `man` too.)
+      - **Reading the start of a log for recent errors.** New lines are added at the end: `tail`.
+      - **Forgetting `-f` has to be stopped.** `tail -f` never finishes on its own; that's the point. Ctrl+C.
+
+      ### On the job
+      Your first five minutes on a misbehaving server are usually: `tail -50 /var/log/syslog` (or `journalctl -n 50`), then `tail -f` on the app's log while you try the broken thing again. Knowing these by heart is what makes people look calm in an incident.
+
+      ### Summary
+      - `cat` for short files, `less` for long ones (`q` quits, `/` searches).
+      - `head` shows the start, `tail` the end; `-n N` picks how many lines.
+      - `tail -f` follows a file live; Ctrl+C stops it.
+      - `wc -l` counts lines, which is often the quickest answer to "how many?".
+    sources:
+      - title: The Linux Command Line, free book by William Shotts (chapter 3, Exploring the system)
+        url: https://linuxcommand.org/tlcl.php
+      - title: Ubuntu, the Linux command line for beginners
+        url: https://ubuntu.com/tutorials/command-line-for-beginners
+      - title: less(1) manual page
+        url: https://man7.org/linux/man-pages/man1/less.1.html
+    quiz:
+      - q: Something just broke on a server. Which command shows the most recent lines of its log?
+        choices: ["tail /var/log/app.log", "head /var/log/app.log", "cat /var/log/app.log", "wc /var/log/app.log"]
+        answer: 0
+        why: Programs add new lines to the end of a log, so the newest events are at the end. tail shows the end.
+      - q: You opened a long file with `less`. How do you get back to the prompt?
+        choices: ["Press q", "Press Enter", "Type exit", "Close the terminal"]
+        answer: 0
+        why: q quits less (and man, which uses less to show pages).
+      - q: "`wc -l access.log` prints `240 access.log`. What is 240?"
+        choices: ["The number of lines, so 240 requests", "The size in bytes", "The number of words", "The number of different visitors"]
+        answer: 0
+        why: "-l counts lines, and an access log has one line per request."
+      - q: What does `tail -f` do that plain `tail` doesn't?
+        choices: ["Keeps running and prints new lines as they are added", "Prints the first lines instead", "Fixes errors in the file", "Shows the file faster"]
+        answer: 0
+        why: "-f means follow. It's how you watch a log live while you reproduce a problem."
+    tasks:
+      - title: The five latest requests
+        text: |
+          Save the **last 5 lines** of `practice/logs/access.log` to `~/answers/last5.txt`.
+        hints:
+          - "tail takes -n 5 (or -5)"
+          - "tail -5 practice/logs/access.log > answers/last5.txt"
+        check: "cmp -s answers/last5.txt <(tail -5 practice/logs/access.log)"
+        solve: "mkdir -p answers && tail -5 practice/logs/access.log > answers/last5.txt"
+      - title: How many requests?
+        text: |
+          Save the number of lines in `practice/logs/access.log` (just the number) to `~/answers/requests.txt`.
+        hints:
+          - "wc -l counts lines"
+          - "Feeding the file in with < makes wc print only the number: wc -l < practice/logs/access.log"
+        check: "[ \"$(tr -d ' \\n' < answers/requests.txt)\" = \"$(wc -l < practice/logs/access.log | tr -d ' ')\" ]"
+        solve: "mkdir -p answers && wc -l < practice/logs/access.log > answers/requests.txt"
+
+  - id: grep
+    title: "Searching text with grep"
+    minutes: 30
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - keep only the lines of a file that contain a word
+      - use grep's four most useful flags: `-i`, `-v`, `-c`, `-n`
+      - search a whole folder of files at once with `-r`
+      - write simple patterns that match the start or end of a line
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **grep** | "Global regular expression print": prints the lines that match a pattern. |
+      | **Pattern** | What you're looking for. Plain text works; some characters have special meaning. |
+      | **Regular expression** (regex) | A small language for patterns: `^` start of line, `$` end, `.` any one character. |
+      | **Match** | A line that contains the pattern somewhere. |
+
+      ### A filter for lines
+      `grep pattern file` reads the file line by line and prints only the lines that contain the pattern. Everything else is dropped. It doesn't change the file; it only chooses what to show you.
+
+      ![grep is a filter: every line goes in, only the lines containing the pattern come out.](img/grep-filter.svg)
+
+      A log of 100,000 lines is useless to read. `grep error` on it may leave 12 lines, and those 12 are your investigation.
+
+      ### The four flags you'll use every day
+      | Flag | Meaning | Example |
+      | --- | --- | --- |
+      | `-i` | ignore upper/lower case | `grep -i error` matches Error, ERROR |
+      | `-v` | in**v**ert: lines that do **not** match | `grep -v '^#'` hides comment lines |
+      | `-c` | **c**ount matching lines instead of printing them | `grep -c ' 404 ' access.log` |
+      | `-n` | show line **n**umbers | `grep -n listen nginx.conf` |
+
+      Flags can be combined: `grep -ic error app.log` counts lines with "error" in any case.
+
+      ### Searching many files: -r and -l
+      `grep -r pattern folder` searches every file under a folder. `-l` prints only the **names** of the files that match. "Which config file sets port 8080?" is `grep -rl 8080 /etc`.
+
+      ### Patterns: a first taste of regular expressions
+      Some characters in a pattern mean something special:
+
+      | Pattern | Matches |
+      | --- | --- |
+      | `^GET` | lines that **start** with GET |
+      | `false$` | lines that **end** with false |
+      | `20.` | `20` followed by any one character: 200, 204, 20x |
+      | `\.env` | a real dot followed by env (the `\` turns the special `.` back into a plain dot) |
+
+      **Always put the pattern in single quotes.** That stops the shell from changing characters like `*` and `$` before grep sees them.
+
+      ### Worked example: who is probing my server?
+      Bots constantly try URLs like `/wp-login.php` and `/.env`, hoping to find a WordPress login or a leaked secrets file.
+      ```
+      $ grep -c 'wp-login' practice/logs/access.log
+      $ grep '\.env' practice/logs/access.log | head -3
+      $ grep -n ' 500 ' practice/logs/access.log | head -3
+      ```
+      1. The count tells you how often the WordPress probe happened.
+      2. The second command shows the actual `/.env` requests: the first field of each line is the IP that asked.
+      3. `-n` with ` 500 ` (spaces around it, so it doesn't match a size like 15000) finds server errors and their line numbers, so you can open the file at exactly that spot.
+
+      ### Common mistakes
+      - **No quotes around the pattern.** `grep *.log` lets the shell expand `*` first. Write `grep 'pattern' file`.
+      - **Matching too much.** `grep 404` also matches a size of `14040`. Add context: `' 404 '`.
+      - **Forgetting case.** Logs say `Error`, `ERROR` and `error`. Use `-i`.
+      - **Arguments in the wrong order.** The pattern comes first, then the file.
+
+      ### On the job
+      `grep` is how you search logs, find which config sets a value, and filter the output of other commands (`ps aux | grep nginx`, `kubectl get pods -A | grep -v Running`). It's probably the command you'll type most often after `cd` and `ls`.
+
+      ### Summary
+      - `grep 'pattern' file` prints matching lines; nothing is changed.
+      - `-i` any case, `-v` non-matching, `-c` count, `-n` line numbers, `-r` whole folders, `-l` file names.
+      - `^` start of line, `$` end of line, `.` any character, `\.` a real dot.
+      - Quote your patterns.
+    sources:
+      - title: GNU grep manual
+        url: https://www.gnu.org/software/grep/manual/grep.html
+      - title: The Linux Command Line, free book (chapter 19, Regular expressions)
+        url: https://linuxcommand.org/tlcl.php
+      - title: grep(1) manual page
+        url: https://man7.org/linux/man-pages/man1/grep.1.html
+    quiz:
+      - q: Which command shows the lines of app.conf that are NOT comments (comments start with #)?
+        choices: ["grep -v '^#' app.conf", "grep '^#' app.conf", "grep -c '#' app.conf", "grep -i '#' app.conf"]
+        answer: 0
+        why: "^# matches lines starting with #, and -v flips it to keep everything else."
+      - q: You want to know which files under /etc mention port 8080, not the lines themselves. Which flags?
+        choices: ["-rl", "-c", "-v", "-n"]
+        answer: 0
+        why: "-r searches the whole folder, -l prints only the names of the files that matched."
+      - q: Why search for `' 404 '` with spaces instead of just `404`?
+        choices: ["So it doesn't also match numbers like 14040 in other fields", "grep needs spaces", "Spaces make it faster", "To ignore case"]
+        answer: 0
+        why: A plain 404 matches anywhere in the line, including inside a byte count. The spaces pin it to the status code field.
+      - q: "What does the pattern `^GET` match?"
+        choices: ["Lines that start with GET", "Lines that end with GET", "Lines without GET", "Only the word GET on its own"]
+        answer: 0
+        why: "^ anchors the pattern to the start of the line."
+    tasks:
+      - title: Every request for /.env
+        text: |
+          Save every line of `practice/logs/access.log` that asks for `/.env` to `~/answers/env-probes.txt`. Then look at the first field: these are the IPs you'd block.
+        hints:
+          - "The dot is special in a pattern: write \\.env"
+          - "grep '/\\.env' practice/logs/access.log > answers/env-probes.txt"
+        check: "[ -s answers/env-probes.txt ] && ! grep -qv '/\\.env' answers/env-probes.txt && [ \"$(wc -l < answers/env-probes.txt)\" -eq \"$(grep -c '/\\.env' practice/logs/access.log)\" ]"
+        solve: "mkdir -p answers && grep '/\\.env' practice/logs/access.log > answers/env-probes.txt"
+      - title: Count the server errors
+        text: |
+          Status code `500` means the server itself failed. Save the **number** of 500 responses in the log to `~/answers/errors500.txt`.
+        hints:
+          - "-c counts instead of printing"
+          - "The status code comes right after the closing quote of the request, so match the quote too"
+          - "grep -c '\" 500 ' practice/logs/access.log > answers/errors500.txt"
+        check: "[ \"$(tr -d ' \\n' < answers/errors500.txt)\" = \"$(grep -c '\" 500 ' practice/logs/access.log)\" ]"
+        solve: "mkdir -p answers && grep -c '\" 500 ' practice/logs/access.log > answers/errors500.txt"
+
   - id: pipes
     title: Text, pipes and logs
     minutes: 20
@@ -143,6 +380,260 @@ lessons:
       - mission: Count the 404s
       - mission: Who visits the most?
       - mission: Who's probing for secrets?
+
+  - id: users
+    title: "Users, groups, root and sudo"
+    minutes: 30
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - explain what a user, a UID, a group and root are
+      - read `/etc/passwd` and the output of `id`
+      - explain what `sudo` does and why you shouldn't just log in as root
+      - say why services like nginx run as their own user
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **User** | An account. Every file has an owner and every process runs as a user. |
+      | **UID** | User ID: the number the kernel really uses. Names are for humans. |
+      | **Group** | A named set of users. Lets you give several people the same access. |
+      | **root** | The superuser, UID 0. The kernel lets root do anything. |
+      | **sudo** | "Superuser do": run one command as root, after proving who you are. |
+      | **Service account** | A user for a program, not a person (www-data, postgres). |
+
+      ### Why Linux has users at all
+      Linux was built for many people sharing one machine, and that turned out to be just as useful for one person running many programs. The kernel checks **who** is asking before every file open, every write, every delete. That single rule is what stops a bug in your web app from deleting your SSH keys.
+
+      ![Users, groups and root: a normal user owns their home folder, groups share access, root may do anything, and sudo lets a normal user run one command as root.](img/users-root.svg)
+
+      ### Reading /etc/passwd
+      Every account is one line in `/etc/passwd` (despite the name, there are no passwords in it any more; those live in `/etc/shadow`, which only root can read). A line looks like this:
+
+      `grayson:x:1000:1000::/home/grayson:/bin/bash`
+
+      | Field | Value | Meaning |
+      | --- | --- | --- |
+      | 1 | `grayson` | user name |
+      | 2 | `x` | password is kept in /etc/shadow |
+      | 3 | `1000` | UID |
+      | 4 | `1000` | main group ID |
+      | 6 | `/home/grayson` | home folder (`~`) |
+      | 7 | `/bin/bash` | shell when they log in |
+
+      Accounts with the shell `/usr/sbin/nologin` are **service accounts**: programs run as them, but nobody can log in as them.
+
+      ### id: who am I, exactly?
+      `whoami` gives your name. `id` gives the full picture: your UID, your main group and every group you're in. On your Pi, `id` shows you in groups like `sudo` and `docker`, which is exactly why you're allowed to run `sudo` and `docker` there.
+
+      ### root and sudo
+      **root** (UID 0) skips every permission check. That's needed for real admin work (installing packages, editing `/etc`, restarting services) and dangerous for everything else: a typo as root can wipe the machine.
+
+      So on a modern server you log in as yourself and put `sudo` in front of the **one command** that needs root:
+      ```
+      sudo apt update
+      sudo systemctl restart nginx
+      ```
+      sudo asks for **your** password, checks that you're allowed (members of the `sudo` group are), runs that single command as root, and writes a line to the log saying who did what. You get root power for one command, with a record, and without anyone sharing a root password.
+
+      This lab has no sudo on purpose: it's a container that you may break freely, but it can't touch your Pis.
+
+      ### Worked example: who runs what?
+      ```
+      $ id
+      $ grep -c '' /etc/passwd
+      $ grep nologin /etc/passwd | head -3
+      $ ps -o user,pid,cmd -e | head -5
+      ```
+      1. `id` shows you're `learner`, UID 1000, in group `learner` only, with no sudo and no docker.
+      2. Counting lines in /etc/passwd counts the accounts. Most of them aren't people.
+      3. The `nologin` ones are service accounts.
+      4. `ps` with a `user` column shows that every process belongs to someone.
+
+      ### Common mistakes
+      - **`sudo` in front of everything.** Files you create with sudo belong to root, and then your normal user can't edit them. Use sudo only for the command that needs it.
+      - **Logging in as root over SSH.** Turn it off (`PermitRootLogin no`) and use your own account plus sudo.
+      - **`chmod 777` to "fix" a permission error.** It lets every user and every program write the file. Fix the owner or group instead (next chapter).
+      - **Running an app as root "because it works".** If the app is hacked, the attacker is root too.
+
+      ### On the job
+      "Run as a non-root user" is on every security checklist, for servers and for containers alike. Your Kubernetes pods set `runAsNonRoot: true` for exactly this reason, and Pi-hole, nginx and Postgres all run under their own service accounts.
+
+      ### Summary
+      - Every file has an owner and a group; every process runs as a user; the kernel checks before each action.
+      - The kernel uses UIDs; root is UID 0 and may do anything.
+      - `id` shows your UID and groups; `/etc/passwd` lists every account.
+      - `sudo` runs one command as root, with a log entry; avoid working as root.
+    sources:
+      - title: The Linux Command Line, free book (chapter 9, Permissions)
+        url: https://linuxcommand.org/tlcl.php
+      - title: passwd(5) manual page (the /etc/passwd format)
+        url: https://man7.org/linux/man-pages/man5/passwd.5.html
+      - title: Arch Wiki, sudo (what it is and how it is set up)
+        url: https://wiki.archlinux.org/title/Sudo
+    quiz:
+      - q: What is root's UID?
+        choices: ["0", "1", "1000", "65534"]
+        answer: 0
+        why: "UID 0 is the superuser. The kernel skips permission checks for it, whatever the account is called."
+      - q: Why use `sudo command` instead of logging in as root?
+        choices: ["You get root for one command only, with your own password and a log entry", "sudo is faster", "root can't run commands", "sudo commands can't fail"]
+        answer: 0
+        why: sudo limits the dangerous power to the moment it's needed, and records who used it.
+      - q: "A line in /etc/passwd ends with `/usr/sbin/nologin`. What kind of account is it?"
+        choices: ["A service account that programs run as, which no one can log in to", "A locked-out person", "root", "A deleted account"]
+        answer: 0
+        why: nologin as the shell means a login is refused. Services like www-data use these.
+      - q: "You ran `sudo nano notes.txt` to create a file in your home. Now you can't save changes to it without sudo. Why?"
+        choices: ["The file was created by root, so root owns it", "nano is broken", "Your home folder is full", "Files in home are read-only"]
+        answer: 0
+        why: Whatever runs under sudo runs as root, and files it creates belong to root.
+    tasks:
+      - title: Your user ID
+        text: |
+          Save your own UID (just the number) to `~/answers/uid.txt`.
+        hints:
+          - "id prints it; id -u prints only the number"
+          - "id -u > answers/uid.txt"
+        check: "[ \"$(tr -d ' \\n' < answers/uid.txt)\" = \"$(id -u)\" ]"
+        solve: "mkdir -p answers && id -u > answers/uid.txt"
+      - title: Count the service accounts
+        text: |
+          Save the number of accounts in `/etc/passwd` whose shell is `/usr/sbin/nologin` to `~/answers/nologin.txt`.
+        hints:
+          - "The shell is the last field, so the line ends with nologin: the pattern nologin$"
+          - "grep -c 'nologin$' /etc/passwd > answers/nologin.txt"
+        check: "[ \"$(tr -d ' \\n' < answers/nologin.txt)\" = \"$(grep -c 'nologin$' /etc/passwd)\" ]"
+        solve: "mkdir -p answers && grep -c 'nologin$' /etc/passwd > answers/nologin.txt"
+
+  - id: permbits
+    title: "Permissions in depth: rwx, numbers and chmod"
+    minutes: 35
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - read a permission string like `-rwxr-x---` character by character
+      - convert between letters and numbers (750, 644, 600)
+      - change permissions with `chmod` in both styles
+      - explain what read, write and execute mean on a **folder**
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Permission bits** | Nine yes/no switches: read, write, execute for owner, group and others. |
+      | **Owner / group / others** | The file's user, the file's group, and everyone else. |
+      | **Octal** | Writing the bits as three digits 0–7, one per audience. |
+      | **chmod** | Change mode: changes the permission bits. |
+      | **chown** | Change owner: changes the owner and group (needs root). |
+      | **umask** | Which bits are switched off on new files by default. |
+
+      ### The string from ls -l
+      `ls -l` starts every line with ten characters. The first says what it is (`-` file, `d` folder, `l` link). The other nine are three groups of three:
+
+      ![Reading -rwxr-x---: the owner may read, write and run it; the group may read and run it; everyone else may do nothing. As numbers: 7, 5, 0.](img/perm-string.svg)
+
+      When you open a file, the kernel picks **one** of the three groups to check: the owner's bits if you are the owner, otherwise the group's bits if you are in the file's group, otherwise the "others" bits.
+
+      ### Letters as numbers
+      Each letter has a value: **r = 4, w = 2, x = 1**. Add the values for each audience and you get one digit:
+
+      | Digits | Letters | Typical use |
+      | --- | --- | --- |
+      | `644` | `rw-r--r--` | normal files: you edit, everyone reads |
+      | `600` | `rw-------` | secrets: SSH keys, `.env` files |
+      | `755` | `rwxr-xr-x` | programs and folders everyone may use |
+      | `750` | `rwxr-x---` | team folders: you and your group only |
+      | `700` | `rwx------` | private folders like `~/.ssh` |
+
+      ### chmod, two ways
+      ```
+      chmod 600 secret.key        # numbers: set all nine bits at once
+      chmod u+x deploy.sh         # letters: add execute for the owner (u)
+      chmod go-w shared.txt       # remove write from group (g) and others (o)
+      ```
+      Numbers say exactly what you want. Letters change one bit and leave the rest. Both are fine; numbers are more common in docs and scripts.
+
+      ### Folders are different
+      On a folder, the same letters mean something else:
+
+      | Bit | On a file | On a folder |
+      | --- | --- | --- |
+      | `r` | read the contents | list the names inside (`ls`) |
+      | `w` | change the contents | create, rename or **delete** files inside |
+      | `x` | run it as a program | enter it (`cd`) and reach the files inside |
+
+      The surprise: **deleting a file is controlled by the folder's w bit, not the file's.** And a folder without `x` can't be entered at all, even if you can read it.
+
+      ### New files: umask
+      New files usually come out as `644` and new folders as `755`. That's because programs ask for `666`/`777` and the **umask** (normally `022`) removes write for group and others. Type `umask` to see yours.
+
+      ### Worked example: lock down a secret
+      ```
+      $ ls -l practice/secret.key
+      $ chmod 600 practice/secret.key
+      $ ls -l practice/secret.key
+      $ stat -c '%a %A %U' practice/secret.key
+      ```
+      1. Before: `-rw-r--r--`, so anyone on the machine can read the key. That's a real finding in a security audit.
+      2. `600` keeps read and write for you and removes everything else.
+      3. After: `-rw-------`.
+      4. `stat -c '%a'` prints the number directly, which is handy in scripts and checks.
+
+      ### Common mistakes
+      - **`chmod 777`.** It "fixes" the error by letting everyone and every program write the file. Find out who needs access and give exactly that.
+      - **A script that won't run.** It needs `x`: `chmod +x script.sh`.
+      - **SSH refuses your key.** ssh won't use a private key that others can read. It must be `600`, and `~/.ssh` `700`.
+      - **Forgetting `x` on folders.** A `644` folder can't be entered. Folders almost always need `x`.
+
+      ### On the job
+      Permission errors are among the most common tickets in operations: "Permission denied" when a service can't read its config, or a deploy can't write its folder. The fix is to read `ls -l` on the file **and every folder above it**, work out which of the three groups applies to the user the program runs as, and change the smallest thing.
+
+      ### Summary
+      - Ten characters: the type, then rwx for owner, group and others.
+      - r=4, w=2, x=1; add them per audience: 644, 600, 755, 750, 700.
+      - `chmod 600 f` sets all bits; `chmod u+x f` changes one.
+      - On folders: r lists, w creates and deletes, x enters.
+    sources:
+      - title: chmod, GNU coreutils manual
+        url: https://www.gnu.org/software/coreutils/manual/html_node/chmod-invocation.html
+      - title: The Linux Command Line, free book (chapter 9, Permissions)
+        url: https://linuxcommand.org/tlcl.php
+      - title: chmod(1) manual page
+        url: https://man7.org/linux/man-pages/man1/chmod.1.html
+    quiz:
+      - q: What permissions does `chmod 750 dir` give?
+        choices: ["Owner everything, group read and enter, others nothing", "Owner read only, group everything", "Everyone everything", "Owner read and write, others read"]
+        answer: 0
+        why: "7 = 4+2+1 (rwx) for the owner, 5 = 4+1 (r-x) for the group, 0 for others."
+      - q: Which number is right for an SSH private key?
+        choices: ["600", "644", "755", "777"]
+        answer: 0
+        why: "Only the owner may read or write it. ssh refuses keys others can read."
+      - q: You may write a file but the folder it's in has no w bit for you. Can you delete the file?
+        choices: ["No: deleting is controlled by the folder's w bit", "Yes: you can write the file", "Only with -f", "Only if it's empty"]
+        answer: 0
+        why: Deleting removes a name from the folder, so it's the folder's permission that counts.
+      - q: "What does `chmod u+x deploy.sh` change?"
+        choices: ["Adds execute for the owner, leaves everything else alone", "Sets the file to 100", "Gives everyone execute", "Removes execute"]
+        answer: 0
+        why: "u = the owner, + adds, x = execute. Letter mode only touches the bits you name."
+    tasks:
+      - title: A private notes file
+        text: |
+          Create `~/answers/private.txt` (any content) and make it readable and writable **only by you** (no access at all for group or others).
+        hints:
+          - "echo hi > answers/private.txt makes the file"
+          - "chmod 600 answers/private.txt"
+        check: "[ -f answers/private.txt ] && [ \"$(stat -c %a answers/private.txt)\" = 600 ]"
+        solve: "mkdir -p answers && echo private > answers/private.txt && chmod 600 answers/private.txt"
+      - title: A team folder
+        text: |
+          Create a folder `~/answers/team` that you can do everything in, your group can list and enter but not change, and others can't touch at all.
+        hints:
+          - "Owner rwx = 7, group r-x = 5, others --- = 0"
+          - "mkdir -p answers/team && chmod 750 answers/team"
+        check: "a=$(stat -c %a answers/team 2>/dev/null) && [ -d answers/team ] && [ \"${a: -3}\" = 750 ]"
+        solve: "mkdir -p answers/team && chmod 750 answers/team"
 
   - id: perms
     title: Permissions, scripts and processes
@@ -209,3 +700,376 @@ lessons:
       - mission: Lock down the key
       - mission: Your first command
       - mission: Read the load average
+
+  - id: signals
+    title: "Processes, jobs and signals"
+    minutes: 35
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - find a process and its PID with `ps` and `pgrep`
+      - run a command in the background and bring it back
+      - stop a process politely with SIGTERM, and by force with SIGKILL
+      - explain why `kill -9` is a last resort
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Process** | A running program, with its own PID, memory and owner. |
+      | **PID** | Process ID: the number you use to point at a process. |
+      | **Foreground / background** | Whether a command holds your prompt or runs while you keep typing. |
+      | **Job** | A command started from *this* shell; numbered `%1`, `%2`… |
+      | **Signal** | A small message the kernel delivers to a process: stop, continue, quit… |
+      | **SIGTERM / SIGKILL** | "Please exit" (15), which a program can handle, and "die now" (9), which it can't. |
+
+      ### Finding a process
+      Every running program is a process with a PID. Three ways to find one:
+      ```
+      ps aux | head            # every process, with user, CPU %, memory %
+      pgrep -a sleep           # PIDs whose command contains "sleep"
+      ps -o pid,stat,cmd -p 1  # just PID 1, with chosen columns
+      ```
+      The `STAT` column says what each one is doing: `R` running, `S` sleeping (waiting for something), `T` stopped, `Z` zombie (finished but not yet collected by its parent).
+
+      ### Foreground and background
+      Normally a command runs in the **foreground**: your prompt comes back only when it ends. Put `&` at the end and it runs in the **background**, and the prompt returns at once:
+      ```
+      $ sleep 300 &
+      [1] 4182
+      ```
+      `[1]` is the job number and `4182` the PID. `jobs` lists your background jobs; `fg %1` brings one back to the foreground. Pressing **Ctrl+Z** on a foreground command **pauses** it; `bg` lets it carry on in the background.
+
+      ![A process's life: it starts and runs; Ctrl+Z pauses it and fg/bg resume it; SIGTERM asks it to exit cleanly; SIGKILL ends it immediately with no cleanup.](img/process-signals.svg)
+
+      ### Signals: how you ask a process to stop
+      `kill` doesn't necessarily kill: it **sends a signal**. The ones you need:
+
+      | Signal | Number | Sent by | Meaning |
+      | --- | --- | --- | --- |
+      | SIGINT | 2 | Ctrl+C | interrupt: stop what you're doing |
+      | SIGTERM | 15 | `kill PID` | please finish up and exit |
+      | SIGKILL | 9 | `kill -9 PID` | the kernel removes it, no questions |
+      | SIGTSTP | 20 | Ctrl+Z | pause |
+      | SIGHUP | 1 | closing the terminal | your terminal went away |
+
+      A well-written program **catches** SIGTERM: it finishes the request it's on, saves its data, closes its database connections, then exits. SIGKILL can't be caught: the process just vanishes, mid-write if that's where it was. That's how files get half-written and databases need repairing. So: `kill PID` first, wait a few seconds, and only then `kill -9`.
+
+      ### Worked example: start, find, stop
+      ```
+      $ sleep 300 &
+      $ jobs
+      $ pgrep -a sleep
+      $ kill %1
+      $ jobs
+      ```
+      1. A 5-minute sleep starts in the background; the shell prints its job number and PID.
+      2. `jobs` lists it as Running.
+      3. `pgrep -a` finds it by name, with its PID.
+      4. `kill %1` sends SIGTERM to job 1 (you can also give the PID).
+      5. `jobs` reports it Terminated.
+
+      ### Common mistakes
+      - **Starting with `kill -9`.** Try plain `kill` first and give it a moment.
+      - **Killing the wrong PID.** Check with `ps -p PID -o cmd` before you kill.
+      - **Closing the terminal and losing a long job.** Closing sends SIGHUP. Use `nohup cmd &`, `tmux`, or better, make it a proper service (next chapter).
+      - **`kill` with no PID.** It needs a PID or a job like `%1`.
+
+      ### On the job
+      Kubernetes uses exactly these signals. When a pod is deleted it sends **SIGTERM** to the container, waits the grace period (30 seconds by default), then sends **SIGKILL**. Apps that handle SIGTERM properly finish their requests and shut down cleanly, and users never notice a deploy. Apps that ignore it get killed mid-request.
+
+      ### Summary
+      - `ps aux`, `pgrep -a name` find processes; every one has a PID.
+      - `cmd &` runs in the background; `jobs`, `fg`, `bg`, and Ctrl+Z manage jobs.
+      - `kill PID` sends SIGTERM (polite); `kill -9 PID` sends SIGKILL (forced, no cleanup).
+      - Ctrl+C sends SIGINT; Kubernetes sends SIGTERM, then SIGKILL after a grace period.
+    sources:
+      - title: signal(7) manual page (every signal and what it does)
+        url: https://man7.org/linux/man-pages/man7/signal.7.html
+      - title: The Linux Command Line, free book (chapter 10, Processes)
+        url: https://linuxcommand.org/tlcl.php
+      - title: Kubernetes, termination of pods (SIGTERM then SIGKILL)
+        url: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-termination
+    quiz:
+      - q: Which signal does a plain `kill 4182` send?
+        choices: ["SIGTERM (15)", "SIGKILL (9)", "SIGINT (2)", "SIGHUP (1)"]
+        answer: 0
+        why: kill sends SIGTERM unless you name another signal. It asks the process to exit cleanly.
+      - q: Why is `kill -9` a last resort?
+        choices: ["The process can't clean up, so files or data may be left half-written", "It restarts the computer", "It needs root", "It's slower than SIGTERM"]
+        answer: 0
+        why: SIGKILL can't be caught. The process vanishes wherever it was, with no chance to save or close anything.
+      - q: You started a long command and need your prompt back without stopping it. What do you press, then type?
+        choices: ["Ctrl+Z, then bg", "Ctrl+C, then fg", "Ctrl+D, then jobs", "q, then bg"]
+        answer: 0
+        why: Ctrl+Z pauses it and gives you the prompt; bg lets it continue in the background.
+      - q: What does Kubernetes do when it stops a pod?
+        choices: ["Sends SIGTERM, waits a grace period, then sends SIGKILL", "Sends SIGKILL straight away", "Unplugs the node", "Sends Ctrl+C to the terminal"]
+        answer: 0
+        why: The grace period (30 seconds by default) is the app's chance to finish requests and exit cleanly.
+    tasks:
+      - title: Start and stop a background job
+        text: |
+          Start `sleep 900` in the background, save its **PID** to `~/answers/sleep.pid`, then stop it with a polite SIGTERM.
+        hints:
+          - "After cmd &, the special variable $! holds the PID of the last background command"
+          - "sleep 900 & echo $! > answers/sleep.pid"
+          - "kill $(cat answers/sleep.pid)"
+        check: "p=$(tr -d ' \\n' < answers/sleep.pid) && [ \"$p\" -gt 1 ] 2>/dev/null && ! ps -p \"$p\" -o cmd= 2>/dev/null | grep -q 'sleep 900'"
+        solve: "mkdir -p answers && sleep 900 & p=$!; echo $p > ~/answers/sleep.pid; kill $p"
+      - title: Which number is SIGKILL?
+        text: |
+          `kill -l` lists every signal. Save the **number** of the KILL signal to `~/answers/sigkill.txt`.
+        hints:
+          - "kill -l KILL prints just its number"
+          - "kill -l KILL > answers/sigkill.txt"
+        check: "[ \"$(tr -d ' \\n' < answers/sigkill.txt)\" = 9 ]"
+        solve: "mkdir -p answers && kill -l KILL > answers/sigkill.txt"
+
+  - id: services
+    title: "Packages and services: apt, systemd and logs"
+    minutes: 35
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - explain what a package and a package manager are
+      - install, update and look up software with `apt` and `dpkg`
+      - explain what systemd does and what a "service" is
+      - start, stop and check a service and read its logs on your real Pi
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Package** | A bundle of a program's files plus a list of what it needs (dependencies). |
+      | **Package manager** | The tool that downloads, installs, upgrades and removes packages: `apt` on Debian and Raspberry Pi OS. |
+      | **Repository** | A server full of packages your system trusts. |
+      | **Service (daemon)** | A program that runs in the background all the time: nginx, sshd, Pi-hole. |
+      | **systemd** | Process number 1 on most Linux systems. Starts services at boot and restarts them if they crash. |
+      | **Unit file** | A small text file telling systemd how to run one service. |
+      | **Journal** | systemd's log store; read with `journalctl`. |
+
+      ### Installing software the Linux way
+      On Linux you rarely download an installer from a website. You ask the **package manager**, which fetches the software from a trusted **repository**, checks its signature, installs everything it depends on, and keeps a record of every file it put on disk.
+
+      ![From repository to running service: apt downloads and installs the package files, systemd starts the service from its unit file, and the service's logs go to the journal.](img/packages-services.svg)
+
+      | Command (on your Pi) | Does |
+      | --- | --- |
+      | `sudo apt update` | refresh the list of available packages (installs nothing) |
+      | `sudo apt upgrade` | install newer versions of what you have |
+      | `sudo apt install htop` | install a package and its dependencies |
+      | `sudo apt remove htop` | remove it |
+      | `apt search word` / `apt show htop` | look for a package / read about one |
+      | `dpkg -l` | list everything installed |
+      | `dpkg -S /usr/bin/ls` | which package owns this file? |
+      | `dpkg -L coreutils` | which files did this package install? |
+
+      `update` then `upgrade` is the routine that keeps a server patched; security fixes arrive this way.
+
+      ### Services and systemd
+      Some programs should run all the time, start when the machine boots, and come back if they crash. Those are **services** (old name: *daemons*, which is why so many end in `d`: `sshd`, `containerd`).
+
+      **systemd** runs them. It's the very first process the kernel starts (PID 1), and it reads a **unit file** for each service. A simple one:
+      ```
+      [Unit]
+      Description=My little web app
+      After=network.target
+
+      [Service]
+      User=www-data
+      ExecStart=/usr/bin/python3 /srv/app/app.py
+      Restart=on-failure
+
+      [Install]
+      WantedBy=multi-user.target
+      ```
+      It says what to run, as which user, when to start it, and to restart it if it fails.
+
+      ### Controlling services (on your Pi)
+      | Command | Does |
+      | --- | --- |
+      | `systemctl status k3s` | is it running? since when? last few log lines |
+      | `sudo systemctl restart k3s` | stop and start it |
+      | `sudo systemctl enable --now tailscaled` | start now **and** at every boot |
+      | `systemctl list-units --type=service --state=failed` | what's broken? |
+      | `journalctl -u k3s -n 50` | the last 50 log lines of one service |
+      | `journalctl -u k3s -f` | follow them live (like `tail -f`) |
+
+      This lab is a container, and containers don't run systemd, so the commands in this table are for your real Pi (ssh in and try `systemctl status k3s`). In the lab you can use `dpkg`, which works anywhere.
+
+      ### Worked example: where did ls come from?
+      ```
+      $ dpkg -S /usr/bin/ls
+      $ dpkg -l coreutils | tail -1
+      $ dpkg -L coreutils | grep -c bin/
+      ```
+      1. `ls` belongs to the **coreutils** package.
+      2. The `ii` at the start of the `dpkg -l` line means it's installed, and the version follows.
+      3. coreutils installs dozens of commands: `ls`, `cp`, `mv`, `cat`, `wc`, `sort`… all the basic tools from these chapters.
+
+      ### Common mistakes
+      - **`apt install` before `apt update`.** With a stale list you get "Unable to locate package" or old versions.
+      - **Starting a service but not enabling it.** `start` runs it now; `enable` makes it come back after a reboot. `enable --now` does both.
+      - **Looking for logs in the wrong place.** Services run by systemd log to the journal: `journalctl -u name`, not a file.
+      - **Editing a unit file and forgetting `sudo systemctl daemon-reload`.** systemd keeps using the old version until you reload.
+
+      ### On the job
+      k3s itself, the thing running your whole cluster, is a systemd service on each Pi. When the cluster misbehaves, `systemctl status k3s` and `journalctl -u k3s -n 100` are often the first two commands. Patching (`apt update && apt upgrade`) is routine maintenance on every server you'll own.
+
+      ### Summary
+      - Software comes from repositories through the package manager: `apt update`, `apt install`, `apt upgrade`.
+      - `dpkg -l` lists what's installed, `dpkg -S file` finds a file's package.
+      - Services are background programs run by systemd (PID 1) from unit files.
+      - `systemctl status|start|stop|restart|enable name`, and `journalctl -u name` for logs.
+    sources:
+      - title: Debian Reference, package management (chapter 2)
+        url: https://www.debian.org/doc/manuals/debian-reference/ch02.en.html
+      - title: Arch Wiki, systemd (clear, works for any distro)
+        url: https://wiki.archlinux.org/title/Systemd
+      - title: systemd.service(5) manual page
+        url: https://man7.org/linux/man-pages/man5/systemd.service.5.html
+    quiz:
+      - q: What does `sudo apt update` do?
+        choices: ["Refreshes the list of available packages; installs nothing", "Upgrades every package", "Updates the kernel and reboots", "Installs a package called update"]
+        answer: 0
+        why: update only fetches the latest package lists. upgrade then installs newer versions.
+      - q: "You ran `sudo systemctl start myapp` and it works, but after a reboot it's gone. What did you forget?"
+        choices: ["sudo systemctl enable myapp", "sudo apt update", "chmod +x on the unit file", "journalctl -u myapp"]
+        answer: 0
+        why: start runs it now; enable makes systemd start it at every boot.
+      - q: Where do you read the logs of a service that systemd runs?
+        choices: ["journalctl -u servicename", "cat /etc/servicename", "dpkg -L servicename", "ps aux"]
+        answer: 0
+        why: systemd collects each service's output in the journal.
+      - q: Which process ID does systemd have?
+        choices: ["1", "0", "1000", "It changes every boot"]
+        answer: 0
+        why: The kernel starts systemd first, as PID 1, and it starts everything else.
+    tasks:
+      - title: Who owns ls?
+        text: |
+          Save the name of the package that installed `/usr/bin/ls` (just the name) to `~/answers/ls-package.txt`.
+        hints:
+          - "dpkg -S /usr/bin/ls prints package: path"
+          - "cut -d: -f1 keeps what's before the colon: dpkg -S /usr/bin/ls | cut -d: -f1 > answers/ls-package.txt"
+        check: "[ \"$(tr -d ' \\n' < answers/ls-package.txt)\" = coreutils ]"
+        solve: "mkdir -p answers && dpkg -S /usr/bin/ls | cut -d: -f1 > answers/ls-package.txt"
+      - title: How many packages?
+        text: |
+          `dpkg -l` lists packages; installed ones start with `ii`. Save the **number** of installed packages to `~/answers/packages.txt`.
+        hints:
+          - "grep -c '^ii' counts lines that start with ii"
+          - "dpkg -l | grep -c '^ii' > answers/packages.txt"
+        check: "[ \"$(tr -d ' \\n' < answers/packages.txt)\" = \"$(dpkg -l | grep -c '^ii')\" ]"
+        solve: "mkdir -p answers && dpkg -l | grep -c '^ii' > answers/packages.txt"
+
+  - id: disk
+    title: "Disks, mounts and running out of space"
+    minutes: 30
+    teach: |
+      ### Learning objectives
+      By the end of this chapter you can:
+      - explain disk, partition, filesystem and mount point
+      - see the disks and how full each mount is (`lsblk`, `df -h`)
+      - find what is using the space (`du`, `sort -h`)
+      - follow a calm routine when a server's disk is full
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Block device** | A disk as the kernel sees it: `/dev/sda`, `/dev/nvme0n1`, `/dev/mmcblk0` (SD card). |
+      | **Partition** | A slice of a disk: `/dev/nvme0n1p2` is partition 2. |
+      | **Filesystem** | The format inside a partition that stores names, folders and permissions: ext4, vfat, xfs. |
+      | **Mount** | Attaching a filesystem to a folder in the one big tree. |
+      | **Mount point** | That folder: `/`, `/boot`, `/mnt/backup`. |
+
+      ### From a disk to a folder
+      Linux has no `C:` or `D:`. Every disk is attached somewhere **inside** the single tree that starts at `/`:
+
+      ![From the physical disk to the folders you see: the disk is split into partitions, each partition holds a filesystem, and each filesystem is mounted at a folder.](img/disk-layers.svg)
+
+      Your Pi 5's SSD has a small partition mounted at `/boot/firmware` (boot files) and a big one mounted at `/` (everything else). Plug in a USB drive and mount it at `/mnt/usb`, and its files appear under that folder, as if they had always been part of the tree.
+
+      ### Seeing disks and mounts
+      | Command | Shows |
+      | --- | --- |
+      | `lsblk` | disks and partitions as a tree, with sizes and mount points |
+      | `df -h` | every mounted filesystem: size, used, available, **Use%** |
+      | `df -h .` | just the filesystem that holds the folder you're in |
+      | `findmnt -T /some/path` | which mount a path lives on |
+
+      ### Finding what uses the space
+      `df` tells you a disk is full; `du` (disk usage) tells you **what** is filling it:
+      ```
+      du -sh practice                       # one total for a folder
+      du -h --max-depth=1 . | sort -h       # each subfolder, smallest to biggest
+      find . -type f -size +10M             # files bigger than 10 MB
+      ```
+      `-h` gives human sizes (K, M, G) and `sort -h` knows how to sort those correctly (so 2G comes after 900M).
+
+      ### Worked example: the disk is full
+      A real alert: "/ is 97% full". The routine:
+      ```
+      $ df -h /
+      $ du -h --max-depth=1 /var 2>/dev/null | sort -h | tail -5
+      $ du -h --max-depth=1 /var/log 2>/dev/null | sort -h | tail -5
+      ```
+      1. Confirm which mount is full and how bad it is.
+      2. Walk down from the top, one level at a time, always looking at the biggest few. (`2>/dev/null` hides "Permission denied" noise.)
+      3. Usually the culprit is logs, old container images, or a backup that went to the wrong place.
+      4. Fix the cause (log rotation, `docker image prune`, move the backup), not just the symptom.
+
+      ### Common mistakes
+      - **Deleting a big log file that a program still has open.** The space isn't freed until the program closes it. Empty it instead: `: > big.log`, or restart the program.
+      - **`rm -rf` in a hurry.** On a full disk under pressure, check the path twice. A variable that's empty turns `rm -rf "$DIR/"` into `rm -rf /`.
+      - **Watching only `/`.** Each mount fills up on its own; `df -h` shows them all.
+      - **Forgetting containers.** On your Pis, images and container layers under `/var/lib/rancher` are a common space hog.
+
+      ### On the job
+      "Disk full" is one of the most common real outages: databases stop accepting writes, logs stop, deploys fail to pull images. That's why your monitoring has a disk-space alert, and why log rotation and image cleanup are routine maintenance.
+
+      ### Summary
+      - Disk → partition → filesystem → mounted at a folder in the one tree.
+      - `lsblk` shows disks, `df -h` shows how full each mount is.
+      - `du -sh` totals a folder; `du -h --max-depth=1 | sort -h` shows where the space went.
+      - When full: confirm with df, drill down with du, fix the cause.
+    sources:
+      - title: Arch Wiki, file systems (partitions, formats and mounting explained)
+        url: https://wiki.archlinux.org/title/File_systems
+      - title: The Linux Command Line, free book (chapter 15, Storage media)
+        url: https://linuxcommand.org/tlcl.php
+      - title: du, GNU coreutils manual
+        url: https://www.gnu.org/software/coreutils/manual/html_node/du-invocation.html
+    quiz:
+      - q: Which command tells you how full each mounted filesystem is?
+        choices: ["df -h", "du -sh", "lsblk", "ls -l"]
+        answer: 0
+        why: df shows each mount's size, used, available and Use%. du measures folders.
+      - q: The disk is full. Which command shows which folders under /var are biggest?
+        choices: ["du -h --max-depth=1 /var | sort -h", "df -h /var", "lsblk /var", "ls -l /var"]
+        answer: 0
+        why: du measures what folders hold; sort -h orders human sizes properly so the biggest come last.
+      - q: You deleted a 5 GB log but df still shows the disk full. What's the likely cause?
+        choices: ["A program still has the file open, so the space isn't freed yet", "df is broken", "The file went to the bin", "Linux needs a reboot after every delete"]
+        answer: 0
+        why: The space is released only when the last program closes the file. Empty files in place or restart the program.
+      - q: "What does mounting a USB drive at /mnt/usb do?"
+        choices: ["Makes the drive's files appear inside the /mnt/usb folder", "Copies the drive to /mnt/usb", "Formats the drive", "Gives the drive the letter U:"]
+        answer: 0
+        why: Mounting attaches a filesystem to a folder in the single tree.
+    tasks:
+      - title: Which mount holds your files?
+        text: |
+          Save the **mount point** that your home folder lives on to `~/answers/mount.txt`.
+        hints:
+          - "findmnt -T path shows which mount a path lives on"
+          - "findmnt -n -o TARGET -T ~ > answers/mount.txt"
+        check: "[ \"$(tr -d ' \\n' < answers/mount.txt)\" = \"$(findmnt -n -o TARGET -T \"$HOME\" | tr -d ' \\n')\" ]"
+        solve: "mkdir -p answers && findmnt -n -o TARGET -T ~ > answers/mount.txt"
+      - title: The biggest file
+        text: |
+          Find the biggest file anywhere under `practice/` and save its **path** to `~/answers/biggest.txt`.
+        hints:
+          - "find can print each file's size and path: find practice -type f -printf '%s %p\\n'"
+          - "Sort by number, keep the last line, keep the path: ... | sort -n | tail -1 | cut -d' ' -f2"
+        check: "grep -q 'practice/logs/access.log' answers/biggest.txt"
+        solve: "mkdir -p answers && find practice -type f -printf '%s %p\\n' | sort -n | tail -1 | cut -d' ' -f2 > answers/biggest.txt"
