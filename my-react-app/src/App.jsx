@@ -65,7 +65,7 @@ const workingOn = [
       </svg>
     ),
     label: 'DevOps & Kubernetes',
-    note: 'Growing my Pi k3s cluster: GitOps with Argo CD and off-site backups next',
+    note: 'Running a 3-node k3s cluster with Argo CD GitOps, Prometheus/Grafana alerting and tested off-site backups',
   },
 ]
 
@@ -103,7 +103,7 @@ const pillars = [
 const hardware = [
   {
     title: 'Self-hosted web server',
-    copy: 'This site runs on my own two-Raspberry-Pi Kubernetes cluster, reached through a Cloudflare Tunnel with no open ports.',
+    copy: 'This site runs on my own three-node Kubernetes cluster (a mini PC and two Raspberry Pis), deployed by Argo CD and reached through a Cloudflare Tunnel with no open ports.',
   },
   {
     title: 'Home network lab',
@@ -466,7 +466,7 @@ function App() {
               </Reveal>
               <Reveal delay={160}>
                 <p className="section-copy">
-                  I have 3.5 years of IT experience repairing and troubleshooting computers, Linux systems, and hardware. I&apos;ve repaired more than 500 devices, built internal business software, run my own Kubernetes homelab on Raspberry Pis, and enjoy working on embedded systems, robotics, full-stack development, and hardware projects.
+                  I have 3.5 years of IT experience repairing and troubleshooting computers, Linux systems, and hardware. I&apos;ve repaired more than 500 devices, built internal business software, run my own three-node Kubernetes homelab with GitOps, monitoring and off-site backups, and enjoy working on embedded systems, robotics, full-stack development, and hardware projects.
                 </p>
               </Reveal>
               <Reveal delay={240}>
@@ -813,7 +813,12 @@ function App() {
                       <li>Kubernetes (k3s)</li>
                       <li>Docker</li>
                       <li>CI/CD (GitHub Actions)</li>
+                      <li>GitOps (Argo CD)</li>
+                      <li>Prometheus / Grafana / Loki</li>
+                      <li>Ansible</li>
+                      <li>Backups &amp; Restore (restic)</li>
                       <li>Cloudflare</li>
+                      <li>Tailscale</li>
                       <li>Networking</li>
                     </ul>
                   </div>

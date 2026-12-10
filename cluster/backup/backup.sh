@@ -31,6 +31,10 @@ if ! restic cat config >/dev/null 2>&1; then
   restic init || fail "could not open or create the B2 repository (key, bucket name or password wrong?)"
 fi
 
+# A job killed mid-run (node reboot, timeout) leaves its lock behind, and the next night's prune then
+# refuses to run. `unlock` only removes locks restic itself judges stale, so a live job is never touched.
+restic unlock || echo "(could not clear stale locks, carrying on)"
+
 restic backup /snapshot/data --host "$APP" --tag nightly || fail "upload to B2 did not finish"
 restic forget --host "$APP" --keep-daily 7 --keep-weekly 4 --keep-monthly 12 --prune || fail "cleaning up old copies"
 restic check || fail "repository check found a problem"

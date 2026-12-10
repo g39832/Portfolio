@@ -42,24 +42,24 @@ export const projects = [
   },
   {
     id: 'homelab',
-    title: 'Homelab — Raspberry Pi Kubernetes Cluster',
+    title: 'Homelab — 3-Node Kubernetes Cluster with GitOps',
     featured: false,
     logo: '/homelab-icon.svg',
     logoAlt: 'Homelab logo: a jellyfish with a server for a head and network cables for tentacles',
-    stat: '2 Raspberry Pis · 15 apps · 0 open ports',
+    stat: '3 nodes · 20+ apps · GitOps · 0 open ports',
     screenshot: '/Homelab.jpg',
-    alt: 'The homelab start page: a daily DevOps lesson, live up/down checks for every app, and CPU and memory for both Raspberry Pis',
-    tags: ['Kubernetes (k3s)', 'Docker', 'GitHub Actions', 'Cloudflare', 'Nginx', 'Linux', 'Networking'],
+    alt: 'The homelab start page: a daily DevOps lesson, live up/down checks for every app, and CPU and memory for every node',
+    tags: ['Kubernetes (k3s)', 'Argo CD', 'Prometheus', 'Grafana', 'Loki', 'GitHub Actions', 'Cloudflare', 'Tailscale', 'restic', 'Linux'],
     summary:
-      'A two-node Kubernetes cluster on a Raspberry Pi 5 and Pi 4 that runs this website, my blog, a media server, ad-blocking DNS, my D&D app and more, all as containers built by CI.',
+      'A three-node k3s cluster (a mini PC control plane plus a Raspberry Pi 5 and Pi 4) that runs this website, my blog, my D&D app and 20+ other services. Pushing to Git deploys it, Prometheus and Grafana watch it, and every app is backed up off-site every night.',
     writeup:
-      'I moved everything I self-host off hand-run services and onto a k3s cluster I built on two Raspberry Pis. GitHub Actions builds the container images on every push, and every app is a YAML file in Git. This site and dnd.graysoncodes.org reach the internet through a Cloudflare Tunnel, so my router has no open ports. CrowdSec reads the web server logs, spots scanners and brute-force attempts, has Cloudflare challenge them at the edge, and posts each ban to Discord. Two Pi-hole servers block ads and trackers for my devices, including my phone anywhere over Tailscale. Jellyfin serves movies with a nightly config backup, and Uptime Kuma sends phone alerts if anything goes down. I also built a custom start page with live health checks, cluster CPU and memory, and a daily DevOps lesson, plus router labs (FRR, OSPF) for practising networking.',
+      'Everything I self-host runs on a k3s cluster I built and operate myself: a Ryzen mini PC as the control plane and two Raspberry Pis as workers. Every app is a YAML file in Git. GitHub Actions builds multi-arch (ARM64 + x86) images, and Argo CD applies whatever lands on main, so a push is a deploy. Prometheus, Grafana and Loki collect metrics and logs, and Alertmanager sends my own alerts (hot Pi, disk filling up, a missed backup, a failed sync) to Discord and my phone. This site and dnd.graysoncodes.org reach the internet through a Cloudflare Tunnel, so my router has no open ports, and CrowdSec bans scanners at Cloudflare\'s edge. Three Pi-holes on three machines give ad-blocking DNS that keeps working when one goes down, and every app\'s data goes to Backblaze B2 encrypted each night with restic, with every restore tested.',
     problem:
-      'My Pi was running a pile of separate services set up by hand. Nothing was written down, updates meant SSH and hoping, the site needed open ports, and I had no idea when something broke or who was poking at it.',
+      'It started as one Pi running a pile of services set up by hand. Nothing was written down, updates meant SSH and hoping, the site needed open ports, backups were never tested, and I had no idea when something broke.',
     solution:
-      'Rebuilt it as infrastructure as code: k3s on two Pis, images built by GitHub Actions and published to GHCR, each app pinned to the right node with its own storage, a Cloudflare Tunnel instead of port forwarding, and CrowdSec plus a Cloudflare Worker for security. I rehearse every change in a throwaway k3s-in-Docker cluster before it touches the real one.',
+      'Rebuilt it as infrastructure as code with GitOps: k3s across three nodes, CI-built images on GHCR, Argo CD syncing the repo, a full Prometheus/Grafana/Loki monitoring stack, a Cloudflare Tunnel plus CrowdSec for security, and nightly restic backups to B2. I moved the control plane from a Pi to the mini PC by restoring its database, without rebuilding the cluster.',
     impact:
-      '15 apps running across both Pis with live monitoring and phone alerts, zero open ports on my home network, attackers blocked before they reach the Pi, and the whole setup can be rebuilt from the repo.',
+      '20+ apps on three nodes, deployed by a git push, with alerts on my phone, zero open ports, and tested off-site restores for every app. When a power problem took two nodes down at once, I restored from backup, wrote up what happened, and removed the single point of failure.',
     github: 'https://github.com/g39832/Portfolio/tree/main/cluster',
     caseStudy: '/case-studies/homelab/',
   },
