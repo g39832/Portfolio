@@ -351,3 +351,31 @@ posted to the CrowdSec Discord channel. Files: `k8s/90-offsite-backup.yaml`, `ba
 The backup password is in the `offsite-backup` secret and was shown once by setup.sh. Keep a
 copy off the Pi: without it nobody can read the backups. To read the password again on the Pi 5:
 `kubectl -n ledger get secret offsite-backup -o jsonpath='{.data.RESTIC_PASSWORD}' | base64 -d; echo`
+
+## Secrets in Git (Sealed Secrets)
+
+`k8s/62-sealed-secrets.yaml` runs the Sealed Secrets controller (Argo CD deploys it). It holds a private key
+that never leaves the cluster; anyone can *seal* a secret with its public key, and only the controller can
+open it. So a sealed secret is safe to commit, and Argo CD can deploy it like any other file.
+
+```bash
+# Seal a secret (on the Pi 5). Nothing secret is written to disk:
+kubectl -n NAMESPACE create secret generic NAME --from-literal=key=VALUE --dry-run=client -o yaml \
+  | kubeseal -o yaml > k8s/NAME-sealed.yaml
+git add k8s/NAME-sealed.yaml && git commit -m "Seal NAME" && git push   # Argo CD applies it
+```
+
+**Back up the controller's key**, or every sealed secret is lost with the cluster. It goes to the same
+place as the other backups (it is a secret: never in Git):
+`kubectl -n kube-system get secret -l sealedsecrets.bitnami.com/sealed-secrets-key -o yaml > sealed-secrets-key.yaml`
+
+Existing secrets (tunnel token, bouncer key, B2 keys) still live only in the cluster. Move them one at a
+time: seal, commit, let Argo apply it, check the app, then delete the old note about creating it by hand.
+
+## Status API, load test, chaos drill, Cloudflare as code
+
+- `k8s/21-labstatus.yaml`: `/api/lab` for the homepage strip and graysoncodes.org/status/ (numbers only, cached 60 s).
+- `loadtest/`: k6 inside the cluster, `bash cluster/loadtest/run.sh`.
+- `chaos/`: drain or unplug a Pi on camera and show the site staying up, `bash cluster/chaos/drill.sh pi2`.
+- `tofu/cloudflare/`: DNS, tunnel routes and TLS settings in OpenTofu, `bash cluster/tofu/cloudflare/setup.sh`.
+- `.github/workflows/checks.yml`: every PR is linted, built, tested, kubeconform-validated and Trivy-scanned.

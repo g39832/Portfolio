@@ -1,0 +1,32 @@
+/* Shared look for the small plain pages (/status/, /hire/): same colours as the main site. */
+:root { --bg: #02050f; --panel: rgba(124,198,222,.06); --line: rgba(124,198,222,.2); --text: #eef7ff; --soft: rgba(224,241,255,.8);
+  --faint: rgba(224,241,255,.6); --accent: #7cc6de; --ok: #5fd39a; --warn: #e6c15a; --bad: #ef6f6f; }
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body { margin: 0; color: var(--text); font: 16px/1.6 Inter, "Segoe UI", system-ui, sans-serif;
+  background: radial-gradient(900px 500px at 90% -10%, #0d2a3c 0, transparent 60%), var(--bg); min-height: 100vh; }
+a { color: var(--accent); }
+.wrap { max-width: 920px; margin: 0 auto; padding: 28px 22px 64px; }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 36px; font-size: 15px; }
+.top a { text-decoration: none; }
+.top nav { display: flex; gap: 18px; flex-wrap: wrap; }
+.eyebrow { font-size: 13px; letter-spacing: .2em; text-transform: uppercase; color: var(--accent); margin: 0 0 8px; font-weight: 600; }
+h1 { font: 700 clamp(32px, 6vw, 48px)/1.1 "Space Grotesk", Inter, sans-serif; margin: 0 0 12px; letter-spacing: -.01em; }
+h2 { font: 600 22px/1.25 "Space Grotesk", Inter, sans-serif; margin: 40px 0 14px; }
+.lead { font-size: 18px; color: var(--soft); margin: 0 0 8px; max-width: 70ch; }
+.muted { color: var(--faint); font-size: 14px; }
+.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+.card h3 { margin: 0 0 4px; font-size: 16px; }
+.card p { margin: 0; color: var(--soft); font-size: 15px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--line);
+  color: var(--text); text-decoration: none; font-weight: 600; font-size: 15px; background: var(--panel); }
+.btn.primary { background: var(--accent); color: #02101a; border-color: var(--accent); }
+.btns { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 4px; }
+ul.facts { padding-left: 20px; margin: 0; } ul.facts li { margin: 6px 0; color: var(--soft); }
+ul.facts b { color: var(--text); }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--faint); flex: none; }
+.dot.ok { background: var(--ok); box-shadow: 0 0 0 4px rgba(95,211,154,.15); }
+.dot.bad { background: var(--bad); box-shadow: 0 0 0 4px rgba(239,111,111,.15); }
+.dot.warn { background: var(--warn); }
+@media (max-width: 560px) { .top { flex-direction: column; align-items: flex-start; } }

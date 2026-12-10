@@ -14,6 +14,7 @@ export default defineConfig({
     proxy: Object.fromEntries(
       ['/blog', '/admin/blog', '/media', '/sitemap.xml'].map((path) => [path, 'http://127.0.0.1:5080'])
     ),
+    // (/api/lab comes from the cluster; in development the status widgets just show their fallback.)
   },
   build: {
     rollupOptions: {
@@ -22,6 +23,8 @@ export default defineConfig({
         main: resolve(import.meta.dirname, 'index.html'),
         dispodex: resolve(import.meta.dirname, 'case-studies/dispodex/index.html'),
         homelab: resolve(import.meta.dirname, 'case-studies/homelab/index.html'),
+        status: resolve(import.meta.dirname, 'status/index.html'),
+        hire: resolve(import.meta.dirname, 'hire/index.html'),
       },
     },
   },

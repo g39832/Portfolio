@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#02050f" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Grayson Cox in 60 seconds, for recruiters and hiring managers: roles, proof, resumes and contact." />
+    <link rel="canonical" href="https://graysoncodes.org/hire/" />
+    <meta property="og:title" content="Hiring? Grayson Cox in 60 seconds" />
+    <meta property="og:description" content="Developer and IT technician: business software in daily use, a live SaaS product, and a 3-node Kubernetes homelab. Resumes and contact inside." />
+    <meta property="og:image" content="https://graysoncodes.org/og-card.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <title>Hiring? Grayson Cox in 60 seconds</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/src/plain-page.css" />
+    <style>
+      .roles { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
+      .roles li { border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font-size: 14px; background: var(--panel); }
+      .proof { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+      .proof .card a { font-weight: 600; text-decoration: none; }
+      .proof .card .muted { margin-top: 8px; display: block; }
+      .map td { padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 15px; color: var(--soft); }
+      .map td:first-child { color: var(--text); font-weight: 600; width: 34%; }
+      .map { width: 100%; border-collapse: collapse; }
+      #live { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; color: var(--soft); margin-top: 10px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="top">
+        <a href="/">← Full portfolio</a>
+        <nav><a href="/case-studies/dispodex/">Dispodex</a><a href="/case-studies/homelab/">Homelab</a><a href="/status/">Live status</a></nav>
+      </div>
+
+      <p class="eyebrow">For recruiters · 60 seconds</p>
+      <h1>Grayson Cox</h1>
+      <p class="lead">
+        Developer and IT technician in Bowling Green, KY. 3.5 years of hands-on IT, 500+ devices repaired, and
+        software that real teams use every day, from first conversation to production and support.
+      </p>
+      <ul class="roles" aria-label="Roles I'm looking for">
+        <li>Junior software developer</li><li>IT support / systems technician</li><li>Junior DevOps / platform</li>
+      </ul>
+      <span id="live"><span class="dot" id="live-dot"></span><span id="live-text">This page is served from my homelab.</span></span>
+
+      <div class="btns">
+        <a class="btn primary" href="mailto:Grayson123007@gmail.com?subject=Opportunity%20for%20Grayson">Email me</a>
+        <a class="btn" href="https://www.linkedin.com/in/grayson-cox-4828b3345">LinkedIn</a>
+        <a class="btn" href="https://github.com/g39832">GitHub</a>
+      </div>
+
+      <h2>Resumes</h2>
+      <p class="muted">Same facts, three focuses. Each is one page.</p>
+      <div class="btns">
+        <a class="btn" href="/resume.pdf?v=7">Software developer (PDF)</a>
+        <a class="btn" href="/resume-devops.pdf?v=1">DevOps / infrastructure (PDF)</a>
+        <a class="btn" href="/resume-it.pdf?v=1">IT support (PDF)</a>
+      </div>
+
+      <h2>Proof, not claims</h2>
+      <div class="grid proof">
+        <div class="card"><h3><a href="/case-studies/dispodex/">Dispodex →</a></h3>
+          <p>Inventory system my shop runs on daily: 1,400+ items, two-way Square POS sync, 190+ tests, an on-server LLM audit.</p></div>
+        <div class="card"><h3><a href="https://app.bluegrassoftware.com">Bluegrass CRM →</a></h3>
+          <p>Took a one-customer CRM to a multi-company SaaS: data isolated in the API and by Postgres row-level security, ~600 tests.</p></div>
+        <div class="card"><h3><a href="/case-studies/homelab/">Homelab →</a></h3>
+          <p>3-node k3s cluster: Argo CD GitOps, Prometheus/Grafana/Loki alerts, nightly encrypted backups with tested restores.</p></div>
+        <div class="card"><h3><a href="/blog">Blog →</a></h3>
+          <p>Write-ups of what I build, how it works and what I learned along the way.</p></div>
+      </div>
+
+      <h2>If your job post says…</h2>
+      <table class="map">
+        <tr><td>"Works directly with users"</td><td>I build with the people who use the software: a cooking school's two staff gave feedback twice and each round shipped within a day.</td></tr>
+        <tr><td>"Troubleshooting"</td><td>Hardware, Windows, Linux and network faults every day at Dispo Tech and for two years on my school's IT team.</td></tr>
+        <tr><td>"Linux, Docker, Kubernetes"</td><td>My cluster runs 20+ apps on k3s; every app's manifests are in a public repo and a git push deploys them.</td></tr>
+        <tr><td>"CI/CD"</td><td>GitHub Actions builds multi-arch images, runs tests and validates manifests on every pull request.</td></tr>
+        <tr><td>"Monitoring / on-call"</td><td>Custom Prometheus alerts (disk, heat, memory, missing backups, failed deploys) page my phone; I write postmortems.</td></tr>
+        <tr><td>"SQL / databases"</td><td>PostgreSQL with row-level security and migrations, SQLite in production, schema design for every app above.</td></tr>
+        <tr><td>"Security minded"</td><td>Zero open ports (Cloudflare Tunnel), CrowdSec blocking, least-privilege RBAC, encrypted off-site backups.</td></tr>
+      </table>
+
+      <h2>Education</h2>
+      <ul class="facts">
+        <li><b>Computer &amp; Information Technology</b>, SKYCTC, 2026 – present</li>
+        <li><b>High school diploma</b>, South Warren High School, GPA 3.9 unweighted / 4.1 weighted</li>
+      </ul>
+    </div>
+    <script type="module">
+      // One live line from the homelab, so the page proves itself. Fails quietly.
+      fetch('/api/lab').then((r) => (r.ok ? r.json() : null)).then((lab) => {
+        if (!lab) return
+        const up = lab.nodes.filter((n) => n.ready).length
+        document.getElementById('live-dot').className = 'dot ' + (up === lab.nodes.length ? 'ok' : 'warn')
+        document.getElementById('live-text').innerHTML =
+          `Served right now from my homelab: ${up}/${lab.nodes.length} nodes up, ${lab.workloads.running} workloads running. <a href="/status/">Live status</a>`
+      }).catch(() => {})
+    </script>
+  </body>
+</html>

@@ -1,0 +1,219 @@
+# labstatus: a small, public, read-only summary of the homelab for graysoncodes.org.
+#
+#   GET /api/lab   ->  nodes (ready, CPU %, memory %), every listed app's status and 7-day
+#                      availability, nightly backups, the last Argo CD deploy, pod count.
+#
+# The website's nginx forwards /api/lab here; the homepage strip and /status/ read it.
+# It only ever reports the fixed list of names below and numbers: no IPs, no secrets, nothing
+# from a request reaches Prometheus or the API. Answers are cached for 60 s, so visitors can't
+# make it hammer Prometheus. Pinned to the mini PC, next to Prometheus.
+#
+# Test from a node:  kubectl -n graysoncodes exec deploy/web -- wget -qO- http://labstatus:8080/api/lab
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: labstatus
+  namespace: graysoncodes
+---
+# The only API access it has: read Argo CD's Applications (for "last deploy").
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: labstatus-argocd-read
+  namespace: argocd
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [applications]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: labstatus-argocd-read
+  namespace: argocd
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: labstatus-argocd-read}
+subjects:
+  - {kind: ServiceAccount, name: labstatus, namespace: graysoncodes}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: labstatus
+  namespace: graysoncodes
+data:
+  labstatus.py: |
+    import json, os, ssl, threading, time, urllib.parse, urllib.request
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    PROM = os.environ.get("PROM", "http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090")
+    SA = "/var/run/secrets/kubernetes.io/serviceaccount"
+    NODES = {"minipc": "Mini PC (control plane)", "raspberrypi": "Raspberry Pi 5", "pi2": "Raspberry Pi 4"}
+    # (what visitors see, kind, namespace, workload name, group)
+    APPS = [
+        ("Website", "deployment", "graysoncodes", "web", "Public"),
+        ("Blog", "deployment", "graysoncodes", "blog", "Public"),
+        ("Cloudflare Tunnel", "deployment", "graysoncodes", "cloudflared", "Public"),
+        ("D&D campaign app", "deployment", "ledger", "ledger", "Public"),
+        ("CrowdSec (blocks attackers)", "deployment", "crowdsec", "crowdsec-lapi", "Security"),
+        ("Argo CD (GitOps deploys)", "deployment", "argocd", "argocd-server", "Platform"),
+        ("Git server (Forgejo)", "deployment", "forgejo", "forgejo", "Platform"),
+        ("DevOps course + labs", "deployment", "sandbox", "sandbox", "Platform"),
+        ("Prometheus (metrics)", "statefulset", "monitoring", "prometheus-monitoring-kube-prometheus-prometheus", "Monitoring"),
+        ("Alertmanager", "statefulset", "monitoring", "alertmanager-monitoring-kube-prometheus-alertmanager", "Monitoring"),
+        ("Grafana (dashboards)", "deployment", "monitoring", "monitoring-grafana", "Monitoring"),
+        ("Loki (logs)", "deployment", "monitoring", "loki", "Monitoring"),
+        ("ntfy (phone alerts)", "deployment", "ntfy", "ntfy", "Monitoring"),
+        ("Pi-hole DNS #1", "deployment", "pihole", "pihole", "Home"),
+        ("Pi-hole DNS #2", "deployment", "pihole", "pihole-2", "Home"),
+        ("Jellyfin (media)", "deployment", "media", "jellyfin", "Home"),
+        ("Start page", "deployment", "start", "start", "Home"),
+        ("Speed tests", "deployment", "speedtest", "speedtest", "Home"),
+    ]
+    BACKUPS = 'cronjob=~".*backup.*"'
+    CACHE = {"at": 0, "body": None}
+    LOCK = threading.Lock()
+
+
+    def prom(q):
+        url = PROM + "/api/v1/query?" + urllib.parse.urlencode({"query": q})
+        with urllib.request.urlopen(url, timeout=8) as r:
+            return json.load(r)["data"]["result"]
+
+
+    def by(q, *labels):
+        return {tuple(x["metric"].get(l, "") for l in labels): float(x["value"][1]) for x in prom(q)}
+
+
+    def one(q, default=None):
+        r = prom(q)
+        return float(r[0]["value"][1]) if r else default
+
+
+    def last_deploy():
+        try:
+            token = open(SA + "/token").read()
+            ctx = ssl.create_default_context(cafile=SA + "/ca.crt")
+            req = urllib.request.Request("https://kubernetes.default.svc/apis/argoproj.io/v1alpha1/namespaces/argocd/applications/homelab",
+                                         headers={"Authorization": "Bearer " + token})
+            with urllib.request.urlopen(req, timeout=8, context=ctx) as r:
+                st = json.load(r).get("status", {})
+            op = st.get("operationState") or {}
+            return {"revision": (st.get("sync", {}).get("revision") or "")[:7], "sync": st.get("sync", {}).get("status"),
+                    "health": st.get("health", {}).get("status"), "at": op.get("finishedAt")}
+        except Exception:
+            return None
+
+
+    def build():
+        ready = by('kube_node_status_condition{condition="Ready",status="true"}', "node")
+        cpu = by('100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])))', "instance")
+        mem = by("100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)", "instance")
+        nodes = [{"name": n, "label": label, "ready": ready.get((n,), 0) == 1,
+                  "cpu": round(cpu.get((n,), 0)), "mem": round(mem.get((n,), 0))} for n, label in NODES.items()]
+        now_d = by("kube_deployment_status_replicas_available", "namespace", "deployment")
+        now_s = by("kube_statefulset_status_replicas_ready", "namespace", "statefulset")
+        up_d = by("avg_over_time((kube_deployment_status_replicas_available > bool 0)[7d:10m])", "namespace", "deployment")
+        up_s = by("avg_over_time((kube_statefulset_status_replicas_ready > bool 0)[7d:10m])", "namespace", "statefulset")
+        apps = []
+        for label, kind, ns, name, group in APPS:
+            now, up = (now_d, up_d) if kind == "deployment" else (now_s, up_s)
+            n = now.get((ns, name))
+            apps.append({"name": label, "group": group, "up": bool(n), "known": n is not None,
+                         "uptime7d": round(100 * up[(ns, name)], 2) if (ns, name) in up else None})
+        last_ok = by("kube_cronjob_status_last_successful_time{%s}" % BACKUPS, "namespace", "cronjob")
+        backups = {"total": len(last_ok), "ok": sum(1 for t in last_ok.values() if time.time() - t < 30 * 3600),
+                   "last": max(last_ok.values()) if last_ok else None}
+        return {
+            "updated": int(time.time()),
+            "nodes": nodes,
+            "apps": apps,
+            "workloads": {"running": int(one("count(kube_deployment_status_replicas_available > 0) + count(kube_statefulset_status_replicas_ready > 0) + count(kube_daemonset_status_number_ready > 0)", 0)),
+                          "total": int(one("count(kube_deployment_spec_replicas > 0) + count(kube_statefulset_replicas > 0) + count(kube_daemonset_status_desired_number_scheduled > 0)", 0))},
+            "pods": int(one('sum(kube_pod_status_phase{phase="Running"})', 0)),
+            "site_uptime7d": next((a["uptime7d"] for a in apps if a["name"] == "Website"), None),
+            "backups": backups,
+            "deploy": last_deploy(),
+        }
+
+
+    def payload():
+        with LOCK:
+            if CACHE["body"] is None or time.time() - CACHE["at"] > 60:
+                try:
+                    CACHE["body"], CACHE["at"] = json.dumps(build()).encode(), time.time()
+                except Exception as e:     # keep serving the last good answer if Prometheus hiccups
+                    print("refresh failed:", e, flush=True)
+                    if CACHE["body"] is None:
+                        raise
+            return CACHE["body"]
+
+
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path == "/healthz":
+                return self.send(200, b"ok\n", "text/plain")
+            if self.path.split("?")[0] != "/api/lab":
+                return self.send(404, b"not found\n", "text/plain")
+            try:
+                self.send(200, payload(), "application/json")
+            except Exception:
+                self.send(503, b'{"error":"monitoring unavailable"}', "application/json")
+
+        def send(self, code, body, ctype):
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Cache-Control", "public, max-age=60")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+
+    ThreadingHTTPServer(("", 8080), H).serve_forever()
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: labstatus
+  namespace: graysoncodes
+  labels: {app: labstatus}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: labstatus}
+  template:
+    metadata:
+      labels: {app: labstatus}
+      annotations:
+        homelab/config-version: "1"   # bump when the script changes (subPath-free, but restarts it)
+    spec:
+      serviceAccountName: labstatus
+      nodeSelector: {kubernetes.io/hostname: minipc}
+      securityContext: {runAsNonRoot: true, runAsUser: 65534, runAsGroup: 65534}
+      containers:
+        - name: labstatus
+          image: python:3.13-alpine
+          command: [python, -u, /app/labstatus.py]
+          ports: [{containerPort: 8080, name: http}]
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 10m, memory: 24Mi}
+            limits: {memory: 96Mi}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts: [{name: app, mountPath: /app}]
+      volumes:
+        - name: app
+          configMap: {name: labstatus}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: labstatus
+  namespace: graysoncodes
+spec:
+  selector: {app: labstatus}
+  ports: [{port: 8080, targetPort: http, name: http}]

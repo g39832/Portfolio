@@ -113,25 +113,45 @@ export const projects = [
   },
   {
     id: 'crm',
-    title: 'Bluegrass CRM',
+    title: 'Bluegrass CRM — Multi-Company SaaS',
     featured: false,
     logo: '/bluegrass-logo.webp',
     logoAlt: 'Bluegrass Software logo',
-    stat: 'Shipped to local businesses',
+    stat: 'Live in production · ~600 automated tests',
     screenshot: '/CRM.png',
     alt: 'Bluegrass CRM screenshot',
-    tags: ['Supabase', 'PostgreSQL', 'JavaScript', 'Node.js', 'REST API'],
+    tags: ['Node.js', 'Express', 'TypeScript', 'PostgreSQL', 'Supabase', 'Row-Level Security', 'Render', 'Docker'],
     summary:
-      'A production CRM shipped to local businesses for client tracking, job management, invoicing, and analytics.',
+      'A CRM for contractors that I took from a single-client app to a multi-company SaaS product: one deployment, many companies, each walled off at the database. Live at app.bluegrassoftware.com with Google sign-in.',
     writeup:
-      'Built and shipped a full-stack CRM platform to local businesses for client tracking, job management, invoicing, and data analytics. Designed the database schema, RESTful API, and frontend interface — delivering a production-ready business tool used daily by real customers.',
+      'Started as a CRM I built for a roofing company, then rebuilt as a product any contractor can sign up for. Clients, jobs, estimates, invoices with PDFs, files, a calendar, payments with an append-only ledger and reversals, job costs, and a Finance page with margin after overhead. Every company\'s data is isolated twice: the server takes the company only from the signed-in session, and PostgreSQL row-level security refuses anything outside it, failing closed. I migrated the original customer and all of their data into it, then moved the app to its own domain with Google sign-in.',
     problem:
-      'Local businesses juggled clients, jobs, and invoices across scattered spreadsheets and notes.',
+      'The first version was one app per customer. Every new business would have meant another copy to deploy, patch and back up, and nothing stopped one bug from showing one company another company\'s data.',
     solution:
-      'Designed a relational schema and REST API with a clean frontend covering the full workflow from prospect to invoice.',
+      'One modular Express codebase on Render with Supabase Postgres: tenant isolation enforced in the API and again in the database, SQL migrations with fingerprints, audit logging, a Docker backup toolbox (pg_dump + age encryption to Backblaze B2), and CI that runs the full test suite on every pull request.',
     impact:
-      'A production-ready tool used daily by real customers for client tracking, job management, invoicing, and analytics.',
+      'Live in production with its first customer moved over with every record intact, about 600 automated tests including an audit that proves no company can see another\'s data, and new companies can start without a new deployment.',
     github: 'https://github.com/g39832/Full_Devries',
+  },
+  {
+    id: 'foodschool',
+    title: 'Cooking School Operations App',
+    featured: false,
+    stat: 'Built with the client · live pilot · 2 feedback rounds shipped',
+    screenshot: '/FoodSchool.jpg',
+    alt: 'Publishing board: every upcoming cooking class against every place it needs to be listed, with its status',
+    tags: ['React', 'TypeScript', 'Tailwind CSS', 'Supabase', 'Row-Level Security', 'Render', 'Vitest'],
+    summary:
+      'An operations app for a local cooking school: enter a class once and get ready-to-paste listings for seven event sites, track what is published where, and let automatic tasks keep the team on schedule.',
+    writeup:
+      'The school lists every class on Facebook Events, Google Calendar, two local event sites, a community calendar and more, each with its own form and rules. The app turns one class entry into the right text for each destination, tracks every listing on a publishing board, and creates tasks automatically (a new class, a class ready to publish, a sold-out class, a private booking\'s seven-step checklist). Staff upload a cover and interior photos per class, resized in the browser before upload. I built it as a pilot, sat with the two people who would use it, and shipped both rounds of their feedback within a day each.',
+    problem:
+      'Publishing one class meant re-typing it into seven different websites, and nobody could see at a glance which class was listed where or what was still left to do.',
+    solution:
+      'A React + TypeScript app on Supabase (Postgres with row-level security, sign-in and photo storage), with all the business rules in one tested module, hosted as a static site on Render. A local mode lets anyone try it without an account.',
+    impact:
+      'Real classes, photos and private bookings in a live pilot, feedback rounds shipped the same day, unit tests plus an end-to-end test in headless Chrome, and nothing is ever posted automatically: a person stays in control of every listing.',
+    repoPrivate: true,
   },
 ]
 
@@ -185,14 +205,14 @@ export const miniProjects = [
   },
   {
     id: 'mp-homelab',
-    title: 'Home Network Lab',
+    title: 'Home DNS with Failover',
     icon: (
       <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
         <path d="M12 2 2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
       </svg>
     ),
-    summary: 'VLANs, DNS filtering, and firewall rules across my home network gear.',
-    tags: ['Networking', 'Firewall'],
+    summary: 'Ad-blocking DNS for every device: three Pi-hole servers on three machines with tested failover, pushed to my phone and PCs over Tailscale.',
+    tags: ['DNS', 'Pi-hole', 'Tailscale'],
   },
   {
     id: 'mp-jellyfish-timer',

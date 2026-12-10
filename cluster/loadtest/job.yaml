@@ -1,0 +1,26 @@
+# One-off k6 run inside the cluster. Not in cluster/k8s on purpose: Argo CD must not run it on every sync.
+#   bash cluster/loadtest/run.sh
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: k6-web
+  namespace: graysoncodes
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: Never
+      nodeSelector: {kubernetes.io/hostname: minipc}   # don't load the Pis with the load generator too
+      securityContext: {runAsNonRoot: true, runAsUser: 12345}
+      containers:
+        - name: k6
+          image: grafana/k6:1.4.2
+          args: [run, --summary-trend-stats=avg,med,p(95),p(99),max, /scripts/web.js]
+          resources:
+            requests: {cpu: 100m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          volumeMounts: [{name: scripts, mountPath: /scripts}]
+      volumes:
+        - name: scripts
+          configMap: {name: k6-web}

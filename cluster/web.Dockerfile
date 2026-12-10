@@ -18,6 +18,7 @@ COPY cluster/nginx/blog-proxy.inc /etc/nginx/conf.d/
 # Campaign Ledger's address, for dnd.graysoncodes.org.
 ENV BLOG_UPSTREAM=http://blog.graysoncodes.svc.cluster.local:5080 \
     LEDGER_UPSTREAM=http://ledger.ledger.svc.cluster.local:5050 \
+    LABSTATUS_UPSTREAM=http://labstatus.graysoncodes.svc.cluster.local:8080 \
     NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
 COPY --from=build /src/dist /usr/share/nginx/html
 EXPOSE 8080

@@ -5,12 +5,16 @@
 FROM debian:trixie-slim
 
 ARG TARGETARCH
+# renovate: datasource=github-releases depName=tsl0922/ttyd
 ARG TTYD_VERSION=1.7.7
 ARG KUBECTL_VERSION=v1.37.2
 ARG HELM_VERSION=v4.3.2
 ARG HADOLINT_VERSION=v2.15.1
+# renovate: datasource=github-releases depName=rhysd/actionlint
 ARG ACTIONLINT_VERSION=1.7.12
+# renovate: datasource=github-releases depName=opentofu/opentofu
 ARG TOFU_VERSION=1.13.10
+# renovate: datasource=github-releases depName=bitnami-labs/sealed-secrets
 ARG KUBESEAL_VERSION=0.41.2
 ARG XTERM_VERSION=6.0.0
 ARG XTERM_FIT_VERSION=0.11.0

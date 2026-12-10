@@ -2308,3 +2308,28 @@ section h2::after {
 .skills-list {
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
 }
+
+/* Live homelab line under the hero (LabStrip.jsx) */
+.lab-strip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.9rem;
+  margin-top: 1.25rem;
+  padding: 0.55rem 1rem;
+  border: 1px solid rgba(124, 198, 222, 0.25);
+  border-radius: 999px;
+  background: rgba(124, 198, 222, 0.06);
+  color: var(--text-soft);
+  font-size: 0.85rem;
+  text-decoration: none;
+  transition: border-color 0.2s ease;
+}
+.lab-strip:hover { border-color: var(--accent); }
+.lab-strip span + span:not(.lab-live)::before { content: '·'; margin-right: 0.9rem; opacity: 0.5; }
+.lab-live { color: var(--text-strong); font-weight: 600; }
+.lab-dot { width: 9px; height: 9px; border-radius: 50%; background: #e6c15a; }
+.lab-dot.ok { background: #5fd39a; box-shadow: 0 0 0 0 rgba(95, 211, 154, 0.5); animation: lab-pulse 2.4s ease-out infinite; }
+@keyframes lab-pulse { to { box-shadow: 0 0 0 9px rgba(95, 211, 154, 0); } }
+@media (prefers-reduced-motion: reduce) { .lab-dot.ok { animation: none; } }
+@media (max-width: 560px) { .lab-strip { border-radius: 14px; } .lab-strip span + span:not(.lab-live)::before { display: none; } }

@@ -1,0 +1,123 @@
+# Checks every pull request (and every push to main) before anything reaches the cluster.
+# Argo CD deploys whatever lands in cluster/k8s on main, so this is the gate in front of it.
+#
+#   site       lint + build the React portfolio
+#   blog       the blog's pytest suite
+#   course     the DevOps course content loads with no problems (modules, walk-throughs, missions)
+#   manifests  every Kubernetes manifest is valid (kubeconform, CRDs from the datree catalog)
+#   dockerfiles hadolint on the Dockerfiles (errors fail, warnings are shown)
+#   security   Trivy scans the repo for leaked secrets and risky config (results in the Security tab)
+#
+# Load tests (k6) are NOT run from here: GitHub's runners would hit the site through Cloudflare and
+# CrowdSec would rightly ban them. They run inside the cluster instead: cluster/loadtest/.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: my-react-app}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      # npm install (not npm ci): the lock file lacks a few Linux-only optional packages.
+      - run: npm install --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run build
+
+  blog:
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: blog}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13'}
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+
+  course:
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: cluster/sandbox/course}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13'}
+      - run: pip install pyyaml
+      - name: Course content loads cleanly
+        env: {SANDBOX: '${{ github.workspace }}/cluster/sandbox'}
+        run: |
+          python -c "import sys, server
+          for p in server.PROBLEMS: print('::error::' + p)
+          print(len(server.LESSONS), 'lessons OK')
+          sys.exit(1 if server.PROBLEMS else 0)"
+
+  manifests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install kubeconform
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz | tar -xz kubeconform
+          sudo mv kubeconform /usr/local/bin/
+      - name: Validate cluster/k8s
+        run: >
+          kubeconform -summary -strict -ignore-missing-schemas
+          -schema-location default
+          -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+          cluster/k8s
+
+  dockerfiles:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        file: [web, blog, sandbox]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hadolint/hadolint-action@54c9adbab1582c2ef04b2016b760714a4bfde3cf # v3.1.0
+        with:
+          dockerfile: cluster/${{ matrix.file }}.Dockerfile
+          failure-threshold: error
+
+  security:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      # Pinned to the commit of v0.36.0, not the tag, so a moved tag can't change what runs.
+      - name: Trivy (secrets + misconfiguration)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scanners: secret,misconfig
+          severity: HIGH,CRITICAL
+          format: sarif
+          output: trivy.sarif
+          exit-code: '0'
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: trivy.sarif
+          category: trivy-repo
+      # Leaked secrets fail the check outright.
+      - name: Fail on leaked secrets
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scanners: secret
+          exit-code: '1'
+          skip-setup-trivy: true

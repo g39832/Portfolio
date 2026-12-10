@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#02050f" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Live status of Grayson Cox's three-node Kubernetes homelab: nodes, apps, 7-day availability, backups and the last GitOps deploy." />
+    <meta property="og:title" content="Homelab status | Grayson Cox" />
+    <meta property="og:description" content="Live nodes, apps, backups and the last deploy, straight from Prometheus and Argo CD." />
+    <meta property="og:image" content="https://graysoncodes.org/og-card.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <title>Homelab status | Grayson Cox</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/src/plain-page.css" />
+    <style>
+      .banner { display: flex; align-items: center; gap: 14px; padding: 18px 20px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); font-size: 18px; font-weight: 600; }
+      .nodes .card { display: grid; gap: 6px; }
+      .node-head { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+      .bar { height: 6px; border-radius: 3px; background: rgba(124,198,222,.14); overflow: hidden; }
+      .bar i { display: block; height: 100%; background: var(--accent); }
+      .kv { display: flex; justify-content: space-between; font-size: 14px; color: var(--soft); }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); font-size: 15px; }
+      th { color: var(--faint); font-weight: 600; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+      td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      th.num { text-align: right; }
+      td .dot { margin-right: 10px; vertical-align: middle; }
+      .group td { color: var(--accent); font-weight: 600; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; padding-top: 22px; border-bottom-color: transparent; }
+      .stats { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+      .stats strong { display: block; font: 700 26px/1.2 "Space Grotesk", Inter, sans-serif; }
+      .err { color: var(--warn); }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="top">
+        <a href="/">← graysoncodes.org</a>
+        <nav><a href="/case-studies/homelab/">How it's built</a><a href="/hire/">Hiring?</a></nav>
+      </div>
+      <p class="eyebrow">Live · refreshes every minute</p>
+      <h1>Homelab status</h1>
+      <p class="lead">This website runs on a three-node Kubernetes cluster in my house: a mini PC and two Raspberry Pis. These numbers come straight from its Prometheus and Argo CD.</p>
+
+      <div class="banner" id="banner"><span class="dot" id="banner-dot"></span><span id="banner-text">Checking…</span></div>
+
+      <h2>Nodes</h2>
+      <div class="grid nodes" id="nodes"></div>
+
+      <h2>At a glance</h2>
+      <div class="stats" id="stats"></div>
+
+      <h2>Apps</h2>
+      <table>
+        <thead><tr><th>App</th><th class="num">Last 7 days</th></tr></thead>
+        <tbody id="apps"></tbody>
+      </table>
+
+      <p class="muted" style="margin-top:28px">
+        "Last 7 days" is the share of 10-minute checks in which the app had at least one ready copy, measured by
+        Kubernetes inside the cluster. Updated <span id="updated">—</span>.
+        Source: <a href="https://github.com/g39832/Portfolio/blob/main/cluster/k8s/21-labstatus.yaml">21-labstatus.yaml</a>.
+      </p>
+    </div>
+    <script type="module" src="/src/status/status.js"></script>
+  </body>
+</html>

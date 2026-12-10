@@ -22,6 +22,7 @@ server {
     index index.html;
 
     set $blog_upstream ${BLOG_UPSTREAM};
+    set $labstatus_upstream ${LABSTATUS_UPSTREAM}/api/lab;
 
     gzip on;
     gzip_types text/css application/javascript application/json image/svg+xml application/xml text/plain;
@@ -44,6 +45,15 @@ server {
     location ^~ /admin/blog {
         client_max_body_size 12m;   # image uploads (the app itself limits images to 10 MB)
         include /etc/nginx/conf.d/blog-proxy.inc;
+    }
+
+    # Live homelab numbers for the homepage strip and /status/ (k8s/21-labstatus.yaml).
+    location = /api/lab {
+        proxy_pass $labstatus_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_read_timeout 20s;
+        add_header Cache-Control "public, max-age=60" always;
     }
 
     # Lets the cluster check this container is alive.

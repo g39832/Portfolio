@@ -1,0 +1,69 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":semanticCommitsDisabled",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "timezone": "America/Chicago",
+  "schedule": [
+    "before 6am on saturday"
+  ],
+  "prConcurrentLimit": 5,
+  "labels": [
+    "dependencies"
+  ],
+  "dependencyDashboard": true,
+  "kubernetes": {
+    "managerFilePatterns": [
+      "/^cluster/k8s/.+\\.ya?ml$/"
+    ]
+  },
+  "customManagers": [
+    {
+      "description": "k3s HelmChart objects: spec.chart + spec.repo + spec.version",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^cluster/k8s/.+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "repo: (?<registryUrl>https?://\\S+)\\s+chart: (?<depName>[a-z0-9-]+)\\s+version: \"?(?<currentValue>[0-9][^\\s\"#]*)"
+      ],
+      "datasourceTemplate": "helm"
+    },
+    {
+      "description": "Tool versions in Dockerfiles: an ARG <TOOL>_VERSION line with a '# renovate:' comment above it",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^cluster/.+\\.Dockerfile$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+ARG \\w+_VERSION=(?<currentValue>\\S+)"
+      ],
+      "extractVersionTemplate": "^v?(?<version>.*)$"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Small updates to the site's npm packages go in one weekly PR",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "site npm (minor/patch)"
+    },
+    {
+      "description": "Major versions of anything running in the cluster wait for a human",
+      "matchFileNames": [
+        "cluster/**"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "dependencyDashboardApproval": true
+    }
+  ]
+}

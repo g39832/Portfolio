@@ -3,6 +3,7 @@ import './App.css'
 import JellyfishBackground from './JellyfishBackground'
 import Reveal from './Reveal'
 import BlogSection from './BlogSection'
+import LabStrip from './LabStrip'
 import jellyfishCoder from './assets/jellyfish-coder.svg'
 import { ChevronIcon, MoonIcon, PauseIcon, PlayIcon, SunIcon } from './icons'
 import { projects, miniProjects } from './projects'
@@ -18,6 +19,7 @@ const navLinks = [
   { href: '#working-on', label: 'Working On' },
   { href: '#blog', label: 'Blog' },
   { href: '#contact', label: 'Contact' },
+  { href: '/hire/', label: 'Hiring?' },
 ]
 
 const getInitialTheme = () => {
@@ -37,8 +39,8 @@ const workingOn = [
         <path d="M20 18c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2H0v2h24v-2h-4zM4 6h16v10H4V6z"/>
       </svg>
     ),
-    label: 'MERN Stack Development',
-    note: 'Building a full-stack inventory API with React, Node, and MongoDB',
+    label: 'On-Device AI',
+    note: 'An inventory audit in Dispodex that runs a small LLM on the shop\'s own server and learns from staff corrections',
   },
   {
     icon: (
@@ -106,8 +108,8 @@ const hardware = [
     copy: 'This site runs on my own three-node Kubernetes cluster (a mini PC and two Raspberry Pis), deployed by Argo CD and reached through a Cloudflare Tunnel with no open ports.',
   },
   {
-    title: 'Home network lab',
-    copy: 'VLANs, DNS filtering and firewall rules across my home network gear.',
+    title: 'Home network',
+    copy: 'Three Pi-hole DNS servers on three machines with tested failover, Tailscale for remote access, and nothing exposed to the internet but the tunnel.',
   },
   {
     title: 'Repair bench',
@@ -427,7 +429,7 @@ function App() {
                     <span>IT Experience</span>
                   </div>
                   <div className="hero-stat">
-                    <strong>3</strong>
+                    <strong>5</strong>
                     <span>Apps Shipped</span>
                   </div>
                 </div>
@@ -440,13 +442,16 @@ function App() {
                     </svg>
                     See My Work
                   </a>
-                  <a href="/resume.pdf?v=6" target="_blank" rel="noopener noreferrer" className="btn btn-outline">
+                  <a href="/resume.pdf?v=7" target="_blank" rel="noopener noreferrer" className="btn btn-outline">
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                       <path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm-1 7V3.5L18.5 9H13zM6 20V4h5v7h7v9H6z"/>
                     </svg>
                     View Resume
                   </a>
                 </div>
+              </Reveal>
+              <Reveal delay={400}>
+                <LabStrip />
               </Reveal>
             </div>
             <a href="#about" className="scroll-cue" aria-label="Scroll to About">
@@ -926,7 +931,7 @@ function App() {
                 </Reveal>
                 <Reveal delay={240}>
                   <a
-                    href="/resume.pdf?v=6"
+                    href="/resume.pdf?v=7"
                     download
                     className="contact-link"
                   >
