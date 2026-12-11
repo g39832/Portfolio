@@ -438,9 +438,11 @@ def event(p, kind, ref, xp):
 def lesson_done(p, key):
     _, l = LESSONS[key]
     s = p["lessons"].get(key)
-    if not s or not s.get("read"):
+    if not s:
         return False
-    if l.get("quiz") and not (s.get("quiz") or {}).get("passed"):
+    if l.get("quiz"):                        # 2026-12-11: all quiz questions right = lesson complete
+        return bool((s.get("quiz") or {}).get("passed"))
+    if not s.get("read"):
         return False
     return all(t["id"] in s.get("tasks", {}) for t in l.get("tasks", []))
 
@@ -596,6 +598,11 @@ def state():
             import_learn(p)
             for k in LESSONS:
                 settle(p, k)
+            save_progress(p)
+        if not p.get("quiz_completes"):      # once: lessons whose quiz was already passed count as done
+            for k in LESSONS:
+                settle(p, k)
+            p["quiz_completes"] = True
             save_progress(p)
         return {"progress": p, "unlocked": unlocked(p), "stats": stats(p)}
 

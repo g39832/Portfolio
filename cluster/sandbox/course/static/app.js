@@ -304,14 +304,14 @@
 
       <div class="section">${read || (l.walk && l.walk.length) ? "" : `<button type="button" class="btn" id="readbtn">I've read it, on to the ${l.quiz.length ? "quiz" : "tasks"} →</button>`}</div>
 
-      ${l.quiz.length ? `<section class="section" id="quiz"><h2>Quiz</h2><p class="muted" style="margin-top:-6px">Get them all right to pass. Wrong answers come back later in Review.</p>
+      ${l.quiz.length ? `<section class="section" id="quiz"><h2>Quiz</h2><p class="muted" style="margin-top:-6px">Get them all right to pass and complete the lesson. Wrong answers come back later in Review.</p>
         <form id="quizform">${l.quiz.map((q, qi) => `<div class="card q" data-q="${qi}"><fieldset><legend>${qi + 1}. ${inline(q.q)}</legend>
           ${q.choices.map((c, ci) => `<label class="choice"><input type="radio" name="q${qi}" value="${ci}"><span>${inline(c)}</span></label>`).join("")}
           </fieldset><div class="why" hidden></div></div>`).join("")}
           <div class="row"><button class="btn" type="submit">Check answers</button><span class="result" id="quizres">${quizPassed ? `<span class="result ok">✓ Passed (${s.quiz.best}/${s.quiz.of})</span>` : ""}</span></div></form></section>` : ""}
 
       <section class="section" id="tasks"><h2>Hands-on tasks</h2>
-        <p class="muted" style="margin-top:-6px">Do these in the terminal${isPhone() ? " (the Terminal tab below)" : " on the right"}, then press Check: it looks at what you really did.</p>
+        <p class="muted" style="margin-top:-6px">Do these in the terminal${isPhone() ? " (the Terminal tab below)" : " on the right"}, then press Check: it looks at what you really did.${l.quiz.length ? " Extra practice: the lesson already counts as complete once the quiz is passed." : ""}</p>
         ${l.tasks.map((t) => taskCard(key, t, s)).join("")}</section>
       <div id="finish"></div>
       <div class="row section" style="justify-content:space-between">
