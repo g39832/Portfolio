@@ -3,14 +3,15 @@
 #
 # Secret (made once, not in git):
 #   kubectl -n minecraft create secret generic playit --from-literal=secret-key=<agent secret from playit.gg>
-# Tunnel in the playit.gg dashboard: Minecraft Java, local address 192.168.1.39, port 25565.
+# Tunnel in the playit.gg dashboard: Minecraft Java, origin 192.168.1.39:25565 (127.0.0.1 times out here).
+# Public address: cheerleader-options.tun.ply.gg (free plan). Key: ssh -t grayson@192.168.1.39 /opt/minecraft/playit-setup.sh
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: playit
   namespace: minecraft
 spec:
-  replicas: 0                     # 0 until the playit secret exists; then 1
+  replicas: 1
   selector:
     matchLabels: {app: playit}
   template:
@@ -22,7 +23,7 @@ spec:
       dnsPolicy: ClusterFirstWithHostNet
       containers:
         - name: playit
-          image: ghcr.io/playit-cloud/playit-agent:latest
+          image: ghcr.io/playit-cloud/playit-agent:2.1
           env:
             - name: SECRET_KEY
               valueFrom: {secretKeyRef: {name: playit, key: secret-key}}

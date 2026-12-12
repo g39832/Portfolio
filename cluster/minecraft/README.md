@@ -5,7 +5,7 @@ Forge 1.20.1 modpack server for up to ~5 friends, on the mini PC (`k8s/63-minecr
 | What | Where |
 |---|---|
 | Join from home / Tailscale | `192.168.1.39` or `100.65.25.77` |
-| Join from friends' houses | the playit.gg address (see below) |
+| Join from friends' houses | `cheerleader-options.tun.ply.gg` (playit.gg free tunnel) |
 | Server files | mini PC `/opt/minecraft/data` (world in `world/`) |
 | Backups | B2 `minecraft` folder, nightly 5:50am, `bash ~/Portfolio/cluster/backup/restore.sh minecraft` |
 | Memory | 6 GB Java heap, 8 GB hard limit |
@@ -55,4 +55,6 @@ kubectl -n minecraft exec deploy/minecraft -- rcon-cli chunky pause      # / chu
 
 A free tunnel: friends get one fixed address, nothing is opened on the Orbi and the home IP stays hidden.
 The agent runs in the cluster (`k8s/64-playit.yaml`) with its secret in Secret `minecraft/playit`.
-The tunnel's local address in the playit.gg dashboard points at the mini PC: `192.168.1.39:25565`.
+The tunnel's origin in the playit.gg dashboard (tunnel "Minecraft Java", agent "minipc-minecraft") is
+`192.168.1.39:25565`; the default `127.0.0.1` does NOT work from the agent pod. Free plan: random public
+port 64944 behind the name (Minecraft finds it through DNS). New key: `ssh -t grayson@192.168.1.39 /opt/minecraft/playit-setup.sh`.

@@ -1,7 +1,7 @@
 # Minecraft: "The Trail" modpack (Forge 1.20.1, 47.4.29, ~100 mods) for up to ~5 friends. mini PC.
 #
 #   Home / Tailscale:  192.168.1.39  or  100.65.25.77   (port 25565, the default, so no :port needed)
-#   Friends:           the playit.gg address (64-playit.yaml), see cluster/minecraft/README.md
+#   Friends:           cheerleader-options.tun.ply.gg  (playit.gg, 64-playit.yaml; port 64944 if a launcher asks)
 #
 # Files live on the mini PC in /opt/minecraft/data (owned by uid 1000): mods/ and config/ came from
 # the pack zip (minus 3 client-only mods: Embeddium, Better FPS Render Distance, Simply Tooltips) +
