@@ -1,0 +1,174 @@
+# Minecraft: "The Trail" modpack (Forge 1.20.1, 47.4.29, ~100 mods) for up to ~5 friends. mini PC.
+#
+#   Home / Tailscale:  192.168.1.39  or  100.65.25.77   (port 25565, the default, so no :port needed)
+#   Friends:           the playit.gg address (64-playit.yaml), see cluster/minecraft/README.md
+#
+# Files live on the mini PC in /opt/minecraft/data (owned by uid 1000): mods/ and config/ came from
+# the pack zip (minus 3 client-only mods: Embeddium, Better FPS Render Distance, Simply Tooltips) +
+# Chunky for pre-generating the world. Players install the same zip in CurseForge.
+#
+# Console:  kubectl -n minecraft exec -it deploy/minecraft -- rcon-cli          (then: list, op <name>, ...)
+# Whitelist: kubectl -n minecraft exec deploy/minecraft -- rcon-cli whitelist add <name>
+# World backup to B2 nightly 5:50am (offsite-backup CronJob below).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: minecraft
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minecraft
+  namespace: minecraft
+spec:
+  replicas: 1
+  strategy: {type: Recreate}          # never two servers on one world
+  selector:
+    matchLabels: {app: minecraft}
+  template:
+    metadata:
+      labels: {app: minecraft}
+    spec:
+      nodeSelector: {kubernetes.io/hostname: minipc}
+      terminationGracePeriodSeconds: 120   # time to save the world on stop
+      containers:
+        - name: minecraft
+          image: itzg/minecraft-server:java17
+          ports:
+            - {name: game, containerPort: 25565, hostPort: 25565}
+            - {name: rcon, containerPort: 25575}
+          env:
+            - {name: EULA, value: "TRUE"}
+            - {name: TYPE, value: FORGE}
+            - {name: VERSION, value: "1.20.1"}
+            - {name: FORGE_VERSION, value: "47.4.29"}
+            - {name: MEMORY, value: 6G}
+            - {name: USE_AIKAR_FLAGS, value: "true"}
+            - {name: TZ, value: America/Chicago}
+            - {name: SERVER_NAME, value: The Trail}
+            - {name: MOTD, value: "The Trail"}
+            - {name: LEVEL, value: world}
+            - {name: DIFFICULTY, value: normal}
+            - {name: MAX_PLAYERS, value: "8"}
+            - {name: VIEW_DISTANCE, value: "8"}
+            - {name: SIMULATION_DISTANCE, value: "6"}
+            - {name: SPAWN_PROTECTION, value: "0"}
+            - {name: ALLOW_FLIGHT, value: "TRUE"}      # mounts/dragons/jetpacks would get players kicked otherwise
+            - {name: MAX_TICK_TIME, value: "-1"}       # big mod worlds can stall on first load; don't kill the server
+            - {name: ENABLE_WHITELIST, value: "TRUE"}
+            - {name: ENFORCE_WHITELIST, value: "TRUE"}
+            - {name: OVERRIDE_WHITELIST, value: "FALSE"}
+            - {name: ENABLE_ROLLING_LOGS, value: "TRUE"}
+            - {name: STOP_SERVER_ANNOUNCE_DELAY, value: "20"}
+            - name: RCON_PASSWORD
+              valueFrom: {secretKeyRef: {name: minecraft-rcon, key: password}}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+          startupProbe:                   # first start installs Forge + builds the world: allow 40 min
+            exec: {command: [mc-health]}
+            periodSeconds: 20
+            failureThreshold: 120
+          readinessProbe:
+            exec: {command: [mc-health]}
+            periodSeconds: 30
+            failureThreshold: 3
+          livenessProbe:
+            exec: {command: [mc-health]}
+            periodSeconds: 60
+            failureThreshold: 10            # 10 min of no answer before a restart
+          resources:
+            requests: {cpu: "1", memory: 6Gi}
+            limits: {memory: 8Gi}           # 6 GB heap + Java/mod overhead; keeps the rest of the mini PC safe
+      volumes:
+        - name: data
+          hostPath: {path: /opt/minecraft/data, type: Directory}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: minecraft
+  namespace: minecraft
+spec:
+  selector: {app: minecraft}
+  ports:
+    - {name: game, port: 25565, targetPort: game}
+    - {name: rcon, port: 25575, targetPort: rcon}
+---
+# Nightly world backup to B2 (same restic setup as 92-app-backups.yaml, own folder b2:<bucket>:minecraft).
+# First asks the server to write everything to disk (save-all flush), then copies the world + server
+# settings. Mods/libraries are skipped (they come from the pack zip).
+# Get a copy back:  bash ~/Portfolio/cluster/backup/restore.sh minecraft
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: offsite-backup
+  namespace: minecraft
+spec:
+  schedule: "50 5 * * *"
+  timeZone: America/Chicago
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 3600
+      template:
+        spec:
+          restartPolicy: Never
+          nodeSelector: {kubernetes.io/hostname: minipc}
+          initContainers:
+            - name: flush
+              image: itzg/minecraft-server:java17
+              imagePullPolicy: IfNotPresent
+              command: [sh, -c, "rcon-cli --host minecraft --port 25575 save-all flush || echo 'server not answering, copying as-is'"]
+              env:
+                - name: RCON_PASSWORD
+                  valueFrom: {secretKeyRef: {name: minecraft-rcon, key: password}}
+              resources:
+                requests: {cpu: 10m, memory: 16Mi}
+                limits: {memory: 64Mi}
+            - name: snapshot
+              image: ghcr.io/g39832/portfolio-blog:latest
+              imagePullPolicy: IfNotPresent
+              command: [python3, /scripts/snapshot.py]
+              securityContext: {runAsUser: 0, runAsGroup: 0}
+              env:
+                - {name: SKIP_NAMES, value: "mods,libraries,logs,crash-reports,.cache,versions,.fabric,minecraft_server.1.20.1.jar,forge-1.20.1-47.4.29-installer.jar.log"}
+              volumeMounts:
+                - {name: mc, mountPath: /data, readOnly: true}
+                - {name: snapshot, mountPath: /snapshot}
+                - {name: scripts, mountPath: /scripts}
+              resources:
+                requests: {cpu: 20m, memory: 32Mi}
+                limits: {memory: 256Mi}
+          containers:
+            - name: restic
+              image: restic/restic:0.19.1
+              command: [sh, /scripts/backup.sh]
+              envFrom:
+                - secretRef: {name: offsite-backup}
+              env:
+                - {name: APP, value: minecraft}
+                - {name: REPO_NAME, value: minecraft}
+                - {name: HOME, value: /cache}
+                - {name: RESTIC_CACHE_DIR, value: /cache/restic}
+                - name: NAMESPACE
+                  valueFrom: {fieldRef: {fieldPath: metadata.namespace}}
+                - name: JOB_NAME
+                  valueFrom: {fieldRef: {fieldPath: "metadata.labels['job-name']"}}
+              volumeMounts:
+                - {name: snapshot, mountPath: /snapshot}
+                - {name: scripts, mountPath: /scripts}
+                - {name: cache, mountPath: /cache}
+              resources:
+                requests: {cpu: 50m, memory: 64Mi}
+                limits: {memory: 512Mi}
+          volumes:
+            - name: mc
+              hostPath: {path: /opt/minecraft/data, type: Directory}
+            - {name: snapshot, emptyDir: {}}
+            - {name: cache, emptyDir: {}}
+            - name: scripts
+              configMap: {name: offsite-backup-scripts}

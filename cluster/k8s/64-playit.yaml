@@ -1,0 +1,31 @@
+# playit.gg tunnel for the Minecraft server (63-minecraft.yaml): friends outside the house join through a
+# fixed playit address, nothing is opened on the Orbi and the home IP stays hidden. mini PC.
+#
+# Secret (made once, not in git):
+#   kubectl -n minecraft create secret generic playit --from-literal=secret-key=<agent secret from playit.gg>
+# Tunnel in the playit.gg dashboard: Minecraft Java, local address 192.168.1.39, port 25565.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: playit
+  namespace: minecraft
+spec:
+  replicas: 0                     # 0 until the playit secret exists; then 1
+  selector:
+    matchLabels: {app: playit}
+  template:
+    metadata:
+      labels: {app: playit}
+    spec:
+      nodeSelector: {kubernetes.io/hostname: minipc}
+      hostNetwork: true                 # as playit's docs: reach the game on the mini PC's own address
+      dnsPolicy: ClusterFirstWithHostNet
+      containers:
+        - name: playit
+          image: ghcr.io/playit-cloud/playit-agent:latest
+          env:
+            - name: SECRET_KEY
+              valueFrom: {secretKeyRef: {name: playit, key: secret-key}}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 128Mi}
