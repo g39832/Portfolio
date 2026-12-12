@@ -108,6 +108,11 @@ data:
             href: "{{HOMEPAGE_VAR_LEDGER_DM_URL}}"
             description: D&D tracker - opens as the DM
             siteMonitor: http://ledger.ledger.svc.cluster.local:5050/api/join/build
+        - Minecraft:
+            icon: minecraft.png
+            href: http://100.65.25.77:30565
+            description: The Trail server - who's online, lag, activity (friends join cheerleader-options.tun.ply.gg)
+            siteMonitor: http://minecraft-watch.minecraft.svc.cluster.local/healthz
     - Website:
         - graysoncodes.org:
             icon: https://graysoncodes.org/favicon.svg
@@ -321,7 +326,7 @@ spec:
       annotations:
         # Homepage doesn't notice ConfigMap changes (subPath mounts). Add 1 to this number in the
         # same commit as a config change, and Argo CD restarts Homepage with the new config.
-        homelab/config-version: "10"
+        homelab/config-version: "11"
     spec:
       serviceAccountName: homepage
       automountServiceAccountToken: true

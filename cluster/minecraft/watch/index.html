@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Trail · Minecraft</title>
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#3352cc">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%235b8c3a'/%3E%3Crect y='0' width='16' height='5' rx='2' fill='%2374b34a'/%3E%3Crect x='3' y='8' width='3' height='3' fill='%23493421'/%3E%3Crect x='10' y='10' width='3' height='3' fill='%23493421'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+/* Trail Watch: read-only view of the Minecraft server. Same look as the homelab start page. */
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --ink: #16181d; --ink-2: #4b5261; --ink-3: #7c8495; --line: #e3e6ec; --hover: #eef1f6;
+  --accent: #3352cc; --accent-soft: #e7ecfb; --ok: #1d8a4b; --ok-soft: #e3f4ea; --bad: #c42f4a; --bad-soft: #fbe7eb; --warn: #b06a00; --warn-soft: #fbf0dd;
+  --sans: "Geist", "Segoe UI", system-ui, sans-serif; --mono: "Geist Mono", "Cascadia Code", Consolas, monospace; --r: 8px;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #0f1115; --panel: #15181e; --ink: #eceef2; --ink-2: #aab1bd; --ink-3: #7e8696; --line: #252a32; --hover: #1b1f27;
+  --accent: #8aa0ff; --accent-soft: #1c2442; --ok: #6fd396; --ok-soft: #15261d; --bad: #ff7d95; --bad-soft: #2c1820; --warn: #f0b04a; --warn-soft: #2a2113;
+} }
+* { box-sizing: border-box; }
+html, body { background: var(--bg); }
+body { margin: 0; color: var(--ink); font: 400 14.5px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+button { font: inherit; color: inherit; }
+
+.wrap { max-width: 1120px; margin: 0 auto; padding: 32px max(16px, env(safe-area-inset-right)) 64px max(16px, env(safe-area-inset-left)); }
+header { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-end; justify-content: space-between; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
+.title { display: flex; gap: 12px; align-items: center; }
+.block { width: 38px; height: 38px; border-radius: 9px; flex: none; background:
+  linear-gradient(#74b34a 0 32%, #5b8c3a 32% 40%, #8a6340 40% 100%); position: relative; overflow: hidden; }
+.block::after { content: ""; position: absolute; inset: 0; background:
+  radial-gradient(circle at 25% 62%, #6d4d30 0 9%, transparent 10%), radial-gradient(circle at 70% 80%, #6d4d30 0 8%, transparent 9%),
+  radial-gradient(circle at 60% 55%, #a07650 0 6%, transparent 7%); }
+h1 { font: 700 21px/1.15 var(--sans); letter-spacing: -.02em; margin: 0; }
+.sub { color: var(--ink-3); font-size: 13px; margin-top: 2px; }
+.pill { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px 4px 9px; border-radius: 99px; font: 500 12.5px var(--sans); background: var(--hover); color: var(--ink-2); }
+.pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); }
+.pill.up { background: var(--ok-soft); color: var(--ok); } .pill.up i { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); }
+.pill.down { background: var(--bad-soft); color: var(--bad); } .pill.down i { background: var(--bad); }
+.addrs { display: flex; flex-wrap: wrap; gap: 8px; }
+.addr { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); padding: 6px 6px 6px 10px; font-size: 12.5px; }
+.addr span { color: var(--ink-3); }
+.addr button { border: 0; background: var(--hover); border-radius: 6px; padding: 3px 9px; cursor: pointer; font-size: 12px; color: var(--ink-2); }
+.addr button:hover { color: var(--ink); }
+
+.stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; margin: 24px 0 28px; }
+.stat { background: var(--panel); padding: 14px 16px 15px; display: grid; gap: 4px; align-content: start; }
+.stat .k { font: 500 11.5px var(--sans); color: var(--ink-3); }
+.stat .v { font: 600 24px/1.1 var(--sans); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.stat .v small { font: 500 13px var(--sans); color: var(--ink-3); letter-spacing: 0; margin-left: 2px; }
+.stat .d { font-size: 12px; color: var(--ink-3); }
+.meter { height: 4px; background: var(--line); border-radius: 99px; overflow: hidden; margin-top: 4px; }
+.meter i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 99px; transition: width .5s ease; }
+.meter i.warn { background: var(--warn); } .meter i.bad { background: var(--bad); }
+.good { color: var(--ok); } .meh { color: var(--warn); } .poor { color: var(--bad); }
+
+.grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px 32px; }
+section h2 { font: 600 13px var(--sans); margin: 0 0 10px; display: flex; justify-content: space-between; align-items: baseline; color: var(--ink); }
+section h2 .num { font-size: 11.5px; color: var(--ink-3); font-weight: 400; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); }
+
+.online { display: grid; gap: 1px; }
+.who { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 14px; }
+.who + .who { border-top: 1px solid var(--line); }
+.face { width: 34px; height: 34px; border-radius: 7px; display: grid; place-items: center; font: 700 14px var(--mono); color: #fff; image-rendering: pixelated; }
+.who .n { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who .s { font-size: 12.5px; color: var(--ink-3); }
+.empty { padding: 22px 16px; color: var(--ink-3); font-size: 13.5px; text-align: center; }
+
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th { text-align: left; font: 500 11.5px var(--sans); color: var(--ink-3); padding: 9px 14px; border-bottom: 1px solid var(--line); }
+td { padding: 9px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.r, th.r { text-align: right; }
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--line); margin-right: 8px; vertical-align: 1px; }
+.dot.on { background: var(--ok); }
+.tag { font-size: 11px; color: var(--ink-3); border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; margin-left: 6px; }
+
+.chart { padding: 14px 14px 8px; }
+.chart svg { display: block; width: 100%; height: 86px; }
+.axis { display: flex; justify-content: space-between; font: 400 11px var(--mono); color: var(--ink-3); padding-top: 4px; }
+
+.pregen { padding: 14px 16px; display: grid; gap: 8px; }
+.pregen .row { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink-2); }
+.pregen .meter { height: 6px; }
+
+.feed { max-height: 420px; overflow: auto; }
+.ev { display: grid; grid-template-columns: 56px 18px minmax(0, 1fr); gap: 8px; padding: 8px 14px; font-size: 13.5px; align-items: baseline; }
+.ev + .ev { border-top: 1px solid var(--line); }
+.ev .t { font: 400 11.5px var(--mono); color: var(--ink-3); }
+.ev .i { text-align: center; }
+.ev b { font-weight: 600; }
+.ev.chat .x { color: var(--ink); } .ev .x { color: var(--ink-2); overflow-wrap: anywhere; }
+.ev.death .i { color: var(--bad); } .ev.join .i { color: var(--ok); } .ev.leave .i { color: var(--ink-3); } .ev.advancement .i { color: var(--warn); }
+
+.dims { padding: 6px 0; }
+.dim { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 14px; padding: 5px 14px; font-size: 13px; color: var(--ink-2); }
+.dim .num { font-size: 12px; color: var(--ink-3); }
+
+.foot { margin-top: 32px; color: var(--ink-3); font-size: 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.note { padding: 10px 14px; border-radius: var(--r); background: var(--bad-soft); color: var(--bad); font-size: 13px; margin-top: 18px; display: none; }
+
+@media (max-width: 980px) { .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hide-sm { display: none; }
+  .wrap { padding-top: 20px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="title">
+      <div class="block" aria-hidden="true"></div>
+      <div>
+        <h1>The Trail</h1>
+        <div class="sub">Forge 1.20.1 modpack · mini PC</div>
+      </div>
+      <span class="pill" id="pill"><i></i><span>Checking…</span></span>
+    </div>
+    <div class="addrs" id="addrs"></div>
+  </header>
+  <div class="note" id="note"></div>
+
+  <div class="stats">
+    <div class="stat"><div class="k">Players</div><div class="v" id="s-players">–</div><div class="d" id="s-players-d">&nbsp;</div></div>
+    <div class="stat"><div class="k">TPS (20 is perfect)</div><div class="v" id="s-tps">–</div><div class="d" id="s-tps-d">&nbsp;</div></div>
+    <div class="stat"><div class="k">Memory</div><div class="v" id="s-mem">–</div><div class="meter"><i id="m-mem"></i></div></div>
+    <div class="stat"><div class="k">CPU</div><div class="v" id="s-cpu">–</div><div class="d">of 8 threads</div></div>
+    <div class="stat"><div class="k">Up for</div><div class="v" id="s-up">–</div><div class="d" id="s-up-d">&nbsp;</div></div>
+    <div class="stat"><div class="k">World size</div><div class="v" id="s-world">–</div><div class="d">on the SSD</div></div>
+  </div>
+
+  <div class="grid">
+    <div style="display:grid;gap:28px;align-content:start">
+      <section>
+        <h2>Online now <span class="num" id="online-n"></span></h2>
+        <div class="card online" id="online"><div class="empty">Checking…</div></div>
+      </section>
+      <section>
+        <h2>Players <span class="num">play time is counted from when this page started watching</span></h2>
+        <div class="card">
+          <table>
+            <thead><tr><th>Name</th><th class="r">Today</th><th class="r hide-sm">All time</th><th class="r">Last on</th></tr></thead>
+            <tbody id="roster"><tr><td colspan="4" class="empty">Checking…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2>Players online, last 24 hours <span class="num" id="peak"></span></h2>
+        <div class="card chart"><svg id="chart" preserveAspectRatio="none" viewBox="0 0 1440 86"></svg>
+          <div class="axis"><span>24h ago</span><span>12h ago</span><span>now</span></div></div>
+      </section>
+    </div>
+    <div style="display:grid;gap:28px;align-content:start">
+      <section id="pregen-sec" hidden>
+        <h2>World pre-generation <span class="num">Chunky</span></h2>
+        <div class="card pregen">
+          <div class="row"><span id="pg-pct" class="num">–</span><span id="pg-eta" class="num"></span></div>
+          <div class="meter"><i id="pg-bar"></i></div>
+          <div class="row"><span id="pg-chunks" class="num"></span><span id="pg-rate" class="num"></span></div>
+        </div>
+      </section>
+      <section>
+        <h2>Activity <span class="num">joins, chat, deaths, advancements</span></h2>
+        <div class="card feed" id="feed"><div class="empty">Nothing yet. Joins, chat and deaths show up here.</div></div>
+      </section>
+      <section>
+        <h2>Worlds <span class="num">time per tick</span></h2>
+        <div class="card dims" id="dims"><div class="empty">Checking…</div></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="foot"><span id="checked">–</span><span>Updates every 5 seconds · read-only</span></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function dur(sec) {
+  sec = Math.max(0, Math.round(sec));
+  if (sec < 60) return sec + "s";
+  const m = Math.floor(sec / 60), h = Math.floor(m / 60), d = Math.floor(h / 24);
+  if (d) return d + "d " + (h % 24) + "h";
+  if (h) return h + "h " + (m % 60) + "m";
+  return m + "m";
+}
+function ago(t, now) {
+  if (!t) return "never";
+  const s = now - t;
+  if (s < 90) return "just now";
+  if (s < 86400) return dur(s) + " ago";
+  return new Date(t * 1000).toLocaleDateString([], { month: "short", day: "numeric" });
+}
+function clock(t) { return new Date(t * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
+
+// A steady colour per name, so each friend is always the same square.
+function hue(name) { let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
+function face(name) { return `<div class="face" style="background:hsl(${hue(name)} 45% 42%)">${esc(name[0].toUpperCase())}</div>`; }
+
+let addrsDrawn = false;
+function drawAddrs(list) {
+  if (addrsDrawn || !list.length) return;
+  addrsDrawn = true;
+  $("addrs").innerHTML = list.map((a) => {
+    const [label, value] = a.includes("=") ? a.split("=") : ["", a];
+    return `<div class="addr">${label ? `<span>${esc(label)}</span>` : ""}<b class="num">${esc(value)}</b><button type="button" data-copy="${esc(value)}">Copy</button></div>`;
+  }).join("");
+  $("addrs").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-copy]"); if (!b) return;
+    const v = b.dataset.copy;
+    const done = () => { b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1400); };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(v).then(done);
+    else { const t = document.createElement("textarea"); t.value = v; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); done(); }
+  });
+}
+
+function render(s) {
+  const now = s.now;
+  drawAddrs(s.addresses || []);
+  const pill = $("pill");
+  pill.className = "pill " + (s.online ? "up" : "down");
+  pill.lastElementChild.textContent = s.online ? "Online" : "Offline";
+  const note = $("note");
+  if (!s.online && s.error) { note.style.display = "block"; note.textContent = "Can't reach the server right now (" + s.error + "). It may be starting up or restarting."; }
+  else note.style.display = "none";
+
+  // stats
+  $("s-players").innerHTML = s.online ? `${s.players.length}<small>/ ${s.max}</small>` : "–";
+  $("s-players-d").textContent = s.players.length ? s.players.map((p) => p.name).join(", ") : "nobody on";
+  if (s.tps != null) {
+    const cls = s.tps >= 19.5 ? "good" : s.tps >= 15 ? "meh" : "poor";
+    $("s-tps").innerHTML = `<span class="${cls}">${s.tps.toFixed(1)}</span>`;
+    $("s-tps-d").textContent = s.mspt.toFixed(1) + " ms per tick" + (s.tps >= 19.5 ? " · smooth" : s.tps >= 15 ? " · a bit laggy" : " · laggy");
+  } else { $("s-tps").textContent = "–"; $("s-tps-d").innerHTML = "&nbsp;"; }
+  if (s.mem != null) {
+    const gb = s.mem / 1073741824, lim = s.mem_limit ? s.mem_limit / 1073741824 : null;
+    $("s-mem").innerHTML = gb.toFixed(1) + (lim ? `<small>/ ${lim.toFixed(0)} GB</small>` : "<small>GB</small>");
+    const pct = lim ? (gb / lim) * 100 : 0, bar = $("m-mem");
+    bar.style.width = pct + "%"; bar.className = pct > 92 ? "bad" : pct > 82 ? "warn" : "";
+  }
+  if (s.cpu != null) $("s-cpu").innerHTML = s.cpu.toFixed(1) + "<small>cores</small>";
+  if (s.started) { $("s-up").textContent = dur(now - s.started); $("s-up-d").textContent = "since " + new Date(s.started * 1000).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }); }
+  if (s.world_mb != null) $("s-world").innerHTML = s.world_mb >= 1024 ? (s.world_mb / 1024).toFixed(1) + "<small>GB</small>" : s.world_mb + "<small>MB</small>";
+
+  // online now
+  $("online-n").textContent = s.online ? `${s.players.length} of ${s.max}` : "";
+  $("online").innerHTML = s.players.length
+    ? s.players.map((p) => `<div class="who">${face(p.name)}<div><div class="n">${esc(p.name)}</div><div class="s">on for ${dur(now - p.since)}</div></div><span class="pill up"><i></i><span>playing</span></span></div>`).join("")
+    : `<div class="empty">${s.online ? "Nobody is on right now." : "Server is offline."}</div>`;
+
+  // roster
+  $("roster").innerHTML = s.roster.length ? s.roster.map((p) => `<tr>
+      <td><span class="dot ${p.online ? "on" : ""}"></span>${esc(p.name)}${p.allowed ? "" : '<span class="tag">not on whitelist</span>'}</td>
+      <td class="r num">${p.today ? dur(p.today) : "–"}</td>
+      <td class="r num hide-sm">${p.total ? dur(p.total) : "–"}</td>
+      <td class="r">${p.online ? '<span class="good">now</span>' : ago(p.last, now)}</td></tr>`).join("")
+    : '<tr><td colspan="4" class="empty">No players yet.</td></tr>';
+
+  // 24h chart: one bar per minute sample
+  const W = 1440, H = 86, start = now - 86400;
+  const maxP = Math.max(s.max || 1, 1);
+  let bars = "", peak = 0;
+  for (const h of s.history) {
+    peak = Math.max(peak, h.players);
+    if (!h.players) continue;
+    const x = ((h.t - start) / 86400) * W, bh = (h.players / maxP) * (H - 6);
+    bars += `<rect x="${x.toFixed(1)}" y="${(H - bh).toFixed(1)}" width="1.6" height="${bh.toFixed(1)}" fill="var(--accent)"/>`;
+  }
+  $("chart").innerHTML = `<line x1="0" y1="${H - 0.5}" x2="${W}" y2="${H - 0.5}" stroke="var(--line)"/>` + bars;
+  $("peak").textContent = "most at once: " + peak;
+
+  // pre-generation
+  const c = s.chunky;
+  $("pregen-sec").hidden = !(c && c.running);
+  if (c && c.running) {
+    $("pg-pct").textContent = c.percent.toFixed(1) + "% done";
+    $("pg-eta").textContent = "about " + c.eta.replace(/^0:/, "") + " left";
+    $("pg-bar").style.width = c.percent + "%";
+    $("pg-chunks").textContent = c.chunks.toLocaleString() + " chunks";
+    $("pg-rate").textContent = c.rate + " chunks/s";
+  }
+
+  // activity
+  const icon = { join: "→", leave: "←", chat: "“", death: "✕", advancement: "★" };
+  $("feed").innerHTML = s.events.length ? s.events.map((e) => {
+    const body = e.kind === "chat" ? `<b>${esc(e.name)}</b>: ${esc(e.text)}`
+      : e.kind === "advancement" ? `<b>${esc(e.name)}</b> earned <b>${esc(e.text)}</b>`
+      : `<b>${esc(e.name)}</b> ${esc(e.text)}`;
+    return `<div class="ev ${e.kind}"><span class="t">${clock(e.t)}</span><span class="i">${icon[e.kind] || "·"}</span><span class="x">${body}</span></div>`;
+  }).join("") : '<div class="empty">Nothing yet. Joins, chat and deaths show up here.</div>';
+
+  // dimensions
+  $("dims").innerHTML = s.dims.length ? s.dims.map((d) => `<div class="dim"><span>${esc(d.name.replace(/_/g, " "))}</span><span class="num">${d.mspt.toFixed(2)} ms</span><span class="num ${d.tps >= 19.5 ? "good" : d.tps >= 15 ? "meh" : "poor"}">${d.tps.toFixed(1)} TPS</span></div>`).join("")
+    : '<div class="empty">–</div>';
+
+  $("checked").textContent = "Last checked " + clock(s.checked || now);
+}
+
+async function tick() {
+  try {
+    const r = await fetch("api/status", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    render(await r.json());
+  } catch (e) {
+    $("pill").className = "pill down"; $("pill").lastElementChild.textContent = "Page can't reach Trail Watch";
+  }
+}
+tick();
+setInterval(tick, 5000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+</script>
+</body>
+</html>

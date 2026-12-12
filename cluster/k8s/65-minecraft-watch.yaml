@@ -1,0 +1,66 @@
+# Trail Watch: read-only status page for the Minecraft server (63-minecraft.yaml). mini PC.
+#   http://100.65.25.77:30565   (Tailscale)   http://192.168.1.39:30565 at home   · "Minecraft" tile in Games
+# Who's online and for how long, TPS/lag, memory/CPU (from Prometheus), world size, Chunky progress,
+# play time per player, and a feed of joins/chat/deaths/advancements read from the server log.
+# The app is cluster/minecraft/watch/app.py + index.html (stdlib Python, stock image, no build),
+# shipped as the ConfigMap minecraft-watch-files. Put it up or update it with
+#   bash ~/Portfolio/cluster/minecraft/watch/deploy.sh
+# Play-time history lives in /opt/minecraft/watch/watch.db on the mini PC.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minecraft-watch
+  namespace: minecraft
+spec:
+  replicas: 1
+  strategy: {type: Recreate}          # one writer for the SQLite file
+  selector:
+    matchLabels: {app: minecraft-watch}
+  template:
+    metadata:
+      labels: {app: minecraft-watch}
+    spec:
+      nodeSelector: {kubernetes.io/hostname: minipc}
+      securityContext: {runAsUser: 1000, runAsGroup: 1000}
+      containers:
+        - name: watch
+          image: python:3.13-alpine
+          command: [python3, -u, /app/app.py]
+          ports:
+            - {name: http, containerPort: 8080}
+          env:
+            - {name: RCON_HOST, value: minecraft}
+            - {name: MC_DATA, value: /mc}
+            - {name: STATE_DB, value: /state/watch.db}
+            - {name: TZ, value: America/Chicago}
+            - {name: ADDRESSES, value: "Friends=cheerleader-options.tun.ply.gg,Home=192.168.1.39"}
+            - name: RCON_PASSWORD
+              valueFrom: {secretKeyRef: {name: minecraft-rcon, key: password}}
+          volumeMounts:
+            - {name: app, mountPath: /app, readOnly: true}
+            - {name: mc, mountPath: /mc, readOnly: true}
+            - {name: state, mountPath: /state}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 128Mi}
+      volumes:
+        - name: app
+          configMap: {name: minecraft-watch-files}
+        - name: mc
+          hostPath: {path: /opt/minecraft/data, type: Directory}
+        - name: state
+          hostPath: {path: /opt/minecraft/watch, type: Directory}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: minecraft-watch
+  namespace: minecraft
+spec:
+  type: NodePort
+  selector: {app: minecraft-watch}
+  ports:
+    - {name: http, port: 80, targetPort: http, nodePort: 30565}
