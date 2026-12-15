@@ -11,11 +11,11 @@
 # quota. The "pi" lab is only an SSH client: it needs your real Pi password.
 #
 # Docker: every lab has a real `docker` command (plus compose and buildx). It talks to a private
-# Docker engine (Docker-in-Docker) that runs next to the terminal in this pod, NOT to the Pi 5's
+# Docker engine (Docker-in-Docker) that runs next to the terminal in this pod, NOT to the node's
 # own Docker, so nothing you do here can stop Uptime Kuma, Containerlab or the other real
 # containers. That engine has to be privileged, which is why this pod sits in "sandbox" and not
 # in "playground". It only listens on a socket inside the pod (no network port). Its images live
-# in /var/lib/sandbox-docker on the Pi 5. `-p 8080:80` publishes on this pod, so
+# in /var/lib/sandbox-docker on the mini PC. `-p 8080:80` publishes on this pod, so
 # `curl localhost:8080` works from the terminal. Wipe it all with `docker system prune -a`.
 apiVersion: v1
 kind: Namespace
@@ -137,7 +137,7 @@ spec:
     spec:
       serviceAccountName: learner
       nodeSelector:
-        kubernetes.io/hostname: raspberrypi     # the Pi 5: more memory and disk
+        kubernetes.io/hostname: minipc          # moved from the Pi 5 on 2026-12-15 (RAM upgrade: 37 GiB, faster labs)
       securityContext:
         runAsUser: 1000
         runAsGroup: 1000
@@ -153,9 +153,8 @@ spec:
             - name: TTYD_CREDENTIAL
               valueFrom:
                 secretKeyRef: {name: sandbox-login, key: credential}
-            - name: HOST_IP                      # the Pi 5's address, for "ssh pi5"
-              valueFrom:
-                fieldRef: {fieldPath: status.hostIP}
+            - name: HOST_IP                      # the Pi 5's address, for "ssh pi5" (the pod no longer runs there)
+              value: 192.168.1.35
             - name: TZ
               value: America/Chicago
             - name: DOCKER_HOST                  # the private Docker engine below
@@ -217,7 +216,7 @@ spec:
             claimName: work
         - name: docker-sock
           emptyDir: {}
-        # A plain folder on the Pi 5 (not a PVC) so Kubernetes never re-owns the image files.
+        # A plain folder on the node (not a PVC) so Kubernetes never re-owns the image files.
         - name: docker-data
           hostPath:
             path: /var/lib/sandbox-docker
