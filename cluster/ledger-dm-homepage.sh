@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Makes a new Campaign Ledger DM link and puts it behind the Campaign Ledger tile on Homepage and
-# the start page (:30300), so tapping the tile opens the app as the DM.
-#   ssh grayson@192.168.1.35 "bash ~/Portfolio/cluster/ledger-dm-homepage.sh"
-# The old DM link stops working; each DM device taps the tile once to sign in again.
+# Puts a permanent DM "home key" behind the Campaign Ledger tile on Homepage and the start page
+# (:30300), so tapping the tile always opens the app as the DM. Run it once; after that the tile
+# keeps working even when you click "Make DM link" in the app (that only replaces the shareable
+# link). "Cancel all DM links" in the app cancels the tile key too: then run this again.
+#   ssh grayson@100.65.25.77 "bash ~/Portfolio/cluster/ledger-dm-homepage.sh"
 # The link is a password: it lives only in the secret homepage-ledger-dm, never in git.
 set -euo pipefail
 url=$(kubectl -n ledger exec -i deploy/ledger -- python - <<'PY'
 import json, urllib.request as u
-req = u.Request("http://127.0.0.1:5050/api/dm-key", data=b"{}",
+req = u.Request("http://127.0.0.1:5050/api/dm-home-key", data=b"{}",
                 headers={"Content-Type": "application/json"}, method="POST")
 print("https://dnd.graysoncodes.org/dm-login?key=" + json.load(u.urlopen(req))["key"])
 PY
