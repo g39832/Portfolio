@@ -42,7 +42,7 @@ spec:
             - {name: TYPE, value: FORGE}
             - {name: VERSION, value: "1.20.1"}
             - {name: FORGE_VERSION, value: "47.4.29"}
-            - {name: MEMORY, value: 6G}
+            - {name: MEMORY, value: 12G}                 # 2026-12-15: RAM upgrade (37 GiB); 6G gave 2-s GC stalls with 5 players
             - {name: USE_AIKAR_FLAGS, value: "true"}
             - {name: TZ, value: America/Chicago}
             - {name: SERVER_NAME, value: The Trail}
@@ -77,8 +77,8 @@ spec:
             periodSeconds: 60
             failureThreshold: 10            # 10 min of no answer before a restart
           resources:
-            requests: {cpu: "1", memory: 6Gi}
-            limits: {memory: 8Gi}           # 6 GB heap + Java/mod overhead; keeps the rest of the mini PC safe
+            requests: {cpu: "2", memory: 12Gi}
+            limits: {memory: 15Gi}          # 12 GB heap + Java/mod overhead; keeps the rest of the mini PC safe
       volumes:
         - name: data
           hostPath: {path: /opt/minecraft/data, type: Directory}
