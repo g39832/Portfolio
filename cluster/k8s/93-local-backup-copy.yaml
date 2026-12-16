@@ -1,0 +1,107 @@
+# A second, local copy of every nightly backup, on the mini PC's second SSD (/mnt/ssd2).
+# The app backups (4:30-5:50am) upload to Backblaze B2; at 6:30am this job copies each B2
+# repository into /mnt/ssd2/backups/restic/<name> with `restic copy` (only new data moves, so it
+# takes a minute or two). Same restic password, same keep-policy (7 daily, 4 weekly, 12 monthly).
+# That gives 3 copies (the live data, B2 off-site, this SSD) and fast restores without downloading.
+# Failures are posted to the same Discord channel as the B2 backups.
+#
+# Run one now:   kubectl -n cluster-backup create job --from=cronjob/local-backup-copy copy-now
+# Restore from the SSD (on the mini PC):
+#   sudo restic -r /mnt/ssd2/backups/restic/<name> snapshots          # password: offsite-backup secret
+#   sudo restic -r /mnt/ssd2/backups/restic/<name> restore latest --target /tmp/restore
+# New app backed up to B2? Add its repository name to REPOS below.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: local-backup-copy
+  namespace: cluster-backup
+data:
+  REPOS: "ledger blog cluster minipc-docker code-server crowdsec forgejo jellyfin minecraft grafana pihole-pi2 pihole-pi5 portainer speedtest"
+  copy.sh: |
+    #!/bin/sh
+    # Env from the offsite-backup Secret: B2_ACCOUNT_ID, B2_ACCOUNT_KEY, RESTIC_REPOSITORY
+    # (b2:<bucket>:cluster), RESTIC_PASSWORD, DISCORD_WEBHOOK_URL.
+    set -u
+    notify() {
+      [ -n "${DISCORD_WEBHOOK_URL:-}" ] || return 0
+      msg=$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')
+      wget -q -O /dev/null --header 'Content-Type: application/json' \
+        --post-data "{\"content\":\"$msg\"}" "$DISCORD_WEBHOOK_URL" || echo "(could not reach Discord)"
+    }
+    BASE="${RESTIC_REPOSITORY%:*}"          # b2:<bucket>
+    export RESTIC_FROM_PASSWORD="$RESTIC_PASSWORD"
+    failed=""
+    for name in $REPOS; do
+      echo "=== $name"
+      from="$BASE:$name"; to="/local/$name"
+      if ! restic -r "$from" cat config >/dev/null 2>&1; then
+        echo "(no B2 repository named $name yet, skipping)"; continue
+      fi
+      if ! restic -r "$to" cat config >/dev/null 2>&1; then
+        restic -r "$to" init --from-repo "$from" --copy-chunker-params || { failed="$failed $name"; continue; }
+      fi
+      restic -r "$to" unlock >/dev/null 2>&1
+      restic -r "$to" copy --from-repo "$from" || { failed="$failed $name"; continue; }
+      restic -r "$to" forget --keep-daily 7 --keep-weekly 4 --keep-monthly 12 --prune >/dev/null \
+        || { failed="$failed $name"; continue; }
+      restic -r "$to" check >/dev/null || { failed="$failed $name"; continue; }
+      restic -r "$to" snapshots --latest 1 --compact | tail -3
+    done
+    df -h /local | tail -1
+    if [ -n "$failed" ]; then
+      echo "FAILED:$failed"
+      notify ":x: Local backup copy to the mini PC SSD failed for:$failed. Logs: \`kubectl -n cluster-backup logs job/${JOB_NAME:-local-backup-copy}\`"
+      exit 1
+    fi
+    echo "Local backup copy done."
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: local-backup-copy
+  namespace: cluster-backup
+spec:
+  schedule: "30 6 * * *"
+  timeZone: America/Chicago
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 3600
+      template:
+        spec:
+          restartPolicy: Never
+          nodeSelector:
+            kubernetes.io/hostname: minipc
+          containers:
+            - name: restic
+              image: restic/restic:0.19.1
+              command: [sh, /scripts/copy.sh]
+              envFrom:
+                - secretRef: {name: offsite-backup}
+              env:
+                - name: REPOS
+                  valueFrom: {configMapKeyRef: {name: local-backup-copy, key: REPOS}}
+                - {name: HOME, value: /cache}
+                - {name: RESTIC_CACHE_DIR, value: /cache/restic}
+                - name: JOB_NAME
+                  valueFrom: {fieldRef: {fieldPath: "metadata.labels['job-name']"}}
+              volumeMounts:
+                - {name: local, mountPath: /local}
+                - {name: scripts, mountPath: /scripts}
+                - {name: cache, mountPath: /cache}
+              resources:
+                requests: {cpu: 100m, memory: 128Mi}
+                limits: {memory: 1Gi}
+          volumes:
+            # type Directory (not DirectoryOrCreate): if the SSD isn't mounted the job fails
+            # loudly instead of quietly filling the main drive.
+            - name: local
+              hostPath: {path: /mnt/ssd2/backups/restic, type: Directory}
+            - name: scripts
+              configMap: {name: local-backup-copy}
+            - name: cache
+              emptyDir: {}
