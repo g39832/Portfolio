@@ -100,6 +100,11 @@ data:
             href: http://100.65.25.77:8096
             description: Movies, TV shows, music and home videos
             siteMonitor: http://jellyfin.media.svc.cluster.local:8096/health
+        - Book Scout:
+            icon: mdi-bookshelf
+            href: http://100.65.25.77:30460
+            description: Free books on your topics, shelves, reader with highlights and notes
+            siteMonitor: http://library.library.svc.cluster.local/healthz
     - Games:
         - Campaign Ledger:
             icon: mdi-dice-d20
@@ -326,7 +331,7 @@ spec:
       annotations:
         # Homepage doesn't notice ConfigMap changes (subPath mounts). Add 1 to this number in the
         # same commit as a config change, and Argo CD restarts Homepage with the new config.
-        homelab/config-version: "11"
+        homelab/config-version: "12"
     spec:
       serviceAccountName: homepage
       automountServiceAccountToken: true

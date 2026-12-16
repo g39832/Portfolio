@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Book Scout</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='5' y='4' width='8' height='24' fill='%23355070'/><rect x='14' y='7' width='6' height='21' fill='%23b56576'/><rect x='21' y='5' width='6' height='23' transform='rotate(8 24 16)' fill='%232a9d8f'/></svg>">
+<style>
+  :root { --paper:#f6f1e7; --ink:#2b2620; --soft:#6f655a; --line:#ddd3c2; --card:#fffdf8; --accent:#355070; --warn:#9c3d2e; --ok:#3d6b45; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display:flex; align-items:baseline; gap:18px; flex-wrap:wrap; padding:18px 22px 0; }
+  h1 { font:700 26px Georgia, "Times New Roman", serif; margin:0; letter-spacing:.2px; }
+  header .sub { color:var(--soft); font-size:14px; }
+  nav { display:flex; gap:2px; padding:12px 18px 0; border-bottom:1px solid var(--line); overflow-x:auto; }
+  nav button { background:none; border:0; border-bottom:3px solid transparent; padding:8px 12px; font:inherit; color:var(--soft); cursor:pointer; white-space:nowrap; }
+  nav button.on { color:var(--ink); border-color:var(--accent); font-weight:600; }
+  nav .n { background:var(--accent); color:#fff; border-radius:9px; font-size:12px; padding:0 6px; margin-left:4px; }
+  main { padding:18px 22px 60px; max-width:1200px; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
+  input[type=text], input:not([type]), select { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--ink); }
+  .grow { flex:1; min-width:180px; }
+  button.b { font:inherit; font-size:14px; padding:7px 12px; border:1px solid var(--accent); background:var(--accent); color:#fff; border-radius:6px; cursor:pointer; }
+  button.b.ghost { background:transparent; color:var(--accent); }
+  button.b.warn { border-color:var(--warn); color:var(--warn); background:transparent; }
+  button.b:disabled { opacity:.5; cursor:default; }
+  .shelf { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:22px 18px; }
+  .book { cursor:pointer; position:relative; }
+  .rack { margin:0 0 30px; }
+  .rack h2 { display:flex; align-items:baseline; gap:10px; margin:0 0 8px; }
+  .rack h2 .c { font:400 13px system-ui, sans-serif; color:var(--soft); }
+  .rack h2 .x { margin-left:auto; font:400 13px system-ui, sans-serif; }
+  .ledge { display:flex; gap:16px; overflow-x:auto; padding:6px 10px 0; align-items:flex-end; border-bottom:10px solid #b08a5f; box-shadow:0 8px 6px -6px rgba(60,40,20,.35); border-radius:0 0 3px 3px; scroll-snap-type:x proximity; }
+  .ledge .book { flex:0 0 108px; scroll-snap-align:start; padding-bottom:6px; }
+  .ledge .book .t { font-size:13px; }
+  .ledge .book .a { font-size:12px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin:6px 0 12px; }
+  .chips button { font:inherit; font-size:13px; border:1px solid var(--line); background:#fff; color:var(--ink); padding:4px 11px; border-radius:14px; cursor:pointer; }
+  .chips button.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .book img { width:100%; aspect-ratio:2/3; object-fit:cover; border-radius:3px 6px 6px 3px; box-shadow:2px 3px 0 rgba(0,0,0,.08), 0 6px 14px rgba(60,40,20,.18); background:#e8dfd0; display:block; }
+  .book .t { font:600 14px/1.25 Georgia, serif; margin-top:8px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .book .a { color:var(--soft); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .prog { height:4px; background:var(--line); border-radius:2px; margin-top:5px; }
+  .prog i { display:block; height:100%; background:var(--accent); border-radius:2px; }
+  .tag { display:inline-block; font-size:12px; padding:1px 7px; border-radius:9px; background:#ebe3d4; color:var(--soft); margin-right:4px; }
+  .tag.free { background:#e1ecdf; color:var(--ok); }
+  .tag.check { background:#f4e3d7; color:var(--warn); }
+  .list .row { display:grid; grid-template-columns:62px 1fr auto; gap:14px; padding:12px 0; border-bottom:1px solid var(--line); align-items:start; }
+  .list .row img { width:62px; aspect-ratio:2/3; object-fit:cover; border-radius:2px 4px 4px 2px; background:#e8dfd0; }
+  .row .t { font:600 16px Georgia, serif; }
+  .row .a { color:var(--soft); font-size:14px; }
+  .row .d { color:var(--soft); font-size:13px; margin-top:4px; }
+  .row .acts { display:flex; flex-direction:column; gap:6px; align-items:flex-end; }
+  h2 { font:700 19px Georgia, serif; margin:22px 0 6px; }
+  h2:first-child { margin-top:0; }
+  .muted { color:var(--soft); }
+  .empty { color:var(--soft); padding:30px 0; text-align:center; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px 16px; margin-bottom:12px; }
+  .msg { font-size:14px; }
+  .ok { color:var(--ok); } .bad { color:var(--warn); }
+  pre.log { background:#2b2620; color:#e9e2d4; padding:10px 12px; border-radius:6px; font-size:12.5px; max-height:300px; overflow:auto; white-space:pre-wrap; }
+  .src { display:flex; gap:10px; flex-wrap:wrap; font-size:14px; }
+  .note { border-left:4px solid #e9c46a; padding:6px 12px; margin:10px 0; background:var(--card); }
+  .note q { font-family:Georgia, serif; }
+  dialog { border:1px solid var(--line); border-radius:10px; padding:0; max-width:560px; width:94vw; background:var(--card); color:var(--ink); }
+  dialog .in { padding:18px 20px; }
+  dialog .cover { float:left; width:120px; margin:0 16px 10px 0; border-radius:3px 6px 6px 3px; box-shadow:0 4px 12px rgba(0,0,0,.2); }
+  .toast { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); background:var(--ink); color:#fff; padding:9px 16px; border-radius:8px; font-size:14px; display:none; z-index:9; max-width:90vw; }
+  @media (max-width:600px) { .shelf { grid-template-columns:repeat(auto-fill, minmax(104px,1fr)); gap:16px 12px; } main { padding:14px; } .list .row { grid-template-columns:48px 1fr; } .row .acts { grid-column:1/-1; flex-direction:row; flex-wrap:wrap; justify-content:flex-start; } .list .row img { width:48px; } }
+</style>
+</head>
+<body>
+<header><h1>Book Scout</h1><span class="sub" id="sub"></span></header>
+<nav id="nav"></nav>
+<main id="main"></main>
+<dialog id="dlg"><div class="in" id="dlgin"></div></dialog>
+<div class="toast" id="toast"></div>
+<script>
+const TABS = [["shelf","My books"],["finds","New finds"],["search","Search"],["requests","Requests"],["topics","Topics"],["notes","Notes"],["settings","Settings"]];
+const SRC = {gutenberg:"Project Gutenberg", openlibrary:"Internet Archive", textbooks:"Open Textbook Library", freeprog:"free-programming-books", web:"Web"};
+let tab = location.hash.slice(1) || "shelf", S = {}, lastSearch = [];
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const api = async (p, body) => { const r = await fetch(p, body ? {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)} : {}); return r.json(); };
+function toast(t, ms=2600) { const e = $("#toast"); e.textContent = t; e.style.display = "block"; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = "none", ms); }
+const mb = n => n > 1e9 ? (n/1e9).toFixed(1)+" GB" : (n/1e6).toFixed(n > 1e7 ? 0 : 1)+" MB";
+const when = t => t ? new Date(t*1000).toLocaleString([], {weekday:"short", month:"short", day:"numeric", hour:"numeric", minute:"2-digit"}) : "never";
+const coverFor = r => r.cover_url || ("/cover-svg?t="+encodeURIComponent(r.title||"")+"&a="+encodeURIComponent(r.author||""));
+const fallback = `this.onerror=null;this.src='/cover-svg?t='+encodeURIComponent(this.dataset.t||'')+'&a='+encodeURIComponent(this.dataset.a||'')`;
+
+async function loadState() {
+  S = await api("/api/state");
+  const nNew = (S.counts.find(c => c.status === "new") || {}).n || 0;
+  $("#nav").innerHTML = TABS.map(([k, l]) => `<button class="${k===tab?"on":""}" onclick="go('${k}')">${l}${k==="finds"&&nNew?`<span class="n">${nNew}</span>`:""}</button>`).join("");
+  $("#sub").textContent = S.scanning ? "Looking for books right now..." : `Next weekly look: ${when(S.next_scan)}`;
+}
+function go(k) { tab = k; location.hash = k; render(); }
+window.onhashchange = () => { const k = location.hash.slice(1); if (k && k !== tab) { tab = k; render(); } };
+
+async function render() {
+  await loadState();
+  const m = $("#main");
+  if (tab === "shelf") return shelf(m);
+  if (tab === "finds") return finds(m);
+  if (tab === "search") return search(m);
+  if (tab === "requests") return requests(m);
+  if (tab === "topics") return topics(m);
+  if (tab === "notes") return notes(m);
+  return settings(m);
+}
+
+let groupBy = localStorage.getItem("bs-group") || "topic", SHELVES = [];
+async function shelf(m) {
+  const [books, shelves] = await Promise.all([api("/api/books"), api("/api/shelves")]);
+  SHELVES = shelves;
+  const dl = Object.entries(S.downloads || {});
+  m.innerHTML = `<div class="bar"><input class="grow" id="flt" placeholder="Filter your books..." oninput="filt()"><select id="sort" onchange="filt()"><option value="read">Recently read</option><option value="added">Newest added</option><option value="title">Title</option></select></div>
+   <div class="chips">Shelves by: ${[["topic","Topic"],["genre","Genre"],["mine","My shelves"],["status","Reading"],["all","Everything"]].map(([k,l]) => `<button class="${k===groupBy?"on":""}" onclick="setGroup('${k}')">${l}</button>`).join("")}
+     <button onclick="newShelf()">+ New shelf</button></div>
+   ${dl.length ? `<p class="msg muted">${dl.map(([k,v]) => esc(v.startsWith("failed")?v:"Downloading...")).join("<br>")}</p>` : ""}
+   <div id="sh"></div>`;
+  window._books = books; filt();
+}
+function setGroup(k) { groupBy = k; localStorage.setItem("bs-group", k); document.querySelectorAll(".chips button").forEach(b => b.classList.toggle("on", b.getAttribute("onclick") === `setGroup('${k}')`)); filt(); }
+const tile = b => `<div class="book" onclick="bookInfo(${b.id})"><img loading="lazy" src="/cover/${b.id}" alt="">
+     <div class="t">${esc(b.title)}</div><div class="a">${esc(b.author||"")}</div>
+     ${b.pct ? `<div class="prog"><i style="width:${Math.round(b.pct)}%"></i></div>` : ""}</div>`;
+function filt() {
+  const q = ($("#flt").value || "").toLowerCase(), so = $("#sort").value;
+  let bs = _books.filter(b => !q || (b.title+" "+b.author+" "+b.topic+" "+b.genre).toLowerCase().includes(q));
+  if (so === "added") bs.sort((a,b) => b.added - a.added);
+  if (so === "title") bs.sort((a,b) => (a.title||"").localeCompare(b.title||""));
+  const sh = $("#sh");
+  if (!_books.length) { sh.innerHTML = `<div class="empty">No books yet. Add a topic, run a search or make a request, and saved books show up here.</div>`; return; }
+  if (groupBy === "all") { sh.innerHTML = `<div class="shelf">${bs.map(tile).join("")}</div>`; return; }
+  const groups = new Map();
+  const put = (k, b) => { if (!groups.has(k)) groups.set(k, []); groups.get(k).push(b); };
+  bs.forEach(b => {
+    if (groupBy === "topic") put(b.topic || "No topic", b);
+    else if (groupBy === "genre") put(b.genre || "Other", b);
+    else if (groupBy === "status") put(b.finished ? "Finished" : b.pct > 0 ? "Reading now" : "Not started", b);
+    else { const ids = String(b.shelves || "").split(",").filter(Boolean); if (!ids.length) put("Not on a shelf yet", b); ids.forEach(i => { const s = SHELVES.find(x => x.id == i); put(s ? s.name : "?", b); }); }
+  });
+  let keys = [...groups.keys()];
+  const order = {"Reading now":0, "Not started":1, "Finished":2};
+  keys.sort((a, b) => groupBy === "status" ? order[a] - order[b] : (/^(No topic|Other|Not on a shelf yet)$/.test(a) - /^(No topic|Other|Not on a shelf yet)$/.test(b)) || a.localeCompare(b));
+  if (groupBy === "mine") SHELVES.filter(s => !groups.has(s.name)).forEach(s => keys.push(s.name));
+  sh.innerHTML = keys.map(k => { const l = groups.get(k) || []; const sid = groupBy === "mine" ? (SHELVES.find(s => s.name === k) || {}).id : null;
+    return `<div class="rack"><h2>${esc(k)} <span class="c">${l.length} book${l.length===1?"":"s"}</span>${sid ? `<a class="x" href="#" onclick="event.preventDefault();editShelf(${sid})">rename / remove</a>` : ""}</h2>
+      <div class="ledge">${l.length ? l.map(tile).join("") : `<span class="muted msg" style="padding:20px 0">Empty: open a book and tick this shelf to add it.</span>`}</div></div>`; }).join("")
+    || `<div class="empty">Nothing matches.</div>`;
+}
+async function newShelf() { const n = prompt("Name for the new shelf (e.g. Favorites, Summer reading, D&D):"); if (!n) return; await api("/api/shelves", {name:n}); setGroup("mine"); shelf($("#main")); toast("Shelf made. Open a book to put it on the shelf."); }
+async function editShelf(id) {
+  const s = SHELVES.find(x => x.id === id); const n = prompt(`Rename "${s.name}" (leave empty to remove the shelf; the books stay):`, s.name);
+  if (n === null) return;
+  if (n.trim()) await api("/api/shelves", {id, name:n}); else await api("/api/shelves/delete", {id});
+  shelf($("#main"));
+}
+const GENRES = ["Fiction","Fantasy","Science Fiction","Mystery & Crime","Horror","Adventure","Romance","Poetry","Plays","Children's","Humor","Programming & Tech","Math","Science","History","Biography","Philosophy","Religion","Business & Money","Games & Hobbies","Self-Help","Other"];
+async function bookInfo(id) {
+  const [b, shelves] = await Promise.all([api("/api/books/"+id), api("/api/shelves")]);
+  const hl = b.notes_list.length;
+  const gl = GENRES.includes(b.genre) || !b.genre ? GENRES : [b.genre, ...GENRES];
+  $("#dlgin").innerHTML = `<img class="cover" src="/cover/${b.id}" alt="">
+    <h2 style="margin-top:0">${esc(b.title)}</h2><div class="muted">${esc(b.author||"")}</div>
+    <p class="msg"><span class="tag">${esc(SRC[b.source]||b.source)}</span><span class="tag">${b.fmt.toUpperCase()}${b.size?" · "+mb(b.size):""}</span></p>
+    <p class="msg muted">${b.pct?`${Math.round(b.pct)}% read · last opened ${when(b.last_read)}`:"Not started"}${hl?` · ${hl} highlight${hl>1?"s":""}/note${hl>1?"s":""}`:""}</p>
+    <div style="clear:both" class="msg">
+      <div class="bar"><label>Genre <select id="bg">${gl.map(g => `<option ${g===(b.genre||"Other")?"selected":""}>${esc(g)}</option>`).join("")}</select></label>
+        <label>Topic <input id="bt" value="${esc(b.topic||"")}" size="14"></label>
+        <label><input type="checkbox" id="bf" ${b.finished?"checked":""}> Finished</label></div>
+      <div>Shelves: ${shelves.length ? shelves.map(s => `<label style="margin-right:10px;white-space:nowrap"><input type="checkbox" class="bsh" value="${s.id}" ${b.shelf_ids.includes(s.id)?"checked":""}> ${esc(s.name)}</label>`).join("") : `<span class="muted">none yet</span>`}
+        <a href="#" onclick="event.preventDefault();addShelfHere(${b.id})">+ new shelf</a></div>
+    </div>
+    <div class="bar" style="margin-top:14px">
+      ${b.file ? `<button class="b" onclick="location.href='/read?id=${b.id}'">${b.pct?"Keep reading":"Read"}</button><button class="b ghost" onclick="location.href='/download/${b.id}'">Save to this device</button>`
+               : `<button class="b" onclick="window.open('${esc(b.page_url)}')">Open on the web</button>`}
+      ${b.page_url ? `<button class="b ghost" onclick="window.open('${esc(b.page_url)}')">Source page</button>` : ""}
+      <button class="b warn" onclick="delBook(${b.id})">Remove</button>
+      <button class="b ghost" onclick="closeInfo(${b.id})">Done</button></div>`;
+  if (!dlg.open) dlg.showModal();
+  dlg.onclose = () => saveMeta(b.id);
+}
+async function saveMeta(id) {
+  if (!$("#bg")) return;
+  const body = {genre:$("#bg").value, topic:$("#bt").value, shelves:[...document.querySelectorAll(".bsh:checked")].map(e => +e.value)};
+  const fin = $("#bf").checked;
+  dlg.onclose = null;
+  await api(`/api/books/${id}/meta`, body); await api(`/api/books/${id}/finished`, {finished:fin});
+  if (tab === "shelf") shelf($("#main"));
+}
+function closeInfo(id) { dlg.close(); }
+async function addShelfHere(id) { const n = prompt("Name for the new shelf:"); if (!n) return; const r = await api("/api/shelves", {name:n}); await saveMeta(id); const b = await api("/api/books/"+id); await api(`/api/books/${id}/meta`, {shelves:[...b.shelf_ids, r.id]}); bookInfo(id); }
+async function delBook(id) { if (!confirm("Remove this book, its file and its notes?")) return; dlg.onclose = null; await api(`/api/books/${id}/delete`, {}); dlg.close(); toast("Removed"); render(); }
+
+function resultRow(r, extra="") {
+  const saved = r.book_id || r.status === "saved";
+  const lic = r.source === "web" && !String(r.license).startsWith("Trusted") ? `<span class="tag check">check the license</span>` : `<span class="tag free">free</span>`;
+  return `<div class="row"><img loading="lazy" src="${esc(coverFor(r))}" data-t="${esc(r.title)}" data-a="${esc(r.author)}" onerror="${fallback}" alt="">
+    <div><div class="t">${esc(r.title)}</div><div class="a">${esc(r.author||"")}${r.year?" · "+esc(r.year):""}</div>
+    <div class="d"><span class="tag">${esc(SRC[r.source]||r.source)}</span>${lic}${r.topic?`<span class="tag">${esc(r.topic)}</span>`:""}${r.fmt==="page"?`<span class="tag">read online</span>`:""} ${esc(r.license||"")}</div>
+    ${r.extra && r.source!=="freeprog" ? `<div class="d">${esc(r.extra)}</div>`:""}</div>
+    <div class="acts">${saved ? `<button class="b ghost" onclick="go('shelf')">In your books</button>` :
+      r.dl_url ? `<button class="b" onclick='saveIt(this, ${JSON.stringify(r).replace(/'/g,"&#39;")})'>Download</button>`
+               : `<button class="b" onclick='saveIt(this, ${JSON.stringify(r).replace(/'/g,"&#39;")})'>Save link</button>`}
+      <a class="msg" href="${esc(r.page_url)}" target="_blank" rel="noopener">Source</a>${extra}</div></div>`;
+}
+async function saveIt(btn, r) {
+  btn.disabled = true; btn.textContent = "Downloading...";
+  const res = await api("/api/save", r.id && r.found_at ? {find_id:r.id} : {item:r});
+  if (res.ok) { btn.textContent = "Saved"; toast("Saved to your books"); }
+  else { btn.disabled = false; btn.textContent = "Try again"; toast("Couldn't save: "+res.error, 5000); }
+}
+
+async function finds(m) {
+  const fs = await api("/api/finds?status=new");
+  const by = {};
+  fs.forEach(f => (by[f.topic||"Other"] = by[f.topic||"Other"] || []).push(f));
+  m.innerHTML = `<div class="bar"><span class="muted grow">Free books found by the weekly look. Download the ones you want.</span>
+     ${fs.length?`<button class="b ghost" onclick="dismissAll()">Clear all</button>`:""}</div>` +
+    (fs.length ? Object.entries(by).map(([t, l]) => `<h2>${esc(t)}</h2><div class="list">${l.map(f => resultRow(f, `<button class="b ghost" onclick="dismiss(${f.id})">Not for me</button>`)).join("")}</div>`).join("")
+     : `<div class="empty">Nothing new right now. ${S.topics.length ? "The next weekly look is "+when(S.next_scan)+"." : "Add a topic first, then press \"Look now\" on the Topics tab."}</div>`);
+}
+async function dismiss(id) { await api("/api/finds/dismiss", {id}); render(); }
+async function dismissAll() { if (confirm("Clear every new find?")) { await api("/api/finds/dismiss", {all:true}); render(); } }
+
+function search(m) {
+  m.innerHTML = `<form class="bar" onsubmit="event.preventDefault(); doSearch()"><input class="grow" id="q" placeholder="Title, author or subject (e.g. Sherlock Holmes, linux, dragons)" autofocus><button class="b">Search</button></form>
+    <div class="src">${S.sources.map(s => `<label><input type="checkbox" class="sc" value="${s}" checked> ${SRC[s]}</label>`).join("")}</div>
+    <div id="res" class="list" style="margin-top:10px">${lastSearch.map(r => resultRow(r)).join("")}</div>`;
+}
+async function doSearch() {
+  const q = $("#q").value.trim(); if (!q) return;
+  const srcs = [...document.querySelectorAll(".sc:checked")].map(e => e.value).join(",");
+  $("#res").innerHTML = `<div class="empty">Looking on ${srcs.split(",").length} sites...</div>`;
+  const r = await api("/api/search?q="+encodeURIComponent(q)+"&sources="+srcs);
+  lastSearch = r.results || [];
+  const err = Object.entries(r.errors||{}).map(([s,e]) => `${SRC[s]} didn't answer`).join(", ");
+  $("#res").innerHTML = (err?`<p class="msg muted">${esc(err)}</p>`:"") + (lastSearch.length ? lastSearch.map(x => resultRow(x)).join("") : `<div class="empty">No free copies found. Try the Requests tab: it keeps looking every week.</div>`);
+}
+
+function requests(m) {
+  m.innerHTML = `<div class="card"><b>Ask for a book</b><p class="msg muted" style="margin:4px 0 10px">Book Scout looks right away, then every week until a free copy turns up, and downloads it for you.</p>
+    <form class="bar" onsubmit="event.preventDefault(); addReq()"><input class="grow" id="rt" placeholder="Title"><input id="ra" placeholder="Author (optional)"><button class="b">Request</button></form></div>
+    <div class="list">${S.requests.map(r => `<div class="row" style="grid-template-columns:1fr auto"><div><div class="t">${esc(r.title)}</div><div class="a">${esc(r.author||"")}</div>
+      <div class="d">${r.status==="found"?`<span class="ok">Found</span> · ${esc(r.message||"")}`:esc(r.message||"Looking...")}${r.checked?" · checked "+when(r.checked):""}</div></div>
+      <div class="acts">${r.book_id?`<button class="b" onclick="location.href='/read?id=${r.book_id}'">Read</button>`:`<button class="b ghost" onclick="retryReq(${r.id})">Look again</button>`}
+      <button class="b warn" onclick="delReq(${r.id})">Remove</button></div></div>`).join("") || `<div class="empty">No requests yet.</div>`}</div>`;
+}
+async function addReq() { const t = $("#rt").value.trim(); if (!t) return; await api("/api/requests", {title:t, author:$("#ra").value}); toast("Looking for it now..."); render(); setTimeout(render, 12000); }
+async function retryReq(id) { await api("/api/requests/retry", {id}); toast("Looking again..."); setTimeout(render, 10000); }
+async function delReq(id) { await api("/api/requests/delete", {id}); render(); }
+
+function topics(m) {
+  m.innerHTML = `<div class="card"><b>Add a topic</b><p class="msg muted" style="margin:4px 0 10px">Every ${["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"][6]} morning Book Scout searches every free source for each topic and puts what it finds under New finds.</p>
+    <form class="bar" onsubmit="event.preventDefault(); saveTopic()"><input id="tn" placeholder="Name (e.g. Kubernetes)"><input class="grow" id="tq" placeholder="Search words (optional, e.g. kubernetes containers)">
+    <label class="msg"><input type="checkbox" id="ta"> Download the best 3 new ones automatically</label><button class="b">Add</button></form></div>
+    <div class="bar"><button class="b" ${S.scanning?"disabled":""} onclick="scanNow()">${S.scanning?"Looking...":"Look now"}</button><span class="muted msg">Last look: ${when(S.last_scan)} · next: ${when(S.next_scan)}</span></div>
+    <div class="list">${S.topics.map(t => `<div class="row" style="grid-template-columns:1fr auto"><div><div class="t">${esc(t.name)}</div><div class="a">Searches for "${esc(t.query)}"</div>
+      <div class="d">${t.auto_save?"Downloads the best new ones automatically":"Just lists new finds"}</div></div>
+      <div class="acts"><button class="b ghost" onclick='toggleAuto(${JSON.stringify(t).replace(/'/g,"&#39;")})'>${t.auto_save?"Stop auto-download":"Auto-download"}</button>
+      <button class="b warn" onclick="delTopic(${t.id})">Remove</button></div></div>`).join("") || `<div class="empty">No topics yet.</div>`}</div>
+    ${S.scanning || S.scan_log.length ? `<h2>Latest look</h2><pre class="log">${esc(S.scan_log.join("\n"))}</pre>` : ""}`;
+  if (S.scanning) setTimeout(() => tab === "topics" && render(), 4000);
+}
+async function saveTopic() { const n = $("#tn").value.trim(); if (!n) return toast("Give it a name"); await api("/api/topics", {name:n, query:$("#tq").value.trim()||n, auto_save:$("#ta").checked}); toast("Topic added"); render(); }
+async function toggleAuto(t) { await api("/api/topics", {...t, auto_save:!t.auto_save, sources:(t.sources||"").split(",").filter(Boolean)}); render(); }
+async function delTopic(id) { if (confirm("Remove this topic? Saved books stay.")) { await api("/api/topics/delete", {id}); render(); } }
+async function scanNow() { await api("/api/scan", {}); toast("Looking for books now. This takes a minute or two."); setTimeout(render, 1500); }
+
+async function notes(m) {
+  const ns = await api("/api/notes");
+  const by = {};
+  ns.forEach(n => (by[n.book_id] = by[n.book_id] || {t:n.book_title, l:[]}).l.push(n));
+  m.innerHTML = Object.entries(by).map(([id, g]) => `<h2><a href="/read?id=${id}" style="color:inherit">${esc(g.t)}</a></h2>` + g.l.map(n =>
+    `<div class="note" style="border-color:${({yellow:"#e9c46a",green:"#8ab17d",blue:"#6c9bd2",pink:"#e5989b"})[n.color]||"#e9c46a"}">
+      ${n.text?`<q>${esc(n.text)}</q>`:""}${n.note?`<div>${esc(n.note)}</div>`:""}
+      <div class="msg muted">${esc(n.chapter||"")} ${when(n.created)} · <a href="/read?id=${id}&go=${encodeURIComponent(n.loc)}">open</a></div></div>`).join("")).join("")
+    || `<div class="empty">Highlights and notes you make while reading show up here.</div>`;
+}
+
+function settings(m) {
+  const opds = location.origin + "/opds";
+  m.innerHTML = `<div class="card"><b>Weekly look</b><p class="msg">Every Sunday at 8 am. Last: ${when(S.last_scan)} · next: ${when(S.next_scan)}. Discord message when it finds something: ${S.discord?`<span class="ok">on</span>`:"off"}.</p></div>
+   <div class="card"><b>Space</b><p class="msg">Your books use ${mb(S.used)}${S.free?` · ${mb(S.free)} free on the drive`:""}. EPUB is picked over PDF whenever both exist, because it's much smaller. Files over 150 MB are skipped.</p></div>
+   <div class="card"><b>Read on other apps</b><p class="msg">Ebook apps that take an OPDS catalog (KOReader, Moon+ Reader, Librera, Thorium, Panels) can add this address and download straight from your library:</p>
+     <div class="bar"><input class="grow" value="${opds}" readonly onclick="this.select()"><button class="b ghost" onclick="navigator.clipboard.writeText('${opds}');toast('Copied')">Copy</button></div>
+     <p class="msg muted">Or open a book and press "Save to this device".</p></div>
+   <div class="card"><b>Where books come from</b><p class="msg">Only free, legal sources: Project Gutenberg, Internet Archive public-domain scans (via Open Library), the Open Textbook Library, the free-programming-books list and a web search. Known pirate sites are always skipped. Web results from sites that aren't known free-book sites say "check the license" and are never downloaded automatically.</p>
+     <p class="msg">More sites to skip (one per line):</p><textarea id="blk" rows="3" style="width:100%;font:inherit">${esc((S.blocked_extra||[]).join("\n"))}</textarea>
+     <button class="b ghost" onclick="api('/api/blocked',{sites:$('#blk').value.split('\\n')}).then(()=>toast('Saved'))">Save</button></div>`;
+}
+render();
+setInterval(() => { if (Object.keys(S.downloads||{}).length || S.scanning) loadState(); }, 5000);
+</script>
+</body>
+</html>

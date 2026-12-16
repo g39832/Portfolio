@@ -23,7 +23,8 @@ case "$APP" in
   speedtest) NS=speedtest ;;
   minecraft) NS=minecraft ;;
   minipc-docker) NS=cluster-backup ;;
-  *) echo "Usage: bash $0 ledger|blog|cluster|grafana|portainer|crowdsec|pihole-pi2|pihole-pi5|jellyfin|minipc-docker|forgejo|code-server|speedtest|minecraft [snapshot-id]"; exit 1 ;;
+  library) NS=cluster-backup ;;
+  *) echo "Usage: bash $0 ledger|blog|cluster|grafana|portainer|crowdsec|pihole-pi2|pihole-pi5|jellyfin|minipc-docker|forgejo|code-server|speedtest|minecraft|library [snapshot-id]"; exit 1 ;;
 esac
 # The B2 settings come from the namespace's secret; restic runs right here in Docker, so the
 # download goes straight from B2 to this Pi (no streaming through the cluster over Wi-Fi).

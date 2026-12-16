@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Reading - Book Scout</title>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/epubjs@0.3.93/dist/epub.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  :root { --bg:#f6f1e7; --fg:#2b2620; --soft:#6f655a; --line:#ddd3c2; --bar:#efe7d8; --accent:#355070; }
+  body.dark { --bg:#1d1b18; --fg:#e6dfd3; --soft:#a39a8c; --line:#3a352f; --bar:#26231f; --accent:#8fb0d8; }
+  body.white { --bg:#fff; --fg:#222; --soft:#666; --line:#e3e3e3; --bar:#f4f4f4; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow:hidden; }
+  .top { position:fixed; top:0; left:0; right:0; height:48px; display:flex; align-items:center; gap:4px; padding:0 8px; background:var(--bar); border-bottom:1px solid var(--line); z-index:5; padding-top:env(safe-area-inset-top); }
+  .top .title { flex:1; font:600 15px Georgia, serif; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 6px; }
+  .ib { background:none; border:0; color:var(--fg); font:inherit; font-size:14px; padding:7px 9px; border-radius:6px; cursor:pointer; white-space:nowrap; }
+  .ib:hover { background:rgba(127,127,127,.15); }
+  #stage { position:fixed; top:48px; bottom:40px; left:0; right:0; }
+  #view { position:absolute; inset:0 44px; }
+  .edge { position:absolute; top:0; bottom:0; width:44px; display:flex; align-items:center; justify-content:center; color:var(--soft); font-size:26px; cursor:pointer; user-select:none; z-index:2; }
+  .edge.l { left:0; } .edge.r { right:0; }
+  .bottom { position:fixed; bottom:0; left:0; right:0; height:40px; display:flex; align-items:center; gap:10px; padding:0 14px; border-top:1px solid var(--line); background:var(--bar); font-size:13px; color:var(--soft); padding-bottom:env(safe-area-inset-bottom); }
+  .bottom input[type=range] { flex:1; accent-color:var(--accent); }
+  #pdfwrap { position:absolute; inset:0; overflow:auto; display:none; text-align:center; }
+  .page { position:relative; margin:12px auto; box-shadow:0 2px 10px rgba(0,0,0,.2); background:#fff; }
+  .page canvas { display:block; }
+  .textLayer { position:absolute; inset:0; overflow:hidden; line-height:1; opacity:1; }
+  .textLayer span, .textLayer br { color:transparent; position:absolute; white-space:pre; cursor:text; transform-origin:0% 0%; }
+  .textLayer ::selection { background:rgba(53,80,112,.3); }
+  .textLayer .hl { border-radius:2px; }
+  .drawer { position:fixed; top:48px; bottom:0; right:0; width:min(380px, 92vw); background:var(--bg); border-left:1px solid var(--line); z-index:6; transform:translateX(105%); transition:transform .2s; overflow:auto; padding:12px 16px 40px; box-shadow:-6px 0 20px rgba(0,0,0,.12); }
+  .drawer.open { transform:none; }
+  .drawer h3 { font:700 17px Georgia, serif; margin:6px 0 10px; }
+  .drawer a { color:var(--fg); }
+  .toc a { display:block; padding:6px 0; border-bottom:1px solid var(--line); text-decoration:none; }
+  .toc a.sub { padding-left:16px; font-size:14px; }
+  .n { border-left:4px solid #e9c46a; padding:6px 10px; margin:10px 0; cursor:pointer; background:rgba(127,127,127,.06); }
+  .n q { font-family:Georgia, serif; }
+  .n .m { font-size:12px; color:var(--soft); display:flex; justify-content:space-between; margin-top:4px; }
+  .pop { position:fixed; left:50%; bottom:56px; transform:translateX(-50%); background:var(--bar); border:1px solid var(--line); border-radius:12px; padding:8px; display:none; gap:6px; align-items:center; z-index:8; box-shadow:0 6px 18px rgba(0,0,0,.25); flex-wrap:wrap; max-width:94vw; }
+  .dot { width:28px; height:28px; border-radius:50%; border:2px solid transparent; cursor:pointer; }
+  .dot:hover { border-color:var(--fg); }
+  textarea { width:100%; font:inherit; background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:8px; }
+  .b { font:inherit; font-size:14px; padding:6px 11px; border:1px solid var(--accent); background:var(--accent); color:#fff; border-radius:6px; cursor:pointer; }
+  .b.g { background:transparent; color:var(--accent); }
+  #msg { position:fixed; top:40%; left:0; right:0; text-align:center; color:var(--soft); }
+  .toast { position:fixed; top:60px; left:50%; transform:translateX(-50%); background:var(--fg); color:var(--bg); padding:7px 14px; border-radius:8px; font-size:14px; display:none; z-index:9; }
+  @media (max-width:600px) { #view { inset:0 6px; } .edge { width:22%; opacity:0; } .hide-s { display:none; } }
+</style>
+</head>
+<body>
+<div class="top">
+  <button class="ib" onclick="location.href='/'" title="Back to your books">&larr; Books</button>
+  <div class="title" id="title"></div>
+  <button class="ib" onclick="drawer('toc')" title="Contents">Contents</button>
+  <button class="ib" onclick="drawer('notes')" title="Highlights and notes">Notes</button>
+  <button class="ib" onclick="bookmark()" title="Bookmark this page">Bookmark</button>
+  <button class="ib hide-s" onclick="font(-1)" title="Smaller text">A&minus;</button>
+  <button class="ib hide-s" onclick="font(1)" title="Bigger text">A+</button>
+  <button class="ib" onclick="theme()" title="Light / sepia / dark">Theme</button>
+</div>
+<div id="stage">
+  <div class="edge l" onclick="prev()">&lsaquo;</div>
+  <div id="view"></div>
+  <div id="pdfwrap"></div>
+  <div class="edge r" onclick="next()">&rsaquo;</div>
+</div>
+<div class="bottom"><span id="where"></span><input type="range" id="slider" min="0" max="100" step="0.1" value="0"><span id="pct">0%</span></div>
+<div class="drawer" id="drawer"></div>
+<div class="pop" id="pop"></div>
+<div id="msg">Opening the book...</div>
+<div class="toast" id="toast"></div>
+<script>
+const qs = new URLSearchParams(location.search), ID = qs.get("id");
+const COLORS = {yellow:"#f6d365", green:"#a8d5a2", blue:"#9cc3ee", pink:"#f4b6c2"};
+const BORDER = {yellow:"#e9c46a", green:"#8ab17d", blue:"#6c9bd2", pink:"#e5989b"};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const api = async (p, body) => (await fetch(p, body ? {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)} : {})).json();
+function toast(t) { const e = $("#toast"); e.textContent = t; e.style.display = "block"; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = "none", 1800); }
+let B, NOTES = [], R, EB, PDF, cur = {loc:"", pct:0, chapter:""}, saveT, drawerKind = "";
+let prefs = JSON.parse(localStorage.getItem("bs-prefs") || '{"font":100,"theme":"sepia"}');
+const THEMES = ["sepia", "white", "dark"];
+function applyTheme() { document.body.className = prefs.theme === "sepia" ? "" : prefs.theme; localStorage.setItem("bs-prefs", JSON.stringify(prefs)); }
+applyTheme();
+
+function saveProgress() {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => api(`/api/books/${ID}/progress`, {loc:cur.loc, pct:cur.pct}), 800);
+}
+window.addEventListener("pagehide", () => navigator.sendBeacon && navigator.sendBeacon(`/api/books/${ID}/progress`, new Blob([JSON.stringify({loc:cur.loc, pct:cur.pct})], {type:"application/json"})));
+
+async function start() {
+  B = await api("/api/books/" + ID);
+  if (B.error || !B.file) { $("#msg").textContent = B.error || "This one is only readable on its own website."; return; }
+  document.title = B.title + " - Book Scout";
+  $("#title").textContent = B.title;
+  NOTES = B.notes_list || [];
+  if (B.fmt === "epub") await openEpub(); else await openPdf();
+  $("#msg").style.display = "none";
+}
+
+/* ---------------------------------------------------------------- EPUB */
+async function openEpub() {
+  EB = ePub("/file/" + ID, {openAs:"epub"});
+  R = EB.renderTo("view", {width:"100%", height:"100%", flow:"paginated", spread:"auto", allowScriptedContent:false});
+  R.themes.register("sepia", {body:{background:"#f6f1e7", color:"#2b2620"}, "a":{color:"#355070"}});
+  R.themes.register("white", {body:{background:"#fff", color:"#222"}});
+  R.themes.register("dark", {body:{background:"#1d1b18", color:"#e6dfd3"}, "a":{color:"#8fb0d8"}});
+  R.themes.default({"::selection":{background:"rgba(53,80,112,.3)"}, p:{"line-height":"1.6"}, img:{"max-width":"100%"}});
+  R.themes.select(prefs.theme); R.themes.fontSize(prefs.font + "%");
+  const go = qs.get("go") || B.loc || undefined;
+  await R.display(go && go.startsWith("epubcfi") ? go : undefined).catch(() => R.display());
+  NOTES.filter(n => n.kind !== "bookmark").forEach(markEpub);
+  R.on("relocated", loc => {
+    cur.loc = loc.start.cfi;
+    if (EB.locations.length()) cur.pct = Math.round(EB.locations.percentageFromCfi(cur.loc) * 1000) / 10;
+    cur.chapter = chapterOf(loc.start.href);
+    $("#where").textContent = cur.chapter || "";
+    $("#pct").textContent = (cur.pct || 0) + "%"; $("#slider").value = cur.pct || 0;
+    saveProgress();
+  });
+  R.on("selected", (cfi, contents) => {
+    EB.getRange(cfi).then(range => {
+      const text = range ? range.toString().trim() : "";
+      if (text) showPop({loc:cfi, text, chapter:cur.chapter}, () => contents.window.getSelection().removeAllRanges());
+    });
+  });
+  R.on("keyup", keys); document.addEventListener("keyup", keys);
+  let sx = null;   // swipe to turn pages on phones and tablets
+  R.on("touchstart", e => sx = e.changedTouches[0].screenX);
+  R.on("touchend", e => { if (sx === null) return; const dx = e.changedTouches[0].screenX - sx; sx = null; if (Math.abs(dx) > 60) dx < 0 ? next() : prev(); });
+  $("#slider").onchange = e => EB.locations.length() && R.display(EB.locations.cfiFromPercentage(e.target.value / 100));
+  EB.locations.generate(1200).then(() => { if (cur.loc) { cur.pct = Math.round(EB.locations.percentageFromCfi(cur.loc) * 1000) / 10; $("#pct").textContent = cur.pct + "%"; $("#slider").value = cur.pct; } });
+}
+function chapterOf(href) {
+  let best = "";
+  const walk = items => items.forEach(i => { if (href && i.href && href.split("#")[0].endsWith(i.href.split("#")[0])) best = best || i.label.trim(); if (i.subitems) walk(i.subitems); });
+  if (EB && EB.navigation) walk(EB.navigation.toc);
+  return best;
+}
+function markEpub(n) {
+  try { R.annotations.highlight(n.loc, {id:n.id}, () => editNote(n), "bs-hl", {fill:COLORS[n.color] || COLORS.yellow, "fill-opacity":"0.45", "mix-blend-mode":"multiply"}); } catch (e) {}
+}
+function keys(e) { if (e.key === "ArrowRight") next(); if (e.key === "ArrowLeft") prev(); }
+
+/* ---------------------------------------------------------------- PDF */
+let pageNo = 1, scale = 1;
+async function openPdf() {
+  pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  PDF = await pdfjsLib.getDocument({url:"/file/" + ID, rangeChunkSize:262144}).promise;
+  $("#view").style.display = "none"; $("#pdfwrap").style.display = "block";
+  const g = parseInt(qs.get("go") || B.loc || "1", 10);
+  pageNo = Math.min(Math.max(1, isNaN(g) ? 1 : g), PDF.numPages);
+  $("#slider").max = PDF.numPages; $("#slider").min = 1; $("#slider").step = 1;
+  $("#slider").onchange = e => showPage(parseInt(e.target.value, 10));
+  document.addEventListener("keyup", keys);
+  document.addEventListener("mouseup", pdfSel); document.addEventListener("touchend", () => setTimeout(pdfSel, 350));
+  let sx = null;
+  $("#pdfwrap").addEventListener("touchstart", e => sx = e.changedTouches[0].screenX, {passive:true});
+  $("#pdfwrap").addEventListener("touchend", e => { if (sx === null || !window.getSelection().isCollapsed) return; const dx = e.changedTouches[0].screenX - sx; sx = null; if (Math.abs(dx) > 70) dx < 0 ? next() : prev(); });
+  window.addEventListener("resize", () => showPage(pageNo));
+  try { const o = await PDF.getOutline(); PDF._outline = o || []; } catch (e) { PDF._outline = []; }
+  await showPage(pageNo);
+}
+async function showPage(n) {
+  pageNo = Math.min(Math.max(1, n), PDF.numPages);
+  const page = await PDF.getPage(pageNo);
+  const wrap = $("#pdfwrap"), base = page.getViewport({scale:1});
+  scale = Math.min((wrap.clientWidth - 24) / base.width, 2.2) * (prefs.font / 100);
+  const vp = page.getViewport({scale}), dpr = window.devicePixelRatio || 1;
+  const div = document.createElement("div"); div.className = "page"; div.style.width = vp.width + "px"; div.style.height = vp.height + "px";
+  const cv = document.createElement("canvas"); cv.width = vp.width * dpr; cv.height = vp.height * dpr; cv.style.width = vp.width + "px"; cv.style.height = vp.height + "px";
+  const tl = document.createElement("div"); tl.className = "textLayer"; tl.style.setProperty("--scale-factor", scale);
+  div.append(cv, tl); wrap.replaceChildren(div); wrap.scrollTop = 0;
+  await page.render({canvasContext:cv.getContext("2d"), viewport:vp, transform:dpr !== 1 ? [dpr,0,0,dpr,0,0] : null}).promise;
+  const tc = await page.getTextContent();
+  await pdfjsLib.renderTextLayer({textContentSource:tc, container:tl, viewport:vp, textDivs:[]}).promise;
+  markPdf();
+  cur.loc = String(pageNo); cur.pct = Math.round(pageNo / PDF.numPages * 1000) / 10; cur.chapter = "Page " + pageNo;
+  $("#where").textContent = `Page ${pageNo} of ${PDF.numPages}`; $("#pct").textContent = cur.pct + "%"; $("#slider").value = pageNo;
+  saveProgress();
+}
+function markPdf() {
+  const spans = [...document.querySelectorAll(".textLayer span")];
+  NOTES.filter(n => n.kind !== "bookmark" && n.loc === String(pageNo)).forEach(n => {
+    const t = n.text.replace(/\s+/g, " ");
+    spans.forEach(s => { const st = s.textContent.replace(/\s+/g, " ").trim(); if (st.length > 2 && t.includes(st)) { s.classList.add("hl"); s.style.background = COLORS[n.color] || COLORS.yellow; s.style.opacity = ".5"; s.onclick = () => editNote(n); } });
+  });
+}
+function pdfSel() {
+  if (!PDF) return;
+  const sel = window.getSelection(), text = sel.toString().trim();
+  if (!text || !sel.anchorNode || !sel.anchorNode.parentElement || !sel.anchorNode.parentElement.closest(".textLayer")) return;
+  showPop({loc:String(pageNo), text, chapter:"Page " + pageNo}, () => sel.removeAllRanges());
+}
+
+/* ---------------------------------------------------------------- shared */
+function next() { if (R) R.next(); else if (PDF && pageNo < PDF.numPages) showPage(pageNo + 1); }
+function prev() { if (R) R.prev(); else if (PDF && pageNo > 1) showPage(pageNo - 1); }
+function font(d) {
+  prefs.font = Math.min(200, Math.max(60, prefs.font + d * 10)); applyTheme();
+  if (R) R.themes.fontSize(prefs.font + "%"); else if (PDF) showPage(pageNo);
+  toast("Text size " + prefs.font + "%");
+}
+function theme() { prefs.theme = THEMES[(THEMES.indexOf(prefs.theme) + 1) % 3]; applyTheme(); if (R) R.themes.select(prefs.theme); }
+
+function showPop(sel, clear) {
+  const p = $("#pop");
+  p.innerHTML = Object.keys(COLORS).map(c => `<div class="dot" title="Highlight ${c}" style="background:${COLORS[c]}" data-c="${c}"></div>`).join("") +
+    `<button class="b" id="pn">Note</button><button class="b g" id="pc">Copy</button><button class="b g" id="px">&times;</button>`;
+  p.style.display = "flex";
+  p.querySelectorAll(".dot").forEach(d => d.onclick = () => { addNote(sel, d.dataset.c, ""); hide(); });
+  $("#pn").onclick = () => { hide(); editNote({...sel, color:"yellow", note:""}, true); };
+  $("#pc").onclick = () => { navigator.clipboard.writeText(sel.text); toast("Copied"); hide(); };
+  $("#px").onclick = hide;
+  function hide() { p.style.display = "none"; clear && clear(); }
+}
+async function addNote(sel, color, note) {
+  const r = await api(`/api/books/${ID}/notes`, {kind:"highlight", loc:sel.loc, text:sel.text, chapter:sel.chapter, color, note});
+  const n = {id:r.id, kind:"highlight", loc:sel.loc, text:sel.text, chapter:sel.chapter, color, note, created:Date.now()/1000};
+  NOTES.push(n);
+  if (R) markEpub(n); else markPdf();
+  toast(note ? "Note saved" : "Highlighted");
+  if (drawerKind === "notes") drawer("notes", true);
+  return n;
+}
+function editNote(n, isNew) {
+  const d = $("#drawer"); drawerKind = "edit"; d.classList.add("open");
+  d.innerHTML = `<h3>${isNew ? "New note" : "Your note"}</h3>${n.text ? `<p><q>${esc(n.text)}</q></p>` : ""}
+    <textarea id="nt" rows="6" placeholder="Write your note...">${esc(n.note || "")}</textarea>
+    <p>${Object.keys(COLORS).map(c => `<span class="dot" data-c="${c}" style="display:inline-block;vertical-align:middle;margin-right:6px;background:${COLORS[c]};${c === (n.color||"yellow") ? "border-color:var(--fg)" : ""}"></span>`).join("")}</p>
+    <p><button class="b" id="ns">Save</button> <button class="b g" onclick="drawer('notes')">Cancel</button>
+    ${isNew ? "" : `<button class="b g" style="float:right;color:#9c3d2e;border-color:#9c3d2e" id="nd">Delete</button>`}</p>`;
+  let color = n.color || "yellow";
+  d.querySelectorAll(".dot").forEach(e => e.onclick = () => { color = e.dataset.c; d.querySelectorAll(".dot").forEach(x => x.style.borderColor = x === e ? "var(--fg)" : "transparent"); });
+  $("#nt").focus();
+  $("#ns").onclick = async () => {
+    const note = $("#nt").value.trim();
+    if (isNew) await addNote(n, color, note);
+    else { await api(`/api/books/${ID}/notes`, {id:n.id, note, color}); n.note = note; n.color = color; if (R) { R.annotations.remove(n.loc, "highlight"); markEpub(n); } else showPage(pageNo); toast("Saved"); }
+    drawer("notes", true);
+  };
+  if (!isNew) $("#nd").onclick = async () => {
+    await api(`/api/books/${ID}/notes`, {delete:n.id}); NOTES = NOTES.filter(x => x.id !== n.id);
+    if (R) R.annotations.remove(n.loc, "highlight"); else showPage(pageNo);
+    toast("Deleted"); drawer("notes", true);
+  };
+}
+async function bookmark() {
+  const r = await api(`/api/books/${ID}/notes`, {kind:"bookmark", loc:cur.loc, text:"", chapter:cur.chapter || (cur.pct + "%"), color:"blue"});
+  NOTES.push({id:r.id, kind:"bookmark", loc:cur.loc, text:"", note:"", chapter:cur.chapter || (cur.pct + "%"), color:"blue", created:Date.now()/1000});
+  toast("Bookmarked");
+}
+function jump(loc) { if (R) R.display(loc); else showPage(parseInt(loc, 10)); if (innerWidth < 700) $("#drawer").classList.remove("open"); }
+function drawer(kind, keepOpen) {
+  const d = $("#drawer");
+  if (!keepOpen && d.classList.contains("open") && drawerKind === kind) { d.classList.remove("open"); return; }
+  drawerKind = kind; d.classList.add("open");
+  if (kind === "toc") {
+    let items = [];
+    if (EB) { const walk = (l, sub) => l.forEach(i => { items.push(`<a href="#" class="${sub ? "sub" : ""}" onclick="event.preventDefault();jump('${esc(i.href)}')">${esc(i.label.trim())}</a>`); if (i.subitems) walk(i.subitems, true); }); walk(EB.navigation.toc); }
+    else if (PDF) {
+      const walk = (l, sub) => l.forEach(i => { items.push(`<a href="#" class="${sub ? "sub" : ""}" data-dest='${esc(JSON.stringify(i.dest))}' onclick="event.preventDefault();pdfDest(this.dataset.dest)">${esc(i.title)}</a>`); if (i.items && i.items.length) walk(i.items, true); });
+      walk(PDF._outline);
+      if (!items.length) items.push(`<p>This PDF has no chapters list. Use the slider to move around.</p>`);
+    }
+    d.innerHTML = `<h3>Contents</h3><div class="toc">${items.join("")}</div>`;
+  } else {
+    const list = [...NOTES].sort((a, b) => (a.created || 0) - (b.created || 0));
+    d.innerHTML = `<h3>Highlights, notes & bookmarks</h3>` + (list.length ? list.map(n => `<div class="n" style="border-color:${BORDER[n.color] || BORDER.yellow}" onclick="jump('${esc(n.loc)}')">
+       ${n.kind === "bookmark" ? `<b>Bookmark</b>` : ""}${n.text ? `<q>${esc(n.text.length > 280 ? n.text.slice(0, 280) + "..." : n.text)}</q>` : ""}${n.note ? `<div>${esc(n.note)}</div>` : ""}
+       <div class="m"><span>${esc(n.chapter || "")}</span><span><a href="#" onclick="event.stopPropagation();event.preventDefault();editNoteById(${n.id})">${n.kind === "bookmark" ? "remove" : "edit"}</a></span></div></div>`).join("")
+       : `<p>Select some text to highlight it or add a note. Your place is saved automatically.</p>`);
+  }
+}
+function editNoteById(id) {
+  const n = NOTES.find(x => x.id === id);
+  if (n.kind === "bookmark") { api(`/api/books/${ID}/notes`, {delete:id}).then(() => { NOTES = NOTES.filter(x => x.id !== id); drawer("notes", true); }); return; }
+  editNote(n);
+}
+async function pdfDest(dest) {
+  try { let d = JSON.parse(dest); if (typeof d === "string") d = await PDF.getDestination(d); const idx = await PDF.getPageIndex(d[0]); showPage(idx + 1); } catch (e) { toast("Can't jump there"); }
+}
+start().catch(e => { $("#msg").textContent = "Couldn't open this book: " + e; });
+</script>
+</body>
+</html>
