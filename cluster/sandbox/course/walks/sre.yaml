@@ -8,6 +8,8 @@ lessons:
         - **SLI** (indicator): what you measure. "The share of requests that didn't fail."
         - **SLO** (objective): your target for it. "99.5% over 30 days."
         - **SLA** (agreement): an SLO you promised a customer, with a penalty if you miss it.
+
+        ![An SLO of 99.5% leaves a 0.5% error budget.](img/error-budget.svg)
     - title: 100% is the wrong goal
       say: |
         Nothing is 100% reliable, and chasing it makes you too scared to change anything. An SLO of 99.5% means you're **allowed** 0.5% of failure. That allowance is your **error budget**. Spend it on shipping new things; when it runs low, slow down and fix reliability.
@@ -39,6 +41,8 @@ lessons:
     - title: Instructions for tired you
       say: |
         A **runbook** is written steps for a job you don't do often enough to remember: restoring a backup, renewing a token, rebooting a node. You write it calmly so that future you (stressed, at 2 a.m.) only has to follow it.
+
+        ![What a good runbook holds, in order.](img/runbook-parts.svg)
     - title: What a good runbook has
       say: |
         - **When**: what it's for (and what it isn't for)
@@ -75,6 +79,8 @@ lessons:
     - title: When it breaks
       say: |
         An **incident** is when something users care about is broken **now**. Two things matter: getting it working again fast, and making sure it doesn't happen the same way twice.
+
+        ![An incident from detection to postmortem.](img/incident-flow.svg)
     - title: During the incident
       say: |
         1. **Notice**: ideally an alert, not a user.

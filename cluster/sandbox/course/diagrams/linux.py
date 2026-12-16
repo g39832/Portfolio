@@ -1,5 +1,5 @@
 """Diagrams for the Linux topic's in-depth chapters (modules/01-linux.yaml)."""
-from svg import Diagram, TONES
+from svg import Diagram, TONES, flow, stack, compare, cycle, table
 
 
 def fig_users_root():
@@ -122,4 +122,51 @@ def fig_disk_layers():
     a = d.box(40, 40, 180, 60, "mounted at /boot", "boot files", tone="green", mono=True)
     b = d.box(230, 40, 490, 60, "mounted at /", "everything else: /etc, /home, /var …", tone="green", mono=True)
     d.text(380, 320, "lsblk shows the disks and partitions · df -h shows each mount and how full it is · du -sh shows folder sizes", size=12)
+    return d
+
+
+def fig_links():
+    d = Diagram(760, 320, "Hard links and symbolic links: two ways to give a file a second name")
+    data = d.box(300, 120, 160, 64, "the file's data", "(an inode on disk)", tone="amber")
+    a = d.box(40, 40, 190, 60, "notes.txt", "a name", tone="blue", mono=True)
+    b = d.box(530, 40, 190, 60, "copy-name.txt", "ln notes.txt …\n(hard link)", tone="blue", mono=True)
+    s = d.box(40, 200, 190, 60, "shortcut.txt", "ln -s notes.txt …\n(symlink)", tone="purple", mono=True)
+    d.arrow(a, data, tone="blue")
+    d.arrow(b, data, tone="blue")
+    d.arrow(s, a, "points at the NAME", tone="purple", dashed=True)
+    d.text(380, 300, "Delete notes.txt: the hard link still works (data stays), the symlink breaks (its name is gone).", size=13)
+    return d
+
+
+def fig_pipes():
+    d = Diagram(760, 300, "Every program has three streams; | and > rewire them")
+    p1 = d.box(150, 70, 150, 70, "grep 404", "program 1", tone="blue", mono=True)
+    p2 = d.box(440, 70, 150, 70, "wc -l", "program 2", tone="blue", mono=True)
+    d.arrow((20, 105), p1, "stdin (0)", tone="teal")
+    d.arrow(p1, p2, "stdout (1) → | → stdin", tone="green")
+    d.arrow(p2, (740, 105), "stdout", tone="green")
+    d.arrow(p1, (225, 220), "stderr (2)", tone="red")
+    d.text(225, 240, "errors go to the screen", size=12.5, tone="red")
+    d.text(225, 258, "(or 2> errors.txt)", size=12.5, mono=True)
+    d.text(560, 200, "> file   write stdout to a file (replace)", size=13, mono=True, anchor="middle")
+    d.text(560, 222, ">> file  add to the end of a file", size=13, mono=True, anchor="middle")
+    d.text(560, 244, "< file   read stdin from a file", size=13, mono=True, anchor="middle")
+    return d
+
+
+def fig_path_lookup():
+    d = Diagram(800, 300, "You type a command name: bash looks through PATH, left to right")
+    d.box(30, 40, 170, 56, "$ hello", "you type a name", tone="teal", mono=True)
+    dirs = [("~/bin", "found: hello ✓", "green"), ("/usr/local/bin", "not checked", "grey"), ("/usr/bin", "not checked", "grey"), ("/bin", "not checked", "grey")]
+    prev = None
+    for i, (p, s, t) in enumerate(dirs):
+        b = d.box(240 + i * 140, 40, 130, 56, p, s, tone=t, mono=True)
+        if prev:
+            d.arrow(prev, b, tone="grey", dashed=True)
+        prev = b
+    d.arrow((200, 68), (240, 68), tone="teal")
+    d.text(400, 150, "PATH=~/bin:/usr/local/bin:/usr/bin:/bin   (echo $PATH shows yours)", size=13, mono=True)
+    d.text(400, 190, "The first match wins. No match in any folder: \"command not found\".", size=13)
+    d.text(400, 215, "A file in the current folder isn't on PATH: run it as ./hello", size=13)
+    d.text(400, 240, "And it needs the x (execute) permission: chmod +x hello", size=13)
     return d

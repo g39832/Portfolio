@@ -4,6 +4,8 @@ lessons:
     - title: The languages of config
       say: |
         Nearly every DevOps tool is set up with **YAML** (Kubernetes, GitHub Actions, Docker Compose, Ansible) or talks in **JSON** (APIs, `kubectl -o json`). They hold the same kinds of data: keys with values, lists, and things nested inside things.
+
+        ![The same data as YAML and as JSON.](img/yaml-json.svg)
     - title: YAML basics
       say: |
         Look at a small YAML file from this lab.
@@ -57,6 +59,8 @@ lessons:
         **Continuous integration** (CI): every time you push code, a robot builds and tests it automatically, so mistakes show up in minutes. **Continuous delivery/deployment** (CD): good builds are shipped automatically too.
 
         **GitHub Actions** is GitHub's robot. Your homelab uses it to build every container image.
+
+        ![The parts of a GitHub Actions workflow.](img/workflow-anatomy.svg)
     - title: The anatomy of a workflow
       say: |
         A workflow is a YAML file in `.github/workflows/`. Here's a broken one from this lab. Read the shape of it.
@@ -108,6 +112,8 @@ lessons:
         2. **Argo CD**, inside your cluster, notices the change in `cluster/k8s` and applies it.
         3. **Kubernetes** rolls out new pods, waiting for each to be ready.
         4. **Prometheus** watches, and alerts you if something breaks.
+
+        ![Your real pipeline, from git push to pods on the Pis.](img/real-pipeline.svg)
     - title: Link 1, the build
       say: |
         Images are built for a **platform**: `linux/arm64` for the Pis, `linux/amd64` for the mini PC. Find that setting in the workflow.

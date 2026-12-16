@@ -257,6 +257,108 @@ def load_resources():
 
 
 RESOURCES, RES_PROBLEMS = load_resources()
+
+
+# ---------- the time-boxed event (event.yaml): the Event tab and the Discord reminder ----------
+
+SPRINT_XP = {"learn": 25, "project": 50}
+
+
+def load_event():
+    path, problems = os.path.join(HERE, "event.yaml"), []
+    if not os.path.exists(path):
+        return None, problems
+    ev = yaml.safe_load(open(path, encoding="utf-8"))
+    ev["start"], ev["end"] = str(ev["start"]), str(ev["end"])
+    seen = set()
+    for tr in ev.get("tracks", []):
+        for q in tr.get("quests", []):
+            where = f"event quest {q.get('id')}"
+            if not q.get("id") or q["id"] in seen:
+                problems.append(f"{where}: id missing or repeated")
+            seen.add(q.get("id"))
+            q["day"] = str(q.get("day", ev["start"]))
+            if not ev["start"] <= q["day"] <= ev["end"]:
+                problems.append(f"{where}: day {q['day']} is outside the event")
+            if q.get("kind") not in SPRINT_XP:
+                problems.append(f"{where}: kind must be learn or project")
+            for k in q.setdefault("lessons", []):
+                if k not in LESSONS:
+                    problems.append(f"{where}: lesson {k!r} doesn't exist")
+            q.setdefault("links", [])
+            q.setdefault("hints", [])
+            if q.get("check") and q.get("lab") not in LABS:
+                problems.append(f"{where}: a check needs a lab")
+    return ev, problems
+
+
+EVENT, EV_PROBLEMS = load_event()
+PROBLEMS += EV_PROBLEMS
+EV_QUESTS = {q["id"]: q for tr in (EVENT or {}).get("tracks", []) for q in tr["quests"]}
+
+
+def public_event():
+    if not EVENT:
+        return None
+    return {k: v for k, v in EVENT.items() if k != "tracks"} | {"tracks": [
+        {k: v for k, v in tr.items() if k != "quests"} | {"quests": [{k: v for k, v in q.items() if k != "check"} | {"checked": bool(q.get("check"))}
+                                                                   for q in tr["quests"]]} for tr in EVENT["tracks"]]}
+
+
+def sprint_of(p):
+    return p.setdefault("sprint", {"done": {}, "remind": True})
+
+
+def write_reminder(p):
+    """/work/.course/reminder.json: all the Discord reminder job (k8s/56-course-reminder.yaml) needs to know.
+    It reads only this file, so it never has to understand progress.json."""
+    if not EVENT:
+        return
+    sp = sprint_of(p)
+    info = {"last_seen": p.get("seen"), "remind": sp.get("remind", True), "title": EVENT["title"],
+            "start": EVENT["start"], "end": EVENT["end"],
+            "quests": [{"id": q["id"], "title": q["title"], "day": q["day"], "done": q["id"] in sp["done"]} for q in EV_QUESTS.values()]}
+    try:
+        tmp = os.path.join(WORK, ".course", "reminder.json.tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(info, f, indent=1)
+        os.replace(tmp, tmp[:-4])
+    except OSError:
+        pass
+
+
+def act_sprint(body):
+    """Tick a quest. One with a check is ticked only by its check passing in its lab; the rest you tick."""
+    q = EV_QUESTS[body["id"]]
+    out, ok = "", True
+    if q.get("check"):
+        code, out = run_in_lab(q["lab"], q["check"], timeout=90)
+        ok = code == 0
+    with LOCK:
+        p = load_progress()
+        done = sprint_of(p)["done"]
+        on = body.get("on", True) if not q.get("check") else ok
+        first = False
+        if on and q["id"] not in done:
+            done[q["id"]] = int(time.time())
+            first = not any(e["kind"] == "sprint" and e["ref"] == q["id"] for e in p["events"])
+            event(p, "sprint", q["id"], SPRINT_XP[q["kind"]] if first else 0)
+        elif not on and not q.get("check"):
+            done.pop(q["id"], None)
+        if q.get("check") and not ok:
+            event(p, "try", "sprint/" + q["id"], 0)
+        save_progress(p)
+        write_reminder(p)
+    return {"ok": ok, "first": first, "xp": SPRINT_XP[q["kind"]] if first else 0, "out": "" if ok else out[-600:]}
+
+
+def act_sprint_settings(body):
+    with LOCK:
+        p = load_progress()
+        sprint_of(p)["remind"] = bool(body.get("remind", True))
+        save_progress(p)
+        write_reminder(p)
+    return {"ok": True}
 PROBLEMS += RES_PROBLEMS
 RESOURCE_URLS = {r["url"] for items in RESOURCES.values() for r in items}
 
@@ -604,6 +706,11 @@ def state():
                 settle(p, k)
             p["quiz_completes"] = True
             save_progress(p)
+        now = int(time.time())
+        if now - int(p.get("seen") or 0) > 60:          # "you opened the course today", for the reminder
+            p["seen"] = now
+            save_progress(p)
+            write_reminder(p)
         return {"progress": p, "unlocked": unlocked(p), "stats": stats(p)}
 
 
@@ -1495,7 +1602,8 @@ ACTIONS = {"read": act_read, "walk": act_walk, "open": act_open, "check": act_ch
            "challenge-start": act_challenge_start, "challenge-hint": act_challenge_hint, "challenge-check": act_challenge_check,
            "challenge-giveup": act_challenge_giveup, "challenge-debrief": act_challenge_debrief,
            "boss-start": act_boss_start, "boss-submit": act_boss_submit, "resource": act_resource,
-           "reps-answer": act_reps_answer, "reps-settings": act_reps_settings}
+           "reps-answer": act_reps_answer, "reps-settings": act_reps_settings,
+           "sprint": act_sprint, "sprint-settings": act_sprint_settings}
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json"}
 
@@ -1523,7 +1631,8 @@ class Handler(BaseHTTPRequestHandler):
                                        "levels": LEVEL_NAMES, "videos": public_videos(),
                                        "roadmap": ROADMAP, "challenges": public_challenges(), "resources": RESOURCES,
                                        "ranks": RANKS, "hint_penalty": HINT_PENALTY, "ch_xp": CH_XP,
-                                       "boss_pools": {m: len(boss_pool(m)) for m in BOSS_TASK}})
+                                       "boss_pools": {m: len(boss_pool(m)) for m in BOSS_TASK},
+                                       "event": public_event()})
             if path == "/api/feed":
                 q = parse_qs(urlparse(self.path).query)
                 with LOCK:

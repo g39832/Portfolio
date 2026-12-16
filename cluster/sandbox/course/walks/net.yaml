@@ -6,6 +6,8 @@ lessons:
         Every device on a network has an **IP address**, like `192.168.1.35` (your Pi 5 at home). Computers connect to addresses, not names.
 
         People remember names like `graysoncodes.org`, though. **DNS** (the Domain Name System) is the internet's phone book: it turns a name into an address.
+
+        ![A DNS lookup, step by step.](img/dns-resolve.svg)
     - title: Your first lookup
       say: |
         `dig` asks DNS a question. `+short` means "just give me the answer".
@@ -64,6 +66,8 @@ lessons:
         An **IP address** gets a packet to the right **machine**. A **port** (a number from 1 to 65535) gets it to the right **program** on that machine. Web servers listen on 80 (HTTP) and 443 (HTTPS), SSH on 22, DNS on 53.
 
         Think of an apartment building: the IP is the street address, the port is the apartment number.
+
+        ![The routing decision: deliver locally, or hand to the gateway.](img/route-decision.svg)
     - title: Your addresses
       say: |
         `ip addr` lists this machine's network cards (**interfaces**) and their addresses. `-brief` keeps it short.
@@ -115,6 +119,8 @@ lessons:
         A **subnet** is a block of neighbouring addresses. Devices in the same subnet talk directly; to reach anything outside, they go through a router.
 
         Subnets are written in **CIDR** notation: `192.168.1.0/24`. The number after the slash says how much of the address is the **network** part. The rest is for **devices**.
+
+        ![Reading a CIDR: network bits and host bits.](img/cidr.svg)
     - title: Counting addresses
       say: |
         An IPv4 address is 32 **bits** (ones and zeros). In a `/24`, 24 bits are the network, so 32 − 24 = **8 bits** are left for devices. 2⁸ = **256 addresses**.
@@ -166,6 +172,8 @@ lessons:
     - title: Not enough addresses
       say: |
         There are only about 4 billion IPv4 addresses, and far more devices. So your whole house shares **one public address** from your internet provider, and every device inside uses a **private** one (`192.168.x.x`, `10.x.x.x` or `172.16–31.x.x`). Private addresses can't be reached directly from the internet.
+
+        ![NAT: many private devices share one public address.](img/nat.svg)
     - title: How NAT works
       say: |
         When your laptop visits a website, the router rewrites the packet's **sender address** from the laptop's private address to the house's public one, and notes it in a table. When the reply comes back, it looks at the table and passes it to the laptop.
@@ -209,6 +217,8 @@ lessons:
         A **firewall** looks at each packet and decides: **accept** it, **drop** it (silently ignore), or **reject** it (refuse, and tell the sender).
 
         Rules are checked **top to bottom, and the first match wins**. If nothing matches, the **default policy** decides.
+
+        ![Rules are read top to bottom; the first match wins.](img/firewall-rules.svg)
     - title: Default deny
       say: |
         The safe pattern is **default deny**: block everything, then allow only what you need (an **allowlist**). For a web server that's: allow 443, allow SSH from your own network, drop the rest.
@@ -249,6 +259,8 @@ lessons:
         A **VPC** (virtual private cloud) is your own private network inside AWS, Google Cloud or Azure. It's nothing new: it's subnets, routes, NAT and firewalls, made by clicking or by code instead of cables.
 
         Your house already **is** one. Let's match them up.
+
+        ![Your home network drawn as a cloud VPC.](img/home-vpc.svg)
     - title: The pieces, matched to your home
       say: |
         - **VPC CIDR** (like `10.0.0.0/16`) = your `192.168.1.0/24`
@@ -278,6 +290,8 @@ lessons:
     - title: One click, many steps
       say: |
         When someone opens `https://graysoncodes.org`, a lot happens in under a second. We'll follow that request step by step, checking each step on your real cluster.
+
+        ![One request's path through the cluster.](img/request-path.svg)
     - title: 1. DNS
       say: |
         The browser asks DNS for the address. Cloudflare answers with **its own** address, not your house's.
@@ -332,6 +346,8 @@ lessons:
     - title: HTTP is just text
       say: |
         **HTTP** is how browsers and servers talk. The browser sends a few lines of text, like `GET / HTTP/1.1` and `Host: graysoncodes.org`. The server answers with a **status code**, some **headers**, a blank line, and then the page.
+
+        ![HTTPS: the TLS handshake first, then normal HTTP inside it.](img/https.svg)
     - title: Status codes
       say: |
         The first digit tells you who's at fault:

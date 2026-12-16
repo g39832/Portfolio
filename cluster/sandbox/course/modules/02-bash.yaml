@@ -8,6 +8,8 @@ lessons:
     title: "Your first script: from commands to a file"
     minutes: 30
     teach: |
+      > **In plain words:** A script is a text file of commands you'd otherwise type by hand, saved so the computer can run them for you, the same way every time. The first line tells Linux which program should run the file.
+
       ### Learning objectives
       By the end of this chapter you can:
       - explain what a shell script is and why DevOps engineers write them
@@ -127,6 +129,8 @@ lessons:
     title: "Variables, quoting and expansion"
     minutes: 35
     teach: |
+      > **In plain words:** A variable is a labelled box that holds a value so you can use it later, like `name=web` and then `$name`. Quotes decide whether bash looks inside the box or treats the text literally.
+
       ### Learning objectives
       By the end of this chapter you can:
       - create and use variables, and avoid the classic spacing mistake
@@ -261,6 +265,8 @@ lessons:
     title: "Decisions: exit codes, if and test"
     minutes: 35
     teach: |
+      > **In plain words:** `if` lets a script make decisions: do this only when that is true. In bash, "true" means the test command finished without an error (exit code 0).
+
       ### Learning objectives
       By the end of this chapter you can:
       - read a command's exit code with `$?` and say what 0 means
@@ -398,6 +404,8 @@ lessons:
     title: "Loops and functions"
     minutes: 35
     teach: |
+      > **In plain words:** A loop repeats the same steps for each item in a list: every server, every file, every line. It's how one script does the work of a hundred copy-pastes.
+
       ### Learning objectives
       By the end of this chapter you can:
       - repeat commands for a list of items with `for`
@@ -536,12 +544,17 @@ lessons:
     title: Scripts that don't bite
     minutes: 20
     teach: |
+      > **In plain words:** Small scripts can do big damage when something unexpected happens, like an empty variable or a failed `cd`. A few habits (quote variables, use strict mode, run a linter) make a script stop loudly instead of carrying on wrong.
+
       Most DevOps automation starts life as a Bash script: deploy scripts, backup jobs, CI steps. Your own `cluster/sandbox/deploy.sh` is one. Bash is forgiving in ways that hurt, though. These habits make scripts safe.
 
       ### Quote your variables
       If `$dest` is `my backups`, then `cp file $dest` becomes `cp file my backups`: two arguments. With an empty `$dest` it becomes `cp file`. Always write `"$dest"`. The same goes for `"$@"` (all the arguments, each kept whole).
 
       ### Strict mode
+
+      ![What strict mode (set -euo pipefail) changes.](img/strict-mode.svg)
+
       ```
       #!/bin/bash
       set -euo pipefail
@@ -596,6 +609,10 @@ lessons:
     title: Real scripts, real inputs
     minutes: 25
     teach: |
+      > **In plain words:** Real scripts take inputs: words after the script's name, settings from the environment, or lines from a file. They also tidy up after themselves, even when something goes wrong half way.
+
+      ![Where a script's inputs come from, and its exit code going out.](img/script-inputs.svg)
+
       A useful script takes input (arguments, files, environment variables), loops over things, and cleans up after itself.
 
       ### Arguments

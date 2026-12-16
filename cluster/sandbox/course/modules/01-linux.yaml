@@ -9,6 +9,10 @@ lessons:
     title: Finding your way around
     minutes: 15
     teach: |
+      > **In plain words:** Moving around Linux is like moving around folders in File Explorer, but by typing: `pwd` says where you are, `ls` shows what's here, `cd` goes somewhere else. Links are just extra names (shortcuts) for files that already exist.
+
+      ![Everything lives in one tree that starts at /.](img/file-tree.svg)
+
       Every server you'll ever run, including both your Pis and every container in your cluster, is Linux. The shell is how you talk to it. It feels slow at first. Then it turns out to be the fastest tool you have, because everything can be typed, saved in a script and repeated.
 
       ### The file system is one tree
@@ -41,6 +45,9 @@ lessons:
       Quote the pattern (`'*.log'`). Without quotes the shell expands the `*` itself before `find` ever sees it.
 
       ### Links
+
+      ![Hard links and symlinks: a second name for the same file.](img/links.svg)
+
       A **symbolic link** is a signpost to another path: `ln -s target linkname`. Kubernetes uses them all over the place. ConfigMaps mounted as files are symlinks, which is how they can update without restarting the pod.
 
       > Lost? `pwd` tells you where you are, `cd` alone takes you home, and `man ls` (or `ls --help`) explains any command. Press `q` to leave `man`.
@@ -85,6 +92,8 @@ lessons:
     title: "Reading files: cat, less, head, tail and wc"
     minutes: 30
     teach: |
+      > **In plain words:** Most of a server's story is written in text files: settings and logs. `cat`, `less`, `head` and `tail` are different ways of reading them: all at once, page by page, the start, or the end (where the newest log lines are).
+
       ### Learning objectives
       By the end of this chapter you can:
       - choose the right command to look at a file: all of it, part of it, or page by page
@@ -203,6 +212,8 @@ lessons:
     title: "Searching text with grep"
     minutes: 30
     teach: |
+      > **In plain words:** `grep` is search for the terminal: it prints only the lines that contain what you're looking for. It is the fastest way to find one error in a log of a million lines.
+
       ### Learning objectives
       By the end of this chapter you can:
       - keep only the lines of a file that contain a word
@@ -322,9 +333,14 @@ lessons:
     title: Text, pipes and logs
     minutes: 20
     teach: |
+      > **In plain words:** Every command reads text in and writes text out, and the `|` pipe joins them like links in a chain: the output of one becomes the input of the next. Small tools chained together can answer big questions about logs.
+
       The big idea of Unix: small programs that each do one thing, joined together with **pipes**. Logs, configs and command output are all plain text, so these few tools can answer almost any question about a server.
 
       ### Redirects and pipes
+
+      ![stdin, stdout and stderr, and how |, > and >> rewire them.](img/pipes.svg)
+
       - `cmd > file` writes the output to a file (replacing it). `>>` adds to the end.
       - `cmd 2> errors.txt` saves the error output (stream 2, *stderr*) on its own.
       - `a | b` feeds a's output into b's input.
@@ -385,6 +401,8 @@ lessons:
     title: "Users, groups, root and sudo"
     minutes: 30
     teach: |
+      > **In plain words:** Linux knows who you are and only lets you touch what you're allowed to. Normal users can't break the system; `root` can do anything, so you borrow its power only for a moment with `sudo`.
+
       ### Learning objectives
       By the end of this chapter you can:
       - explain what a user, a UID, a group and root are
@@ -510,6 +528,8 @@ lessons:
     title: "Permissions in depth: rwx, numbers and chmod"
     minutes: 35
     teach: |
+      > **In plain words:** Every file has three small lists of rights (read, write, run): one for its owner, one for its group, one for everyone else. `rwxr-x---` is just those three lists written in a row.
+
       ### Learning objectives
       By the end of this chapter you can:
       - read a permission string like `-rwxr-x---` character by character
@@ -639,7 +659,12 @@ lessons:
     title: Permissions, scripts and processes
     minutes: 20
     teach: |
+      > **In plain words:** Permissions decide who may read, change or run a file. To run your own script, it needs the run (x) right and has to be somewhere bash looks for commands. Processes are just programs that are running right now, and you can list them and stop them.
+
       ### Who can do what
+
+      ![Reading a permission string: owner, group, everyone else.](img/perm-string.svg)
+
       Every file has an owner, a group and three sets of permission bits: for the **u**ser (owner), the **g**roup and **o**thers. Each set is **r**ead (4), **w**rite (2) and e**x**ecute (1). Add them up for each set:
 
       - `644` = `rw-r--r--`: you can edit, everyone can read. Normal files.
@@ -654,6 +679,9 @@ lessons:
       On folders, `x` means "can go inside". SSH and many other tools **refuse** to use secret files that others can read. That's a feature, not a bug.
 
       ### Your own commands
+
+      ![How bash finds a command: it searches each folder in PATH, in order.](img/path-lookup.svg)
+
       A script is a text file whose first line, the *shebang*, says which program runs it (`#!/bin/bash`). Make it executable with `chmod +x`. Typing a bare name runs it if the file is in a folder on your `$PATH`:
 
       ```
@@ -705,6 +733,8 @@ lessons:
     title: "Processes, jobs and signals"
     minutes: 35
     teach: |
+      > **In plain words:** A signal is a short message to a running program, like "please stop" (SIGTERM) or "stop right now" (SIGKILL). Well-behaved programs clean up when asked politely; the forceful one is the last resort because nothing gets saved.
+
       ### Learning objectives
       By the end of this chapter you can:
       - find a process and its PID with `ps` and `pgrep`
@@ -829,6 +859,8 @@ lessons:
     title: "Packages and services: apt, systemd and logs"
     minutes: 35
     teach: |
+      > **In plain words:** A service is a program that runs in the background all the time, like a web server. On a normal Linux machine, systemd starts services at boot, restarts them if they crash, and keeps their logs.
+
       ### Learning objectives
       By the end of this chapter you can:
       - explain what a package and a package manager are
@@ -966,6 +998,8 @@ lessons:
     title: "Disks, mounts and running out of space"
     minutes: 30
     teach: |
+      > **In plain words:** A disk is split into parts (partitions), each part is formatted so it can hold files (a filesystem), and then it's attached somewhere in the folder tree (mounted). When a server says the disk is full, `df` and `du` tell you where the space went.
+
       ### Learning objectives
       By the end of this chapter you can:
       - explain disk, partition, filesystem and mount point

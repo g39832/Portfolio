@@ -1,5 +1,5 @@
 """Diagrams for the Kubernetes topic's from-zero chapters (modules/07-k8s.yaml)."""
-from svg import Diagram
+from svg import Diagram, TONES, flow, stack, compare, cycle, table
 
 
 def fig_k8s_arch():
@@ -72,4 +72,69 @@ def fig_k8s_objects():
         d.arrow(rs, p, tone="grey")
         d.arrow(svc, p, tone="green", dashed=True)
     d.text(380, 290, "ConfigMaps and Secrets hold settings; the pods read them as files or environment variables.", size=12.5)
+    return d
+
+
+def fig_reconcile():
+    from svg import cycle
+    return cycle("Desired state: Kubernetes keeps comparing what you asked for with what's running", [
+        ("You declare", "replicas: 3", "blue"), ("Controller looks", "how many are running?", "purple"),
+        ("Compare", "want 3, have 2", "amber"), ("Act", "start 1 more pod", "green")],
+        center="the control loop\nruns forever", h=360)
+
+
+def fig_service_routing():
+    d = Diagram(760, 316, "A Service: one steady name in front of pods that come and go")
+    c = d.box(20, 110, 150, 64, "client pod", "curl http://hello", tone="teal")
+    s = d.box(260, 100, 180, 84, "Service: hello", "stable IP + DNS name\nselector: app=hello", tone="purple")
+    pods = []
+    for i in range(3):
+        pods.append(d.box(560, 30 + i * 85, 170, 60, f"pod hello-{'abc'[i]}", "app=hello" + ("  (not ready)" if i == 2 else ""), tone="green" if i < 2 else "grey"))
+    d.arrow(c, s)
+    d.arrow(s, pods[0], tone="green")
+    d.arrow(s, pods[1], tone="green")
+    d.arrow(s, pods[2], tone="grey", dashed=True)
+    d.text(380, 304, "The Service sends traffic only to ready pods whose labels match. kubectl get endpoints hello shows them.", size=12.5)
+    return d
+
+
+def fig_rolling_update():
+    d = Diagram(760, 310, "A rolling update: new pods must be ready before old ones go")
+    rows = [("start", ["v1", "v1", "v1"]), ("step 1", ["v1", "v1", "v1", "v2…"]), ("step 2", ["v1", "v1", "v2", "v2…"]), ("done", ["v2", "v2", "v2"])]
+    for i, (lab, pods) in enumerate(rows):
+        y = 30 + i * 66
+        d.text(70, y + 33, lab, size=13.5, weight=600, anchor="middle", tone="teal")
+        for j, p in enumerate(pods):
+            tone = "green" if p.startswith("v2") else "blue"
+            d.box(140 + j * 110, y, 96, 50, p, "starting" if p.endswith("…") else None, tone=tone if not p.endswith("…") else "amber")
+    d.text(380, 300, "The readiness probe says when a new pod is ready. If it never is, the rollout stops and v1 keeps serving.", size=12.5)
+    return d
+
+
+def fig_debug_loop():
+    d, b = flow("The debugging loop: from the outside in", [
+        ("get", "kubectl get pods\nwhat state?", "blue"), ("describe", "events at\nthe bottom", "purple"), ("logs", "logs, and\n--previous", "amber"),
+        ("exec", "look inside\nthe container", "teal"), ("fix", "change the YAML,\napply", "green")],
+        loop="still broken? go round again", note=None)
+    return d
+
+
+def fig_scheduler():
+    d = Diagram(760, 334, "The scheduler picks a node for each new pod")
+    p = d.box(20, 120, 150, 70, "new pod", "wants 200m CPU,\n256Mi memory", tone="teal")
+    s = d.box(240, 120, 150, 70, "scheduler", "filter, then score", tone="purple")
+    nodes = [("minipc", "amd64 · room ✓", "green"), ("raspberrypi", "arm64 · cordoned ✗", "grey"), ("pi2", "arm64 · full ✗", "grey")]
+    for i, (n, sub, tone) in enumerate(nodes):
+        b = d.box(480, 30 + i * 95, 250, 70, n, sub, tone=tone)
+        d.arrow(s, b, tone=tone, dashed=tone == "grey")
+    d.arrow(p, s)
+    d.text(380, 322, "Filters: enough free requests? nodeSelector / taints match? not cordoned? Then the best-scoring node wins.", size=12.5)
+    return d
+
+
+def fig_pvc():
+    d, b = flow("Storage: a pod asks for space with a claim; a volume gets bound to it", [
+        ("Pod", "mounts the claim\nat /data", "teal"), ("PVC", "\"I need 2Gi,\nReadWriteOnce\"", "purple"),
+        ("StorageClass", "local-path: how\nto make one", "amber"), ("PV", "a real folder on\none node's disk", "green")],
+        note="local-path volumes live on ONE node, so the pod is pinned to that node from then on.")
     return d

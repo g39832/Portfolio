@@ -82,7 +82,9 @@
       if (/^>\s?/.test(line)) {
         const body = [];
         while (i < lines.length && /^>\s?/.test(lines[i])) body.push(lines[i++].replace(/^>\s?/, ""));
-        out.push(`<blockquote><p>${inline(body.join(" "))}</p></blockquote>`);
+        // "> **In plain words:** ..." is the lesson's short, simple version: it gets its own look.
+        const plain = /^\*\*In plain words/i.test(body[0] || "");
+        out.push(`<blockquote${plain ? ' class="plain"' : ""}><p>${inline(body.join(" "))}</p></blockquote>`);
         continue;
       }
       if (/^\s*([-*]|\d+\.)\s+/.test(line)) {
@@ -219,6 +221,9 @@
         <span class="muted">${nx.l.minutes || 15} min · ${nx.l.tasks.length} task${nx.l.tasks.length === 1 ? "" : "s"} · ${nx.l.quiz.length} questions</span>
         <span class="btn">${lessonState(nx.key).read ? "Pick up where you left off" : "Start lesson"} →</span></a>`
         : `<div class="continue"><h2>You finished the whole course. 🎉</h2><span class="muted">Keep your streak going in Review, or head to the capstone projects again.</span></div>`}
+      ${(() => { if (!COURSE.event) return ""; const x = sprintInfo(); if (x.today > x.ev.end && x.n === x.total) return "";
+        return `<a class="card row feedcard" href="#/event" style="margin-bottom:10px;border-color:rgba(94,139,255,.35)">
+        <span style="flex:1"><b>${esc(x.ev.title)}${x.next ? `: ${x.next.day <= x.today ? "today" : niceDay(x.next.day)}, ${esc(x.next.title)}` : ""}</b><br><small class="muted">${x.n}/${x.total} quests · ${niceDay(x.ev.start)} – ${niceDay(x.ev.end)}${x.due.length > 1 ? ` · ${x.due.length} waiting` : ""}</small></span><span>→</span></a>`; })()}
       ${(() => { const c = currentStage(); return (COURSE.roadmap || []).length ? `<a class="card row feedcard" href="#/roadmap" style="margin-bottom:10px">
         <span style="flex:1"><b>Your roadmap${c ? `: stage ${c.i + 1} of ${COURSE.roadmap.length}, ${esc(c.st.title)}` : ""}</b><br><small class="muted">${c ? `${esc(c.st.goal)} · ${c.info.pct}% of this stage` : "Every stage is done."} · ${st.milestones_done}/${st.milestones_total} homelab projects</small></span><span>→</span></a>` : ""; })()}
       <a class="card row feedcard" href="#/reps" style="margin-bottom:10px">
@@ -280,6 +285,8 @@
     lessonPage(true); showTab("lesson"); setTerm(m.lab);
     api("open", { lesson: key }).catch(() => {});
     const s = lessonState(key), all = allLessons(), idx = all.findIndex((y) => y.key === key), nextL = all[idx + 1];
+    // The "In plain words" box opens the lesson, above the walk-through; the chapter keeps the rest.
+    const pm = /^(> \*\*In plain words[^\n]*(?:\n>[^\n]*)*)\n*/.exec(l.teach || ""), plainMd = pm ? pm[1] : "", teachMd = pm ? l.teach.slice(pm[0].length) : l.teach;
     const hasWalk = !!(l.walk && l.walk.length), read = hasWalk ? (s.walk || 0) >= l.walk.length : !!s.read, quizPassed = !!(s.quiz && s.quiz.passed), tasksDone = l.tasks.filter((t) => s.tasks && s.tasks[t.id]).length;
     view.innerHTML = `
       <div class="crumbs"><a href="#/topics">Topics</a><span>/</span><a href="#/t/${m.id}">${mi + 1}. ${esc(m.title)}</a><span>/</span><span>Lesson ${li + 1} of ${m.lessons.length}</span></div>
@@ -288,10 +295,11 @@
         <button type="button" class="btn ghost small open-term">Show terminal</button></div>
       <div class="steps"><span class="${read ? "on" : ""}">${read ? "✓" : "1"} ${hasWalk ? (read ? "Walk-through" : "New walk-through") : "Learn"}</span>${l.quiz.length ? `<span class="${quizPassed ? "on" : ""}">${quizPassed ? "✓" : "2"} Quiz</span>` : ""}<span class="${tasksDone === l.tasks.length ? "on" : ""}">${tasksDone === l.tasks.length ? "✓" : "3"} Tasks ${tasksDone}/${l.tasks.length}</span></div>
 
+      ${plainMd ? `<article class="prose" style="margin-top:16px">${md(plainMd)}</article>` : ""}
       ${l.walk && l.walk.length ? `<section class="section walk" id="walk" aria-label="Step-by-step walk-through"></section>
       <details class="section notes" open><summary>The chapter: read it in full (diagrams, key terms, examples)</summary>
-        <article class="prose" style="margin-top:12px">${md(l.teach)}</article></details>`
-      : `<article class="prose section" style="margin-top:18px">${md(l.teach)}</article>`}
+        <article class="prose" style="margin-top:12px">${md(teachMd)}</article></details>`
+      : `<article class="prose section" style="margin-top:18px">${md(teachMd)}</article>`}
 
       ${l.live.length ? `<section class="section"><h2>On your cluster, right now</h2>
         <p class="muted" style="margin-top:-6px">Pulled live from your Pis when you open the lesson (read-only).</p>
@@ -689,6 +697,83 @@
     if (openId) { const el = document.getElementById("stage-" + openId); if (el) setTimeout(() => el.scrollIntoView({ block: "start" }), 0); }
   };
 
+  // ---------- the time-boxed event (event.yaml): #/event ----------
+  const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const niceDay = (s) => new Date(s + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const sprintState = () => S.progress.sprint || { done: {}, remind: true };
+  const sprintInfo = () => {
+    const ev = COURSE.event, done = sprintState().done, qs = ev.tracks.flatMap((t) => t.quests.map((q) => ({ ...q, track: t })));
+    const today = localDay(), n = qs.filter((q) => done[q.id]).length;
+    const due = qs.filter((q) => !done[q.id] && q.day <= today);
+    const next = due[0] || qs.find((q) => !done[q.id]) || null;
+    return { ev, qs, done, today, n, total: qs.length, due, next, live: today >= ev.start && today <= ev.end };
+  };
+  const lessonTitle = (key) => { const [mid, lid] = key.split("/"); const m = COURSE.modules.find((x) => x.id === mid); const l = m && m.lessons.find((x) => x.id === lid); return l ? l.title : key; };
+  const eventPage = (openTrack) => {
+    setNav("event"); lessonPage(false);
+    const x = sprintInfo(), ev = x.ev, sp = sprintState();
+    const daysLeft = Math.max(0, Math.round((new Date(ev.end + "T23:59:59") - new Date()) / 86400000));
+    const curTrack = openTrack || (x.next ? x.next.track.id : null);
+    const quest = (q) => {
+      const d = !!x.done[q.id], early = q.day > x.today;
+      return `<div class="card quest ${d ? "done" : ""}" id="q-${esc(q.id)}" data-lab="${esc(q.lab || "")}" style="margin-top:10px">
+        <div class="row" style="justify-content:space-between;align-items:baseline;gap:8px">
+          <b>${d ? "✓ " : ""}${inline(q.title)}</b>
+          <small class="muted">${q.kind === "project" ? "Project" : "Learn"} · ${early ? "from " : ""}${niceDay(q.day)}${q.lab ? ` · ${esc(LAB_NAMES[q.lab] || q.lab)} lab` : ""}</small></div>
+        ${q.text ? `<div class="prose" style="margin-top:8px">${md(q.text)}</div>` : ""}
+        ${q.lessons.length ? `<p class="muted small" style="margin:8px 0 4px">Lessons in this course:</p><ul class="ready">${q.lessons.map((k) => `<li><a href="#/l/${esc(k)}">${isDone(k) ? "✓ " : ""}${esc(lessonTitle(k))}</a></li>`).join("")}</ul>` : ""}
+        ${q.links.length ? `<p class="muted small" style="margin:10px 0 4px">Free resources:</p><ul class="ready">${q.links.map((l) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title)} ↗</a></li>`).join("")}</ul>` : ""}
+        ${q.hints.length ? `<details style="margin-top:8px"><summary class="muted">Hints</summary><ul>${q.hints.map((h) => `<li>${inline(h)}</li>`).join("")}</ul></details>` : ""}
+        <div class="row" style="margin-top:10px;gap:8px">
+          ${q.checked ? `${q.lab ? `<button type="button" class="btn ghost small" data-qterm="${esc(q.lab)}">Open the ${esc(LAB_NAMES[q.lab] || q.lab)} terminal</button>` : ""}
+            <button type="button" class="btn small" data-qcheck="${esc(q.id)}">${d ? "Check again" : "Check my work"}</button>`
+            : `<label class="mile ${d ? "on" : ""}" style="flex:1"><input type="checkbox" data-qtick="${esc(q.id)}" ${d ? "checked" : ""}><span>${q.kind === "project" ? "I've done this" : "I've done the lessons and read the resources"}</span></label>`}
+        </div><pre class="qout" hidden style="white-space:pre-wrap;margin-top:8px"></pre></div>`;
+    };
+    view.innerHTML = `<p class="eyebrow">Event · ${niceDay(ev.start)} – ${niceDay(ev.end)}</p>
+      <h1 class="page-title">${esc(ev.title)}</h1>
+      <p class="sub">${esc(ev.subtitle || "")}</p>
+      ${x.next ? `<a class="continue" href="#/event/${esc(x.next.track.id)}" data-jump="${esc(x.next.id)}" style="text-decoration:none;color:inherit">
+        <span class="eyebrow">${x.next.day <= x.today ? "Today's quest" : "Next quest · " + niceDay(x.next.day)} · ${esc(x.next.track.title)}</span>
+        <h2>${inline(x.next.title)}</h2>
+        <span class="muted">${x.n}/${x.total} quests done · ${x.live ? `${daysLeft} day${daysLeft === 1 ? "" : "s"} left` : x.today < ev.start ? `starts ${niceDay(ev.start)}` : "the event is over, but every quest stays open"}${x.due.length > 1 ? ` · ${x.due.length} waiting` : ""}</span>
+        <div class="bar ok"><i style="width:${Math.round((100 * x.n) / x.total)}%"></i></div></a>`
+        : `<div class="continue"><h2>Every quest is done. 🎉</h2><span class="muted">${x.total}/${x.total}. That's a real portfolio project, start to finish.</span></div>`}
+      <div class="prose" style="margin-top:16px">${md(ev.intro || "")}</div>
+      <ol class="road">${ev.tracks.map((t, i) => { const d = t.quests.filter((q) => x.done[q.id]).length, all = d === t.quests.length;
+        return `<li class="stage ${all ? "done" : ""} ${curTrack === t.id ? "here" : ""}"><details ${curTrack === t.id ? "open" : ""} data-track="${esc(t.id)}">
+          <summary><span class="num">${all ? "✓" : i + 1}</span><span class="st-head"><b>${esc(t.title)}</b><small>${esc(t.when || "")} · ${d}/${t.quests.length}</small>
+            <div class="bar ok"><i style="width:${Math.round((100 * d) / t.quests.length)}%"></i></div></span></summary>
+          <div class="stage-body">${t.why ? `<p class="muted" style="margin-top:12px">${inline(t.why)}</p>` : ""}${t.quests.map(quest).join("")}</div></details></li>`; }).join("")}</ol>
+      <div class="card" style="margin-top:18px"><label class="mile ${sp.remind !== false ? "on" : ""}"><input type="checkbox" id="remind" ${sp.remind !== false ? "checked" : ""}>
+        <span>Discord reminder<small>If you haven't opened the course by ${esc(ev.remind_at || "7pm")}, a message with today's quest goes to your Discord.</small></span></label></div>`;
+    const redraw = (track, id) => { const y = window.scrollY; eventPage(track); window.scrollTo(0, y); if (id) { const el = document.getElementById("q-" + id); if (el && !el.getBoundingClientRect().height) el.scrollIntoView(); } };
+    // A Run button in a quest types into that quest's lab (the page-wide handler then sends the command).
+    view.querySelectorAll(".quest [data-run]").forEach((b) => b.addEventListener("click", () => { const lab = b.closest(".quest").dataset.lab; if (lab) { setTerm(lab); lessonPage(true); } }));
+    view.querySelectorAll("[data-qterm]").forEach((b) => b.addEventListener("click", () => { setTerm(b.dataset.qterm); lessonPage(true); showTab("term"); }));
+    view.querySelectorAll("[data-qtick]").forEach((cb) => cb.addEventListener("change", async () => {
+      const id = cb.dataset.qtick, track = cb.closest("details").dataset.track;
+      try { const r = await api("sprint", { id, on: cb.checked }); await refresh(); toast(cb.checked ? `Quest done${r.xp ? ` · +${r.xp} XP` : ""}` : "Unticked"); }
+      catch (e) { cb.checked = !cb.checked; toast("Couldn't save that. Try again?"); }
+      redraw(track, id);
+    }));
+    view.querySelectorAll("[data-qcheck]").forEach((b) => b.addEventListener("click", async () => {
+      const id = b.dataset.qcheck, card = b.closest(".quest"), out = card.querySelector(".qout"), track = b.closest("details").dataset.track;
+      b.disabled = true; b.textContent = "Checking…";
+      try {
+        const r = await api("sprint", { id });
+        if (r.ok) { await refresh(); toast(r.xp ? `Project passed · +${r.xp} XP` : "Still passing ✓"); redraw(track, id); return; }
+        out.hidden = false; out.textContent = "Not yet. The check didn't pass" + (r.out ? ":\n" + r.out : ". Read the task again, and the hints.");
+      } catch (e) { toast("Couldn't run the check. Try again?"); }
+      b.disabled = false; b.textContent = "Check my work";
+    }));
+    const rm = $("#remind");
+    rm.addEventListener("change", async () => {
+      try { await api("sprint-settings", { remind: rm.checked }); await refresh(); toast(rm.checked ? "Reminders on" : "Reminders off"); }
+      catch (e) { rm.checked = !rm.checked; toast("Couldn't save that. Try again?"); }
+    });
+  };
+
   const notFound = () => { lessonPage(false); view.innerHTML = `<h1 class="page-title">Not found</h1><p><a href="#/">Home</a></p>`; };
 
   const route = async () => {
@@ -708,6 +793,8 @@
       else if (h === "challenges" || h.startsWith("challenges/")) window.Play.board(h.slice(11) || null);
       else if (h.startsWith("c/")) await window.Play.challenge(decodeURIComponent(h.slice(2)));
       else if (h.startsWith("boss/")) window.Play.bossPage(decodeURIComponent(h.slice(5)));
+      else if (h === "event" && COURSE.event) eventPage();
+      else if (h.startsWith("event/") && COURSE.event) eventPage(decodeURIComponent(h.slice(6)));
       else if (h === "roadmap") roadmapPage();
       else if (h.startsWith("roadmap/")) roadmapPage(decodeURIComponent(h.slice(8)));
       else if (h === "videos") videosPage();

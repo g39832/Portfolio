@@ -6,6 +6,8 @@ lessons:
         **GitOps**: Git is the only way to change the cluster. An agent **inside** the cluster watches your repo and makes the cluster match it. Every change is reviewed, logged, and easy to undo with `git revert`.
 
         You already run this. Your **Argo CD** watches `cluster/k8s` in your Portfolio repo.
+
+        ![GitOps: Argo CD makes the cluster match Git.](img/gitops.svg)
     - title: Argo CD is running
       run: |-
         kubectl -n argocd get deploy
@@ -40,6 +42,8 @@ lessons:
     - title: You built this
       say: |
         Your monitoring runs **inside** the cluster: kube-prometheus-stack (Prometheus, Alertmanager, Grafana, node-exporter, kube-state-metrics), plus Loki for logs. It's installed from a file in Git, like everything else.
+
+        ![What kube-prometheus-stack installs and how the parts connect.](img/monitoring-stack.svg)
       run: |-
         kubectl -n monitoring get pods -o wide
       see: |
@@ -79,6 +83,8 @@ lessons:
         GitOps says everything lives in Git. But you can't put passwords in Git, even a private repo. So your secrets are still made by hand with setup scripts, and a rebuilt cluster needs every script run again.
 
         **Sealed Secrets** fixes that. A controller in the cluster holds a private key. You encrypt secrets with its **public** key using `kubeseal`. Only the cluster can decrypt them, so the encrypted file is safe even in a public repo.
+
+        ![Sealed Secrets: encrypt with the public key, only the cluster can open it.](img/sealed-secrets.svg)
     - title: The controller
       run: |-
         kubectl -n kube-system get deploy sealed-secrets-controller
@@ -130,6 +136,8 @@ lessons:
         **Chaos engineering** means breaking things on purpose, in a controlled way, to find weak spots before they find you. Netflix made it famous with a tool that randomly switched off servers.
 
         The method: write a **hypothesis**, break one thing, watch, put it back, write down what you learned.
+
+        ![A chaos experiment: hypothesis, limit, break, observe, write up.](img/chaos.svg)
     - title: A hypothesis
       say: |
         Example: "If the Pi 4 goes offline, the website stays up, because the web pods don't run on it." Is that true? Check where the website runs.

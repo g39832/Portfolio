@@ -27,6 +27,8 @@ lessons:
     title: "1. What a computer really is"
     minutes: 25
     teach: |
+      > **In plain words:** A computer is a machine that follows instructions very fast. It has a brain (the CPU), a short-term memory that forgets when the power goes off (RAM), and a long-term memory that keeps things (the disk). Everything else in this course is just software telling those parts what to do.
+
       ### Learning objectives
       By the end of this chapter you can:
       - name the four parts every computer has and say what each one does
@@ -154,6 +156,8 @@ lessons:
     title: "2. Operating systems, programs and processes"
     minutes: 25
     teach: |
+      > **In plain words:** The operating system is the manager that sits between your programs and the hardware. Programs ask it for things ("open this file", "send this over the network") and it shares the computer out fairly. On servers that manager is almost always Linux.
+
       ### Learning objectives
       - explain what an operating system is, and what the kernel does
       - tell a program apart from a process
@@ -266,6 +270,8 @@ lessons:
     title: "3. Servers, clients and the cloud"
     minutes: 30
     teach: |
+      > **In plain words:** A server is just a computer whose job is to answer requests from other computers, all day, without a screen. Your Pis and the mini PC are servers. When you open a website, some server somewhere answered you.
+
       ### Learning objectives
       - explain what makes something a server, and what a client is
       - describe one request and response between them
@@ -388,6 +394,8 @@ lessons:
     title: "4. The terminal and the shell"
     minutes: 30
     teach: |
+      > **In plain words:** The terminal is a text window where you type commands instead of clicking. The program that reads what you type and runs it is called the shell (here, bash). It feels slow at first, but it is how you control servers that have no screen.
+
       ### Learning objectives
       - explain the difference between a terminal, a shell and a command
       - break any command into its command, flags and arguments
@@ -507,6 +515,8 @@ lessons:
     title: "5. Files, folders and paths"
     minutes: 30
     teach: |
+      > **In plain words:** Linux keeps everything in one big tree of folders that starts at `/`. A path is just directions through that tree, like a street address. Learn to read paths and you can find anything on any server.
+
       ### Learning objectives
       - picture the Linux file system as one tree, and name its main folders
       - write absolute and relative paths, and use `.`, `..` and `~`
@@ -643,6 +653,8 @@ lessons:
     title: "6. How computers talk: networks and the internet"
     minutes: 35
     teach: |
+      > **In plain words:** A network is computers passing messages to each other. Each computer has an address (an IP), each program on it has a door number (a port), and names like google.com are turned into addresses by DNS, the internet's phone book.
+
       ### Learning objectives
       - explain what an IP address and a port are, and why you need both
       - tell private and public addresses apart

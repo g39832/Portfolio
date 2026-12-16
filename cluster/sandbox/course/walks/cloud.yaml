@@ -6,6 +6,8 @@ lessons:
         "The cloud" is someone else's data centres, rented by the minute. Amazon (**AWS**), Google (**Google Cloud**, GCP) and Microsoft (**Azure**) are the big three.
 
         The important part for DevOps: everything there (a server, a network, a database, a permission) is created and deleted by an **API call**. So it can all be done by code.
+
+        ![On-prem, IaaS, PaaS, SaaS: who manages which layer.](img/cloud-models.svg)
     - title: Who manages what
       say: |
         Three levels, from "you do more" to "they do more":
@@ -49,6 +51,8 @@ lessons:
     - title: Who can do what
       say: |
         **IAM** (identity and access management) decides who may do what to which thing. In the cloud everything is an API call, even "delete the database", and IAM checks every one. It's the most important security control there is.
+
+        ![How a cloud decides whether a request is allowed.](img/iam-decision.svg)
     - title: A policy is JSON
       say: |
         Permissions are written as **policies** in JSON. Each **statement** has an **Effect** (Allow or Deny), **Actions** (like `s3:GetObject`) and **Resources** (which bucket or file). Let's read the team's policy, formatted by `jq`.
@@ -91,6 +95,8 @@ lessons:
         In the cloud, everything that's running costs money every hour. So cost is part of the engineer's job. This practice is called **FinOps**.
 
         The usual wins: **tag** everything (team, environment) so the bill can be split, **turn off** idle things, and **right-size** servers that are mostly idle.
+
+        ![Where cloud money goes, and the usual fix.](img/cost-drivers.svg)
     - title: Read a bill
       say: |
         Here's a month of a small company's bill. `column` lines it up.

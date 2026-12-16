@@ -8,9 +8,14 @@ lessons:
     title: How backups really work
     minutes: 25
     teach: |
+      > **In plain words:** A backup is a copy you can bring back after something goes wrong. restic takes snapshots that look complete each time but only store what changed, encrypts them, and lets you keep a sensible history.
+
       Nobody cares about backups. They care about **restores**. A backup you've never restored from is a hope, not a plan.
 
       ### The 3-2-1 rule
+
+      ![The 3-2-1 rule, on your homelab.](img/321.svg)
+
       **3** copies of your data, on **2** kinds of storage, **1** of them off-site. For your cluster: the live data on the Pi, plus restic snapshots in Backblaze B2 every night. That's the off-site copy, and since Supabase's free plan keeps no backups, B2 is the only extra layer your other projects have too.
 
       ### restic in five commands
@@ -25,6 +30,9 @@ lessons:
       restic splits files into chunks and stores each chunk **once** (deduplication), so a nightly backup of a mostly unchanged folder takes seconds and almost no space. Everything is **encrypted** with your repository password. Lose the password and the backups are noise. Keep it off the Pi.
 
       ### Retention
+
+      ![restic snapshots store only what changed.](img/restic-snapshots.svg)
+
       You don't want every snapshot forever. A policy like "7 daily, 4 weekly, 12 monthly" keeps recent detail and long history:
 
       ```
@@ -70,6 +78,8 @@ lessons:
     title: Live databases and trusting your backups
     minutes: 20
     teach: |
+      > **In plain words:** A backup only counts if you've proved you can restore it. Databases must be copied safely while they're in use, and you should know how much data you could lose (RPO) and how long a restore takes (RTO).
+
       ### Don't copy a database that's being written to
       Copying a SQLite (or any database) file while the app writes to it can catch it halfway through a change. The copy looks fine until the day you need it. Use the database's own backup method:
 
@@ -87,6 +97,9 @@ lessons:
       - **Test restores**: restore to a scratch folder and *open* the data. Your `restore.sh` restores the ledger and runs integrity checks, and you ran it once when you set it up. Doing that monthly is a good habit.
 
       ### RPO and RTO
+
+      ![RPO (data you could lose) and RTO (time you're down).](img/rpo-rto.svg)
+
       - **RPO** (recovery point objective): how much data you can afford to lose. Nightly backups mean up to about 24 hours of it.
       - **RTO** (recovery time objective): how long the restore may take. Practice it once, so you know the real number.
 

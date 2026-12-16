@@ -12,6 +12,10 @@ lessons:
     title: "Project: GitOps with Argo CD"
     minutes: 60
     teach: |
+      > **In plain words:** GitOps means Git is the single source of truth for the cluster. Argo CD watches the repository and makes the cluster match it, so every change is a commit and rolling back is a revert.
+
+      ![GitOps: Argo CD makes the cluster match Git.](img/gitops.svg)
+
       > **Done on 2026-12-02.** Argo CD runs in your cluster and syncs `cluster/k8s` from your Portfolio repo. The walk-through above shows it live; the plan below is how it was built, kept so you can explain it in an interview.
 
       Before GitOps, updating your cluster meant SSH, `git pull`, and running a deploy script. **GitOps** flips that around: an agent *inside* the cluster watches your Git repo and makes the cluster match it. Git becomes the only way to change things. Every change is reviewed, logged and easy to undo with `git revert`.
@@ -68,6 +72,10 @@ lessons:
     title: "Project: metrics and dashboards in the cluster"
     minutes: 60
     teach: |
+      > **In plain words:** This project installs the full monitoring stack with one Helm chart: Prometheus to collect numbers, Grafana to graph them, and Alertmanager to tell you when something is wrong.
+
+      ![What kube-prometheus-stack installs and how the parts connect.](img/monitoring-stack.svg)
+
       > **Done on 2026-11-30.** kube-prometheus-stack and Loki run in the `monitoring` namespace, with your own alerts going to Discord and ntfy. The walk-through above shows it live; the plan below is how it was built.
 
       Prometheus and Grafana used to run in Docker on the Pi 5, outside Kubernetes. Moving monitoring *into* the cluster means it sees every pod and node automatically, and it's set up as code like everything else.
@@ -119,6 +127,10 @@ lessons:
     title: "Project: secrets that can live in Git"
     minutes: 40
     teach: |
+      > **In plain words:** Normal Secrets can't go in Git because anyone can decode them. Sealed Secrets locks a secret with the cluster's public key so the locked version is safe to commit; only the cluster can unlock it.
+
+      ![Sealed Secrets: encrypt with the public key, only the cluster can open it.](img/sealed-secrets.svg)
+
       Your secrets are made by hand-run setup scripts, which works but isn't GitOps: rebuild the cluster and you have to remember every script. **Sealed Secrets** lets you commit secrets safely. A controller in the cluster holds a private key, and you encrypt with its public key using `kubeseal`. Only the cluster can decrypt them, so the encrypted `SealedSecret` YAML is safe in a public repo.
 
       ```
@@ -163,9 +175,14 @@ lessons:
     title: "Project: break it on purpose, then write the postmortem"
     minutes: 45
     teach: |
+      > **In plain words:** Here you break something on purpose, in a safe place, with a plan, then write up what happened like a real incident. Practising when it's calm is how you stay calm when it's real.
+
       Things will break. What makes someone senior is how they respond, and what they change afterwards. **Chaos engineering** means breaking things on purpose, in a controlled way, to find weak spots before they find you.
 
       ### The experiment (safe version)
+
+      ![A chaos experiment: hypothesis, limit, break, observe, write up.](img/chaos.svg)
+
       1. **Hypothesis**: "If the Pi 4 goes offline, the website stays up, because ___." (Write what you *think* will happen.)
       2. **Do it**: `ssh pi2`, then `sudo systemctl stop k3s-agent`. Watch with `kubectl get nodes -w` and `kubectl get pods -A -o wide` from the Pi 5, and load your site and the start page on your phone.
       3. **Bring it back**: `sudo systemctl start k3s-agent`.

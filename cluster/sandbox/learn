@@ -155,9 +155,8 @@ def intro():
         nxt = next((i for i, m in enumerate(ms, 1) if m["title"] not in done and m["check"]), None)
         print(f"\n {G}{len(done)}{X}/{len([m for m in ms if m['check']])} missions done." +
               (f"  Next: {B}{nxt}. {ms[nxt - 1]['title']}{X}  ({D}learn {nxt}{X})" if nxt else ""))
-        print(f" Type {B}learn{X} for every mission.\n")
-    else:
-        print()
+        print(f" Type {B}learn{X} for every mission.")
+    print(f" {D}A starting file missing? {X}{B}refill{X}{D} puts it back (never touches your own changes).{X}\n")
 
 
 def reset():

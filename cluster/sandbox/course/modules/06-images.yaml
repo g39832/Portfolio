@@ -8,6 +8,8 @@ lessons:
     title: What a container really is
     minutes: 15
     teach: |
+      > **In plain words:** A container is a normal Linux process with walls around it: it sees only its own files, its own network and a limited share of the machine. Its files come from an image built in stacked layers.
+
       Before you build images, it helps to see there's no magic. A container is a process that the kernel runs with:
 
       - **namespaces**, which give it its own view of processes (PID 1 is your app), the network, mounts and hostname
@@ -23,6 +25,9 @@ lessons:
       This terminal is itself a container in a pod on your Pi 5. Process 1 is whatever started it, and `memory.max` is the limit from the pod's YAML.
 
       ### Images are layers
+
+      ![An image is read-only layers; a running container adds one writable layer.](img/image-layers.svg)
+
       Each Dockerfile step that changes files makes a **layer**: a tarball of the differences. Layers are shared between images and cached between builds. An image's name is `registry/repo:tag`, and the tag can move. The **digest** (`@sha256:...`) can't.
 
       ```
@@ -64,6 +69,8 @@ lessons:
     title: "Tags, digests and registries"
     minutes: 30
     teach: |
+      > **In plain words:** A registry is an app store for images, like Docker Hub or GitHub's GHCR. You push an image there once; every machine that needs it pulls it. Tags are names for versions; a digest is the exact fingerprint.
+
       ### Learning objectives
       By the end of this chapter you can:
       - read a full image reference: registry, owner, name, tag, digest
@@ -179,12 +186,17 @@ lessons:
     title: Writing good Dockerfiles
     minutes: 30
     teach: |
+      > **In plain words:** A Dockerfile is the recipe for an image, read top to bottom. A good one starts from a small base, puts slow-changing steps first so rebuilds are fast, and doesn't run the app as root.
+
       A Dockerfile is a recipe: start `FROM` an image, `RUN` commands, `COPY` files in, then say what to run. The difference between a beginner's Dockerfile and a good one is size, speed and safety.
 
       ### 1. Pin a small base
       `FROM python:latest` changes under you and is around 1 GB. `FROM python:3.13-slim` is pinned and a fraction of the size. Smaller images pull faster on Pis and carry fewer vulnerable packages.
 
       ### 2. Order for the cache
+
+      ![Order a Dockerfile so the build cache helps you.](img/build-cache.svg)
+
       Docker reuses a layer if that step *and everything before it* didn't change. Put things that rarely change first:
 
       ```
@@ -201,6 +213,9 @@ lessons:
       Add a user and switch to it: `RUN useradd -u 1000 app` then `USER 1000`. If the app is broken into, the attacker isn't root in the container. Your playground namespace enforces rules like this.
 
       ### 5. Multi-stage builds
+
+      ![A multi-stage build ships only the finished app.](img/multistage.svg)
+
       Build in one stage (with compilers and dev tools), then copy only the result into a clean final stage:
 
       ```
@@ -253,6 +268,8 @@ lessons:
     title: "When a container won't stay up: exit codes and debugging"
     minutes: 35
     teach: |
+      > **In plain words:** When a container keeps dying, it leaves clues: an exit code (a number for how it ended), its last log lines, and what `docker inspect` says. Read them in that order before changing anything.
+
       ### Learning objectives
       By the end of this chapter you can:
       - read a container's exit code and know what the common ones mean
@@ -269,6 +286,9 @@ lessons:
       | **`--entrypoint`** | Override the image's start command, for example with a shell. |
 
       ### Exit codes tell you a lot
+
+      ![What a container's exit code tells you.](img/exit-codes.svg)
+
       | Code | Usually means |
       | --- | --- |
       | `0` | finished normally (fine for a job, odd for a server) |
@@ -365,6 +385,10 @@ lessons:
     title: Build, run, then run it on the cluster
     minutes: 20
     teach: |
+      > **In plain words:** Shipping means: build the image, push it to a registry, then tell the cluster to run it. The same image that worked on your machine is the one that runs on the Pis.
+
+      ![From Dockerfile to a pod on the Pis.](img/ship-path.svg)
+
       ### Build and run
       ```
       $ cd ~/app && docker build -t myapp .

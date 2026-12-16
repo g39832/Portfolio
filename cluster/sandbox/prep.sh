@@ -31,8 +31,14 @@ KC
 fi
 cd "$HOME" || exit 1
 # mkdir as a lock, so the course and a terminal opening at the same moment don't both seed.
+# .seeded holds a fingerprint of the seed.sh that filled the lab (plus topup.py's version). When
+# it changes (a newer course needs newer starting files), topup.py adds only what's missing.
+want="$(cat "$SANDBOX/envs/$lab/seed.sh" "$SANDBOX/topup.py" | md5sum | cut -c1-16)"
 if [ ! -f "$HOME/.seeded" ] && mkdir "$HOME/.seeding" 2>/dev/null; then
   echo "Setting up the $lab lab for the first time..."
-  "$SANDBOX/envs/$lab/seed.sh" && touch "$HOME/.seeded"
+  "$SANDBOX/envs/$lab/seed.sh" && echo "$want" > "$HOME/.seeded"
+  rmdir "$HOME/.seeding"
+elif [ "$(cat "$HOME/.seeded" 2>/dev/null)" != "$want" ] && mkdir "$HOME/.seeding" 2>/dev/null; then
+  python3 "$SANDBOX/topup.py" "$lab" && echo "$want" > "$HOME/.seeded"
   rmdir "$HOME/.seeding"
 fi

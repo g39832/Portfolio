@@ -10,6 +10,8 @@ lessons:
     title: "Why Kubernetes: from one container to a cluster"
     minutes: 35
     teach: |
+      > **In plain words:** Kubernetes runs your containers across several machines and keeps them running. You tell it what you want ("3 copies of this app"), and it works out where to put them and fixes things when they break.
+
       ### Learning objectives
       By the end of this chapter you can:
       - explain what problems appear when you run containers on several machines
@@ -127,6 +129,8 @@ lessons:
     title: "Pods from zero"
     minutes: 35
     teach: |
+      > **In plain words:** A pod is the smallest thing Kubernetes runs: one container (sometimes a few that work closely together) with its own address. Pods are disposable; Kubernetes replaces them rather than repairing them.
+
       ### Learning objectives
       By the end of this chapter you can:
       - explain what a pod is and why it, not the container, is Kubernetes's unit
@@ -244,6 +248,8 @@ lessons:
     title: "Manifests: YAML, apply and labels"
     minutes: 35
     teach: |
+      > **In plain words:** A manifest is a YAML file that describes something you want in the cluster. Every one has the same four parts: what kind of thing it is, its API version, its name and labels, and the details of what you want.
+
       ### Learning objectives
       By the end of this chapter you can:
       - read any Kubernetes manifest by its four top-level parts
@@ -375,9 +381,16 @@ lessons:
     title: Desired state
     minutes: 20
     teach: |
+      > **In plain words:** You don't tell Kubernetes what to do step by step; you tell it what should exist. Controllers keep comparing that wish with reality and fix any difference, forever. Delete a pod and a new one appears.
+
+      ![The control loop: compare desired with actual, fix the difference, repeat.](img/reconcile.svg)
+
       Kubernetes' big idea: you don't give it orders like "start a container on the Pi 4". You write down **what you want** ("3 copies of this image, always"). Controllers then loop forever, comparing what you want with what exists and fixing the difference. That loop is called **reconciliation**.
 
       ### The pieces
+
+      ![How the main objects fit together.](img/k8s-objects.svg)
+
       - **Node**: a machine (your `raspberrypi` and `pi2`). The **control plane** (API server, scheduler, controllers) runs on the Pi 5 in k3s.
       - **Pod**: one or more containers that share a network and volumes. It's the smallest thing Kubernetes runs. Pods are cattle, not pets: they get replaced, not repaired.
       - **Deployment**: "keep N pods of this template running". It manages a **ReplicaSet**, which manages the pods.
@@ -438,6 +451,10 @@ lessons:
     title: Services and config
     minutes: 25
     teach: |
+      > **In plain words:** Pods come and go and change address, so a Service gives a group of them one steady name and address. Settings live outside the image in ConfigMaps and Secrets, so one image works everywhere.
+
+      ![A Service: one steady name in front of changing pods.](img/service-routing.svg)
+
       Pods come and go, and each new one gets a new IP. A **Service** gives a set of pods one stable name and IP, and spreads traffic across the ones that are **ready**. It finds them by **label selector**: `app=hello` means any pod with that label.
 
       ```
@@ -496,7 +513,12 @@ lessons:
     title: Rollouts, probes and limits
     minutes: 30
     teach: |
+      > **In plain words:** Updating an app swaps old pods for new ones a few at a time, only moving on when the new ones say they are ready. Requests and limits tell Kubernetes how much CPU and memory each pod needs and may use.
+
       ### Rolling updates
+
+      ![A rolling update, step by step.](img/rolling-update.svg)
+
       Change a Deployment's pod template (a new image, say) and it makes a new ReplicaSet. It brings new pods up and takes old ones down a few at a time, so there's no downtime if the new pods become *ready*. Old ReplicaSets are kept (scaled to 0), so you can go back:
 
       ```
@@ -557,7 +579,12 @@ lessons:
     title: Debugging, Jobs, RBAC and Helm
     minutes: 30
     teach: |
+      > **In plain words:** When something in the cluster is broken, go from the outside in: what state is it in (`get`), what happened to it (`describe`), what did it say (`logs`), and what does it look like inside (`exec`). The same loop solves most problems.
+
       ### The debugging loop
+
+      ![The debugging loop: get, describe, logs, exec, fix.](img/debug-loop.svg)
+
       When something's wrong, go from the outside in:
 
       1. `kubectl get pods`: what's the STATUS? `Pending`, `ErrImagePull`/`ImagePullBackOff`, `CrashLoopBackOff`, `OOMKilled`?
@@ -622,9 +649,14 @@ lessons:
     title: Nodes, scheduling and maintenance
     minutes: 30
     teach: |
+      > **In plain words:** Nodes are the machines in the cluster. The scheduler decides which node each pod runs on, based on how much room there is and any rules you set. Before working on a machine you move its pods away (drain), then let them back (uncordon).
+
       Your cluster has three **nodes**: the mini PC (`minipc`, the control plane), the Pi 5 (`raspberrypi`) and the Pi 4 (`pi2`). This lesson is about where pods end up, and how to take a node away safely. That's exactly what the mini PC RAM upgrade needed.
 
       ### Who decides where a pod runs?
+
+      ![How the scheduler picks a node.](img/scheduler.svg)
+
       The **scheduler** (part of the control plane) picks a node for every new pod. It filters out nodes that *can't* take it, then scores the rest:
 
       - **Requests**: a pod asking for 512Mi of memory only fits on a node with 512Mi left *unrequested*. Limits don't count here, requests do.
@@ -716,6 +748,10 @@ lessons:
     title: Storage and stateful apps
     minutes: 30
     teach: |
+      > **In plain words:** Pods lose their files when they're replaced, so data that must survive lives in a volume. A pod asks for space with a claim (PVC), and the cluster finds or makes a real piece of disk for it.
+
+      ![Pod → PVC → StorageClass → PV.](img/pvc.svg)
+
       Pods are disposable: delete one and its files are gone. Anything you want to keep (a database, Jellyfin's watch history, your Campaign Ledger) needs a **volume** that lives longer than the pod.
 
       ### The kinds you'll meet

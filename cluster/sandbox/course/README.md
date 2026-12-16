@@ -53,9 +53,15 @@ diagrams, a **Worked example**, **Common mistakes**, **On the job** and a **Summ
 - tables: `| a | b |` rows with a `| --- | --- |` line under the header
 - figures: a line that is only `![Caption shown under it](img/name.svg)`. Click opens it full size.
 
+Every lesson's `teach` starts with a one-paragraph `> **In plain words:** ...` box: the whole idea in everyday
+words, with no new terms. The page shows it at the very top of the lesson, above the walk-through.
+
 Diagrams are drawn by code so they all match: add a `fig_<name>()` function to `diagrams/<unit>.py`
 (using the small kit in `diagrams/svg.py`: box, group, arrow, text, chip), then run
-`python diagrams/build.py`, which writes `static/img/<name>.svg`. Commit the SVGs too.
+`python diagrams/build.py`, which writes `static/img/<name>.svg`. Commit the SVGs too. Most diagrams are one of the
+ready-made layouts in `svg.py`, filled in with words: `flow` (boxes left to right, optional loop back), `stack`
+(layers), `compare` (two columns), `cycle` (a loop of boxes) and `table`. Check new ones by eye: open the SVGs in
+a browser (headless Chrome `--screenshot` works) before committing.
 
 ## Walk-throughs (`walks/<module>.yaml`)
 
@@ -83,6 +89,9 @@ lessons:
         why: ...
       lab: k8s                  # optional, defaults to the module's lab (only used by check)
 ```
+
+Test them all with `python3 test-labs.py --walks` in the pod (it runs every step's run and check, in order, in
+a scratch WORK, and lists failing checks and steps that print "No such file"; read those, some break on purpose).
 
 Rules: walk-through files and cluster objects are named `walk*` (`~/walk/`, `walk-web`...) so they never touch
 a graded task, every walk-through cleans up after itself, and commands must work when re-run. Keep `run` and
@@ -200,3 +209,26 @@ question per part of each Feed command card (`load_reps` in server.py), so new c
 - Each answer counts toward the streak. A day's reps are one `reps` event (n, xp, understood, goal), so a long
   session can't push older history out of the event log. XP: +1 per right, +5 per newly understood, +10 for the daily goal (10/20/40/60).
 - Progress: `p["reps"]` = `{items: {id: {box, due, right, wrong}}, goal, auto}`.
+
+## Starting files (`envs/<lab>/seed.sh`)
+
+A lab's home is seeded the first time it opens, and `.seeded` keeps a fingerprint of `seed.sh` (+ `topup.py`).
+When you change a seed.sh, labs that were seeded before get only the missing files the next time they open
+(`../topup.py`: it runs the seed in a scratch home and copies over what's missing; it never overwrites a file,
+never mixes into an existing Git repo, and copies the backups lab's restic repo + password only as a set).
+In a terminal, `refill` does the same any time, for when a starting file was deleted while practising.
+
+## The event (`event.yaml`) and the Discord reminder
+
+A time-boxed event on top of the course: the **Event** tab (`#/event`) and a card on Home. `event.yaml` has
+`tracks`, each with `quests` (`id`, `day`, `title`, `kind: learn|project`, optional `text`, `lessons` (course
+lesson keys, shown as links and never auto-completed), `links` (free, checked), `hints`, and `lab` + `check`).
+A quest with a check is ticked only when its check passes in its lab; the rest are ticked by hand. Progress is
+`progress.json` → `sprint` (`done`, `remind`). Quest ids are saved, so keep them stable. Projects use ports
+8188/8190 so they never clash with the lessons' ports.
+
+Every visit, the server writes `/work/.course/reminder.json` (last visit, the reminder switch, every quest's day
+and done state), and `enter.sh` writes `/work/.course/term-seen` when a lab terminal opens.
+`cluster/k8s/56-course-reminder.yaml` (CronJob, 7 pm America/Chicago) reads only those two files and posts to
+Discord if neither happened today, naming the oldest open quest. Its webhook is the `course-discord` Secret in
+`sandbox` (made by hand, see the file's header), never visible in the lab terminals.

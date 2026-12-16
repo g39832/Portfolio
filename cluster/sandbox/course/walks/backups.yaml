@@ -6,6 +6,8 @@ lessons:
         People don't really want backups. They want **restores**: getting their data back. A backup you've never restored from is a hope, not a plan.
 
         The classic rule is **3-2-1**: **3** copies of your data, on **2** kinds of storage, **1** of them in another place. Your cluster: the live data on the nodes, plus a nightly copy in Backblaze B2.
+
+        ![The 3-2-1 rule, on your homelab.](img/321.svg)
     - title: restic
       say: |
         **restic** is the backup tool your cluster uses. It encrypts everything before it leaves the machine and stores each file only once, even across many backups. A backup storage area is called a **repository**.
@@ -81,6 +83,8 @@ lessons:
         Copying a database file while an app writes to it can catch it halfway through a change. The copy looks fine until the day you need it, and then it's broken.
 
         Use the database's **own** backup method instead.
+
+        ![RPO (data you could lose) and RTO (time you're down).](img/rpo-rto.svg)
     - title: SQLite's backup command
       say: |
         This lab has a SQLite database. `.backup` makes a safe, consistent copy even while it's in use.

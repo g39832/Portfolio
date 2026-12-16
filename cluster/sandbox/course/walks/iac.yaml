@@ -6,6 +6,8 @@ lessons:
         Setting up a server by hand works once. The second time you forget a step, and the two servers end up a little different. **Infrastructure as code** (IaC) writes the setup down as files that a tool applies the same way every time, and that you can review in Git.
 
         **Ansible** is the most common tool for setting up machines. Your homelab uses it to reach all three nodes.
+
+        ![Ansible: one control machine, SSH to every host.](img/ansible-flow.svg)
     - title: Inventory
       say: |
         An **inventory** lists the machines Ansible manages. This lab's has one: the lab itself (`localhost`).
@@ -59,6 +61,8 @@ lessons:
         Ansible sets up machines. **OpenTofu** (the open-source version of **Terraform**) **creates** things: cloud servers, DNS records, buckets. You describe the **resources** you want in `.tf` files; Tofu works out what to create, change or delete.
 
         This lab practises with the simplest resource there is: a local file.
+
+        ![write → plan → apply, with state remembering what exists.](img/tofu-loop.svg)
     - title: The file
       run: |-
         cat ~/tofu/main.tf

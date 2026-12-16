@@ -14,7 +14,7 @@ Usage (in the pod):  python3 test-labs.py [--work /work/.labtest] [--sandbox /op
 It leaves Docker objects and playground objects behind, so run `test-labs.py --clean` afterwards
 (removes containers/networks/volumes created during the run, and empties playground).
 """
-import argparse, glob, json, os, re, shutil, subprocess, sys, time
+import argparse, glob, json, os, re, shutil, subprocess, sys, tempfile, time
 
 import yaml
 
@@ -24,6 +24,7 @@ ap.add_argument("--sandbox", default=os.path.dirname(os.path.abspath(__file__)))
 ap.add_argument("--clean", action="store_true", help="remove what the last run made in Docker and playground")
 ap.add_argument("--keep", action="store_true", help="don't wipe WORK first")
 ap.add_argument("--teach", action="store_true", help="instead: run every '$ ' command in the lessons' text, in order, and list the ones that fail")
+ap.add_argument("--walks", action="store_true", help="instead: run every walk-through step (run, then check) in order and list what fails")
 ap.add_argument("only", nargs="*")
 a = ap.parse_args()
 SB, WORK = a.sandbox, a.work
@@ -87,17 +88,24 @@ def run(lab, cmd, timeout=60):
     env, home = env_for(lab)
     os.makedirs(home, exist_ok=True)
     if not os.path.exists(os.path.join(home, ".seeded")):
-        r = subprocess.run([os.path.join(SB, "envs", lab, "seed.sh")], cwd=home, env=env, capture_output=True, text=True, timeout=300)
+        # SEED_TOPUP=1: the k8s seed must not empty the real playground (other runs, and your own work, use it).
+        r = subprocess.run([os.path.join(SB, "envs", lab, "seed.sh")], cwd=home, env=dict(env, SEED_TOPUP="1"), capture_output=True, text=True, timeout=300)
         if r.returncode:
             print(f"  seed {lab} FAILED:", (r.stdout + r.stderr)[-800:])
         open(os.path.join(home, ".seeded"), "w").close()
     t = time.time()
-    try:
-        r = subprocess.run(["bash", "-c", cmd], cwd=home, env=env, capture_output=True, text=True,
-                           timeout=timeout, stdin=subprocess.DEVNULL)
-        return r.returncode, (r.stdout + r.stderr)[-1200:], time.time() - t
-    except subprocess.TimeoutExpired as e:
-        return 124, f"timeout after {timeout}s", time.time() - t
+    # Output goes to a file, not a pipe: a step that starts a background job would keep a pipe open.
+    with tempfile.TemporaryFile("w+") as out:
+        try:
+            r = subprocess.run(["bash", "-c", cmd], cwd=home, env=env, stdout=out, stderr=subprocess.STDOUT, text=True,
+                               timeout=timeout, stdin=subprocess.DEVNULL)
+            rc = r.returncode
+        except subprocess.TimeoutExpired:
+            rc = 124
+        out.seek(0, 2)
+        out.seek(max(0, out.tell() - 4000))
+        text = out.read()[-1200:]
+        return rc, (text if rc != 124 else text + f"\ntimeout after {timeout}s"), time.time() - t
 
 
 def missions(lab):
@@ -134,12 +142,67 @@ if a.teach:
                 if SKIP.search(c):
                     print(f"skip {mod['id']}/{l['id']}: {c}"); continue
                 rc, out, t = run(mod["lab"], c, 60)
-                if rc:
+                if rc or re.search(r"No such file or directory|cannot access", out):
                     fails += 1
                     print(f"FAIL {mod['id']}/{l['id']}: {c}\n     " + out.strip()[-300:].replace("\n", "\n     "), flush=True)
                 else:
                     print(f"ok   {mod['id']}/{l['id']}: {c}", flush=True)
+    # The Feed's "Try it" buttons, too (they open the card's module lab with the command typed in).
+    labs = {yaml.safe_load(open(p, encoding="utf-8"))["id"]: yaml.safe_load(open(p, encoding="utf-8"))["lab"]
+            for p in glob.glob(os.path.join(COURSE, "modules", "*.yaml"))}
+    for path in sorted(glob.glob(os.path.join(COURSE, "feed", "*.yaml"))):
+        f = yaml.safe_load(open(path, encoding="utf-8"))
+        if a.only and f["module"] not in a.only:
+            continue
+        for card in f["cards"]:
+            c = card.get("try")
+            if not c:
+                continue
+            if SKIP.search(c):
+                print(f"skip feed {card['id']}: {c}"); continue
+            rc, out, t = run(labs[f["module"]], c, 60)
+            if rc or re.search(r"No such file or directory|cannot access", out):
+                fails += 1
+                print(f"FAIL feed {card['id']}: {c}\n     " + out.strip()[-300:].replace("\n", "\n     "), flush=True)
+            else:
+                print(f"ok   feed {card['id']}: {c}", flush=True)
     print(f"\n{fails} lesson commands failed")
+    sys.exit(1 if fails else 0)
+
+if a.walks:
+    # Every walk-through, step by step, like a learner pressing each Run button: the step's run, then its
+    # check. A run that exits non-zero is listed (some break on purpose: read them); a failing check, or
+    # "No such file" anywhere, is a real problem.
+    # Only what can't finish on its own: following logs, watching, full-screen programs, waiting for typing.
+    SKIP = re.compile(r"((tail|logs|journalctl)\b[^|;&]*\s-f\b|\s(-w|--watch)\b|\btop\b|\bless\b|\s-it\b|\bnano\b|\bvim?\b|^ssh\b|\bwatch\b|vimtutor|^yes\b|^cat\s*$|\bread\s+-p\b)")
+    fails, warns = [], []
+    for path in sorted(glob.glob(os.path.join(COURSE, "modules", "*.yaml"))):
+        mod = yaml.safe_load(open(path, encoding="utf-8"))
+        wp = os.path.join(COURSE, "walks", mod["id"] + ".yaml")
+        walks = yaml.safe_load(open(wp, encoding="utf-8"))["lessons"] if os.path.exists(wp) else {}
+        for l in mod["lessons"]:
+            if a.only and mod["id"] not in a.only and l["id"] not in a.only:
+                continue
+            for n, st in enumerate(walks.get(l["id"], []), 1):
+                if not st.get("run"):
+                    continue
+                lab, where = st.get("lab", mod["lab"]), f"{mod['id']}/{l['id']} step {n}"
+                if SKIP.search(st["run"]):
+                    print(f"skip {where}: {st['run'][:70]}"); continue
+                if os.environ.get("TL_VERBOSE"):
+                    print(f"..   {where}: {st['run'][:80]}", flush=True)
+                rc, out, _ = run(lab, st["run"], 120)
+                missing = re.search(r"No such file or directory|cannot access|not found", out) and "command not found" not in out
+                if rc or missing:
+                    warns.append(where)
+                    print(f"{'MISS' if missing else 'rc=' + str(rc):5} {where}: {st['run'][:90]}\n      " + out.strip()[-300:].replace("\n", "\n      "), flush=True)
+                if st.get("check"):
+                    crc, cout, _ = run(lab, st["check"], 60)
+                    if crc:
+                        fails.append(where)
+                        print(f"FAIL  {where} check: {st['check'][:90]}\n      " + cout.strip()[-200:], flush=True)
+    print(f"\n{len(fails)} failing checks" + "".join(f"\n  {w}" for w in fails))
+    print(f"{len(warns)} steps exited non-zero or mention a missing file (some on purpose)")
     sys.exit(1 if fails else 0)
 
 items = []          # (group, lab, title, check, solve-commands, from-hints)

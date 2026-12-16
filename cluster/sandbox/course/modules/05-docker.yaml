@@ -10,6 +10,8 @@ lessons:
     title: "Why containers: images, containers and registries"
     minutes: 35
     teach: |
+      > **In plain words:** A container packs an app together with everything it needs, so it runs the same on your laptop, a Pi, or a cloud server. It's lighter than a whole virtual computer because it shares the machine's Linux kernel.
+
       ### Learning objectives
       By the end of this chapter you can:
       - explain the "works on my machine" problem and how containers solve it
@@ -120,6 +122,8 @@ lessons:
     title: Your first containers
     minutes: 20
     teach: |
+      > **In plain words:** `docker run` takes an image (the recipe) and starts a container (the meal). A handful of flags decide its name, whether it runs in the background, and which port on your machine reaches it.
+
       A **container** is a normal Linux process that the kernel fences off. It gets its own file system, process list and network, plus limits on CPU and memory. It isn't a virtual machine: there's no second kernel, which is why containers start in milliseconds.
 
       An **image** is the read-only starting file system plus some settings (which command to run, which port). A container is a running (or stopped) copy of an image with a thin writable layer on top.
@@ -131,6 +135,9 @@ lessons:
       ```
 
       ### The flags you'll use every day
+
+      ![docker run, one flag at a time.](img/docker-run-flags.svg)
+
       - `-d`: run in the background (detached)
       - `--name web`: a name to use instead of a random one
       - `-p 8080:80`: publish container port 80 on the host's port 8080 (**host:container**)
@@ -190,6 +197,8 @@ lessons:
     title: "The container lifecycle: start, stop, restart, remove"
     minutes: 30
     teach: |
+      > **In plain words:** A container is born (created), runs, stops, and is removed. Knowing which state it's in, and why it stopped, is most of what fixing containers is about.
+
       ### Learning objectives
       By the end of this chapter you can:
       - name a container's states and the commands that move it between them
@@ -248,7 +257,7 @@ lessons:
 
       ### Worked example: a self-healing web server
       ```
-      $ docker run -d --name web --restart unless-stopped -p 8088:80 nginx:1.29-alpine
+      $ docker rm -f web 2>/dev/null; docker run -d --name web --restart unless-stopped -p 8088:80 nginx:1.29-alpine
       $ docker ps --format '{{.Names}} {{.Status}}'
       $ docker exec web kill 1   # the app inside dies (nginx is PID 1 in there)
       $ docker ps -a --format '{{.Names}} {{.Status}}'
@@ -316,6 +325,8 @@ lessons:
     title: "Configuring containers: environment, limits and health"
     minutes: 35
     teach: |
+      > **In plain words:** The same image should work everywhere, so settings come from outside: environment variables, mounted files, and limits on how much CPU and memory it may use.
+
       ### Learning objectives
       By the end of this chapter you can:
       - pass settings into a container with environment variables and env files
@@ -433,12 +444,17 @@ lessons:
     title: Container networking
     minutes: 25
     teach: |
+      > **In plain words:** Containers get their own little network. Put them on a network you create and they can find each other by name, like `api`. You only publish a port when something outside Docker needs to reach in.
+
       Docker networks are the same ideas as the Networking module (IPs, DNS, routes), packed into one machine.
 
       ### The default bridge
       Out of the box, containers join `bridge`. They each get an IP (like `172.17.0.2`) and can reach each other **by IP only**. There's no DNS for names on the default bridge.
 
       ### Your own networks get DNS
+
+      ![Containers on your own network find each other by name.](img/docker-networks.svg)
+
       ```
       $ docker network create labnet
       $ docker run -d --name api --network labnet nginx
@@ -491,7 +507,12 @@ lessons:
     title: Data and Compose
     minutes: 25
     teach: |
+      > **In plain words:** Containers are meant to be thrown away and replaced, so anything worth keeping (databases, uploads) lives outside them in a volume. Compose writes a whole stack, with its volumes and networks, in one file.
+
       ### Containers are disposable, data isn't
+
+      ![Data lives in volumes, outside the disposable container.](img/volumes.svg)
+
       When you remove a container, its writable layer goes with it. Anything worth keeping lives *outside* the container:
 
       - a **volume** (`-v notes:/data`), which Docker manages. It's the best fit for databases.

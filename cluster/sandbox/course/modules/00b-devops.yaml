@@ -10,6 +10,10 @@ lessons:
     title: The problem DevOps solves
     minutes: 20
     teach: |
+      > **In plain words:** DevOps means the people who build software and the people who keep it running work as one team, with shared goals and lots of automation. Instead of throwing code over a wall, you ship small changes often, watch how they behave, and learn from it.
+
+      ![Dev and Ops used to work on opposite sides of a wall. DevOps takes the wall down.](img/devops-wall.svg)
+
       For a long time, software companies had two teams with opposite goals. **Developers** were rewarded for shipping changes. **Operations** was rewarded for keeping things stable, and every change is a risk to stability. So changes piled up, releases happened a few times a year, each one was huge and scary, and when it broke each side blamed the other. People call this the **wall of confusion**: code gets "thrown over the wall" to ops.
 
       **DevOps** is the set of practices that took that wall down. It isn't a tool, and it isn't really a job title either (even though "DevOps engineer" is one). It's a way of working where the people who build a service also care about how it runs, and where getting a change safely to users is fast, boring and automated.
@@ -28,6 +32,9 @@ lessons:
       3. **Continual learning**: try things, learn from failures (postmortems), and keep improving the system.
 
       ### The loop
+
+      ![The DevOps loop: plan, code, build, release, operate, monitor, and back to plan.](img/devops-loop.svg)
+
       DevOps is usually drawn as an infinity loop, because it never ends:
 
       ```
@@ -93,9 +100,14 @@ lessons:
     title: Measuring delivery (DORA metrics)
     minutes: 25
     teach: |
+      > **In plain words:** DORA metrics are four numbers that tell you how good a team is at shipping software: how often it ships, how fast a change gets out, how often a change breaks something, and how fast it gets fixed. The surprise is that fast teams are also the most stable ones.
+
       "Are we good at shipping software?" used to be a matter of opinion. For about ten years the **DORA** research program (DevOps Research and Assessment, now part of Google Cloud) has surveyed tens of thousands of teams every year and found a small set of measures that predict how well a team delivers. Interviewers and engineering managers use them constantly.
 
       ### The four keys
+
+      ![The four DORA keys: two for speed, two for stability.](img/dora-four.svg)
+
       Two measure **speed** (throughput):
       - **Deployment frequency**: how often you deploy to production. Elite teams: on demand, many times a day.
       - **Change lead time**: how long from a commit to that commit running in production. Elite: under a day.
@@ -180,12 +192,17 @@ lessons:
     title: Environments and release strategies
     minutes: 30
     teach: |
+      > **In plain words:** Code usually passes through practice copies (dev, staging) before the real one (production). When you swap the old version for the new one you can do it a little at a time, all at once with a quick way back, or for a few users first. Each way trades speed against risk.
+
       Shipping safely is a design problem, not luck. Teams use a few standard patterns, and you'll be asked about all of them.
 
       ### Environments
       Most teams have at least **dev** (anything goes), **staging** (as close to production as you can afford, for final checks) and **production** (real users). The golden rule: **build once, deploy many**. The *same* image (same digest) moves from staging to production. Only its configuration changes, through environment variables, ConfigMaps or Secrets. If you rebuild for production, you're shipping something you never tested.
 
       ### Deployment strategies
+
+      ![Rolling, blue/green and canary: three ways to replace the old version.](img/release-strategies.svg)
+
       - **Recreate**: stop the old version, start the new one. Simple, with downtime. Fine for a single-copy app that can't run two versions at once.
       - **Rolling update**: replace pods a few at a time. Kubernetes' default. No downtime, but for a while both versions serve traffic.
       - **Blue/green**: run the new version (green) next to the old one (blue), test it, then switch all traffic at once by flipping a load balancer or a Service selector. Rolling back is flipping it back. It costs double the capacity during the switch.

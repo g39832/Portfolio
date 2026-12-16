@@ -8,6 +8,8 @@ lessons:
     title: "Layers and packets: how data really travels"
     minutes: 35
     teach: |
+      > **In plain words:** Sending data over a network is like posting a letter inside several envelopes: the app's message, inside an envelope saying which program, inside one saying which computer, inside one for the next hop on the wire. Each layer only reads its own envelope.
+
       ### Learning objectives
       By the end of this chapter you can:
       - name the four layers of the TCP/IP model and what each one is for
@@ -122,9 +124,14 @@ lessons:
     title: Names to addresses (DNS)
     minutes: 20
     teach: |
+      > **In plain words:** DNS is the internet's phone book: you ask for a name (blog.example.com) and get back a number (an IP address). Your resolver asks around for you and remembers answers for a while, which is why changes can take time to show up.
+
       "It's always DNS" is a DevOps joke because it's true. Before anything connects anywhere, a name has to turn into an IP address.
 
       ### How a lookup works
+
+      ![A DNS lookup, step by step.](img/dns-resolve.svg)
+
       Your device asks its **resolver** (on your Tailscale devices, that's your Pi-hole at `100.68.50.51`). The resolver either knows the answer (it's cached for the record's **TTL**) or asks the internet's DNS servers in turn: the root, then `.org`, then the server in charge of `graysoncodes.org` (Cloudflare).
 
       ```
@@ -188,10 +195,15 @@ lessons:
     title: IPs, routes and ports
     minutes: 20
     teach: |
+      > **In plain words:** An IP address says which computer, a port says which program on it. A route is a signpost: if the address is on my own network, deliver it directly; otherwise hand it to the router (the gateway) and let it find the way.
+
       ### Addresses and networks
       An IPv4 address like `192.168.1.35` belongs to a network written in **CIDR**, like `192.168.1.0/24`. The `/24` means the first 24 bits name the network, which leaves 256 addresses for devices. Your home network, your Tailscale network (`100.x`) and your cluster's pod network (`10.42.0.0/16`) are three separate address spaces.
 
       ### Routes
+
+      ![The routing decision: deliver locally, or hand to the gateway.](img/route-decision.svg)
+
       Every machine has a routing table: "for this range, send packets *there*". Anything that matches nothing goes to the **default gateway**. On your PC that's the Orbi router. In a pod, it's the `cni0` bridge on the Pi it runs on.
 
       ```
@@ -254,6 +266,8 @@ lessons:
     title: "TCP, UDP and testing connections"
     minutes: 35
     teach: |
+      > **In plain words:** TCP is like a phone call: it sets up a connection, checks every piece arrived, and resends what got lost. UDP is like shouting across a room: faster, but nobody checks. Websites use TCP; DNS and video calls often use UDP.
+
       ### Learning objectives
       By the end of this chapter you can:
       - explain how TCP sets up a reliable connection, and why UDP doesn't bother
@@ -368,9 +382,14 @@ lessons:
     title: Subnets and CIDR math
     minutes: 25
     teach: |
+      > **In plain words:** A subnet is a block of addresses that belong together, like all the houses on one street. The `/24` in `192.168.1.0/24` says how much of the address is the street name; the rest is the house number.
+
       A **subnet** is a block of addresses that sit "next to each other": devices in it talk directly, and anything outside goes through a router. Splitting a network into subnets is how you keep things apart (home devices, pods, a database tier) and how you decide what's allowed to talk to what.
 
       ### Reading a CIDR
+
+      ![Reading a CIDR: network bits and host bits.](img/cidr.svg)
+
       An IPv4 address is 32 bits. In `192.168.1.0/24`, the `/24` says the first 24 bits are the **network** part and the last 8 bits are for **hosts**:
 
       ```
@@ -468,6 +487,10 @@ lessons:
     title: "NAT: many devices, one address"
     minutes: 30
     teach: |
+      > **In plain words:** NAT is the trick that lets every device in your home share one public internet address. The router swaps addresses on the way out and remembers who asked, so it can send replies back to the right device.
+
+      ![NAT: many private devices share one public address.](img/nat.svg)
+
       The internet has about 4 billion IPv4 addresses, which isn't enough. So your whole house shares **one public address**, and every device inside uses a private one (`192.168.1.x`). The trick that makes this work is **NAT, network address translation**.
 
       ### Source NAT (masquerade): going out
@@ -568,9 +591,14 @@ lessons:
     title: Firewalls and network policies
     minutes: 30
     teach: |
+      > **In plain words:** A firewall is a bouncer with a list of rules: it checks each connection against the list from the top and the first rule that matches decides whether it gets in. Anything not allowed is dropped.
+
       A firewall reads each packet and decides: **accept**, **drop** (silently ignore) or **reject** (refuse, and tell the sender). Everything else in security sits on top of getting this right.
 
       ### How the rules are read
+
+      ![Rules are read top to bottom; the first match wins.](img/firewall-rules.svg)
+
       - Rules sit in **chains**. On Linux the main ones are `input` (to this machine), `output` (from it) and `forward` (passing through, like on your NAT router).
       - Rules are checked **top to bottom, and the first match wins**. Order matters: an `accept` above a `drop` beats it.
       - If nothing matches, the chain's **policy** decides. A safe firewall is *default deny*: drop everything, then allow what you need (an **allowlist**).
@@ -682,6 +710,8 @@ lessons:
     title: "SSH: logging in to other computers"
     minutes: 35
     teach: |
+      > **In plain words:** SSH is a secure remote control: it gives you a terminal on another computer over an encrypted connection. Key pairs replace passwords: the public half goes on the server, the private half never leaves your machine.
+
       ### Learning objectives
       By the end of this chapter you can:
       - explain what SSH is and why it replaced older remote logins
@@ -732,10 +762,11 @@ lessons:
 
       ### Worked example: copy a file to the Pi and back
       ```
-      $ scp backup.tar.gz pi5:/tmp/          # laptop → Pi
-      $ ssh pi5 'ls -lh /tmp/backup.tar.gz'  # run one command there
-      $ scp pi5:/etc/hostname ./             # Pi → laptop
+      scp backup.tar.gz pi5:/tmp/          # laptop → Pi
+      ssh pi5 'ls -lh /tmp/backup.tar.gz'  # run one command there
+      scp pi5:/etc/hostname ./             # Pi → laptop
       ```
+      (Run these from your own PC, or from the **Real Pi** lab, which has `pi5` set up.)
       `host:path` is the remote side; a plain path is local.
 
       ### Common mistakes
@@ -798,6 +829,10 @@ lessons:
     title: Your home as a VPC
     minutes: 25
     teach: |
+      > **In plain words:** A VPC is a private network you build inside a cloud. It has the same parts as your home network: an address range, a public side and a private side, and a gateway to the internet.
+
+      ![Your home network drawn as a cloud VPC.](img/home-vpc.svg)
+
       A **VPC (virtual private cloud)** is your own private network inside AWS, Google Cloud or Azure. There's nothing new in it: it's the subnets, routes, NAT and firewalls you just did, set up with API calls instead of cables. Your house already is one:
 
       - **VPC CIDR block** (like `10.0.0.0/16`) = your `192.168.1.0/24`
@@ -876,6 +911,10 @@ lessons:
     title: Follow one request through your cluster
     minutes: 25
     teach: |
+      > **In plain words:** A request to an app in your cluster passes through several stops: DNS, the node's port, a Service, then a pod. When something is unreachable, check each stop in order until you find the one that fails.
+
+      ![One request's path through the cluster.](img/request-path.svg)
+
       Time to put the whole module together. Here's everything that happens when someone opens `https://graysoncodes.org`:
 
       1. **DNS.** The browser asks for `graysoncodes.org`. Cloudflare's DNS answers with a Cloudflare address, not your house.
@@ -967,6 +1006,8 @@ lessons:
     title: HTTP and TLS
     minutes: 20
     teach: |
+      > **In plain words:** HTTP is how browsers and servers talk: plain text requests ("GET /blog") and replies ("200 OK" plus the page). HTTPS wraps that same conversation in encryption so nobody in between can read or change it.
+
       ### HTTP is just text
       A browser opens a connection and sends lines like `GET / HTTP/1.1` and `Host: graysoncodes.org`. The server replies with a **status line**, some **headers**, a blank line, then the body. You can do it by hand with `nc`.
 
@@ -985,6 +1026,9 @@ lessons:
       A 502 from your site would mean Cloudflare or nginx is fine but couldn't reach what's behind it. Knowing which layer answered is half of debugging.
 
       ### TLS (the S in HTTPS)
+
+      ![HTTPS: the TLS handshake first, then normal HTTP inside it.](img/https.svg)
+
       TLS encrypts the connection and proves the server is who it says it is, with a **certificate** signed by a trusted **certificate authority**. Certificates expire, and an expired one is a classic outage. Your public site's certificate comes from Cloudflare at the edge, and the tunnel carries the traffic to your cluster.
 
       ```

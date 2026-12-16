@@ -6,6 +6,8 @@ lessons:
         **Bash** is the program that reads what you type in the terminal and runs it. It's called a **shell**. A **Bash script** is just those same commands saved in a file, so a computer can run them for you, the same way every time.
 
         Almost every DevOps job runs on small scripts like these: deploy steps, backup jobs, CI pipelines. This lesson is about writing them so they fail **safely** instead of doing damage.
+
+        ![What strict mode (set -euo pipefail) changes.](img/strict-mode.svg)
     - title: Variables
       say: |
         A **variable** is a named box holding some text. You set one with `name=value` (no spaces around `=`), and read it with `$name`.
@@ -94,6 +96,8 @@ lessons:
     - title: Scripts need input
       say: |
         A useful script works on whatever you give it: a server name, a file, a setting. There are three main ways to get input in: **arguments** (words after the script's name), **environment variables**, and **files**.
+
+        ![Where a script's inputs come from, and its exit code going out.](img/script-inputs.svg)
     - title: Arguments
       say: |
         Inside a script, `$1` is the first word after its name, `$2` the second, and `$#` how many there are. Let's write a tiny script that greets whoever you name.

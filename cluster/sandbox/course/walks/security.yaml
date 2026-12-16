@@ -4,6 +4,8 @@ lessons:
     - title: How breaches really happen
       say: |
         Most break-ins aren't clever hacks. They're a password left in a Git repo, a key printed in a log, or an account that could do far more than it needed to. Good habits stop almost all of it.
+
+        ![When a secret leaks: revoke first, clean up second.](img/secret-leak.svg)
     - title: Kubernetes Secrets aren't secret
       say: |
         A Kubernetes **Secret** stores passwords, but only **base64-encoded**. That's a way of writing data, not encryption. Look at this one.
@@ -38,6 +40,8 @@ lessons:
     - title: Keys beat passwords
       say: |
         An **SSH key** is a pair: a **private** key that never leaves your computer, and a **public** key you can give to any server. The server checks you hold the private half without it ever being sent. It can't be guessed like a password.
+
+        ![Encoding, hashing, encryption and signing are different things.](img/hash-vs-encrypt.svg)
     - title: Make a key pair
       say: |
         `ssh-keygen` makes one. `-t ed25519` is the modern type. `-N ""` means no passphrase (fine for practice). We'll put it in a scratch folder.
@@ -88,6 +92,8 @@ lessons:
         **Least privilege**: everything (people, apps, accounts) gets only the access it needs.
 
         **Defence in depth**: several layers of protection, so when one fails, the next still holds.
+
+        ![Defense in depth: several layers, each assuming the outer one failed.](img/defense-depth.svg)
     - title: Least privilege on your cluster
       say: |
         This lab's account was set up with least privilege. Ask what it may do.

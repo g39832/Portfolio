@@ -1,5 +1,5 @@
 """Diagrams for the "Start here" unit (modules/00a-start.yaml)."""
-from svg import Diagram, TONES
+from svg import Diagram, TONES, flow, stack, compare, cycle, table
 
 
 def fig_computer_parts():

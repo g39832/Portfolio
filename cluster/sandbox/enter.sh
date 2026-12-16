@@ -14,5 +14,7 @@ case " $LABS " in
 esac
 export LAB="$lab" HOME="/work/$lab" SANDBOX=/opt/sandbox KUBECONFIG=/work/.kube/config
 "$SANDBOX/prep.sh" "$lab" || exit 1
+# Opening a terminal counts as "studied today" for the Discord reminder (k8s/56-course-reminder.yaml).
+mkdir -p /work/.course && date +%s > /work/.course/term-seen 2>/dev/null
 cd "$HOME" || exit 1
 exec tmux -L "$lab" -f "$SANDBOX/tmux.conf" new-session -A -s "$lab" "bash --rcfile $SANDBOX/bashrc -i"

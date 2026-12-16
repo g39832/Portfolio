@@ -1,0 +1,110 @@
+# Course reminder: at 7 pm (Chicago) a message goes to Discord if the DevOps course (or a lab terminal) wasn't
+# opened today. During the Winter Break Sprint it names today's quest. Switch it off on the course's Event page.
+#
+# It reads only /work/.course/reminder.json (written by course/server.py) and /work/.course/term-seen
+# (written by sandbox/enter.sh), from the labs' volume, read-only. The webhook lives only in this job's
+# Secret, never in the lab terminals. It's the same channel as the backup alerts:
+#   kubectl -n sandbox create secret generic course-discord \
+#     --from-literal=url="$(kubectl -n crowdsec get secret crowdsec-discord -o jsonpath='{.data.url}' | base64 -d)"
+# Try it now:  kubectl -n sandbox create job --from=cronjob/course-reminder remind-now   (FORCE=1 in its env sends anyway)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: course-reminder
+  namespace: sandbox
+data:
+  remind.py: |
+    import json, os, time, urllib.request
+
+    URL = os.environ.get("COURSE_URL", "http://100.65.25.77:30410")
+    hook = os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
+    try:
+        info = json.load(open("/work/.course/reminder.json", encoding="utf-8"))
+    except (OSError, ValueError):
+        info = {}
+    try:
+        term = int(open("/work/.course/term-seen").read().strip() or 0)
+    except (OSError, ValueError):
+        term = 0
+    now = time.time()
+    lt = time.localtime(now)                        # TZ is set below
+    midnight = now - (lt.tm_hour * 3600 + lt.tm_min * 60 + lt.tm_sec)
+    seen = max(int(info.get("last_seen") or 0), term)
+    today = time.strftime("%Y-%m-%d", lt)
+    print(f"today {today}, last seen {time.strftime('%Y-%m-%d %H:%M', time.localtime(seen)) if seen else 'never'}")
+    if not os.environ.get("FORCE"):
+        if info.get("remind") is False:
+            print("reminders are switched off on the Event page"); raise SystemExit(0)
+        if seen >= midnight:
+            print("already opened today, no reminder"); raise SystemExit(0)
+    qs = info.get("quests", [])
+    due = [q for q in qs if not q["done"] and q["day"] <= today]
+    done = sum(q["done"] for q in qs)
+    if qs and info.get("start", "") <= today <= info.get("end", "") and due:
+        q = due[0]
+        more = f", {len(due) - 1} more waiting" if len(due) > 1 else ""
+        msg = (f"📚 You haven't opened DevOps Path today. {info.get('title', 'Event')} quest: **{q['title']}** "
+               f"({done}/{len(qs)} done{more}). {URL}/#/event")
+    else:
+        msg = f"📚 You haven't opened DevOps Path today. Even 15 minutes keeps the streak going: {URL}/"
+    print(msg)
+    if not hook:
+        print("no DISCORD_WEBHOOK_URL (create the course-discord Secret), not sent"); raise SystemExit(0)
+    req = urllib.request.Request(hook, data=json.dumps({"content": msg}).encode(),
+                                 headers={"Content-Type": "application/json", "User-Agent": "course-reminder"})
+    urllib.request.urlopen(req, timeout=15).read()
+    print("sent")
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: course-reminder
+  namespace: sandbox
+spec:
+  schedule: "0 19 * * *"
+  timeZone: America/Chicago
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          restartPolicy: Never
+          nodeSelector:
+            kubernetes.io/hostname: minipc        # the labs' volume (local-path) lives on the mini PC
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            runAsNonRoot: true
+          containers:
+            - name: remind
+              image: python:3.13-slim
+              command: [python3, /app/remind.py]
+              env:
+                - name: TZ
+                  value: America/Chicago
+                - name: COURSE_URL
+                  value: http://100.65.25.77:30410
+                - name: DISCORD_WEBHOOK_URL
+                  valueFrom:
+                    secretKeyRef: {name: course-discord, key: url, optional: true}
+              volumeMounts:
+                - {name: work, mountPath: /work, readOnly: true}
+                - {name: app, mountPath: /app}
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities: {drop: [ALL]}
+              resources:
+                requests: {cpu: 10m, memory: 32Mi}
+                limits: {memory: 128Mi}
+          volumes:
+            - name: work
+              persistentVolumeClaim:
+                claimName: work
+                readOnly: true
+            - name: app
+              configMap:
+                name: course-reminder

@@ -69,7 +69,7 @@ class Diagram:
     def text(self, x, y, s, size=13, tone=None, anchor="middle", weight=400, mono=False, italic=False):
         fill = TONES[tone] if tone else INK2
         st = ' font-style="italic"' if italic else ""
-        self.parts.append(f'<text x="{x}" y="{y}" text-anchor="{anchor}" font-family="{MONO if mono else SANS}" font-size="{size}" font-weight="{weight}" fill="{fill}"{st}>{esc(s)}</text>')
+        self.parts.append(f'<text x="{x}" y="{y}" text-anchor="{anchor}" font-family="{MONO if mono else SANS}" font-size="{size}" font-weight="{weight}" fill="{fill}"{st} style="white-space:pre">{esc(s)}</text>')
 
     def line(self, x1, y1, x2, y2, tone="grey", dashed=False, width=1.4):
         dash = ' stroke-dasharray="5 5"' if dashed else ""
@@ -113,3 +113,128 @@ class Diagram:
         with open(os.path.join(OUT, name + ".svg"), "w", encoding="utf-8") as f:
             f.write(self.svg())
         return name
+
+
+# ---- ready-made layouts: most diagrams are one of these, filled in with words ----
+def _lines(s):
+    return str(s).split("\n")
+
+
+def flow(title, steps, w=760, h=None, note=None, top=None, bw=None, bh=84, gap=None, labels=None, loop=None):
+    """Boxes left to right with arrows between them. steps = [(title, sub, tone), ...].
+    labels = words on each arrow; loop = text for a dashed arrow from the last box back to the first."""
+    n = len(steps)
+    y0 = top if top is not None else (40 if loop else 36)
+    h = h or (y0 + bh + (74 if loop else 0) + (64 if note else 36))
+    gap = gap if gap is not None else (46 if n <= 4 else 30)
+    if labels:   # room for the words on the arrows
+        gap = max(gap, max(len(x or "") for x in labels) * 7 + 18)
+    bw = bw or min(190, (w - 40 - gap * (n - 1)) / n)
+    x0 = (w - (n * bw + (n - 1) * gap)) / 2
+    y = y0
+    d = Diagram(w, h, title)
+    prev = None
+    boxes = []
+    for i, (t, s, tone) in enumerate(steps):
+        b = d.box(x0 + i * (bw + gap), y, bw, bh, t, s, tone=tone)
+        if prev:
+            d.arrow(prev, b, labels[i - 1] if labels and i - 1 < len(labels) else None)
+        prev = b
+        boxes.append(b)
+    if loop:
+        a, z = boxes[0], boxes[-1]
+        yy = y + bh + 34
+        d.parts.append(f'<path d="M{z.x + z.w / 2} {y + bh} V{yy} H{a.x + a.w / 2} V{y + bh + 4}" fill="none" stroke="{TONES["teal"]}" '
+                       f'stroke-width="1.6" stroke-dasharray="6 5" marker-end="url(#a-teal)"/>')
+        d.text(w / 2, yy + 20, loop, size=13, tone="teal")
+    if note:
+        d.text(w / 2, h - 22, note, size=13)
+    return d, boxes
+
+
+def stack(title, layers, w=760, note=None, lw=None, top=24, lh=52, side=None):
+    """Layers on top of each other (first = top). layers = [(title, sub, tone), ...]; side = text right of each."""
+    n = len(layers)
+    h = top + n * (lh + 10) + (50 if note else 20)
+    d = Diagram(w, h, title)
+    lw = lw or (w - 80 if not side else 420)
+    x = 40
+    for i, (t, s, tone) in enumerate(layers):
+        y = top + i * (lh + 10)
+        d.parts.append(f'<rect x="{x}" y="{y}" width="{lw}" height="{lh}" rx="9" fill="{TONES[tone]}" opacity=".14" stroke="{TONES[tone]}" stroke-width="1.3"/>')
+        d.text(x + 18, y + lh / 2 + (-2 if s else 5), t, size=15, weight=600, tone=tone, anchor="start")
+        if s:
+            d.text(x + 18, y + lh / 2 + 16, s, size=12.5, anchor="start")
+        if side and i < len(side) and side[i]:
+            d.text(x + lw + 20, y + lh / 2 + 5, side[i], size=12.5, anchor="start")
+    if note:
+        d.text(w / 2, h - 18, note, size=13)
+    return d
+
+
+def compare(title, left, right, w=760, note=None, rows=None):
+    """Two columns side by side. left/right = (heading, tone, [lines...])."""
+    rows = rows or max(len(left[2]), len(right[2]))
+    h = 110 + rows * 30 + (40 if note else 10)
+    d = Diagram(w, h, title)
+    cw = (w - 60) / 2
+    for i, (head, tone, items) in enumerate((left, right)):
+        x = 20 + i * (cw + 20)
+        d.parts.append(f'<rect x="{x}" y="20" width="{cw}" height="{h - 30 - (40 if note else 0)}" rx="12" fill="{PANEL}" stroke="{TONES[tone]}" stroke-width="1.5"/>')
+        d.text(x + cw / 2, 52, head, size=16, weight=600, tone=tone)
+        d.line(x + 20, 68, x + cw - 20, 68, tone=tone)
+        for j, it in enumerate(items):
+            d.text(x + 24, 98 + j * 30, it, size=13.5, anchor="start", tone=None)
+    if note:
+        d.text(w / 2, h - 18, note, size=13)
+    return d
+
+
+def cycle(title, steps, w=760, h=380, center=None, note=None, r=None):
+    """Boxes around a circle, each arrowing to the next (a loop). steps = [(title, sub, tone), ...]."""
+    d = Diagram(w, h, title)
+    n = len(steps)
+    cx, cy = w / 2, (h - (30 if note else 0)) / 2 + 4
+    r = r or min(cx - 110, cy - 52)
+    rx = r * 1.55
+    bw, bh = 150, 64
+    boxes = []
+    for i, (t, s, tone) in enumerate(steps):
+        a = -math.pi / 2 + 2 * math.pi * i / n
+        x, y = cx + rx * math.cos(a) - bw / 2, cy + r * math.sin(a) - bh / 2
+        boxes.append(d.box(x, y, bw, bh, t, s, tone=tone))
+    for i in range(n):
+        d.arrow(boxes[i], boxes[(i + 1) % n], tone="grey")
+    if center:
+        lines = _lines(center)
+        for j, ln in enumerate(lines):
+            d.text(cx, cy - (len(lines) - 1) * 10 + j * 20 + 5, ln, size=14 if j == 0 else 12.5, weight=600 if j == 0 else 400, tone="teal" if j == 0 else None)
+    if note:
+        d.text(w / 2, h - 16, note, size=13)
+    return d
+
+
+def table(title, head, rows, w=760, widths=None, tones=None, note=None):
+    """A small drawn table: head = [..], rows = [[..], ..]. tones colours each row's first cell."""
+    n = len(head)
+    widths = widths or [(w - 40) / n] * n
+    rh = 34
+    h = 40 + rh * (len(rows) + 1) + (44 if note else 16)
+    d = Diagram(w, h, title)
+    y = 24
+    x = 20
+    d.parts.append(f'<rect x="20" y="{y}" width="{sum(widths)}" height="{rh}" rx="6" fill="{PANEL}"/>')
+    for i, hd in enumerate(head):
+        d.text(x + 14, y + 22, hd, size=13, weight=600, anchor="start", tone="blue")
+        x += widths[i]
+    for r_, row in enumerate(rows):
+        y += rh
+        x = 20
+        d.line(20, y, 20 + sum(widths), y, tone="grey")
+        for i, cell in enumerate(row):
+            tone = (tones[r_] if tones else None) if i == 0 else None
+            d.text(x + 14, y + 22, cell, size=13, anchor="start", tone=tone, weight=600 if i == 0 else 400, mono=cell.startswith("$") or cell.startswith("`"))
+            x += widths[i]
+    if note:
+        d.text(w / 2, h - 16, note, size=13)
+    return d

@@ -8,6 +8,10 @@ lessons:
     title: Logs, metrics and traces
     minutes: 20
     teach: |
+      > **In plain words:** Observability is being able to tell what's going on inside a system from the outside. You get three kinds of clues: numbers over time (metrics), written events (logs), and the path of one request (traces).
+
+      ![Metrics, logs and traces answer different questions.](img/three-signals.svg)
+
       **Monitoring** answers "is it up?". **Observability** answers "*why* is it acting like this?" from the outside, without adding new code. Both come from three kinds of signal:
 
       - **Logs**: events as text ("GET /blog 200 12ms"). Rich but heavy. In Kubernetes, apps print to stdout and `kubectl logs` reads them. Tools like **Loki** collect them from every pod so you can search across all of them.
@@ -79,6 +83,8 @@ lessons:
     title: "Metrics and Prometheus: how monitoring works"
     minutes: 35
     teach: |
+      > **In plain words:** Prometheus is a program that visits each app every few seconds, writes down its numbers, and keeps the history. Grafana draws those numbers as graphs.
+
       ### Learning objectives
       By the end of this chapter you can:
       - explain why we monitor, and the four golden signals
@@ -205,6 +211,8 @@ lessons:
     title: "PromQL: asking questions of your metrics"
     minutes: 40
     teach: |
+      > **In plain words:** PromQL is the question language for Prometheus. You start with a metric's name, narrow it down with labels, and wrap it in functions like `rate()` to turn ever-growing counters into "how many per second right now".
+
       ### Learning objectives
       By the end of this chapter you can:
       - select series by name and labels
@@ -222,6 +230,9 @@ lessons:
       | **Instant query** | The value right now (what alerts use). |
 
       ### Building a query, step by step
+
+      ![A PromQL query built one piece at a time.](img/promql-steps.svg)
+
       | Query | Answers |
       | --- | --- |
       | `node_load1` | load on every node |
@@ -319,6 +330,8 @@ lessons:
     title: "Logs in one place: Loki and LogQL"
     minutes: 35
     teach: |
+      > **In plain words:** Loki collects the log lines from every pod in one place, labelled by app and namespace, so you can search all of them at once instead of logging into each machine.
+
       ### Learning objectives
       By the end of this chapter you can:
       - explain why logs are collected centrally instead of read pod by pod
@@ -431,6 +444,8 @@ lessons:
     title: Alerts that mean something
     minutes: 15
     teach: |
+      > **In plain words:** An alert is a rule that says "if this number stays bad for this long, tell a person". Good alerts are rare, urgent and say what to do; everything else belongs on a dashboard.
+
       An alert should mean **"a person needs to act now"**. If an alert fires and the right answer is "ignore it", that alert is teaching you to ignore alerts. That's alert fatigue, and it's how real outages get missed.
 
       ### Good alerts
@@ -439,6 +454,9 @@ lessons:
       - **Burn rate** alerts on an error budget ("at this rate we'll miss our 99.9% this month") are where SRE teams end up.
 
       ### What you already run
+
+      ![From a number in Prometheus to a message on your phone.](img/alert-path.svg)
+
       - **Uptime Kuma** checks your site, blog and Jellyfin, and pings Discord when one is down. That's a symptom alert.
       - **CrowdSec** posts bans to Discord. That's a security signal.
       - Your **backup CronJobs** post to Discord when they *fail*. Silence means success, which is good alert design.

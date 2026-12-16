@@ -1,5 +1,5 @@
 """Diagrams for the Git topic's in-depth chapters (modules/03-git.yaml)."""
-from svg import Diagram
+from svg import Diagram, TONES, flow, stack, compare, cycle, table
 
 
 def fig_git_areas():
@@ -59,3 +59,30 @@ def fig_github_flow():
     d.text(380, 220, "main is protected: nobody pushes to it directly, every change goes through a PR.", size=13)
     d.text(380, 244, "Your Portfolio repo works this way: a PR runs the checks, merging to main builds and deploys.", size=13)
     return d
+
+
+def fig_merge_conflict():
+    d = Diagram(760, 300, "Two branches changed the same line: Git asks you to choose")
+    base = d.box(30, 110, 130, 56, "C3", "both start here", tone="grey")
+    m = d.box(250, 40, 170, 56, "main", "<footer>Hosted on Pis", tone="blue")
+    f = d.box(250, 180, 170, 56, "feature/footer", "<footer>Made by …", tone="purple")
+    mg = d.box(540, 110, 190, 56, "merge commit", "you picked the result", tone="green")
+    d.arrow(base, m)
+    d.arrow(base, f)
+    d.arrow(m, mg)
+    d.arrow(f, mg)
+    d.text(380, 270, "Edit the file, keep what you want, delete the <<<<<<< ======= >>>>>>> lines, then git add + git commit.", size=12.5)
+    return d
+
+
+def fig_git_undo():
+    from svg import table
+    return table("Undo in Git: pick the tool by where the mistake is", ["Mistake is…", "Use", "Safe on a shared branch?"], [
+        ["edited, not added", "git restore file", "yes (only your copy)"],
+        ["added, not committed", "git restore --staged file", "yes"],
+        ["last commit, not pushed", "git commit --amend / git reset", "yes, it's still only yours"],
+        ["already pushed", "git revert <commit>", "yes: adds a new 'undo' commit"],
+        ["lost a commit", "git reflog, then git reset", "yes: reflog remembers ~90 days"]],
+        widths=[200, 280, 240], tones=["teal", "teal", "blue", "green", "amber"],
+        note="Rule: never rewrite history others have pulled. Revert instead.")
+

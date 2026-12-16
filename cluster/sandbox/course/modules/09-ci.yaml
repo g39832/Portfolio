@@ -8,6 +8,8 @@ lessons:
     title: "CI/CD from zero: why every push runs a pipeline"
     minutes: 30
     teach: |
+      > **In plain words:** CI/CD is a robot that checks every change and ships the good ones. Each push is built and tested the same way, automatically, so mistakes are caught in minutes instead of by users.
+
       ### Learning objectives
       By the end of this chapter you can:
       - explain continuous integration, continuous delivery and continuous deployment
@@ -120,9 +122,14 @@ lessons:
     title: YAML and JSON, the languages of config
     minutes: 20
     teach: |
+      > **In plain words:** YAML and JSON are two ways of writing the same structured data: lists and named values. Almost every DevOps tool is configured in YAML, and `jq`/`yq` let you query and edit it from the terminal.
+
       Almost every DevOps tool is set up with YAML (Kubernetes, Actions, Compose, Ansible) or speaks JSON (APIs, `kubectl -o json`). Read them fluently, and edit them with tools instead of by hand.
 
       ### YAML in one minute
+
+      ![The same data as YAML and as JSON.](img/yaml-json.svg)
+
       ```
       name: web            # a key and a value
       replicas: 2          # a number
@@ -138,14 +145,14 @@ lessons:
       ### jq: ask JSON questions
       ```
       $ jq '.' data/services.json
-      $ jq -r '.[] | select(.public) | .name' data/services.json
+      $ jq -r '.services[] | select(.public) | .name' data/services.json
       $ kubectl get pods -A -o json | jq -r '.items[] | .metadata.name' | head
       ```
 
       ### yq: the same for YAML, and it can edit
       ```
       $ yq '.spec.replicas' data/app.yaml
-      $ yq -i '.spec.replicas = 3' data/app.yaml
+      $ yq -yi '.spec.replicas = 3' data/app.yaml
       ```
 
       Editing with a tool is safe in scripts and CI. A `sed` on YAML breaks the first time the file's layout changes.
@@ -187,9 +194,14 @@ lessons:
     title: GitHub Actions
     minutes: 30
     teach: |
+      > **In plain words:** GitHub Actions is the CI robot built into GitHub. A workflow file says when to run (on push, on a pull request), on what machine, and which steps to do in order.
+
       **Continuous integration** means every push is built and tested automatically, so problems show up in minutes, not at release time. **Continuous delivery** means every good build *could* be deployed. **Continuous deployment** means it *is*.
 
       ### Anatomy of a workflow
+
+      ![The parts of a GitHub Actions workflow.](img/workflow-anatomy.svg)
+
       Workflows live in `.github/workflows/*.yml`:
 
       ```
@@ -262,6 +274,8 @@ lessons:
     title: "Tests and quality gates"
     minutes: 35
     teach: |
+      > **In plain words:** Tests are small programs that check your program. Most should be quick checks of one piece; a few should test the whole thing end to end. If any fail, the pipeline stops before anything ships.
+
       ### Learning objectives
       By the end of this chapter you can:
       - explain unit, integration and end-to-end tests, and the test pyramid
@@ -282,7 +296,7 @@ lessons:
       ### What a test is
       A test is code that runs your code and **checks the result**, failing loudly if it's wrong:
       ```python
-      # tests/test_ports.py
+      # tests/test_ports.py (it's already in your CI lab: ~/tests/test_ports.py)
       import unittest
 
       def is_valid_port(n):
@@ -295,7 +309,7 @@ lessons:
               self.assertFalse(is_valid_port(0))
       ```
       ```
-      $ python3 -m unittest discover -s tests -v
+      $ cd ~ && python3 -m unittest discover -s tests -v
       test_normal_port ... ok
       test_zero_is_invalid ... ok
       Ran 2 tests in 0.000s   OK
@@ -392,6 +406,10 @@ lessons:
     title: "From push to live: your real pipeline"
     minutes: 30
     teach: |
+      > **In plain words:** Your own pipeline: you push to GitHub, Actions builds images for both kinds of CPU and stores them in GHCR, and Argo CD makes the cluster match what's in Git. Each step is a gate that can stop a broken change.
+
+      ![Your real pipeline, from git push to pods on the Pis.](img/real-pipeline.svg)
+
       When you push to the Portfolio repo, a chain of machines takes over. Knowing every link is what lets you fix it when one breaks.
 
       ### 1. GitHub Actions builds the images

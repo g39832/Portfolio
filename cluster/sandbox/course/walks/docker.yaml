@@ -6,6 +6,8 @@ lessons:
         "It works on my machine" is the oldest excuse in software. An app needs the right language version, the right libraries and the right settings, and every computer is a little different.
 
         A **container** packs an app **together with everything it needs** into one bundle that runs the same way everywhere: your PC, a Pi, or a cloud server.
+
+        ![docker run, one flag at a time.](img/docker-run-flags.svg)
     - title: Image vs. container
       say: |
         Two words you'll use constantly:
@@ -98,6 +100,8 @@ lessons:
     - title: Containers need to talk
       say: |
         Real apps are made of several containers: a website, an API, a database. They need to find each other. Docker gives containers their own little networks, using the same ideas as the networking module: IP addresses and DNS.
+
+        ![Containers on your own network find each other by name.](img/docker-networks.svg)
     - title: The networks you have
       run: |-
         docker network ls
@@ -154,6 +158,8 @@ lessons:
     - title: Containers forget
       say: |
         When you delete a container, every file it wrote is deleted with it. That's on purpose: containers are disposable. But a database's data must survive. So data lives **outside** the container, in a **volume**.
+
+        ![Data lives in volumes, outside the disposable container.](img/volumes.svg)
     - title: Prove it forgets
       say: |
         Write a file inside a throwaway container, then start a fresh one and look for it.

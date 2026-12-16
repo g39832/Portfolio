@@ -6,6 +6,8 @@ lessons:
         Picture a company with two teams. **Developers** write new features, and they're praised for shipping changes. **Operations** ("ops") runs the servers, and they're praised when nothing breaks.
 
         Every change is a risk of breaking something, so ops slows changes down. Developers get frustrated. Changes pile up into one giant release every few months. It breaks, and each team blames the other.
+
+        ![Dev and Ops used to work on opposite sides of a wall. DevOps takes the wall down.](img/devops-wall.svg)
     - title: What DevOps means
       say: |
         **DevOps** is the way of working that fixes that. The people who build a service also care about how it runs, and getting a change to users is made **small, fast, automatic and boring**.
@@ -21,6 +23,8 @@ lessons:
         Your homelab is a DevOps setup. When you push to GitHub, **GitHub Actions** builds the container images (automation), **Argo CD** puts them on the cluster (deployment), and **Prometheus** and **Discord alerts** tell you when something's wrong (monitoring).
 
         Let's look at it. This terminal can talk to your real cluster with `kubectl`, the Kubernetes command. You'll learn it properly later. For now, this lists the computers (**nodes**) in your cluster.
+
+        ![The DevOps loop: plan, code, build, release, operate, monitor, and back to plan.](img/devops-loop.svg)
       run: |-
         kubectl get nodes
       see: |
@@ -72,6 +76,8 @@ lessons:
     - title: How do you know a team is good?
       say: |
         "We're good at shipping software" is an opinion. **DORA** (a research group now part of Google Cloud) studied tens of thousands of teams and found **four numbers** that actually predict how well a team delivers. Managers and interviewers ask about them all the time.
+
+        ![The four DORA keys: two for speed, two for stability.](img/dora-four.svg)
     - title: The four keys
       say: |
         Two measure **speed**:
@@ -146,6 +152,8 @@ lessons:
         - **Rolling update**: replace copies a few at a time. Kubernetes does this by default.
         - **Blue/green**: run the new version (green) next to the old (blue), test it, then flip all traffic over at once. Rolling back = flip it back.
         - **Canary**: send a small slice of users (say 5%) to the new version, watch for errors, then increase slowly.
+
+        ![Rolling, blue/green and canary: three ways to replace the old version.](img/release-strategies.svg)
       ask:
         q: You want to try a risky new version on only a few users first. Which strategy?
         choices: [Canary, Recreate, Blue/green, Rolling update]

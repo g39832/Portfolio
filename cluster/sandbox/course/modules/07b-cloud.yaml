@@ -10,9 +10,14 @@ lessons:
     title: What the cloud is
     minutes: 25
     teach: |
+      > **In plain words:** The cloud is renting someone else's computers by the hour instead of buying your own. The more of the work you hand over (servers, operating system, runtime), the less you have to look after, but the less you control.
+
       "The cloud" is someone else's data centres, rented by the minute and controlled through an **API**. That last part is what matters for DevOps: every server, network, database and permission can be created, changed and deleted by code, which is why infrastructure as code and CI/CD fit it so well.
 
       ### Who manages what
+
+      ![On-prem, IaaS, PaaS, SaaS: who manages which layer.](img/cloud-models.svg)
+
       - **IaaS** (infrastructure as a service): you rent virtual machines, disks and networks, and you look after the operating system and everything on it. AWS EC2, Azure Virtual Machines, Google Compute Engine.
       - **Containers / managed Kubernetes**: the provider runs the Kubernetes control plane, and you run your workloads on it. EKS, AKS, GKE. (Your k3s cluster is the self-managed version.)
       - **PaaS** (platform): you hand over code or a container, and the platform runs and scales it. Heroku, Render, Google Cloud Run, AWS App Runner.
@@ -25,6 +30,9 @@ lessons:
       The provider secures **the cloud itself** (buildings, hardware, the hypervisor, their managed services). You secure **what you put in it**: your data, who has access (IAM), your network rules, your OS patches on IaaS, your app. Almost every cloud breach in the news is on the customer's side: a public storage bucket, a leaked access key, an admin role given to everything.
 
       ### Regions and availability zones
+
+      ![A region holds several availability zones that fail separately.](img/regions-azs.svg)
+
       A **region** is a geographic area (`us-east-1`, `eu-west-2`). Each region has several **availability zones (AZs)**: separate data centres with their own power and networking, a few miles apart, linked by fast private connections. Put copies of your app in at least two AZs and one building failing doesn't take you down. Pick a region close to your users, and check that it has the services you need and that the data is allowed to live there.
 
       ### The same ideas, three names
@@ -106,6 +114,8 @@ lessons:
     title: IAM, least privilege in the cloud
     minutes: 30
     teach: |
+      > **In plain words:** IAM is the cloud's list of who can do what. Every request is checked against it: if nothing says yes, the answer is no. Give each person and program only the rights its job needs.
+
       **IAM** (identity and access management) decides who can do what to which resource. In the cloud it's the most important security control there is, because everything, even deleting a database, is an API call that IAM checks.
 
       ### Who
@@ -128,6 +138,9 @@ lessons:
       ```
 
       ### How a request is decided
+
+      ![How a cloud decides whether a request is allowed.](img/iam-decision.svg)
+
       1. Everything starts **denied** (an implicit deny).
       2. A matching **Allow** lets it through...
       3. ...unless any matching **Deny** says no. **An explicit deny always wins**, wherever it comes from.
@@ -202,7 +215,12 @@ lessons:
     title: Cost and many environments
     minutes: 30
     teach: |
+      > **In plain words:** In the cloud every running thing costs money by the minute, so cost is something engineers design for. The same code is used to build several copies of a setup (dev, staging, prod) so they stay alike.
+
       ### Cloud bills are an engineering problem
+
+      ![Where cloud money goes, and the usual fix.](img/cost-drivers.svg)
+
       In a data centre you buy servers once. In the cloud every running thing costs money every hour, so **cost is part of the design**, and DevOps engineers are expected to watch it. That practice is called **FinOps**. The usual wins:
 
       - **Tag everything** (`team`, `env`, `service`) so the bill can be split. Untagged spend is spend nobody owns.

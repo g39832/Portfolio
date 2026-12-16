@@ -6,6 +6,8 @@ lessons:
         You can't stare at servers all day. **Monitoring** watches them for you and answers "is it up?". **Observability** goes further and answers "**why** is it acting like this?".
 
         Both come from three kinds of data, called **signals**: logs, metrics and traces.
+
+        ![Metrics, logs and traces answer different questions.](img/three-signals.svg)
     - title: Logs
       say: |
         **Logs** are lines of text an app prints when something happens. In Kubernetes, `kubectl logs` reads them. Here's your website's.
@@ -55,6 +57,8 @@ lessons:
     - title: What an alert is for
       say: |
         An alert should mean **"a person needs to do something now"**. If the right reaction is "ignore it", it trains you to ignore alerts. That's **alert fatigue**, and it's how real outages get missed.
+
+        ![From a number in Prometheus to a message on your phone.](img/alert-path.svg)
     - title: Symptoms, not causes
       say: |
         Alert on what **users feel**: the site is down, errors are high, a backup didn't run. Not on every cause: CPU at 80% for a minute is usually fine.
@@ -152,6 +156,8 @@ lessons:
     - title: Questions as queries
       say: |
         PromQL is how you ask Prometheus questions. We'll build a real query step by step, running each step against your cluster.
+
+        ![A PromQL query built one piece at a time.](img/promql-steps.svg)
     - title: Select by name
       run: |-
         P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090; curl -s -G "$P/api/v1/query" --data-urlencode 'query=node_load1' | jq -r '.data.result[] | .metric.instance + "  " + .value[1]'

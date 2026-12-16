@@ -13,3 +13,5 @@ tidy() {
   helm list -q 2>/dev/null | xargs -r helm uninstall
   kubectl delete deployments,statefulsets,services,configmaps,jobs,cronjobs,pods,hpa,networkpolicies,pvc --all --wait=false
 }
+# refill: put back any of this lab's starting files that are missing (never overwrites yours).
+refill() { python3 "$SANDBOX/topup.py" "$LAB" -v; }

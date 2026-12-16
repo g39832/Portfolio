@@ -8,6 +8,8 @@ lessons:
     title: Secrets and leaks
     minutes: 20
     teach: |
+      > **In plain words:** A secret is anything that grants access: passwords, keys, tokens. Most real break-ins happen because one leaked into Git, a log or a chat. If one leaks, cancel it first and clean up second.
+
       Most real breaches aren't clever hacks. They're a key in a Git repo, a token in a log, or an account that could do far more than it needed to.
 
       ### Secrets aren't safe just because they're "Secrets"
@@ -32,6 +34,9 @@ lessons:
       ```
 
       ### When one leaks
+
+      ![When a secret leaks: revoke first, clean up second.](img/secret-leak.svg)
+
       1. **Revoke or rotate it at once.** Assume it's already been copied.
       2. Check the provider's logs for use.
       3. Then clean up the code and history.
@@ -71,7 +76,14 @@ lessons:
     title: Keys, hashes and passwords
     minutes: 20
     teach: |
+      > **In plain words:** Keys, hashes and passwords are different tools: a key pair proves who you are, a hash is a fingerprint that shows if a file changed, and a password should be long, unique and stored only as a hash.
+
+      ![Encoding, hashing, encryption and signing are different things.](img/hash-vs-encrypt.svg)
+
       ### SSH keys
+
+      ![An SSH key pair: the public half on the server, the private half stays with you.](img/ssh-keys.svg)
+
       An SSH key is a pair. The **private** key never leaves your machine. The **public** key (`.pub`) goes on servers (in `~/.ssh/authorized_keys`) and on GitHub. Keys beat passwords: they can't be guessed, and a stolen server can't replay them.
 
       ```
@@ -131,6 +143,10 @@ lessons:
     title: Least privilege and defense in depth
     minutes: 15
     teach: |
+      > **In plain words:** Least privilege means every person, program and container gets only the access its job needs, nothing more. Defense in depth means several layers of protection, so one mistake isn't enough for an attacker.
+
+      ![Defense in depth: several layers, each assuming the outer one failed.](img/defense-depth.svg)
+
       **Least privilege**: everything (people, ServiceAccounts, containers) gets only the access it needs. **Defense in depth**: several layers, so one failure isn't a breach.
 
       Your cluster already has layers. Look at how many:

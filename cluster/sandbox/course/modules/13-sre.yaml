@@ -12,6 +12,8 @@ lessons:
     title: "SLOs and error budgets"
     minutes: 25
     teach: |
+      > **In plain words:** An SLO is a target for how reliable something should be, like 99.5% of requests working this month. The tiny bit allowed to fail is the error budget: spend it on shipping new things, and slow down when it runs out.
+
       "Is the site reliable?" means nothing until you pick a number. Three words do it:
 
       - **SLI** (indicator): something you measure. *Share of HTTP requests that didn't return a 5xx.* *Share of Uptime Kuma checks that passed.*
@@ -19,6 +21,9 @@ lessons:
       - **SLA** (agreement): an SLO with a promise to a customer and a penalty attached. Homelabs don't have these, and that's fine.
 
       ### The error budget
+
+      ![An SLO of 99.5% leaves a 0.5% error budget.](img/error-budget.svg)
+
       100% is the wrong goal: it's impossibly expensive, and your users' Wi-Fi isn't 100% either. The gap between 100% and your SLO is your **error budget**: the amount of failure you're *allowed*.
 
       ```
@@ -88,9 +93,14 @@ lessons:
     title: "Runbooks and maintenance windows"
     minutes: 25
     teach: |
+      > **In plain words:** A runbook is a written recipe for a job you don't do every day, like replacing a disk or fixing a known alert. It's written so a tired person can follow it step by step without guessing.
+
       A **runbook** is the written steps for a job you don't do often enough to remember: restoring a backup, renewing a token, taking a node down. You write it calmly, so that future-you (tired, at 2 a.m., stressed) only has to follow it.
 
       ### What a good runbook has
+
+      ![What a good runbook holds, in order.](img/runbook-parts.svg)
+
       ```
       # Mini PC maintenance (RAM, disk, reboot)
       ## When to use this     what it's for, and what it is NOT for
@@ -151,9 +161,14 @@ lessons:
     title: "Incidents and postmortems"
     minutes: 25
     teach: |
+      > **In plain words:** An incident is anything that hurts users and needs a response now. First stop the damage, then fix the cause, then write a blameless postmortem so the same thing doesn't happen again.
+
       An **incident** is when something users care about is broken *now*. Two things matter: getting it working again fast, and making sure it doesn't happen the same way twice.
 
       ### During the incident
+
+      ![An incident from detection to postmortem.](img/incident-flow.svg)
+
       1. **Notice**: ideally an alert finds it, not a user.
       2. **Decide how bad it is**: is the whole site down, or one feature? Who's affected?
       3. **Mitigate first, fix later**: roll back, restart, fail over. Get users working again, *then* find the root cause. `kubectl rollout undo` is a mitigation, not a fix.

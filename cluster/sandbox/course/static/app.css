@@ -130,6 +130,7 @@ a.card:hover { border-color: var(--line-2); transform: translateY(-1px); }
 .prose code { font: 14.5px var(--mono); background: rgba(255, 255, 255, .055); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; word-break: break-word; color: #f0f0f3; }
 .prose blockquote { margin: 0 0 18px; padding: 14px 18px; border: 1px solid rgba(245, 185, 74, .22); border-left: 3px solid var(--warn); background: rgba(245, 185, 74, .05); border-radius: 0 12px 12px 0; color: var(--ink); }
 .prose blockquote p:last-child { margin: 0; }
+.prose blockquote.plain { border-color: rgba(94, 139, 255, .28); border-left-color: var(--accent, #5e8bff); background: rgba(94, 139, 255, .07); font-size: 1.02em; line-height: 1.6; }
 .code { position: relative; margin: 0 0 18px; background: #050506; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: 0 1px 0 rgba(255, 255, 255, .03) inset; }
 .code pre { margin: 0; padding: 12px 14px; overflow-x: auto; font: 13.5px/1.55 var(--mono); color: #d7dbe3; }
 .code .cmdline { display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); }
@@ -285,3 +286,7 @@ details.notes > summary { cursor: pointer; font-weight: 620; font-size: 18px; le
 .tbl th { background: rgba(255, 255, 255, .03); color: var(--ink-3); font: 600 11.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
 .tbl td { font-size: 15px; } .tbl tbody tr:hover td { background: rgba(255, 255, 255, .015); }
 .tbl tr:last-child td { border-bottom: 0; }
+/* Event quests (#/event) */
+.quest.done { border-color: rgba(62, 207, 142, .35); }
+.quest .prose p:last-child { margin-bottom: 0; }
+.quest .qout { font-size: 13px; color: var(--ink-2); background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r); padding: 10px; }

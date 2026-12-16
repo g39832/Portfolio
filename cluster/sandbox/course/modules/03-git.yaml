@@ -8,6 +8,8 @@ lessons:
     title: "Version control from zero: your first repository"
     minutes: 35
     teach: |
+      > **In plain words:** Git is a save-game system for your project. Each save (a commit) remembers exactly what every file looked like, so you can go back, compare, and see who changed what and why.
+
       ### Learning objectives
       By the end of this chapter you can:
       - explain what version control is and what problem it solves
@@ -137,9 +139,14 @@ lessons:
     title: Commits and history
     minutes: 15
     teach: |
+      > **In plain words:** You choose what goes into each save: change files, pick the changes you want (`git add`), then save them with a message (`git commit`). Good messages explain why, so future you understands.
+
       Git is the source of truth for everything in DevOps: app code, Dockerfiles, Kubernetes YAML, CI workflows. Your whole Pi cluster is rebuilt from the `cluster/` folder of one repo. If it isn't in Git, it doesn't really exist.
 
       ### Three places
+
+      ![Working folder → staging area → repository.](img/git-areas.svg)
+
       1. The **working tree**: the files you're editing.
       2. The **staging area** (index): what will go in the next commit. `git add` puts changes here.
       3. The **repository**: commits, each a full snapshot with an author, a message and a pointer to its parent.
@@ -195,6 +202,8 @@ lessons:
     title: "Remotes: clone, push and pull"
     minutes: 35
     teach: |
+      > **In plain words:** A remote is a copy of your repository somewhere else, usually GitHub. You `push` your saves up to it and `pull` other people's saves down, so everyone works on the same history.
+
       ### Learning objectives
       By the end of this chapter you can:
       - explain what a remote is and why every copy of a repo is complete
@@ -317,15 +326,20 @@ lessons:
     title: Branches, merges and conflicts
     minutes: 25
     teach: |
+      > **In plain words:** A branch is a separate line of work, so you can try something without disturbing the main version. When it's ready you merge it back; if two branches changed the same line, Git asks you to choose.
+
       A **branch** is just a movable label pointing at a commit. Making one is instant. You work on `feature/about` while `main` stays deployable, then merge it back.
 
       ```
-      $ git switch -c feature/demo
+      $ cd ~/repo && git switch -c feature/demo
       $ git branch -a
       $ git switch main
       ```
 
       ### Merging
+
+      ![Two branches changed the same line: a merge conflict.](img/merge-conflict.svg)
+
       If main hasn't moved since you branched, Git just slides the label forward (a *fast-forward*). If both sides have new commits, Git makes a **merge commit** with two parents. When both sides changed the same lines, Git can't guess and stops with a **conflict**:
 
       ```
@@ -375,6 +389,8 @@ lessons:
     title: "Good habits: commits, .gitignore and GitHub flow"
     minutes: 30
     teach: |
+      > **In plain words:** Teams agree on one way to work together: make a branch, push it, open a pull request, let checks and a teammate review it, then merge to main. Main is always the version that is safe to ship.
+
       ### Learning objectives
       By the end of this chapter you can:
       - write commit messages people will thank you for
@@ -432,14 +448,14 @@ lessons:
 
       ### Worked example: a clean history
       ```
-      $ git switch -c add-status-page
-      $ git commit -m "Add /status page skeleton"
-      $ git commit -m "Show node health on /status"
-      $ git commit -m "Link /status from the footer"
-      $ git push -u origin add-status-page
-      $ gh pr create --fill
+      git switch -c add-status-page
+      git commit -m "Add /status page skeleton"
+      git commit -m "Show node health on /status"
+      git commit -m "Link /status from the footer"
+      git push -u origin add-status-page
+      gh pr create --fill
       ```
-      Three small commits tell the story; the PR collects them for review; `gh` opens it from the terminal.
+      (These need a real GitHub repo, so they're shown here rather than run in the lab.) Three small commits tell the story; the PR collects them for review; `gh` opens it from the terminal.
 
       ### Common mistakes
       - **Committing `.env` or keys.** Add them to `.gitignore` first. If one gets pushed, rotate it; deleting it in a new commit leaves it in history.
@@ -500,6 +516,10 @@ lessons:
     title: Undo without fear
     minutes: 15
     teach: |
+      > **In plain words:** Almost nothing in Git is truly lost. Which undo you use depends on how far the mistake got: only in your files, saved but not shared, or already pushed for others to see.
+
+      ![Pick the undo by how far the mistake got.](img/git-undo.svg)
+
       Everyone commits something wrong. What matters is undoing it without wrecking anyone else's history.
 
       - **`git revert <commit>`** makes a *new* commit that does the opposite. History stays honest and nothing is rewritten, so it's safe on `main` and anything already pushed. It's the DevOps way to roll back a bad change: the rollback is itself reviewed, logged and deployed.
@@ -508,7 +528,7 @@ lessons:
       - **`git stash`** puts unfinished work on a shelf so you can switch branches. `git stash pop` brings it back.
 
       ```
-      $ git log --oneline -5
+      $ cd ~/repo && git log --oneline -5
       $ git stash list
       $ git reflog | head
       ```

@@ -1,5 +1,5 @@
 """Diagrams for the Bash topic's in-depth chapters (modules/02-bash.yaml)."""
-from svg import Diagram
+from svg import Diagram, TONES, flow, stack, compare, cycle, table
 
 
 def fig_script_run():
@@ -49,4 +49,27 @@ def fig_loop_flow():
         r = d.box(30 + i * 180, 170, 150, 60, "echo checking $s", f"→ checking {it}", tone="green", mono=True)
         d.arrow(b, r, f"round {i + 1}", tone="grey")
     d.text(380, 270, "while read -r line; do … done < file   does the same for every line of a file", size=13.5, mono=True, tone="purple")
+    return d
+
+
+def fig_strict_mode():
+    from svg import compare
+    return compare("Strict mode: set -euo pipefail turns silent mistakes into loud stops",
+                   ("Without it", "red", ["cd /does/not/exist   fails…", "…but the script keeps going", "rm -rf $DIR/*  with DIR empty", "  → rm -rf /*   (disaster)", "a | b: a fails, nobody notices"]),
+                   ("With set -euo pipefail", "green", ["-e: any failing command stops it", "-u: an unset variable is an error", "-o pipefail: a failed part of a", "  pipe fails the whole pipe", "you find out at the broken line"]),
+                   note="Add it as line 2 of every script, right under #!/bin/bash.")
+
+
+def fig_script_inputs():
+    d = Diagram(760, 300, "Where a script gets its inputs")
+    s = d.box(290, 110, 180, 80, "backup.sh", "your script", tone="blue", mono=True)
+    a = d.box(20, 30, 230, 64, "Arguments", "./backup.sh /data  →  $1, $@", tone="teal")
+    e = d.box(20, 200, 230, 64, "Environment", "DEST=/mnt ./backup.sh  →  $DEST", tone="purple")
+    f = d.box(510, 30, 230, 64, "A file, line by line", "while read -r line; do … done < list", tone="amber")
+    o = d.box(510, 200, 230, 64, "Exit code", "exit 0 = OK, anything else = failed", tone="green")
+    d.arrow(a, s)
+    d.arrow(e, s)
+    d.arrow(f, s)
+    d.arrow(s, o, "out", tone="green")
+    d.text(380, 290, "trap 'cleanup' EXIT runs cleanup when the script ends, even after an error.", size=13, mono=True)
     return d

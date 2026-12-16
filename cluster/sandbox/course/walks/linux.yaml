@@ -8,6 +8,8 @@ lessons:
         Instead of clicking icons, you type a **command** and press **Enter**. The computer runs it and prints the answer underneath. Then it waits for the next one.
 
         The text at the start of the line (ending in `$`) is the **prompt**. It means "ready, type something". You never type the `$` yourself.
+
+        ![Everything lives in one tree that starts at /.](img/file-tree.svg)
     - title: Your very first command
       say: |
         Let's ask the computer one simple question: *which user am I logged in as?* The command is `whoami` ("who am I").
@@ -128,6 +130,8 @@ lessons:
         On Linux almost everything is **text**: logs, configs, and the output of every command. So instead of one giant program that does everything, Linux gives you lots of small tools that each do one job, and you **chain** them together.
 
         The chain link is the **pipe**: `|`. `a | b` means "take what `a` prints and feed it into `b`".
+
+        ![stdin, stdout and stderr, and how |, > and >> rewire them.](img/pipes.svg)
     - title: A real log file
       say: |
         Web servers write one line to an **access log** for every visit. Let's look at the first 3 lines of the practice one with `head -3`.
@@ -222,6 +226,8 @@ lessons:
     - title: Why permissions exist
       say: |
         Linux is built for many users sharing one machine. Every file says **who owns it** and **who may read, change, or run it**. That's how a private key stays private, and why a hacked web server can't read your SSH keys.
+
+        ![Reading a permission string: owner, group, everyone else.](img/perm-string.svg)
     - title: Reading the permission string
       say: |
         Let's look at the practice key file in long format.

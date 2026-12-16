@@ -6,6 +6,8 @@ lessons:
         Docker runs containers on **one** machine. But real services need more: run 3 copies across several machines, restart them if they crash, move them if a machine dies, and update them without downtime.
 
         **Kubernetes** (often written **k8s**: k, 8 letters, s) does all of that for a group of machines called a **cluster**. Your mini PC and two Pis are a cluster running **k3s**, a lightweight Kubernetes.
+
+        ![The control loop: compare desired with actual, fix the difference, repeat.](img/reconcile.svg)
     - title: Tell it what you want
       say: |
         The big idea: you don't give Kubernetes step-by-step orders. You write down **what you want** ("3 copies of this web server, always"), and Kubernetes keeps working, forever, to make reality match.
@@ -89,9 +91,11 @@ lessons:
     - title: Pods come and go
       say: |
         Every time a pod is replaced it gets a **new IP address**. So how does anything find it? A **Service** is a stable name and address in front of a group of pods. It sends traffic to whichever of them are healthy.
+
+        ![A Service: one steady name in front of changing pods.](img/service-routing.svg)
     - title: Something to put a Service in front of
       run: |-
-        kubectl create deployment walk-web --image=nginxinc/nginx-unprivileged:1.29-alpine --replicas=2
+        kubectl create deployment walk-web --image=nginxinc/nginx-unprivileged:1.29-alpine --replicas=2 && kubectl rollout status deployment/walk-web --timeout=120s
       say: |
         Make 2 web server pods. (This image listens on port **8080**.)
       check: |-
@@ -116,7 +120,7 @@ lessons:
       say: |
         Inside the cluster, the Service has a DNS name: `walk-web.playground.svc.cluster.local`, or just `walk-web` from the same namespace.
       run: |-
-        curl -s http://walk-web.playground.svc.cluster.local | grep -i '<title>'
+        curl -s --max-time 10 http://walk-web.playground.svc.cluster.local | grep -i '<title>'
       see: |
         `<title>Welcome to nginx!</title>`. You reached a pod through the Service, without knowing any pod's IP.
     - title: Config without rebuilding
@@ -147,6 +151,8 @@ lessons:
     - title: Updating without downtime
       say: |
         Change a Deployment's image and Kubernetes does a **rolling update**: start a new pod, wait until it's **ready**, then stop an old one, and repeat. Users never see a gap.
+
+        ![A rolling update, step by step.](img/rolling-update.svg)
     - title: Version 1
       run: |-
         kubectl create deployment walk-roll --image=nginxinc/nginx-unprivileged:1.28-alpine --replicas=2 && kubectl rollout status deployment/walk-roll
@@ -224,6 +230,8 @@ lessons:
         2. `kubectl describe pod X`: the **Events** at the bottom say **why**.
         3. `kubectl logs X`: what did the app print?
         4. `kubectl exec -it X -- sh`: look around inside.
+
+        ![The debugging loop: get, describe, logs, exec, fix.](img/debug-loop.svg)
     - title: Break something
       run: |-
         kubectl run walk-broken --image=nginx:does-not-exist --restart=Never && sleep 6 && kubectl get pod walk-broken
@@ -290,6 +298,8 @@ lessons:
     - title: Who decides where pods go?
       say: |
         The **scheduler** picks a node for every new pod. It first throws out nodes that **can't** take it (not enough free CPU or memory, or a rule says no), then scores the rest and picks the best.
+
+        ![How the scheduler picks a node.](img/scheduler.svg)
     - title: The control plane
       say: |
         The **control plane** is Kubernetes' brain: the API server, the scheduler, and the controllers. In your cluster it runs on the mini PC. Labels show each node's role.
@@ -349,6 +359,8 @@ lessons:
     - title: Pods forget too
       say: |
         Just like containers, when a pod is deleted its files are gone. Databases need storage that outlives pods. In Kubernetes you ask for it with a **PersistentVolumeClaim** (PVC): "I need 1 GB of disk".
+
+        ![Pod → PVC → StorageClass → PV.](img/pvc.svg)
     - title: Storage on your cluster
       run: |-
         kubectl get pvc -A

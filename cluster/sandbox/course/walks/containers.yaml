@@ -10,6 +10,8 @@ lessons:
         - a **root file system** unpacked from the image
 
         This terminal is itself a container. Let's look from the inside.
+
+        ![An image is read-only layers; a running container adds one writable layer.](img/image-layers.svg)
     - title: Who is process number 1?
       say: |
         On a full computer, process 1 is the system's start-up program. In a container, process 1 is whatever the container was told to run.
@@ -56,6 +58,8 @@ lessons:
         - `COPY`: copy your files in
         - `WORKDIR`: the folder to work in
         - `CMD`: what to run when a container starts
+
+        ![Order a Dockerfile so the build cache helps you.](img/build-cache.svg)
     - title: A beginner's Dockerfile
       say: |
         This lab has a small Python web app and a first-try Dockerfile. Read it.
@@ -130,6 +134,8 @@ lessons:
     - title: From image to running app
       say: |
         You've built an image. Now run it, then see how your real cluster gets images onto your Pis.
+
+        ![From Dockerfile to a pod on the Pis.](img/ship-path.svg)
     - title: Run your image
       say: |
         Use the image from the last walk-through. (If it's missing, the first part builds it.)
@@ -231,6 +237,8 @@ lessons:
     - title: Reading the body
       say: |
         When a container dies, it leaves evidence: an **exit code**, its **logs**, and its final **state**. This walk-through makes three containers fail on purpose and reads the evidence.
+
+        ![What a container's exit code tells you.](img/exit-codes.svg)
     - title: An app error
       run: |-
         docker rm -f walk-c1 walk-c2 walk-c3 >/dev/null 2>&1; docker run --name walk-c1 busybox:1.37 sh -c 'echo "starting"; echo "ERROR: config file missing" >&2; exit 1'; echo "exit code $?"

@@ -8,6 +8,8 @@ lessons:
     title: "Infrastructure as code from zero"
     minutes: 30
     teach: |
+      > **In plain words:** Infrastructure as Code means your servers and settings are described in files instead of set up by hand. The files live in Git, so the setup can be reviewed, repeated and rebuilt from scratch.
+
       ### Learning objectives
       By the end of this chapter you can:
       - explain what "infrastructure as code" means and what it replaces
@@ -145,9 +147,14 @@ lessons:
     title: Ansible, idempotence and playbooks
     minutes: 25
     teach: |
+      > **In plain words:** Ansible logs into your servers over SSH and makes them match a list of desired settings (a playbook). Running it again changes nothing if everything is already right, which makes it safe to run any time.
+
       Setting up a server by hand works once. The second time, you forget a step. **Infrastructure as code** writes the setup down as files that a tool applies the same way every time. They're reviewed in Git like any code.
 
       ### Ansible
+
+      ![Ansible: one control machine, SSH to every host.](img/ansible-flow.svg)
+
       Ansible connects to machines over SSH (or works locally) and runs **tasks** made from **modules**: `apt`, `copy`, `file`, `service`, `user`... A **playbook** is a YAML list of tasks for a group of hosts in the **inventory**.
 
       ```
@@ -166,6 +173,9 @@ lessons:
       ```
 
       ### Idempotence: the key idea
+
+      ![Idempotent: run it twice, get the same result as once.](img/idempotence.svg)
+
       Modules describe an **end state** ("this file exists with this content"), not an action ("append this line"). Run the playbook twice and the second run reports `changed=0`. That makes it safe to run again and again, which is how you'd keep both Pis matching.
 
       ```
@@ -208,6 +218,8 @@ lessons:
     title: OpenTofu, plan and apply
     minutes: 25
     teach: |
+      > **In plain words:** OpenTofu (like Terraform) builds cloud and service resources from code. You write what you want, `plan` shows exactly what it would change, and `apply` does it. It keeps a state file to remember what it made.
+
       **OpenTofu** (the open-source fork of Terraform) manages *resources*: DNS records, cloud servers, buckets, Cloudflare settings, or here, local files. You declare them in `.tf` files, and Tofu works out the steps.
 
       ```
@@ -218,6 +230,9 @@ lessons:
       ```
 
       ### The workflow
+
+      ![write → plan → apply, with state remembering what exists.](img/tofu-loop.svg)
+
       ```
       $ cd ~/tofu && tofu init
       $ tofu plan
@@ -268,6 +283,8 @@ lessons:
     title: "The OpenTofu language: variables, for_each and outputs"
     minutes: 35
     teach: |
+      > **In plain words:** HCL is the language Tofu files are written in. It is mostly blocks of `name = value` settings, with variables for the parts that change and outputs for the results you want to see.
+
       ### Learning objectives
       By the end of this chapter you can:
       - read HCL blocks: terraform, provider, resource, variable, locals, output

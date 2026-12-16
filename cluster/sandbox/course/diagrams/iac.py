@@ -1,5 +1,5 @@
 """Diagrams for the Infrastructure-as-code topic (modules/10-iac.yaml)."""
-from svg import Diagram
+from svg import Diagram, TONES, flow, stack, compare, cycle, table
 
 
 def fig_imperative_declarative():
@@ -31,4 +31,22 @@ def fig_tofu_loop():
     d.arrow(plan, apply, "you approve")
     d.arrow(apply, real, "", tone="green")
     d.text(380, 316, "+ create   ~ change in place   - destroy   -/+ replace", size=13.5, mono=True)
+    return d
+
+
+def fig_idempotence():
+    from svg import compare
+    return compare("Idempotent: running it twice is the same as running it once", (
+        "A plain script", "red", ["echo 'vm.swappiness=10' >> sysctl.conf", "run 1: adds the line", "run 2: adds it AGAIN", "run 3: three copies…", "(drift and mess)"]),
+        ("An Ansible task", "green", ["lineinfile: line=vm.swappiness=10", "run 1: changed (adds it)", "run 2: ok (already there)", "run 3: ok", "(safe to run any time)"]),
+        note="Describe the END STATE, not the steps. The tool works out what (if anything) to change.")
+
+
+def fig_ansible_flow():
+    d = Diagram(760, 320, "Ansible: one control machine, SSH to every server, no agent")
+    c = d.box(20, 110, 190, 80, "your machine", "playbook.yml +\ninventory", tone="blue")
+    for i, (n, ip) in enumerate([("raspberrypi", "192.168.1.35"), ("pi2", "192.168.1.36"), ("minipc", "192.168.1.39")]):
+        b = d.box(480, 20 + i * 95, 250, 70, n, ip + "  → ok / changed", tone="green")
+        d.arrow(c, b, "ssh" if i == 1 else None, tone="green")
+    d.text(380, 308, "Each task runs on every host in the group, in order. Output says ok (already right) or changed.", size=12.5)
     return d
