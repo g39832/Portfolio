@@ -70,7 +70,7 @@ spec:
             - name: snapshot
               emptyDir: {}
             - name: cache
-              emptyDir: {}
+              hostPath: {path: /var/cache/restic-backups, type: DirectoryOrCreate}  # kept between runs: only new index files are downloaded (B2's free daily downloads ran out on 2026-12-17)
             - name: scripts
               configMap: {name: offsite-backup-scripts}
 ---
@@ -134,6 +134,6 @@ spec:
             - name: snapshot
               emptyDir: {}
             - name: cache
-              emptyDir: {}
+              hostPath: {path: /var/cache/restic-backups, type: DirectoryOrCreate}  # kept between runs: only new index files are downloaded (B2's free daily downloads ran out on 2026-12-17)
             - name: scripts
               configMap: {name: offsite-backup-scripts}

@@ -36,7 +36,13 @@ fi
 restic unlock || echo "(could not clear stale locks, carrying on)"
 
 restic backup /snapshot/data --host "$APP" --tag nightly || fail "upload to B2 did not finish"
-restic forget --host "$APP" --keep-daily 7 --keep-weekly 4 --keep-monthly 12 --prune || fail "cleaning up old copies"
-restic check || fail "repository check found a problem"
+# Pruning and the full check read a lot back from B2, and B2's free daily downloads are limited
+# (they ran out on 2026-12-17 and blocked a restore), so those two run once a week, on Sundays.
+if [ "$(date +%u)" = 7 ] || [ "${FULL:-}" = 1 ]; then
+  restic forget --host "$APP" --keep-daily 7 --keep-weekly 4 --keep-monthly 12 --prune || fail "cleaning up old copies"
+  restic check || fail "repository check found a problem"
+else
+  restic forget --host "$APP" --keep-daily 7 --keep-weekly 4 --keep-monthly 12 || fail "cleaning up old copies"
+fi
 restic snapshots --host "$APP" --compact
 echo "Off-site backup of $APP done."

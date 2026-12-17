@@ -101,6 +101,6 @@ spec:
             - {name: cred, hostPath: {path: /var/lib/rancher/k3s/server/cred, type: Directory}}
             - {name: manifests, hostPath: {path: /var/lib/rancher/k3s/server/manifests, type: Directory}}
             - {name: snapshot, emptyDir: {}}
-            - {name: cache, emptyDir: {}}
+            - {name: cache, hostPath: {path: /var/cache/restic-backups, type: DirectoryOrCreate}}
             - name: scripts
               configMap: {name: offsite-backup-scripts}

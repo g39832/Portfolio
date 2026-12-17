@@ -73,7 +73,7 @@ spec:
             - name: grafana
               persistentVolumeClaim: {claimName: monitoring-grafana}
             - {name: snapshot, emptyDir: {}}
-            - {name: cache, emptyDir: {}}
+            - {name: cache, hostPath: {path: /var/cache/restic-backups, type: DirectoryOrCreate}}
             - name: scripts
               configMap: {name: offsite-backup-scripts}
 ---
@@ -139,7 +139,7 @@ spec:
             - name: portainer
               persistentVolumeClaim: {claimName: portainer-data}
             - {name: snapshot, emptyDir: {}}
-            - {name: cache, emptyDir: {}}
+            - {name: cache, hostPath: {path: /var/cache/restic-backups, type: DirectoryOrCreate}}
             - name: scripts
               configMap: {name: offsite-backup-scripts}
 ---
@@ -206,7 +206,7 @@ spec:
             - name: config
               persistentVolumeClaim: {claimName: crowdsec-config-pvc}
             - {name: snapshot, emptyDir: {}}
-            - {name: cache, emptyDir: {}}
+            - {name: cache, hostPath: {path: /var/cache/restic-backups, type: DirectoryOrCreate}}
             - name: scripts
               configMap: {name: offsite-backup-scripts}
 ---
@@ -272,7 +272,7 @@ spec:
             - name: etc
               persistentVolumeClaim: {claimName: pihole-data}
             - {name: snapshot, emptyDir: {}}
-            - {name: cache, emptyDir: {}}
+            - {name: cache, hostPath: {path: /var/cache/restic-backups, type: DirectoryOrCreate}}
             - name: scripts
               configMap: {name: offsite-backup-scripts}
 ---
@@ -338,7 +338,7 @@ spec:
             - name: etc
               persistentVolumeClaim: {claimName: pihole-2-data}
             - {name: snapshot, emptyDir: {}}
-            - {name: cache, emptyDir: {}}
+            - {name: cache, hostPath: {path: /var/cache/restic-backups, type: DirectoryOrCreate}}
             - name: scripts
               configMap: {name: offsite-backup-scripts}
 ---
@@ -404,7 +404,7 @@ spec:
             - name: config
               hostPath: {path: /opt/media-server/config, type: Directory}
             - {name: snapshot, emptyDir: {}}
-            - {name: cache, emptyDir: {}}
+            - {name: cache, hostPath: {path: /var/cache/restic-backups, type: DirectoryOrCreate}}
             - name: scripts
               configMap: {name: offsite-backup-scripts}
 ---
@@ -473,7 +473,7 @@ spec:
             - name: pihole
               hostPath: {path: /opt/pihole/etc, type: Directory}
             - {name: snapshot, emptyDir: {}}
-            - {name: cache, emptyDir: {}}
+            - {name: cache, hostPath: {path: /var/cache/restic-backups, type: DirectoryOrCreate}}
             - name: scripts
               configMap: {name: offsite-backup-scripts}
 ---
@@ -539,7 +539,7 @@ spec:
             - name: forgejo
               persistentVolumeClaim: {claimName: forgejo-data}
             - {name: snapshot, emptyDir: {}}
-            - {name: cache, emptyDir: {}}
+            - {name: cache, hostPath: {path: /var/cache/restic-backups, type: DirectoryOrCreate}}
             - name: scripts
               configMap: {name: offsite-backup-scripts}
 ---
@@ -605,7 +605,7 @@ spec:
             - name: code
               persistentVolumeClaim: {claimName: code-data}
             - {name: snapshot, emptyDir: {}}
-            - {name: cache, emptyDir: {}}
+            - {name: cache, hostPath: {path: /var/cache/restic-backups, type: DirectoryOrCreate}}
             - name: scripts
               configMap: {name: offsite-backup-scripts}
 ---
@@ -671,7 +671,7 @@ spec:
             - name: speedtest
               persistentVolumeClaim: {claimName: speedtest-data}
             - {name: snapshot, emptyDir: {}}
-            - {name: cache, emptyDir: {}}
+            - {name: cache, hostPath: {path: /var/cache/restic-backups, type: DirectoryOrCreate}}
             - name: scripts
               configMap: {name: offsite-backup-scripts}
 ---
@@ -742,6 +742,6 @@ spec:
             - name: uploads
               hostPath: {path: /mnt/ssd2/books/upload, type: DirectoryOrCreate}
             - {name: snapshot, emptyDir: {}}
-            - {name: cache, emptyDir: {}}
+            - {name: cache, hostPath: {path: /var/cache/restic-backups, type: DirectoryOrCreate}}
             - name: scripts
               configMap: {name: offsite-backup-scripts}
