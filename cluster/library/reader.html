@@ -387,7 +387,13 @@ function natGet(t) {  // the audio for one piece of text, downloaded once and ke
   return NAT.blobs.get(k);
 }
 async function natAhead(gen) {  // one at a time and in order, so the sentence you need next is never stuck behind others
-  for (const t of upcoming(3)) { if (gen !== TTS.gen) return; try { await natGet(t); } catch (e) { return; } }
+  const next = upcoming(3);
+  for (const t of next) { if (gen !== TTS.gen) return; try { await natGet(t); } catch (e) { return; } }
+  if (next.length >= 3 || !R || !TTS.info || TTS.info.endHere) return;
+  // close to the end of the chapter: get the next chapter's first sentences ready too
+  const doc = await chapterDoc(TTS.info.idx + 1); if (!doc || gen !== TTS.gen) return;
+  const first = blocksOf(doc).els.map(elText).filter(readable).slice(0, 2).flatMap(sentences).slice(0, 2);
+  for (const t of first) { if (gen !== TTS.gen) return; try { await natGet(t); } catch (e) { return; } }
 }
 const natural = () => TTS.voice.startsWith("k:") && NAT.ok && navigator.onLine;
 const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
@@ -518,12 +524,25 @@ function epubInfo() {
   const c = R.getContents().find(x => x.sectionIndex === idx) || R.getContents()[0];
   if (!c) return null;
   ttsStyle(c.document);
-  const PG = "#pg-header, #pg-footer, #pg-machine-header, #pg-start-separator, #pg-end-separator, .pg-boilerplate";  // Project Gutenberg's licence text
-  let els = [...c.document.body.querySelectorAll(BLOCK)].filter(e => !e.querySelector(BLOCK) && !e.closest(PG) && e.textContent.trim().length > 1);
-  const endHere = !!c.document.querySelector("#pg-end-separator, #pg-footer");  // the story ends in this chapter
-  if (!els.length && !c.document.querySelector(PG)) els = [c.document.body];
-  return {c, idx, els, endHere};
+  return Object.assign({c, idx}, blocksOf(c.document));
 }
+const PG = "#pg-header, #pg-footer, #pg-machine-header, #pg-start-separator, #pg-end-separator, .pg-boilerplate";  // Project Gutenberg's licence text
+function blocksOf(doc) {
+  const body = doc.body || doc.querySelector("body") || doc;
+  let els = [...body.querySelectorAll(BLOCK)].filter(e => !e.querySelector(BLOCK) && !e.closest(PG) && e.textContent.trim().length > 1);
+  const endHere = !!doc.querySelector("#pg-end-separator, #pg-footer");  // the story ends in this chapter
+  if (!els.length && !doc.querySelector(PG)) els = [body];
+  return {els, endHere};
+}
+// The next chapter's text, read straight from the book file. A locked phone doesn't draw pages, so
+// waiting for the next chapter to appear on screen used to stop the reading at every chapter end.
+function chapterDoc(idx) {
+  if (TTS.nextDoc && TTS.nextDoc.idx === idx) return TTS.nextDoc.p;
+  const sec = EB.spine.get(idx); if (!sec) return Promise.resolve(null);
+  const p = sec.load(EB.load.bind(EB)).then(root => root && (root.ownerDocument || root)).catch(() => null);
+  TTS.nextDoc = {idx, p}; return p;
+}
+function readable(t) { return !/Project Gutenberg|\*\*\* ?(START|END) OF|gutenberg\.org|Release date:|Credits:|Language: English/i.test(t); }
 function startIndex(info) {  // the paragraph the page you're looking at starts in
   try {
     let n = info.c.range(R.currentLocation().start.cfi).startContainer;
@@ -549,7 +568,7 @@ function blockText() { return elText(TTS.els[TTS.bi]); }
 function markBlock() {
   if (TTS.last && TTS.last.classList) TTS.last.classList.remove("bs-tts");
   const b = TTS.els[TTS.bi];
-  if (R && b && b.classList) {
+  if (R && b && b.classList && TTS.info && TTS.info.c) {
     b.classList.add("bs-tts"); TTS.last = b;
     try { TTS.driving = Date.now(); R.display(TTS.info.c.cfiFromNode(b)); } catch (e) {}  // turn the page to follow along
   }
@@ -562,8 +581,14 @@ async function ttsAdvance() {  // next paragraph; next chapter or page when this
     if (SLEEP.mode === "chapter") return "sleep";  // sleep timer: stop where the chapter ends
     const nextIdx = TTS.info.idx + 1, sec = EB.spine.get(nextIdx);
     if (!sec) return false;
-    TTS.driving = Date.now(); await R.display(sec.href);
-    TTS.info = epubInfo(); if (!TTS.info) return false;
+    const doc = await chapterDoc(nextIdx);
+    if (doc) {  // read from the file now; show the page when the phone can draw it
+      TTS.info = Object.assign({c: null, idx: nextIdx}, blocksOf(doc));
+      TTS.driving = Date.now(); R.display(sec.href).then(() => adoptPage(nextIdx)).catch(() => {});
+    } else {
+      TTS.driving = Date.now(); await R.display(sec.href);
+      TTS.info = epubInfo(); if (!TTS.info) return false;
+    }
     TTS.els = TTS.info.els; TTS.bi = 0;
     if (!TTS.els.length) { TTS.bi = -1; return ttsAdvance(); }  // a page with nothing to read (cover, licence): keep going
     return true;
@@ -571,6 +596,18 @@ async function ttsAdvance() {  // next paragraph; next chapter or page when this
   if (pageNo >= PDF.numPages) return false;
   await showPage(pageNo + 1); TTS.els = [await pdfText(pageNo)]; TTS.bi = 0; return true;
 }
+function adoptPage(idx) {  // the chapter is on screen now: follow along with highlights again
+  if (!TTS.info || TTS.info.idx !== idx || TTS.info.c) return;
+  const r = epubInfo();
+  if (!r || r.idx !== idx || r.els.length !== TTS.els.length) return;
+  TTS.info = r; TTS.els = r.els; if (TTS.playing) markBlock();
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && TTS.on && TTS.info && !TTS.info.c && R) {
+    const sec = EB.spine.get(TTS.info.idx), idx = TTS.info.idx;
+    if (sec) { TTS.driving = Date.now(); R.display(sec.href).then(() => adoptPage(idx)).catch(() => {}); }
+  }
+});
 function ttsSpeak() {
   if (sleepDue()) { sleepNow(); return; }
   const gen = ++TTS.gen;
@@ -583,7 +620,11 @@ function ttsSpeak() {
   }
   if (natural()) {
     const a = natAudio(), slow = setTimeout(() => { if (gen === TTS.gen) $("#tw").textContent = "Getting the voice ready..."; }, 700);
-    natGet(TTS.chunks[TTS.ci]).then(url => {
+    const text = TTS.chunks[TTS.ci];
+    natGet(text).catch(() => {  // one hiccup (weak signal, phone waking up): try again before giving up
+      for (const k of [...NAT.blobs.keys()]) if (k.endsWith("|" + text)) NAT.blobs.delete(k);
+      return new Promise(r => setTimeout(r, 1500)).then(() => natGet(text));
+    }).then(url => {
       clearTimeout(slow);
       if (gen !== TTS.gen || !TTS.playing) return;
       $("#tw").textContent = cur.chapter || "Reading aloud";
@@ -620,7 +661,16 @@ async function wake(on) {
   } catch (e) {}
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && TTS.playing) wake(true); });
+function natCheck() {  // is the natural voice answering? (at most 4 seconds)
+  return Promise.race([fetch("/api/voices", {cache: "no-store"}).then(r => r.json()).then(d => !!d.ok), new Promise(r => setTimeout(() => r(false), 4000))])
+    .then(ok => { if (ok) { NAT.ok = true; if (NAT.retry) { clearInterval(NAT.retry); NAT.retry = 0; } fillVoices(); } return ok; }).catch(() => false);
+}
 async function ttsPlay(fromHere) {
+  if (TTS.voice.startsWith("k:") && !NAT.ok && navigator.onLine) {
+    const a = natAudio(); a.dataset.gen = -1; a.src = SILENT; a.play().catch(() => {});  // iPhone: audio must start inside the tap
+    if ("speechSynthesis" in window) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); }
+    await natCheck();
+  }
   if (natural()) {
     const a = natAudio();
     if (!fromHere && TTS.on && TTS.chunks.length && a.src === NAT.src && a.currentTime > 0 && !a.ended) {  // paused mid-sentence: carry on
