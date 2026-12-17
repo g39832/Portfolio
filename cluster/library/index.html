@@ -159,6 +159,21 @@ paintTheme(); matchMedia("(prefers-color-scheme: dark)").addEventListener("chang
   .row::-webkit-scrollbar { height:8px; } .row::-webkit-scrollbar-thumb { background:var(--line-2); border-radius:4px; }
   .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(136px,1fr)); gap:28px 22px; }
   .grid .tile { width:auto; }
+  /* calmer browsing: one topic at a time, smaller covers */
+  .tchips { display:flex; gap:8px; overflow-x:auto; padding:2px 2px 10px; margin:-10px 0 18px; scrollbar-width:none; }
+  .tchips::-webkit-scrollbar { display:none; }
+  .tchips button { flex:none; border:1px solid var(--line-2); background:var(--surface); color:var(--ink-2); border-radius:999px; padding:8px 14px; font-size:14px; cursor:pointer; }
+  .tchips button.on { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  .tchips button span { opacity:.7; margin-left:5px; font-size:12.5px; }
+  .tchips.secs { margin:0 0 16px; } .tchips.secs button { padding:6px 12px; font-size:13px; }
+  .row.sm { gap:14px; } .row.sm .tile, .grid.sm .tile { width:104px; }
+  .grid.sm { grid-template-columns:repeat(auto-fill,minmax(100px,1fr)); gap:22px 14px; } .grid.sm .tile { width:auto; }
+  .sm .tile .t { font-size:13px; margin-top:7px; } .sm .tile .a { font-size:11.5px; } .sm .tile .fmt { display:none; }
+  .shelf-head .see { margin-left:auto; border:0; background:none; color:var(--accent); font-size:14px; font-weight:600; cursor:pointer; padding:6px 0; }
+  .moretile { width:104px; flex:none; aspect-ratio:2/3; border:1px dashed var(--line-2); border-radius:6px; background:var(--surface); color:var(--accent);
+              font-size:14px; font-weight:600; cursor:pointer; display:flex; align-items:center; justify-content:center; text-align:center; padding:8px; }
+  .sec-title { font:600 13px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif; text-transform:uppercase; letter-spacing:.6px; color:var(--ink-2); margin:22px 0 12px; }
+  .sec-title span { color:var(--muted); font-weight:500; margin-left:4px; }
   .continue { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:14px; margin-bottom:34px; }
   .cont { display:flex; gap:14px; align-items:center; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:12px; cursor:pointer; }
   .cont:hover { border-color:var(--line-2); box-shadow:var(--shadow); }
@@ -384,6 +399,7 @@ const SRC = {upload:"Your upload", popular:"Famous & free", gutenberg:"Project G
 const GENRES = ["Programming & Tech","Math","Science","Fiction","Fantasy","Science Fiction","Mystery & Crime","Horror","Adventure","Romance","Poetry","Plays","Children's","Humor","History","Biography","Philosophy","Religion","Business & Money","Games & Hobbies","Self-Help","Other"];
 let tab = location.hash.slice(1) || "shelf", S = {}, lastSearch = {q:"", results:[]}, SHELVES = [], BOOKS = [];
 let groupBy = localStorage.getItem("bs-group") || "topic";
+let openTopic = localStorage.getItem("bs-topic") || "", openSec = "";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const api = async (p, body) => {
@@ -538,6 +554,7 @@ function filt() {
   const sh = $("#sh");
   if (!bs.length) { sh.innerHTML = `<div class="empty"><b>No matches</b>Try another word.</div>`; return; }
   if (groupBy === "all") { sh.innerHTML = `<div class="grid">${bs.map(tile).join("")}</div>`; return; }
+  if (groupBy === "topic" && !q) return topicView(bs);
   const groups = new Map(), put = (k, b) => { if (!groups.has(k)) groups.set(k, []); groups.get(k).push(b); };
   bs.forEach(b => {
     if (groupBy === "topic") put(b.topic || "Other", b);
@@ -552,6 +569,34 @@ function filt() {
     return `<section class="shelf-sec"><div class="shelf-head"><h2>${esc(k)}</h2><span class="n">${plural(l.length, "book")}</span>${sid ? `<a class="r" href="#" onclick="event.preventDefault();editShelf(${sid})">Rename or remove</a>` : ""}${/^horror$/i.test(k) ? `<a class="r" href="#monsters">Monster ideas &rarr;</a>` : ""}</div>
       ${l.length ? sections(l) : `<div class="muted" style="font-size:14px">Empty for now. Open a book and tick this collection to add it.</div>`}</section>`; }).join("");
 }
+// Topic view: all topics as short rows (overview), or one topic with its sections as a tidy grid
+function topicView(bs) {
+  const by = new Map(); bs.forEach(b => { const k = b.topic || "Other"; if (!by.has(k)) by.set(k, []); by.get(k).push(b); });
+  const keys = [...by.keys()].sort((a, b) => (a === "Other") - (b === "Other") || by.get(b).length - by.get(a).length || a.localeCompare(b));
+  if (openTopic && !by.has(openTopic)) openTopic = "";
+  const chips = `<div class="tchips" role="tablist"><button class="${openTopic ? "" : "on"}" onclick="openT('')">All topics</button>` +
+    keys.map(k => `<button class="${k === openTopic ? "on" : ""}" onclick="openT(${esc(JSON.stringify(k))})">${esc(k)}<span>${by.get(k).length}</span></button>`).join("") + `</div>`;
+  const extra = k => /^horror$/i.test(k) ? `<a class="r" href="#monsters" style="margin-left:${openTopic ? "auto" : "12px"}">Monster ideas &rarr;</a>` : "";
+  if (!openTopic) {
+    $("#sh").innerHTML = chips + keys.map(k => { const l = by.get(k), shown = l.slice(0, 10);
+      return `<section class="shelf-sec"><div class="shelf-head"><h2>${esc(k)}</h2><span class="n">${plural(l.length, "book")}</span>
+        <button class="see" onclick="openT(${esc(JSON.stringify(k))})">See all &rsaquo;</button></div>
+        <div class="row sm">${shown.map(tile).join("")}${l.length > shown.length ? `<button class="moretile" onclick="openT(${esc(JSON.stringify(k))})">+${l.length - shown.length} more</button>` : ""}</div></section>`; }).join("");
+    return;
+  }
+  const l = by.get(openTopic), secs = new Map();
+  l.forEach(b => { const k = b.section || "More"; if (!secs.has(k)) secs.set(k, []); secs.get(k).push(b); });
+  const sk = [...secs.keys()].sort((a, b) => (a === "More") - (b === "More") || secs.get(b).length - secs.get(a).length || a.localeCompare(b));
+  if (openSec && !secs.has(openSec)) openSec = "";
+  const secChips = sk.length > 1 ? `<div class="tchips secs"><button class="${openSec ? "" : "on"}" onclick="openS('')">Everything</button>` +
+    sk.map(k => `<button class="${k === openSec ? "on" : ""}" onclick="openS(${esc(JSON.stringify(k))})">${esc(k)}<span>${secs.get(k).length}</span></button>`).join("") + `</div>` : "";
+  const body = openSec ? `<div class="grid sm">${secs.get(openSec).map(tile).join("")}</div>`
+    : sk.length > 1 ? sk.map(k => `<div class="sec-title">${esc(k)}<span>${secs.get(k).length}</span></div><div class="grid sm">${secs.get(k).map(tile).join("")}</div>`).join("")
+    : `<div class="grid sm">${l.map(tile).join("")}</div>`;
+  $("#sh").innerHTML = chips + `<section class="shelf-sec"><div class="shelf-head"><h2>${esc(openTopic)}</h2><span class="n">${plural(l.length, "book")}</span>${extra(openTopic)}</div>${secChips}${body}</section>`;
+}
+function openT(k) { openTopic = k; openSec = ""; localStorage.setItem("bs-topic", k); filt(); const t = $("#sh"); if (t && t.getBoundingClientRect().top < 0) t.scrollIntoView({behavior: "smooth"}); }
+function openS(k) { openSec = k; filt(); }
 async function newShelf() {
   const n = prompt("Name the new collection (for example Favourites, Want to read, Homelab):"); if (!n) return;
   await api("/api/shelves", {name:n}); groupBy = "mine"; localStorage.setItem("bs-group", "mine");

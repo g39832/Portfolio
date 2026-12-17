@@ -878,6 +878,9 @@ def save_find(item, topic="", request_id=None):
     key = item["key"]
     with lock:
         have = rows("SELECT id FROM books WHERE key=?", (key,))
+        if not have and item.get("title"):  # the same book found through another source: don't add it twice
+            want = re.sub(r"[^a-z0-9]", "", item["title"].lower())
+            have = [b for b in rows("SELECT id, title FROM books") if len(want) > 5 and re.sub(r"[^a-z0-9]", "", (b["title"] or "").lower()) == want]
         if have:
             if request_id:
                 with db() as c:
