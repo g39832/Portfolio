@@ -16,8 +16,12 @@ fi
 $KUBECTL apply -f "$k8s/66-library.yaml"
 $KUBECTL -n library create configmap library-files \
   --from-file=app.py="$here/app.py" --from-file=index.html="$here/index.html" \
-  --from-file=reader.html="$here/reader.html" \
-  --dry-run=client -o yaml | $KUBECTL apply -f -
+  --from-file=reader.html="$here/reader.html" --from-file=sw.js="$here/sw.js" \
+  --from-file=monsters.json="$here/monsters.json" \
+  --dry-run=client -o yaml > /tmp/library-files.yaml
+# replace, not apply: apply keeps a copy of the whole ConfigMap in an annotation, which tops out at 256 KB
+$KUBECTL replace -f /tmp/library-files.yaml 2>/dev/null || $KUBECTL create -f /tmp/library-files.yaml
+rm -f /tmp/library-files.yaml
 
 # Weekly Discord summary goes to the same channel as the backup alerts (skipped if that secret is missing).
 if ! $KUBECTL -n library get secret library-discord >/dev/null 2>&1; then
@@ -27,4 +31,4 @@ fi
 
 $KUBECTL -n library rollout restart deploy/library
 $KUBECTL -n library rollout status deploy/library --timeout=120s
-echo "Book Scout: http://100.65.25.77:30460"
+echo "Book Scout: https://raspberrypi.tail359496.ts.net  (also http://100.65.25.77:30460)"

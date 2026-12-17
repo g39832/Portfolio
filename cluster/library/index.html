@@ -115,6 +115,31 @@ paintTheme(); matchMedia("(prefers-color-scheme: dark)").addEventListener("chang
   .cover { display:block; width:100%; aspect-ratio:2/3; object-fit:cover; border-radius:3px 5px 5px 3px; background:var(--sunk); box-shadow:0 1px 1px rgba(0,0,0,.08),0 6px 16px rgba(30,25,15,.16); transition:transform .15s, box-shadow .15s; }
   .tile { width:136px; flex:none; cursor:pointer; position:relative; }
   .tile .cv { position:relative; }
+  .tile .onphone { position:absolute; top:7px; right:7px; width:22px; height:22px; border-radius:50%; background:rgba(20,24,30,.72); color:#fff; display:flex; align-items:center; justify-content:center; }
+  .tile .onphone svg { width:13px; height:13px; }
+  .tile.dim { opacity:.38; }
+  .net { background:var(--accent-soft); color:var(--ink); border-radius:10px; padding:11px 14px; margin-bottom:16px; font-size:14.5px; }
+  .net.off { background:var(--warn-soft); }
+  .lbl-sm { font-size:11.5px; font-weight:700; letter-spacing:.6px; text-transform:uppercase; color:var(--muted); margin:16px 0 8px; }
+  .upnext { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:10px; margin-bottom:26px; }
+  .upnext a { display:flex; gap:12px; align-items:center; background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:10px; color:var(--ink); text-decoration:none; }
+  .upnext img { width:42px; height:60px; object-fit:cover; border-radius:3px; flex:none; box-shadow:0 1px 4px rgba(0,0,0,.18); }
+  .upnext b { display:block; font:600 15px var(--serif); line-height:1.25; } .upnext span { font-size:12.5px; color:var(--muted); }
+  .mon-tools { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:16px; }
+  .mon-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(310px,1fr)); gap:14px; }
+  .mon { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:16px; display:flex; flex-direction:column; gap:8px; }
+  .mon.hit { outline:3px solid var(--accent); }
+  .mon h3 { margin:0; font:600 19px var(--serif); }
+  .mon .src { display:flex; gap:8px; align-items:center; font-size:13px; color:var(--muted); }
+  .mon .src img { width:22px; height:32px; object-fit:cover; border-radius:2px; }
+  .mon p { margin:0; font-size:14.5px; line-height:1.55; }
+  .mon .lbl { font-size:11.5px; font-weight:700; letter-spacing:.6px; text-transform:uppercase; color:var(--ink-2); margin-top:4px; }
+  .mon .acts { display:flex; gap:8px; margin-top:auto; padding-top:6px; flex-wrap:wrap; }
+  .kind { display:inline-block; font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:10px; background:var(--sunk); color:var(--ink-2); }
+  .kind.Villain { background:#f3dfdc; color:#8c2f22; } .kind.Monster { background:#e6e0f1; color:#4b3a78; } .kind.Ghost { background:#dfe9f2; color:#2f5577; }
+  .kind.Cursed { background:#f6ead2; color:#7a5310; } .kind.Place { background:#e1efe6; color:#2f6b4a; } .kind.Trap { background:#f1e3d6; color:#7a4a1f; }
+  html.dark .kind.Villain { background:#3a2220; color:#f0a79b; } html.dark .kind.Monster { background:#2b2540; color:#c3b5ef; } html.dark .kind.Ghost { background:#1f2d3b; color:#a9c8e6; }
+  html.dark .kind.Cursed { background:#33291a; color:#e9c886; } html.dark .kind.Place { background:#1b2e24; color:#9ad1b0; } html.dark .kind.Trap { background:#33261a; color:#e7b58a; }
   .tile .fmt { position:absolute; bottom:7px; right:7px; font-size:10.5px; font-weight:700; letter-spacing:.4px; background:rgba(20,24,30,.72); color:#fff; padding:1px 6px; border-radius:4px; }
   .tile .t { font:600 14px/1.3 var(--serif); margin-top:10px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
   .tile .a { color:var(--muted); font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -311,9 +336,10 @@ const ICON = {
   topics:'<path d="M4 6h16M4 12h16M4 18h10"/>',
   notes:'<path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h4"/>',
   more:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+  monsters:'<path d="M6 20V10a6 6 0 0 1 12 0v10l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5z"/><circle cx="10" cy="10" r=".9"/><circle cx="14" cy="10" r=".9"/>',
   settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>'
 };
-const TABS = [["shelf","Library"],["finds","New finds"],["search","Discover"],["requests","Requests"],["topics","Topics"],["notes","Notes"],["settings","Settings"]];
+const TABS = [["shelf","Library"],["finds","New finds"],["search","Discover"],["requests","Requests"],["topics","Topics"],["notes","Notes"],["monsters","Monster ideas"],["settings","Settings"]];
 const UPICON = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px;vertical-align:-3px"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>`;
 // ---- your own books: pick files (phone or computer) or drop them anywhere on the page
 const UPOK = /\.(pdf|epub|txt|md|markdown)$/i;
@@ -353,7 +379,62 @@ let tab = location.hash.slice(1) || "shelf", S = {}, lastSearch = {q:"", results
 let groupBy = localStorage.getItem("bs-group") || "topic";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const api = async (p, body) => { const r = await fetch(p, body ? {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)} : {}); return r.json(); };
+const api = async (p, body) => {
+  try { const r = await fetch(p, body ? {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)} : {}); return await r.json(); }
+  catch (e) { if (body) toast("You're offline: that change wasn't saved"); return {error:"offline", offline:true}; }
+};
+// ---- changes you made in the reader with no connection: send them now
+// IndexedDB (not localStorage) because each change is written to disk as soon as it's made.
+const idb = () => new Promise((ok, no) => { const r = indexedDB.open("bookscout", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("outbox", {keyPath:"k"}); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+async function ob(mode, fn) {
+  const d = await idb();
+  return new Promise((ok, no) => { const t = d.transaction("outbox", mode, {durability:"strict"}), rq = fn(t.objectStore("outbox")); let res;
+    if (rq) rq.onsuccess = () => res = rq.result; t.oncomplete = () => ok(res); t.onerror = () => no(t.error); });
+}
+const obAll = () => ob("readonly", st => st.getAll()), obPut = x => ob("readwrite", st => st.put(x)), obDel = k => ob("readwrite", st => st.delete(k));
+let flushing = false;
+async function flushOutbox() {
+  if (flushing) return; flushing = true;
+  try {
+    for (const x of await obAll()) {
+      try { const r = await fetch(x.p, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(x.body)}); if (!r.ok && r.status >= 500) break; }
+      catch (e) { break; }
+      await obDel(x.k);
+    }
+  } catch (e) {} finally { flushing = false; }
+}
+addEventListener("online", flushOutbox); flushOutbox();
+// ---- offline reading: a service worker keeps the app and your chosen books on this phone
+const SECURE = "https://raspberrypi.tail359496.ts.net";   // Tailscale https address (offline mode needs https)
+const OFF = "serviceWorker" in navigator && isSecureContext;
+let SAVED = new Set();
+if (OFF) { navigator.serviceWorker.register("/sw.js").catch(() => {}); navigator.storage?.persist?.().catch(() => {}); }
+async function savedIds() {
+  if (!OFF) return new Set();
+  const keys = await (await caches.open("bs-books")).keys();
+  return SAVED = new Set(keys.map(r => +((new URL(r.url).pathname.match(/^\/file\/(\d+)$/) || [])[1])).filter(Boolean));
+}
+async function saveOnPhone(id, quiet) {
+  if (!OFF) { toast("Open Book Scout from its secure address to save books on this phone", 4500); return false; }
+  try {
+    const c = await caches.open("bs-books");
+    await c.add("/file/" + id); c.add("/cover/" + id).catch(() => {});
+    (await caches.open("bs-api")).put("/api/books/" + id, await fetch("/api/books/" + id));
+    SAVED.add(id); if (!quiet) toast("Saved on this phone");
+    return true;
+  } catch (e) { if (!quiet) toast("Couldn't save it: " + (e.name === "QuotaExceededError" ? "the phone is out of space for Book Scout" : "check your connection")); return false; }
+}
+async function dropFromPhone(id) {
+  const c = await caches.open("bs-books"); await c.delete("/file/" + id); await c.delete("/cover/" + id); SAVED.delete(id);
+}
+addEventListener("online", () => { netBar(); if (tab === "shelf") render(); });
+addEventListener("offline", () => { netBar(); if (tab === "shelf") render(); });
+function netBar() {
+  const b = $("#netbar"); if (!b) return;
+  b.innerHTML = !navigator.onLine ? `<div class="net off"><b>You're offline.</b> Books saved on this phone still open; the rest come back when you reconnect.</div>`
+    : location.protocol === "http:" ? `<div class="net"><b>Offline reading and listening</b> need the secure address. <a href="${SECURE}${location.pathname}${location.hash}">Open it</a>, then add that page to your home screen.</div>` : "";
+}
 function toast(t, ms=2800) { const e = $("#toast"); e.textContent = t; e.style.display = "block"; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = "none", ms); }
 const size = n => !n ? "" : n > 1e9 ? (n/1e9).toFixed(1)+" GB" : n > 1e6 ? (n/1e6).toFixed(n > 1e7 ? 0 : 1)+" MB" : Math.round(n/1e3)+" KB";
 const when = t => t ? new Date(t*1000).toLocaleString([], {weekday:"short", month:"short", day:"numeric", hour:"numeric", minute:"2-digit"}) : "never";
@@ -371,8 +452,9 @@ function avail(r) {
 
 async function loadState() {
   S = await api("/api/state");
+  if (!S.counts) S = {counts:[], downloads:{}, offline:true};
   const nNew = (S.counts.find(c => c.status === "new") || {}).n || 0;
-  const SECOND = ["requests", "topics", "settings"];
+  const SECOND = ["requests", "topics", "monsters", "settings"];
   $("#nav").innerHTML = TABS.map(([k, l]) => `<button class="${k===tab?"on":""} ${SECOND.includes(k)?"secondary":""}" onclick="go('${k}')">${icon(k)}${l}${k==="finds"&&nNew?`<span class="count">${nNew}</span>`:""}</button>`).join("")
     + `<button class="mobile-more ${SECOND.includes(tab)?"on":""}" onclick="event.stopPropagation(); toggleMore()">${icon("more")}More</button>`;
   $("#more").innerHTML = TABS.filter(([k]) => SECOND.includes(k)).map(([k, l]) => `<button onclick="toggleMore(false); go('${k}')">${icon(k)}${l}</button>`).join("");
@@ -395,31 +477,44 @@ window.onhashchange = () => { const k = location.hash.slice(1); if (k && k !== t
 function globalSearch() { const q = $("#gq").value.trim(); if (!q) return; lastSearch = {q, results:[]}; tab = "search"; location.hash = "search"; render().then(doSearch); }
 async function render() {
   await loadState();
-  return ({shelf, finds, search, requests, topics, notes, settings}[tab] || shelf)($("#main"));
+  return ({shelf, finds, search, requests, topics, notes, monsters, settings}[tab] || shelf)($("#main"));
 }
 const head = (title, sub, actions="") => `<div class="page-head"><h1>${title}</h1><span class="sub">${sub||""}</span><div class="actions">${actions}</div></div>`;
 
 /* ---------------------------------------------------------------- Library */
 async function shelf(m) {
-  [BOOKS, SHELVES] = await Promise.all([api("/api/books"), api("/api/shelves")]);
+  [BOOKS, SHELVES] = await Promise.all([api("/api/books"), api("/api/shelves"), savedIds()]);
+  if (!Array.isArray(BOOKS)) BOOKS = []; if (!Array.isArray(SHELVES)) SHELVES = [];
   const reading = BOOKS.filter(b => b.pct > 0 && !b.finished && b.file).sort((a,b) => (b.last_read||0) - (a.last_read||0)).slice(0, 4);
   const files = BOOKS.filter(b => b.file).length, inprog = BOOKS.filter(b => b.pct > 0 && !b.finished).length;
   const dl = Object.entries(S.downloads || {});
   m.innerHTML = head("Library", BOOKS.length ? `${plural(BOOKS.length, "book")} · ${files} saved on your server · ${inprog} in progress` : "",
       `<button class="btn ghost" onclick="newShelf()">New collection</button><button class="btn ghost" onclick="$('#upf').click()">${UPICON}Upload</button><button class="btn" onclick="go('search')">Find books</button>`) +
-    `<div id="upq"></div>` +
+    `<div id="netbar"></div><div id="upq"></div>` +
     (() => { const busy = dl.filter(([k,v]) => !String(v).startsWith("failed")).length;
       return busy ? `<div class="card" style="padding:12px 16px"><span class="spin"></span> Copying ${plural(busy, "book")} to your server...</div>` : ""; })() +
-    (reading.length ? `<div class="shelf-head"><h2>Continue reading</h2></div><div class="continue">${reading.map(b => `<div class="cont" onclick="location.href='/read?id=${b.id}'"><img src="/cover/${b.id}" alt=""><div><div class="t">${esc(b.title)}</div><div class="a">${esc(b.author||"")}</div><div class="bar"><i style="width:${Math.round(b.pct)}%"></i></div><div class="p">${Math.round(b.pct)}% · ${ago(b.last_read)}</div></div></div>`).join("")}</div>` : "") +
+    `<div id="upnext"></div>` + (reading.length ? `<div class="shelf-head"><h2>Continue reading</h2></div><div class="continue">${reading.map(b => `<div class="cont" onclick="location.href='/read?id=${b.id}'"><img src="/cover/${b.id}" alt=""><div><div class="t">${esc(b.title)}</div><div class="a">${esc(b.author||"")}</div><div class="bar"><i style="width:${Math.round(b.pct)}%"></i></div><div class="p">${Math.round(b.pct)}% · ${ago(b.last_read)}</div></div></div>`).join("")}</div>` : "") +
     (BOOKS.length ? `<div class="toolbar"><input class="field grow" id="flt" placeholder="Filter by title, author or topic" oninput="filt()">
       <div class="seg" id="seg">${[["topic","Topic"],["genre","Genre"],["mine","Collections"],["status","Status"],["all","All"]].map(([k,l]) => `<button class="${k===groupBy?"on":""}" data-k="${k}" onclick="setGroup('${k}')">${l}</button>`).join("")}</div>
       <select class="field" id="sort" onchange="filt()"><option value="read">Recently read</option><option value="added">Recently added</option><option value="title">Title A–Z</option></select></div><div id="sh"></div>`
      : `<div class="empty"><b>Your library is empty</b>Add a topic and Book Scout finds free books every week, or search for one now.<div style="margin-top:14px"><button class="btn" onclick="go('search')">Find books</button></div></div>`);
   if (BOOKS.length) filt();
+  netBar(); upNext();
 }
 function setGroup(k) { groupBy = k; localStorage.setItem("bs-group", k); document.querySelectorAll("#seg button").forEach(b => b.classList.toggle("on", b.dataset.k === k)); filt(); }
-const tile = b => `<div class="tile" onclick="bookInfo(${b.id})" title="${esc(b.title)}"><div class="cv"><img class="cover" loading="lazy" src="/cover/${b.id}" alt=""><span class="fmt">${b.file ? esc(b.fmt.toUpperCase()) : "WEB"}</span></div>
+const PHONE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>`;
+const tile = b => `<div class="tile ${!navigator.onLine && !SAVED.has(b.id) ? "dim" : ""}" onclick="bookInfo(${b.id})" title="${esc(b.title)}"><div class="cv"><img class="cover" loading="lazy" src="/cover/${b.id}" alt="">${SAVED.has(b.id) ? `<span class="onphone" title="On this phone">${PHONE}</span>` : ""}<span class="fmt">${b.file ? esc(b.fmt.toUpperCase()) : "WEB"}</span></div>
    <div class="t">${esc(b.title)}</div><div class="a">${esc(b.author||"")}</div>${b.pct ? `<div class="bar"><i style="width:${Math.round(b.pct)}%"></i></div>` : ""}</div>`;
+// "Up next": picks after the book you finished or read most recently
+async function upNext() {
+  const box = $("#upnext"); if (!box || !navigator.onLine) return;
+  const done = BOOKS.filter(b => b.last_read && b.file).sort((a, b) => (b.finished - a.finished) || (b.last_read - a.last_read))[0];
+  if (!done) return;
+  const nx = await api(`/api/books/${done.id}/next`);
+  if (!Array.isArray(nx) || !nx.length) return;
+  box.innerHTML = `<div class="shelf-head"><h2>Up next</h2><span class="n">after ${esc(done.title)}</span></div><div class="upnext">${nx.slice(0, 3).map(b =>
+    `<a href="#" onclick="event.preventDefault();bookInfo(${b.id})"><img src="/cover/${b.id}" alt=""><div><b>${esc(b.title)}</b><span>${esc(b.why)}</span></div></a>`).join("")}</div>`;
+}
 // sections inside a shelf: only when the shelf has books in 2+ sections; the rest go under "More"
 function sections(l) {
   const named = new Set(l.map(b => b.section).filter(Boolean));
@@ -447,7 +542,7 @@ function filt() {
   const keys = [...groups.keys()].sort((a, b) => groupBy === "status" ? order[a] - order[b] : (last.test(a) - last.test(b)) || a.localeCompare(b));
   if (groupBy === "mine") SHELVES.filter(s => !groups.has(s.name)).forEach(s => keys.push(s.name));
   sh.innerHTML = keys.map(k => { const l = groups.get(k) || [], sid = groupBy === "mine" ? (SHELVES.find(s => s.name === k) || {}).id : null;
-    return `<section class="shelf-sec"><div class="shelf-head"><h2>${esc(k)}</h2><span class="n">${plural(l.length, "book")}</span>${sid ? `<a class="r" href="#" onclick="event.preventDefault();editShelf(${sid})">Rename or remove</a>` : ""}</div>
+    return `<section class="shelf-sec"><div class="shelf-head"><h2>${esc(k)}</h2><span class="n">${plural(l.length, "book")}</span>${sid ? `<a class="r" href="#" onclick="event.preventDefault();editShelf(${sid})">Rename or remove</a>` : ""}${/^horror$/i.test(k) ? `<a class="r" href="#monsters">Monster ideas &rarr;</a>` : ""}</div>
       ${l.length ? sections(l) : `<div class="muted" style="font-size:14px">Empty for now. Open a book and tick this collection to add it.</div>`}</section>`; }).join("");
 }
 async function newShelf() {
@@ -463,7 +558,8 @@ async function editShelf(id) {
   shelf($("#main"));
 }
 async function bookInfo(id) {
-  const [b, shelves] = await Promise.all([api("/api/books/"+id), api("/api/shelves")]);
+  const [b, shelves] = await Promise.all([api("/api/books/"+id), api("/api/shelves"), savedIds()]);
+  if (b.offline) { toast("You're offline and this book isn't saved on this phone", 3500); return; }
   const hl = b.notes_list.filter(n => n.kind !== "bookmark").length;
   const gl = !b.genre || GENRES.includes(b.genre) ? GENRES : [b.genre, ...GENRES];
   $("#dlg").innerHTML = `<button class="dlg-close" onclick="dlg.close()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg>Library</button><div class="dlg"><img class="cover" src="/cover/${b.id}" alt="">
@@ -475,8 +571,11 @@ async function bookInfo(id) {
         ${hl ? `<dt>Notes</dt><dd>${plural(hl, "highlight or note")}</dd>` : ""}</dl>
       ${b.description ? `<p class="about">${esc(b.description)}</p>` : ""}
       ${b.relates ? `<div class="why"><b>Why it's for you</b>${esc(b.relates)}</div>` : ""}
-      <div class="actions">${b.file ? `<a class="btn" href="/read?id=${b.id}">${b.pct ? "Continue reading" : "Read now"}</a><a class="btn ghost" href="/download/${b.id}">Download to this device</a>`
+      <div class="actions">${b.file ? `<a class="btn" href="/read?id=${b.id}">${b.pct ? "Continue reading" : "Read now"}</a>${SAVED.has(b.id)
+          ? `<button class="btn ghost" onclick="dropFromPhone(${b.id}).then(() => { toast('Removed from this phone'); bookInfo(${b.id}); })">${PHONE.replace('<svg', '<svg width="16" height="16"')}On this phone · Remove</button>`
+          : `<button class="btn ghost" onclick="this.disabled=true;this.textContent='Saving...';saveOnPhone(${b.id}).then(() => bookInfo(${b.id}))">Save on this phone</button>`}<a class="btn quiet" href="/download/${b.id}">Download file</a>`
                : `<button class="btn" onclick="keepCopy(${b.id}, this)">Keep a copy on my server</button>`}</div>
+      <div id="dnext"></div>
       ${b.preview ? `<details class="peek" open><summary>Preview</summary><blockquote>${esc(b.preview)}</blockquote>${b.file ? `<a href="/read?id=${b.id}">Keep reading</a>` : ""}</details>` : ""}
       <div class="organize">
         <div style="display:flex;gap:12px;flex-wrap:wrap"><div><label class="l">Genre</label><select class="field" id="bg">${gl.map(g => `<option ${g===(b.genre||"Other")?"selected":""}>${esc(g)}</option>`).join("")}</select></div>
@@ -490,6 +589,9 @@ async function bookInfo(id) {
     </div></div>`;
   if (!dlg.open) dlg.showModal();
   dlg.onclose = () => saveMeta(b.id);
+  if (b.file && navigator.onLine) api(`/api/books/${b.id}/next`).then(nx => { if (!Array.isArray(nx) || !nx.length || !$("#dnext")) return;
+    $("#dnext").innerHTML = `<div class="lbl-sm">Read next</div><div class="upnext" style="grid-template-columns:1fr;margin-bottom:10px">${nx.slice(0, 3).map(x =>
+      `<a href="#" onclick="event.preventDefault();bookInfo(${x.id})"><img src="/cover/${x.id}" alt=""><div><b>${esc(x.title)}</b><span>${esc(x.why)}</span></div></a>`).join("")}</div>`; });
 }
 async function keepCopy(id, btn) {
   btn.disabled = true; btn.innerHTML = `<span class="spin"></span> Copying the book to your server...`;
@@ -628,11 +730,64 @@ function exportNotes() {
 }
 
 /* ---------------------------------------------------------------- settings */
+/* ---------------------------------------------------------------- Monster ideas (from the horror books) */
+let MON = [], monKind = "All";
+async function monsters(m) {
+  MON = await api("/api/monsters"); if (!Array.isArray(MON)) MON = [];
+  const kinds = ["All", ...new Set(MON.map(x => x.kind))];
+  m.innerHTML = head("Monster ideas", MON.length ? `${plural(MON.length, "idea")} from the horror books in your library, ready for your D&D table` : "",
+      MON.length ? `<button class="btn" onclick="monRandom()">Surprise me</button>` : "") +
+    (MON.length ? `<div class="mon-tools"><input class="field grow" id="mq" placeholder="Search: vampire, curse, cat..." oninput="monDraw()" style="flex:1;min-width:180px">
+      <div class="seg" id="mk">${kinds.map(k => `<button class="${k===monKind?"on":""}" onclick="monKind='${k}';document.querySelectorAll('#mk button').forEach(b=>b.classList.toggle('on',b.textContent==='${k}'));monDraw()">${k}</button>`).join("")}</div></div><div class="mon-grid" id="mg"></div>`
+     : `<div class="empty"><b>No horror books yet</b>Monster ideas show up here once the horror classics are in your library.</div>`);
+  if (MON.length) monDraw();
+}
+function monText(x) { return `${x.name} (${x.kind}) - from ${x.book_title}\n${x.pitch}\nAt the table: ${x.dnd}\nHook: ${x.hook}`; }
+function monDraw(hit) {
+  const q = ($("#mq")?.value || "").toLowerCase();
+  const list = MON.filter(x => (monKind === "All" || x.kind === monKind) && (!q || [x.name, x.pitch, x.dnd, x.hook, x.book_title, x.kind].join(" ").toLowerCase().includes(q)));
+  $("#mg").innerHTML = list.length ? list.map(x => `<article class="mon ${hit === x.name ? "hit" : ""}" id="mon-${MON.indexOf(x)}">
+      <div><span class="kind ${x.kind.split(" ")[0]}">${esc(x.kind)}</span></div><h3>${esc(x.name)}</h3>
+      <div class="src"><img src="/cover/${x.book_id}" alt=""><span>${esc(x.book_title)}${x.book_author ? " · " + esc(x.book_author) : ""}</span></div>
+      <p>${esc(x.pitch)}</p><div class="lbl">At the table</div><p>${esc(x.dnd)}</p><div class="lbl">Hook</div><p>${esc(x.hook)}</p>
+      <div class="acts"><a class="btn sm" href="/read?id=${x.book_id}&find=${encodeURIComponent(x.find)}">Read it in the book</a><button class="btn ghost sm" onclick="monCopy(${MON.indexOf(x)})">Copy</button></div></article>`).join("")
+    : `<div class="empty"><b>No matches</b>Try another word.</div>`;
+}
+function monCopy(i) { navigator.clipboard.writeText(monText(MON[i])).then(() => toast("Copied: paste it into your Campaign Ledger notes"), () => toast("Couldn't copy")); }
+function monRandom() {
+  monKind = "All"; if ($("#mq")) $("#mq").value = ""; document.querySelectorAll("#mk button").forEach(b => b.classList.toggle("on", b.textContent === "All"));
+  const x = MON[Math.floor(Math.random() * MON.length)]; monDraw(x.name);
+  document.getElementById("mon-" + MON.indexOf(x))?.scrollIntoView({behavior:"smooth", block:"center"});
+}
+
+async function offInfo() {
+  const e = $("#offinfo"); if (!e) return;
+  const n = (await savedIds()).size, est = navigator.storage?.estimate ? await navigator.storage.estimate() : null;
+  e.textContent = `${plural(n, "book")} saved on this phone${est ? ` · using ${size(est.usage)}` : ""}. They open, keep your place and take highlights with no connection; changes sync when you're back online.`;
+}
+async function saveReading(btn) {
+  btn.disabled = true; await loadBooksIfNeeded();
+  const list = BOOKS.filter(b => b.file && b.pct > 0 && !b.finished); let ok = 0;
+  for (const b of list) { btn.textContent = `Saving ${ok + 1} of ${list.length}...`; if (await saveOnPhone(b.id, true)) ok++; }
+  btn.disabled = false; btn.textContent = "Save the books I'm reading"; toast(`${plural(ok, "book")} saved on this phone`); offInfo();
+}
+async function clearPhone() {
+  if (!confirm("Remove every saved book from this phone? They stay in your library on the server.")) return;
+  await caches.delete("bs-books"); SAVED = new Set(); toast("Removed from this phone"); offInfo();
+}
+async function loadBooksIfNeeded() { if (!BOOKS.length) { BOOKS = await api("/api/books"); if (!Array.isArray(BOOKS)) BOOKS = []; } }
 function settings(m) {
+  setTimeout(offInfo);
   const opds = location.origin + "/opds";
   const tp = localStorage.getItem("bs-theme") || "auto";
+  const keep = localStorage.getItem("bs-keep-open") !== "0";
   m.innerHTML = head("Settings") +
-   `<div class="card"><h3>Appearance</h3><p>Auto matches your phone or computer, so it turns dark when they do.</p>
+   `<div class="card"><h3>Offline reading</h3>${OFF
+      ? `<p id="offinfo">Checking this phone...</p>
+         <label class="check" style="margin:6px 0 12px"><input type="checkbox" ${keep ? "checked" : ""} onchange="localStorage.setItem('bs-keep-open', this.checked ? '1' : '0')"> Keep every book I open on this phone</label>
+         <div class="form-row"><button class="btn ghost" onclick="saveReading(this)">Save the books I'm reading</button><button class="btn danger" onclick="clearPhone()">Remove all from this phone</button></div>`
+      : `<p>Offline reading and listening need Book Scout's secure address, <a href="${SECURE}/#settings">${SECURE.replace("https://", "")}</a>. Open it on your phone and use Share &rarr; Add to Home Screen; that icon then works with no connection.</p>`}</div>
+   <div class="card"><h3>Appearance</h3><p>Auto matches your phone or computer, so it turns dark when they do.</p>
      <div class="seg" id="themeseg">${[["auto","Auto"],["light","Light"],["dark","Dark"]].map(([k,l]) => `<button class="${k===tp?"on":""}" data-t="${k}" onclick="setThemePref('${k}')">${l}</button>`).join("")}</div></div>
    <div class="card"><h3>Weekly look</h3><p>Every Sunday at 8 am. Last: ${when(S.last_scan)} · next: ${when(S.next_scan)}. Discord summary when it finds something: ${S.discord ? "on" : "off"}.</p></div>
    <div class="card"><h3>Storage</h3><p>Your books use ${size(S.used) || "0 KB"}${S.free ? `, with ${size(S.free)} free on the drive` : ""}. EPUB is picked over PDF when both exist because it is much smaller, and files over 150 MB are skipped.</p></div>

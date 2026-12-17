@@ -1756,6 +1756,106 @@ def svg_cover(b):
             f'{author.upper()}</text></svg>')
 
 
+# ------------------------------------------------------------------ reader libraries, kept on this server
+# (the phone caches them too, so reading works with no internet at all)
+VENDOR = {
+    "jszip.min.js": "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js",
+    "epub.min.js": "https://cdn.jsdelivr.net/npm/epubjs@0.3.93/dist/epub.min.js",
+    "pdf.min.js": "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",
+    "pdf.worker.min.js": "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js",
+}
+_vendor_lock = threading.Lock()
+
+
+def vendor_file(name):
+    folder = os.path.join(os.path.dirname(DB), "vendor")
+    path = os.path.join(folder, name)
+    with _vendor_lock:
+        if not os.path.exists(path):
+            data = fetch(VENDOR[name], 60, binary=True)
+            if len(data) < 10000:
+                raise ValueError("download too small")
+            os.makedirs(folder, exist_ok=True)
+            with open(path + ".part", "wb") as f:
+                f.write(data)
+            os.replace(path + ".part", path)
+    with open(path, "rb") as f:
+        return f.read()
+
+
+# ------------------------------------------------------------------ monster ideas (monsters.json, written by hand)
+def monster_ideas():
+    try:
+        with open(os.path.join(HERE, "monsters.json"), encoding="utf-8") as f:
+            ideas = json.load(f)
+    except Exception:
+        return []
+    have = {b["key"]: b for b in rows("SELECT id, key, title, author FROM books WHERE file!=''")}
+    out = []
+    for m in ideas:
+        b = have.get(m.get("book"))
+        if b:
+            out.append(dict(m, book_id=b["id"], book_title=b["title"], book_author=b["author"]))
+    return out
+
+
+# ------------------------------------------------------------------ read next
+FOLLOWS = [  # (finished title contains, next title contains, why)
+    ("site reliability engineering", "site reliability workbook", "The hands-on follow-up"),
+    ("site reliability workbook", "building secure and reliable", "Same Google SRE series"),
+    ("linux command line", "bash guide for beginners", "Next step: scripting"),
+    ("bash guide for beginners", "advanced bash-scripting", "Next step up"),
+    ("kubernetes the hard way", "kubernetes for full-stack", "Now build apps on it"),
+    ("think python", "automate the boring stuff", "Put your Python to work"),
+    ("structure and interpretation", "crafting interpreters", "Build the interpreter yourself"),
+    ("operating systems: three easy pieces", "operating system in 1,000 lines", "Now write one"),
+    ("dracula", "carmilla", "The vampire story that came first"),
+    ("carmilla", "dracula", "The book it inspired"),
+    ("frankenstein", "island of doctor moreau", "More mad science"),
+    ("call of cthulhu", "the shunned house", "More Lovecraft"),
+    ("the king in yellow", "the great god pan", "More early cosmic horror"),
+    ("the great god pan", "the willows", "The story Lovecraft rated highest"),
+    ("turn of the screw", "ghost stories of an antiquary", "More classic ghosts"),
+    ("castle of otranto", "the monk", "The next great gothic novel"),
+]
+
+
+def read_next(bid, n=4):
+    b = rows("SELECT * FROM books WHERE id=?", (bid,))
+    if not b:
+        return []
+    b = b[0]
+    shelf = (b["topic"] or b["genre"] or "")
+    surname = lambda a: (re.split(r"[,;]| and ", a or "")[0].strip().split() or [""])[-1].lower()
+    me = surname(b["author"])
+    picks = []
+    norm = lambda t: re.sub(r"[^a-z0-9]+", " ", (t or "").lower().split(":")[0]).strip()
+    for x in rows("SELECT * FROM books WHERE id!=? AND file!='' AND finished=0", (bid,)):
+        if norm(x["title"]) == norm(b["title"]):
+            continue  # another copy of the same book
+        score, why = 0, ""
+        for a, nxt, w in FOLLOWS:
+            if a in (b["title"] or "").lower() and nxt in (x["title"] or "").lower():
+                score, why = 20, w
+        if not why and me and me not in ("unknown", "") and surname(x["author"]) == me:
+            score, why = 12, "More from " + (x["author"] or "").split(",")[0]
+        xshelf = x["topic"] or x["genre"] or ""
+        if not why and x["section"] and x["section"] == b["section"] and xshelf == shelf:
+            score, why = 8, "Also in " + x["section"]
+        if not why and xshelf == shelf and shelf:
+            score, why = 4, "More " + shelf
+        if not why and x["genre"] and x["genre"] == b["genre"]:
+            score, why = 2, "More " + x["genre"]
+        if not score:
+            continue
+        if x["pct"]:
+            score += 3
+            why += f" · you're {round(x['pct'])}% in"
+        picks.append((score, -(x["added"] or 0), dict(id=x["id"], title=x["title"], author=x["author"], fmt=x["fmt"], why=why)))
+    picks.sort(key=lambda p: (-p[0], p[1]))
+    return [p[2] for p in picks[:n]]
+
+
 # ------------------------------------------------------------------ phone home-screen icon (a PNG drawn by hand)
 def app_icon(size=512):
     import struct, zlib
@@ -1806,7 +1906,8 @@ class H(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store" if ctype.startswith(("application/json", "text/html")) else "max-age=86400")
+        if "Cache-Control" not in (extra or {}):
+            self.send_header("Cache-Control", "no-store" if ctype.startswith(("application/json", "text/html")) else "max-age=86400")
         for k, v in (extra or {}).items():
             self.send_header(k, v)
         self.end_headers()
@@ -1861,6 +1962,17 @@ class H(BaseHTTPRequestHandler):
         try:
             if p == "/healthz":
                 return self.send(200, "ok", "text/plain")
+            if p == "/sw.js":  # the offline helper; must live at the top so it covers every page
+                return self.send(200, open(os.path.join(HERE, "sw.js"), "rb").read(), "text/javascript; charset=utf-8",
+                                 {"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
+            m = re.match(r"^/vendor/([\w.]+)$", p)
+            if m and m.group(1) in VENDOR:
+                return self.send(200, vendor_file(m.group(1)), "text/javascript; charset=utf-8", {"Cache-Control": "max-age=31536000, immutable"})
+            if p == "/api/monsters":
+                return self.send(200, monster_ideas())
+            m = re.match(r"^/api/books/(\d+)/next$", p)
+            if m:
+                return self.send(200, read_next(int(m.group(1))))
             if p == "/manifest.json":
                 return self.send(200, MANIFEST, "application/manifest+json")
             if p in ("/app-icon.png", "/app-icon-192.png", "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png"):

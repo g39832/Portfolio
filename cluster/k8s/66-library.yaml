@@ -8,6 +8,9 @@
 # Database: /opt/library/library.db on the mini PC (nightly to B2, see 92-app-backups.yaml).
 # Book files + covers: /mnt/ssd2/books (second SSD). Downloaded books can be fetched again; books you
 # upload (/mnt/ssd2/books/upload) are backed up to B2 nightly with the database (92-app-backups.yaml).
+# Secure address (needed for offline reading + read aloud on phones): https://raspberrypi.tail359496.ts.net
+#   = Tailscale Serve on the Pi 5, tailnet only:  sudo tailscale serve --bg --https=443 http://127.0.0.1:30460
+#   (the mini PC's three Serve HTTPS ports are taken). Undo: sudo tailscale serve --https=443 off
 # Weekly Discord summary: Secret library-discord (optional), made by deploy.sh from the backup-alert webhook.
 apiVersion: v1
 kind: Namespace
