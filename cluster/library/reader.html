@@ -377,7 +377,7 @@ const TTS = {on:false, playing:false, gen:0, els:[], bi:0, chunks:[], ci:0, info
   rate:+(localStorage.getItem("bs-rate") || 1), voice:localStorage.getItem("bs-voice") || "k:af_heart"};
 // Two engines: "k:<id>" = Book Scout's natural voice (Kokoro on the mini PC, sounds like a person),
 // anything else = a voice built into the phone (works with no connection, but sounds robotic).
-const NAT = {ok:false, voices:[], audio:null, src:"", blobs:new Map()};
+const NAT = {retry: 0, ok:false, voices:[], audio:null, src:"", blobs:new Map()};
 function natGet(t) {  // the audio for one piece of text, downloaded once and kept in memory
   const k = TTS.voice + "|" + t;
   if (!NAT.blobs.has(k)) {
@@ -391,14 +391,27 @@ async function natAhead(gen) {  // one at a time and in order, so the sentence y
 }
 const natural = () => TTS.voice.startsWith("k:") && NAT.ok && navigator.onLine;
 const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
-fetch("/api/voices").then(r => r.json()).then(d => { NAT.ok = !!d.ok; NAT.voices = d.voices || []; fillVoices(); }).catch(() => fillVoices());
+fetch("/api/voices").then(r => r.json()).then(d => { NAT.ok = !!d.ok; NAT.voices = d.voices || []; fillVoices(); if (!NAT.ok) natDown(); }).catch(() => { fillVoices(); natDown(); });
+// After a hiccup the phone's voice fills in, but keep checking and switch back to the natural voice
+// on the next sentence as soon as it answers again (it used to stay on the phone voice until a reload).
+function natDown() {
+  NAT.ok = false; fillVoices();
+  if (NAT.retry) return;
+  NAT.retry = setInterval(() => {
+    fetch("/api/voices", {cache: "no-store"}).then(r => r.json()).then(d => {
+      if (!d.ok) return;
+      clearInterval(NAT.retry); NAT.retry = 0; NAT.ok = true; NAT.voices = d.voices || NAT.voices; fillVoices();
+      if (TTS.voice.startsWith("k:")) toast("The natural voice is back");
+    }).catch(() => {});
+  }, 15000);
+}
 function natAudio() {
   if (NAT.audio) return NAT.audio;
   const a = NAT.audio = new Audio(); a.preload = "auto";
   a.onended = () => { if (!TTS.playing || a.dataset.gen != TTS.gen) return; TTS.ci++; ttsSpeak(); };
   a.onerror = () => {
     if (!TTS.playing || a.dataset.gen != TTS.gen || a.src.startsWith("data:")) return;
-    NAT.ok = false; toast("The natural voice isn't answering, so the phone's voice is reading for now"); fillVoices(); ttsSpeak();
+    natDown(); toast("The natural voice isn't answering, so the phone's voice is reading for now"); ttsSpeak();
   };
   if ("mediaSession" in navigator) {  // lock-screen and headphone buttons
     navigator.mediaSession.setActionHandler("play", () => ttsPlay(false));
@@ -579,7 +592,7 @@ function ttsSpeak() {
       natAhead(gen);  // make the next sentences while this one plays
     }).catch(() => {
       clearTimeout(slow); if (gen !== TTS.gen) return;
-      NAT.ok = false; fillVoices(); toast("The natural voice isn't answering, so the phone's voice is reading for now"); ttsSpeak();
+      natDown(); toast("The natural voice isn't answering, so the phone's voice is reading for now"); ttsSpeak();
     });
     if ("mediaSession" in navigator && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({title:cur.chapter || B.title, artist:B.author || "", album:B.title});
     return;
