@@ -382,14 +382,14 @@ function natGet(t) {  // the audio for one piece of text, downloaded once and ke
   const k = TTS.voice + "|" + t;
   if (!NAT.blobs.has(k)) {
     NAT.blobs.set(k, fetch(ttsUrl(t)).then(r => { if (!r.ok) throw new Error("voice " + r.status); return r.blob(); }).then(b => URL.createObjectURL(b)));
-    if (NAT.blobs.size > 16) { const [old, p] = NAT.blobs.entries().next().value; NAT.blobs.delete(old); p.then(u => setTimeout(() => URL.revokeObjectURL(u), 60000)).catch(() => {}); }
+    if (NAT.blobs.size > 32) { const [old, p] = NAT.blobs.entries().next().value; NAT.blobs.delete(old); p.then(u => setTimeout(() => URL.revokeObjectURL(u), 60000)).catch(() => {}); }
   }
   return NAT.blobs.get(k);
 }
 async function natAhead(gen) {  // one at a time and in order, so the sentence you need next is never stuck behind others
-  const next = upcoming(3);
+  const next = upcoming(5);
   for (const t of next) { if (gen !== TTS.gen) return; try { await natGet(t); } catch (e) { return; } }
-  if (next.length >= 3 || !R || !TTS.info || TTS.info.endHere) return;
+  if (next.length >= 5 || !R || !TTS.info || TTS.info.endHere) return;
   // close to the end of the chapter: get the next chapter's first sentences ready too
   const doc = await chapterDoc(TTS.info.idx + 1); if (!doc || gen !== TTS.gen) return;
   const first = blocksOf(doc).els.map(elText).filter(readable).slice(0, 2).flatMap(sentences).slice(0, 2);
@@ -652,7 +652,9 @@ async function ttsNextBlock(gen) {
     const nx = EB.spine.get(TTS.info.idx + 1); if (nx) { TTS.driving = Date.now(); R.display(nx.href); }  // Play picks up at the next chapter
     toast("End of the chapter. Stopped reading. Goodnight"); return; }
   if (!ok) { ttsStop(); toast("That's the end of the book"); showEnd(); return; }
+  const newPart = TTS.bi === 0;
   TTS.chunks = sentences(blockText()); TTS.ci = 0; ttsSpeak();
+  if (newPart) setTimeout(natPrepare, 400);  // a new chapter or page: get the one after it ready too
 }
 async function wake(on) {
   try {
@@ -661,6 +663,24 @@ async function wake(on) {
   } catch (e) {}
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && TTS.playing) wake(true); });
+// Ask the server to make the voice for the rest of this chapter and all of the next one in the
+// background, so every sentence is ready before it's needed: no waiting between sentences.
+async function natPrepare() {
+  if (!natural()) return;
+  try {
+    const texts = [];
+    for (let bi = Math.max(0, TTS.bi); bi < TTS.els.length; bi++) texts.push(...sentences(elText(TTS.els[bi])));
+    if (R && TTS.info && !TTS.info.endHere) {
+      const doc = await chapterDoc(TTS.info.idx + 1);
+      if (doc) for (const el of blocksOf(doc).els) texts.push(...sentences(elText(el)));
+    } else if (!R && PDF && pageNo < PDF.numPages) {
+      for (let n = pageNo + 1; n <= Math.min(PDF.numPages, pageNo + 2); n++) texts.push(...sentences(await pdfText(n)));
+    }
+    const want = texts.filter(readable);
+    if (want.length) fetch("/api/tts/prepare", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({v: TTS.voice.slice(2), texts: want.slice(0, 800)})}).catch(() => {});
+  } catch (e) {}
+}
 function natCheck() {  // is the natural voice answering? (at most 4 seconds)
   return Promise.race([fetch("/api/voices", {cache: "no-store"}).then(r => r.json()).then(d => !!d.ok), new Promise(r => setTimeout(() => r(false), 4000))])
     .then(ok => { if (ok) { NAT.ok = true; if (NAT.retry) { clearInterval(NAT.retry); NAT.retry = 0; } fillVoices(); } return ok; }).catch(() => false);
@@ -683,6 +703,7 @@ async function ttsPlay(fromHere) {
   TTS.on = true; TTS.playing = true; drawPlayer(); wake(true);
   if ((fromHere || !TTS.chunks.length) && !(await ttsLoad())) { toast("Nothing to read on this page"); ttsStop(); return; }
   setTimeout(ttsSpeak, 60);
+  setTimeout(natPrepare, 400);
 }
 function ttsPause() {
   TTS.playing = false;

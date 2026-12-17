@@ -756,6 +756,49 @@ def voice_up():
     return bool(voice_alive())
 
 
+tts_busy = [0]                       # sentences someone is waiting for right now
+prep = {"queue": [], "seen": set(), "wake": threading.Event()}
+
+
+def tts_prepare(voice, texts):
+    """Make the voice for these sentences in the background (the rest of the chapter, the next
+    chapter), so they're ready before they're needed. Newest request goes first."""
+    new = []
+    for t in texts:
+        t = re.sub(r"\s+", " ", str(t)).strip()[:700]
+        if t and (voice, t) not in prep["seen"]:
+            new.append((voice, t))
+    with lock:
+        # what you're listening to now matters more than an older, abandoned chapter
+        prep["queue"] = new + [x for x in prep["queue"] if x not in new]
+        prep["queue"] = prep["queue"][:1500]
+        prep["seen"] = set(prep["queue"])
+    prep["wake"].set()
+    return len(new)
+
+
+def tts_prep_worker():
+    while True:
+        prep["wake"].wait(30); prep["wake"].clear()
+        while True:
+            with lock:
+                if not prep["queue"]:
+                    break
+            while tts_busy[0]:  # someone is waiting for a sentence: let that go first
+                time.sleep(0.2)
+            with lock:
+                if not prep["queue"]:
+                    break
+                voice, text = prep["queue"].pop(0); prep["seen"].discard((voice, text))
+            try:
+                if voice_up():
+                    tts_file(voice, text)
+                else:
+                    time.sleep(10)
+            except Exception:
+                time.sleep(5)
+
+
 def tts_file(voice, text):
     """MP3 of `text` in `voice`, made once and kept (the same sentence never has to be made twice)."""
     key = hashlib.sha1(f"{voice}\n{text}".encode()).hexdigest()
@@ -2266,9 +2309,14 @@ class H(BaseHTTPRequestHandler):
                 if voice not in dict(VOICES) or not text:
                     return self.send(400, {"error": "pick a voice and some text"})
                 try:
-                    path = tts_file(voice, text)
+                    tts_busy[0] += 1
+                    try:
+                        path = tts_file(voice, text)
+                    finally:
+                        tts_busy[0] -= 1
                 except Exception as e:
-                    voice_state["at"] = 0
+                    for st in voice_state.values():
+                        st["at"] = 0
                     return self.send(503, {"error": "the voice server isn't answering: " + str(e)[:120]})
                 return self.send_file(path, "audio/mpeg")
             if p == "/api/monsters":
@@ -2395,6 +2443,11 @@ class H(BaseHTTPRequestHandler):
             return self.upload()
         try:
             d = self.body()
+            if p == "/api/tts/prepare":
+                voice = d.get("v") or "af_heart"
+                if voice not in dict(VOICES) or not isinstance(d.get("texts"), list):
+                    return self.send(400, {"error": "pick a voice and some text"})
+                return self.send(200, {"queued": tts_prepare(voice, d["texts"][:800])})
             if p == "/api/topics":
                 name = (d.get("name") or "").strip()
                 if not name:
@@ -2591,5 +2644,6 @@ if __name__ == "__main__":
     sort_sections()
     threading.Thread(target=describe_all, daemon=True).start()
     threading.Thread(target=repair_all, daemon=True).start()
+    threading.Thread(target=tts_prep_worker, daemon=True).start()
     print(f"Book Scout on :{PORT}  db={DB}  books={BOOKS}  discord={'on' if HOOK else 'off'}", flush=True)
     ThreadingHTTPServer(("", PORT), H).serve_forever()
