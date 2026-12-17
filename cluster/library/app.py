@@ -26,7 +26,7 @@ SCAN_DAY = int(os.environ.get("SCAN_DAY", "6"))
 SCAN_HOUR = int(os.environ.get("SCAN_HOUR", "8"))
 MAX_BYTES = int(os.environ.get("MAX_MB", "150")) * 1024 * 1024
 UA = "BookScout/1.0 (home library; free books only)"
-SOURCES = ["gutenberg", "openlibrary", "textbooks", "freeprog", "web"]
+SOURCES = ["popular", "gutenberg", "openlibrary", "textbooks", "freeprog", "web"]
 
 # Sites that hand out books they have no right to. Never searched, shown or downloaded.
 BLOCKED = ["libgen", "library.lol", "z-lib", "zlib", "1lib", "b-ok", "booksc", "singlelogin", "annas-archive",
@@ -97,6 +97,9 @@ def init_db():
         cols = [r[1] for r in c.execute("PRAGMA table_info(books)")]
         if "genre" not in cols:
             c.execute("ALTER TABLE books ADD COLUMN genre TEXT DEFAULT ''")
+        for col in ("description", "relates", "preview"):
+            if col not in cols:
+                c.execute(f"ALTER TABLE books ADD COLUMN {col} TEXT DEFAULT ''")
 
 
 def setting(k, default=None):
@@ -262,6 +265,110 @@ def src_freeprog(q, n=6):
     return out
 
 
+# ------------------------------------------------------------------ famous books with official free versions
+# Well-known books whose authors or publishers give them away. Every link was checked 2026-12-16.
+# (title, author, page_url, direct file or "" for web-only books we copy, tags for matching, description)
+FAMOUS = [
+    ("Site Reliability Engineering: How Google Runs Production Systems", "Betsy Beyer, Chris Jones, Jennifer Petoff, Niall Murphy",
+     "https://sre.google/sre-book/table-of-contents/", "", "devops sre reliability google operations monitoring",
+     "The O'Reilly book that started SRE as a job: error budgets, SLOs, toil, monitoring, on-call and postmortems."),
+    ("The Site Reliability Workbook", "Betsy Beyer, Niall Murphy, David Rensin, Kent Kawahara, Stephen Thorne",
+     "https://sre.google/workbook/table-of-contents/", "", "devops sre reliability google kubernetes monitoring alerting",
+     "The hands-on follow-up to the SRE book: real examples of SLOs, alerting, on-call and incident response, including on Kubernetes."),
+    ("Building Secure and Reliable Systems", "Heather Adkins, Betsy Beyer, Paul Blankinship and others",
+     "https://google.github.io/building-secure-and-reliable-systems/raw/toc.html", "", "security devops sre reliability google",
+     "Google's O'Reilly book on designing systems that are both secure and reliable: least privilege, recovery, incident handling."),
+    ("Software Engineering at Google", "Titus Winters, Tom Manshreck, Hyrum Wright",
+     "https://abseil.io/resources/swe-book/html/toc.html", "", "software engineering devops testing code review computer science google",
+     "How Google builds software at scale: testing, code review, version control, CI, dependency management and team culture."),
+    ("Pro Git", "Scott Chacon, Ben Straub", "https://git-scm.com/book/en/v2",
+     "https://github.com/progit/progit2/releases/download/2.1.450/progit.epub", "git devops version control",
+     "The standard book on Git, from first commit to branching strategies and Git internals."),
+    ("Kubernetes the Hard Way", "Kelsey Hightower", "https://github.com/kelseyhightower/kubernetes-the-hard-way", "",
+     "kubernetes k8s docker containers devops cluster",
+     "The famous step-by-step guide to building a Kubernetes cluster by hand, so you understand every piece k3s sets up for you."),
+    ("Kubernetes for Full-Stack Developers", "DigitalOcean", "https://www.digitalocean.com/community/books/digitalocean-ebook-kubernetes-for-full-stack-developers",
+     "https://assets.digitalocean.com/books/kubernetes-for-full-stack-developers.epub", "kubernetes k8s docker containers devops helm",
+     "DigitalOcean's popular free course-book: containers, Docker, Kubernetes objects, Helm, monitoring and CI/CD."),
+    ("The Twelve-Factor App", "Adam Wiggins", "https://12factor.net/", "", "devops cloud apps deployment docker kubernetes",
+     "The short, famous manifesto for building apps that deploy cleanly: config in the environment, stateless processes, logs as streams."),
+    ("The Linux Command Line", "William Shotts", "https://linuxcommand.org/tlcl.php",
+     "https://sourceforge.net/projects/linuxcommand/files/TLCL/19.01/TLCL-19.01.pdf/download", "linux shell bash command line devops",
+     "The best-known beginner-to-advanced guide to the Linux shell and bash scripting."),
+    ("The Art of Unix Programming", "Eric S. Raymond", "http://www.catb.org/esr/writings/taoup/html/", "",
+     "linux unix operating systems programming design",
+     "A classic on the Unix philosophy: small tools, text streams, and why Linux is built the way it is."),
+    ("Linux Device Drivers, 3rd Edition", "Jonathan Corbet, Alessandro Rubini, Greg Kroah-Hartman", "https://lwn.net/Kernel/LDD3/", "",
+     "linux kernel operating systems drivers",
+     "The O'Reilly classic on how Linux kernel drivers work, released free by its authors."),
+    ("Operating Systems: Three Easy Pieces", "Remzi and Andrea Arpaci-Dusseau", "https://pages.cs.wisc.edu/~remzi/OSTEP/", "",
+     "operating systems os linux kernel concurrency memory computer science",
+     "The most popular free OS textbook: virtualization, concurrency and persistence, used in courses worldwide."),
+    ("High Performance Browser Networking", "Ilya Grigorik", "https://hpbn.co/", "",
+     "networking network computer networks tcp http web performance",
+     "The well-known O'Reilly book on how networks really behave: TCP, TLS, HTTP/2, WebSockets and mobile networks."),
+    ("Computer Networks: A Systems Approach", "Larry Peterson, Bruce Davie", "https://book.systemsapproach.org/", "",
+     "networking network tcp ip routing computer science",
+     "A leading networking textbook, now free and open: from links to routing, TCP, congestion control and applications."),
+    ("Structure and Interpretation of Computer Programs", "Harold Abelson, Gerald Jay Sussman",
+     "https://sarabander.github.io/sicp/html/index.xhtml", "", "computer science programming algorithms lisp scheme",
+     "MIT's legendary 'wizard book' on how programs and programming languages work."),
+    ("Crafting Interpreters", "Robert Nystrom", "https://craftinginterpreters.com/contents.html", "",
+     "computer science programming languages compilers interpreters algorithms",
+     "A much-loved book that walks you through building two complete programming-language interpreters."),
+    ("Automate the Boring Stuff with Python", "Al Sweigart", "https://automatetheboringstuff.com/", "",
+     "python programming automation scripting computer science",
+     "The bestselling beginner Python book: write scripts that handle files, spreadsheets, the web and more."),
+    ("Eloquent JavaScript", "Marijn Haverbeke", "https://eloquentjavascript.net/", "https://eloquentjavascript.net/Eloquent_JavaScript.epub",
+     "javascript programming web computer science",
+     "A popular, beautifully written introduction to programming with JavaScript."),
+    ("The Rust Programming Language", "Steve Klabnik, Carol Nichols", "https://doc.rust-lang.org/book/", "",
+     "rust programming systems computer science",
+     "The official Rust book, known simply as 'the book'."),
+    ("You Don't Know JS Yet", "Kyle Simpson", "https://github.com/getify/You-Dont-Know-JS", "",
+     "javascript programming web",
+     "A hugely popular deep dive into how JavaScript really works."),
+    ("The Missing Semester of Your CS Education", "MIT (Anish Athalye, Jon Gjengset, Jose Javier Gonzalez Ortiz)",
+     "https://missing.csail.mit.edu/", "", "linux shell bash git vim devops command line computer science tools",
+     "MIT's famous course notes on the tools nobody teaches: shell, scripting, vim, Git, debugging, security."),
+    ("Mathematics for Machine Learning", "Marc Peter Deisenroth, A. Aldo Faisal, Cheng Soon Ong",
+     "https://mml-book.github.io/", "https://mml-book.github.io/book/mml-book.pdf", "math machine learning ai statistics computer science",
+     "The widely used book on the maths behind machine learning: linear algebra, calculus, probability."),
+    ("Dive into Deep Learning", "Aston Zhang, Zachary Lipton, Mu Li, Alexander Smola", "https://d2l.ai/",
+     "https://d2l.ai/d2l-en.pdf", "machine learning deep learning ai python",
+     "The interactive deep-learning book used by hundreds of universities, with runnable code."),
+    ("An Introduction to Statistical Learning", "Gareth James, Daniela Witten, Trevor Hastie, Robert Tibshirani",
+     "https://www.statlearning.com/", "https://www.statlearning.com/s/ISLR-Seventh-Printing.pdf",
+     "statistics machine learning data science",
+     "The go-to introduction to statistical learning and machine learning methods."),
+    ("Pattern Recognition and Machine Learning", "Christopher M. Bishop",
+     "https://www.microsoft.com/en-us/research/people/cmbishop/prml-book/",
+     "https://www.microsoft.com/en-us/research/uploads/prod/2006/01/Bishop-Pattern-Recognition-and-Machine-Learning-2006.pdf",
+     "machine learning statistics ai math",
+     "Bishop's classic machine-learning textbook, given away free by Microsoft Research."),
+    ("Algorithms", "Jeff Erickson", "https://jeffe.cs.illinois.edu/teaching/algorithms/",
+     "https://jeffe.cs.illinois.edu/teaching/algorithms/book/Algorithms-JeffE.pdf", "algorithms computer science data structures",
+     "A popular free algorithms textbook from the University of Illinois, often recommended alongside CLRS."),
+    ("Think Python", "Allen B. Downey", "https://greenteapress.com/wp/think-python-2e/",
+     "https://greenteapress.com/thinkpython2/thinkpython2.pdf", "python programming computer science",
+     "One of the most recommended first programming books."),
+]
+
+
+def src_popular(q, n=8):
+    words = [w for w in norm(q) if len(w) > 2 and w not in ("and", "the", "for", "book", "books")]
+    out = []
+    for title, author, page, dl, tags, desc in FAMOUS:
+        hay = set(norm(title + " " + tags + " " + author))
+        hay |= {w[:-1] for w in hay if w.endswith("s")}
+        if words and all(w in hay or w.rstrip("s") in hay for w in words) or \
+                (len(words) > 1 and " ".join(words) in tags):
+            out.append(dict(key="famous:" + hashlib.sha1(page.encode()).hexdigest()[:16], source="popular", title=title,
+                            author=author, year="", cover_url="", page_url=page, dl_url=dl, fmt=file_kind(dl) or "page",
+                            license="Free from the author/publisher", extra=desc, description=desc))
+    return out[:n]
+
+
 def src_web(q, n=8):
     """General web search (DuckDuckGo's plain page). Keeps book-looking results, skips pirate sites and re-uploads
     of paid books. Only results from TRUSTED sites can be auto-downloaded; the rest say 'check the license'."""
@@ -305,7 +412,7 @@ def src_web(q, n=8):
 
 
 SRC_FUN = dict(gutenberg=src_gutenberg, openlibrary=src_openlibrary, textbooks=src_textbooks,
-               freeprog=src_freeprog, web=src_web)
+               freeprog=src_freeprog, web=src_web, popular=src_popular)
 
 
 def search_all(q, sources=None, n=8):
@@ -336,6 +443,8 @@ def search_all(q, sources=None, n=8):
     books = rows("SELECT key,id,title FROM books")
     have = {r["key"]: r["id"] for r in books}
     have_title = {" ".join(norm(re.sub(r"\s*[:(\[-].*$", "", r["title"] or ""))): r["id"] for r in books}
+    for r in results:
+        r["relates"] = relates_line({"title": r["title"]}, r.get("extra") or "")
     for r in results:  # already in the library, by link or by title
         r["book_id"] = have.get(r["key"]) or have_title.get(" ".join(norm(re.sub(r"\s*[:(\[-].*$", "", r["title"]))))
     return results, errors
@@ -509,11 +618,17 @@ def save_find(item, topic="", request_id=None):
         if dl and blocked(dl):
             raise ValueError("that site isn't allowed")
         file_path, fmt, size = "", "link", 0
+        sub = os.path.join(BOOKS, safe_name(item.get("source", "web")))
+        os.makedirs(sub, exist_ok=True)
+        dest = os.path.join(sub, safe_name(f"{item.get('author') or 'Unknown'} - {item.get('title') or 'Untitled'}"))
         if dl:
-            sub = os.path.join(BOOKS, safe_name(item.get("source", "web")))
-            os.makedirs(sub, exist_ok=True)
-            name = safe_name(f"{item.get('author') or 'Unknown'} - {item.get('title') or 'Untitled'}")
-            file_path, fmt, size = download(dl, os.path.join(sub, name))
+            try:
+                file_path, fmt, size = download(dl, dest)
+            except Exception:
+                if not item.get("page_url"):
+                    raise
+        if not file_path:
+            file_path, fmt, size = offline_copy(item, dest)  # web-only book: keep our own copy
         with db() as c:
             cur = c.execute("INSERT INTO books(key,title,author,source,page_url,file,fmt,size,topic,added) "
                             "VALUES(?,?,?,?,?,?,?,?,?,?)",
@@ -529,10 +644,723 @@ def save_find(item, topic="", request_id=None):
                 c.execute("UPDATE requests SET status='found', found_at=?, book_id=? WHERE id=?",
                           (time.time(), bid, request_id))
         status["downloads"][key] = "done"
+        desc = item.get("description") or (item.get("extra") if item.get("source") == "popular" else "")
+        if desc:
+            with db() as c:
+                c.execute("UPDATE books SET description=? WHERE id=?", (desc[:600], bid))
+        threading.Thread(target=describe_book, args=(bid,), daemon=True).start()
         return bid
     except Exception as e:
         status["downloads"][key] = "failed: " + str(e)[:160]
         raise
+
+
+# ------------------------------------------------------------------ offline copies of web-only books
+# Everything is kept on the server. A book that is "read online" gets, in order of preference:
+#   1. the PDF/EPUB its own page links to (or its GitHub release files),
+#   2. its chapter PDFs joined into one PDF (with a contents entry per chapter),
+#   3. its web pages (the page and the chapter pages it links to) made into an EPUB.
+PAGE_SKIP = re.compile(r"\.(png|jpe?g|gif|svg|webp|css|js|zip|tar|gz|mp4|mp3|ico|xml|json|txt|md)$", re.I)
+
+
+def _pypdf():
+    """pypdf is the one non-stdlib helper (for joining chapter PDFs). Installed once into the data folder."""
+    lib = os.path.join(os.path.dirname(DB), "pylib")
+    if lib not in __import__("sys").path:
+        __import__("sys").path.insert(0, lib)
+    try:
+        import pypdf
+        return pypdf
+    except ImportError:
+        import subprocess, sys
+        subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", lib, "pypdf"],
+                       check=True, timeout=300)
+        import importlib
+        importlib.invalidate_caches()
+        import pypdf
+        return pypdf
+
+
+def _links(page, base):
+    out = []
+    for m in re.finditer(r'<a\b[^>]*?href\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))[^>]*>(.*?)</a>', page, re.S | re.I):
+        href = (m.group(1) or m.group(2) or m.group(3) or "").split("#")[0].strip()
+        if not href:
+            continue
+        url = urllib.parse.urljoin(base, html.unescape(href))
+        text = html.unescape(re.sub(r"<.*?>", " ", m.group(4)))
+        text = re.sub(r"\s+", " ", text).strip()
+        if url.startswith("http") and not blocked(url):
+            out.append((url, text))
+    return out
+
+
+def _file_links(links):
+    seen, out = set(), []
+    for url, text in links:
+        p = urllib.parse.urlparse(url).path.lower()
+        kind = "epub" if ".epub" in p else "pdf" if ".pdf" in p else ""
+        if kind and url not in seen:
+            seen.add(url); out.append((url, text, kind))
+    return out
+
+
+def _github_release_files(url):
+    m = re.match(r"https?://github\.com/([^/]+)/([^/#?]+)", url)
+    if not m:
+        return []
+    try:
+        rel = fetch_json(f"https://api.github.com/repos/{m.group(1)}/{m.group(2)}/releases/latest", 20)
+    except Exception:
+        return []
+    return [(a["browser_download_url"], a["name"], file_kind(a["browser_download_url"]))
+            for a in rel.get("assets", []) if file_kind(a["browser_download_url"])]
+
+
+def _try_downloads(cands, dest):
+    for url, _, _ in cands[:4]:
+        try:
+            return download(url, dest)
+        except Exception:
+            continue
+    return None
+
+
+def _join_pdfs(parts, dest):
+    pypdf = _pypdf()
+    w, total, got = pypdf.PdfWriter(), 0, 0
+    tmpdir = dest + ".parts"
+    os.makedirs(tmpdir, exist_ok=True)
+    try:
+        for i, (url, text, _) in enumerate(parts):
+            try:
+                path, _, size = download(url, os.path.join(tmpdir, f"{i:03d}"))
+            except Exception:
+                continue
+            total += size
+            if total > MAX_BYTES:
+                break
+            start = len(w.pages)
+            try:
+                w.append(path)
+            except Exception:
+                continue
+            if len(w.pages) > start:
+                w.add_outline_item(text or f"Part {i + 1}", start)
+                got += 1
+            time.sleep(0.3)
+        if got < 2:
+            raise ValueError("couldn't join the chapter PDFs")
+        with open(dest + ".pdf", "wb") as f:
+            w.write(f)
+        return dest + ".pdf", "pdf", os.path.getsize(dest + ".pdf")
+    finally:
+        for f in os.listdir(tmpdir):
+            os.remove(os.path.join(tmpdir, f))
+        os.rmdir(tmpdir)
+
+
+class _Clean(__import__("html.parser").parser.HTMLParser):
+    """Turns a web page into plain, well-formed XHTML: headings, paragraphs, lists, code, quotes, tables."""
+    BLOCK = {"h1", "h2", "h3", "h4", "h5", "h6", "p", "pre", "ul", "ol", "li", "blockquote", "table", "tr", "td",
+             "th", "dl", "dt", "dd", "figcaption"}
+    INLINE = {"em", "strong", "b", "i", "code", "sub", "sup", "kbd", "var", "samp"}
+    SKIP = {"script", "style", "nav", "header", "footer", "aside", "form", "svg", "button", "noscript", "iframe",
+            "select", "template", "head", "title", "object", "canvas", "math"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.out, self.stack, self.skip, self.title = [], [], 0, ""
+        self._h = None
+        self.list_depth, self.list_mark, self.items, self.link_chars, self.all_chars, self.in_a = 0, 0, 0, 0, 0, 0
+
+    def _list_open(self, tag):
+        if tag in ("ul", "ol"):
+            if self.list_depth == 0:
+                self.list_mark, self.items, self.link_chars, self.all_chars = len(self.out), 0, 0, 0
+            self.list_depth += 1
+        elif tag == "li" and self.list_depth:
+            self.items += 1
+
+    def _list_close(self, tag):
+        if tag in ("ul", "ol") and self.list_depth:
+            self.list_depth -= 1
+            if self.list_depth == 0 and self.items >= 5 and self.link_chars > 0.6 * max(1, self.all_chars):
+                del self.out[self.list_mark:]  # a menu or table of contents made of links, not book text
+
+    def handle_starttag(self, tag, attrs):
+        if self.skip or tag in self.SKIP:
+            if tag in self.SKIP and tag not in ("br", "img"):
+                self.skip += 1
+            return
+        if tag == "br":
+            self.out.append("<br/>")
+        elif tag == "img":
+            alt = (dict(attrs).get("alt") or "").strip()
+            if len(alt) > 25:  # describe real figures; skip logos and icons
+                self.out.append(f"<em>[{html.escape(alt)}]</em>")
+        elif tag == "a":
+            self.in_a += 1
+        elif tag in self.BLOCK or tag in self.INLINE:
+            self._list_open(tag)
+            if tag in ("h1", "h2") and not self.title:
+                self._h = []
+            self.stack.append(tag)
+            self.out.append(f"<{tag}>")
+        elif tag in ("div", "section", "article", "main"):
+            self.out.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in self.SKIP:
+            self.skip = max(0, self.skip - 1)
+            return
+        if tag == "a":
+            self.in_a = max(0, self.in_a - 1)
+            return
+        if self.skip or tag not in self.stack:
+            return
+        while self.stack:
+            t = self.stack.pop()
+            self.out.append(f"</{t}>")
+            if t == tag:
+                break
+        self._list_close(tag)
+        if tag in ("h1", "h2") and self._h is not None:
+            self.title = re.sub(r"\s+", " ", "".join(self._h)).strip().strip("¶#").strip()
+            self._h = None
+
+    def handle_data(self, data):
+        if self.skip:
+            return
+        if self._h is not None:
+            self._h.append(data)
+        if self.list_depth:
+            n = len(data.strip())
+            self.all_chars += n
+            if self.in_a:
+                self.link_chars += n
+        self.out.append(html.escape(data, quote=False))
+
+    def xhtml(self):
+        while self.stack:
+            self.out.append(f"</{self.stack.pop()}>")
+        body = re.sub(r"(<p>\s*</p>|\n{3,})", "\n", "".join(self.out))
+        return body
+
+
+def _main_part(page):
+    for tag in ("main", "article"):
+        m = re.search(rf"<{tag}\b[^>]*>(.*)</{tag}>", page, re.S | re.I)
+        if m and len(m.group(1)) > 500:
+            return m.group(1)
+    m = re.search(r"<body\b[^>]*>(.*)</body>", page, re.S | re.I)
+    return m.group(1) if m else page
+
+
+def _chapter(page):
+    c = _Clean()
+    try:
+        c.feed(_main_part(page)); c.close()
+    except Exception:
+        pass
+    t = re.search(r"<title[^>]*>(.*?)</title>", page, re.S | re.I)
+    title = c.title or (html.unescape(re.sub(r"\s+", " ", t.group(1))).strip() if t else "")
+    return title[:120], c.xhtml()
+
+
+def md_to_xhtml(md):
+    """Small Markdown -> XHTML (headings, code blocks, lists, quotes, paragraphs, emphasis, inline code, links)."""
+    e = lambda s: html.escape(s, quote=False)
+
+    def inline(t):
+        t = e(t)
+        t = re.sub(r"!\[([^\]]*)\]\([^)]*\)", lambda m: f"<em>[{m.group(1)}]</em>" if m.group(1) else "", t)
+        t = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", t)
+        t = re.sub(r"`([^`]+)`", r"<code>\1</code>", t)
+        t = re.sub(r"\*\*([^*]+)\*\*|__([^_]+)__", lambda m: f"<strong>{m.group(1) or m.group(2)}</strong>", t)
+        t = re.sub(r"(?<![\w*])\*([^*\n]+)\*(?!\w)|(?<!\w)_([^_\n]+)_(?!\w)", lambda m: f"<em>{m.group(1) or m.group(2)}</em>", t)
+        return t
+    out, para, lst, code, fence = [], [], None, [], None
+    md = re.sub(r"<!--.*?-->", "", md, flags=re.S)
+
+    def flush():
+        nonlocal para, lst
+        if para:
+            out.append("<p>" + inline(" ".join(para)) + "</p>"); para = []
+        if lst:
+            out.append(f"</{lst}>"); lst = None
+    for line in md.splitlines():
+        if fence is not None:
+            if line.strip().startswith(fence):
+                out.append("<pre>" + e("\n".join(code)) + "</pre>"); code, fence = [], None
+            else:
+                code.append(line)
+            continue
+        s = line.strip()
+        m = re.match(r"(```+|~~~+)", s)
+        if m:
+            flush(); fence = m.group(1); continue
+        if not s:
+            flush(); continue
+        if re.match(r"<[^>]+>$", s):
+            continue  # raw HTML tags in Markdown (badges, divs)
+        h = re.match(r"(#{1,6})\s+(.*?)\s*#*$", s)
+        if h:
+            flush(); n = len(h.group(1)); out.append(f"<h{n}>{inline(h.group(2))}</h{n}>"); continue
+        li = re.match(r"([-*+]|\d+[.)])\s+(.*)", s)
+        if li:
+            kind = "ol" if li.group(1)[0].isdigit() else "ul"
+            if para:
+                out.append("<p>" + inline(" ".join(para)) + "</p>"); para = []
+            if lst != kind:
+                if lst:
+                    out.append(f"</{lst}>")
+                out.append(f"<{kind}>"); lst = kind
+            out.append("<li>" + inline(li.group(2)) + "</li>"); continue
+        if s.startswith(">"):
+            flush(); out.append("<blockquote><p>" + inline(s.lstrip("> ")) + "</p></blockquote>"); continue
+        if re.match(r"(-{3,}|\*{3,}|_{3,})$", s) or re.match(r"\|?\s*:?-{3,}", s):
+            flush(); continue
+        if lst and line.startswith(("  ", "\t")):
+            out[-1] = out[-1][:-5] + " " + inline(s) + "</li>"; continue
+        if lst:
+            out.append(f"</{lst}>"); lst = None
+        para.append(s)
+    if fence is not None:
+        out.append("<pre>" + e("\n".join(code)) + "</pre>")
+    flush()
+    return "\n".join(out)
+
+
+def _github_book(url):
+    """A book kept as Markdown chapters in a GitHub repo -> list of (title, xhtml) chapters."""
+    m = re.match(r"https?://github\.com/([^/]+)/([^/#?]+)", url)
+    if not m:
+        return []
+    owner, repo = m.group(1), m.group(2)
+    info = fetch_json(f"https://api.github.com/repos/{owner}/{repo}", 20)
+    branch = info.get("default_branch", "main")
+    tree = fetch_json(f"https://api.github.com/repos/{owner}/{repo}/git/trees/{branch}?recursive=1", 30)
+    skip = re.compile(r"(^|/)(license|contributing|code_of_conduct|changelog|security|\.github|translations?|"
+                      r"node_modules|vendor|docs?/api)(/|\.|$)|(^|/)(?!readme)[^/]*\.(?!md$)", re.I)
+    paths = [t["path"] for t in tree.get("tree", []) if t["type"] == "blob" and t["path"].lower().endswith(".md")
+             and not skip.search(t["path"])]
+    # chapters: a folder of numbered files beats the README; drop "-ebook" / translated duplicates
+    nat = lambda p: [int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)", p)]
+    paths.sort(key=lambda p: (p.lower() != "readme.md", p.count("/") == 0, nat(p)))
+    body_paths = [p for p in paths if p.lower() != "readme.md"]
+    if len(body_paths) >= 3:
+        stems = {re.sub(r"-ebook(?=\.md$)", "", p) for p in body_paths}
+        body_paths = [p for p in body_paths if not (p.endswith("-ebook.md") and re.sub(r"-ebook(?=\.md$)", "", p) in stems)]
+        paths = body_paths
+    chapters = []
+    for p in paths[:150]:
+        try:
+            md = fetch(f"https://raw.githubusercontent.com/{owner}/{repo}/{branch}/{urllib.parse.quote(p)}", 25)
+        except Exception:
+            continue
+        body = md_to_xhtml(md)
+        if len(re.sub(r"<.*?>|\s", "", body)) < 200:
+            continue
+        h = re.search(r"<h[12]>(.*?)</h[12]>", body)
+        title = html.unescape(re.sub(r"<.*?>", "", h.group(1))) if h else re.sub(r"[-_]", " ", p.rsplit("/", 1)[-1][:-3])
+        chapters.append((title[:120], body))
+        time.sleep(0.2)
+    return chapters
+
+
+def _web_epub(item, start_url, first_page, dest, max_pages=120, chapters=None, hop=True):
+    """The book's page plus the chapter pages it links to (same site, same folder), as one EPUB."""
+    u = urllib.parse.urlparse(start_url)
+    folder = u.path if u.path.endswith("/") else \
+        u.path + "/" if u.path and not re.search(r"\.\w+$", u.path) else u.path.rsplit("/", 1)[0] + "/"
+    if folder.count("/") > 2 and u.path.endswith("/") and not re.search(r"\.\w+$", u.path):
+        folder = u.path.rstrip("/").rsplit("/", 1)[0] + "/"   # /book/table-of-contents/ -> /book/
+    if chapters:
+        return _write_epub(item, start_url, chapters, dest)
+    order, seen = [start_url], {start_url.rstrip("/")}
+    for url, _ in _links(first_page, start_url):
+        p = urllib.parse.urlparse(url)
+        if p.netloc != u.netloc or not p.path.startswith(folder) or PAGE_SKIP.search(p.path) \
+                or ".pdf" in p.path.lower() or ".epub" in p.path.lower():
+            continue
+        clean = urllib.parse.urlunparse(p._replace(fragment="", query="")).rstrip("/")
+        if clean not in seen:
+            seen.add(clean); order.append(urllib.parse.urlunparse(p._replace(fragment="")))
+    chapters, total = [], 0
+    for i, url in enumerate(order[:max_pages]):
+        try:
+            page = first_page if i == 0 else fetch(url, 25)
+        except Exception:
+            continue
+        title, body = _chapter(page)
+        if len(re.sub(r"<.*?>|\s", "", body)) < 200:
+            continue  # empty or only menus
+        total += len(body)
+        if total > 40 * 1024 * 1024:
+            break
+        chapters.append((title or f"Part {len(chapters) + 1}", body))
+        if i:
+            time.sleep(0.4)  # gentle on the site
+    text = sum(len(re.sub(r"<.*?>|\s", "", b)) for _, b in chapters)
+    if hop and (len(chapters) < 3 or text < 20000):
+        # the page may only be a cover page with a "read online" / contents link: follow it once
+        for url, label in _links(first_page, start_url):
+            if host(url) == u.netloc and url.rstrip("/") != start_url.rstrip("/") and not PAGE_SKIP.search(url) \
+                    and re.search(r"read|online|html|contents|start|begin|toc|preface|chapter", label + " " + url, re.I):
+                try:
+                    page2 = fetch(url, 25)
+                    return _web_epub(item, url, page2, dest, max_pages, hop=False)
+                except Exception:
+                    continue
+    if not chapters or text < 3000:
+        raise ValueError("only a landing page there - the book itself can't be downloaded")
+    return _write_epub(item, start_url, chapters, dest)
+
+
+def _write_epub(item, start_url, chapters, dest):
+    title = item.get("title") or "Untitled"
+    author = item.get("author") or ""
+    uid = "bookscout-" + hashlib.sha1(start_url.encode()).hexdigest()[:16]
+    e = lambda s: html.escape(s or "", quote=True)
+    tmp = dest + ".epub.part"
+    with zipfile.ZipFile(tmp, "w") as z:
+        z.writestr(zipfile.ZipInfo("mimetype"), "application/epub+zip")  # first and uncompressed, as EPUB requires
+        z.writestr("META-INF/container.xml", '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:'
+                   'opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" '
+                   'media-type="application/oebps-package+xml"/></rootfiles></container>', zipfile.ZIP_DEFLATED)
+        css = ("body{font-family:Georgia,serif;line-height:1.55} pre{white-space:pre-wrap;font-size:.85em;"
+               "background:#f3f1ec;padding:.6em;border-radius:4px} code{font-size:.9em} td,th{padding:2px 6px;"
+               "border:1px solid #ccc} table{border-collapse:collapse} .src{font-size:.8em;color:#777}")
+        z.writestr("OEBPS/style.css", css, zipfile.ZIP_DEFLATED)
+        man, spine, nav = [], [], []
+        for i, (ct, body) in enumerate(chapters):
+            name = f"c{i:03d}.xhtml"
+            heading = "" if re.search(r"<h[12]>", body[:600]) else f"<h2>{e(ct)}</h2>"
+            doc = (f'<?xml version="1.0" encoding="utf-8"?><!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml">'
+                   f'<head><title>{e(ct)}</title><link rel="stylesheet" href="style.css"/></head><body>'
+                   f'{heading}{body}</body></html>')
+            z.writestr("OEBPS/" + name, doc, zipfile.ZIP_DEFLATED)
+            man.append(f'<item id="c{i}" href="{name}" media-type="application/xhtml+xml"/>')
+            spine.append(f'<itemref idref="c{i}"/>')
+            nav.append(f'<li><a href="{name}">{e(ct)}</a></li>')
+        z.writestr("OEBPS/nav.xhtml", '<?xml version="1.0" encoding="utf-8"?><!DOCTYPE html><html xmlns="http://www.w3.org/'
+                   '1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Contents</title></head><body>'
+                   f'<nav epub:type="toc"><h1>Contents</h1><ol>{"".join(nav)}</ol></nav></body></html>', zipfile.ZIP_DEFLATED)
+        z.writestr("OEBPS/content.opf", '<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" '
+                   'version="3.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
+                   f'<dc:identifier id="uid">{uid}</dc:identifier><dc:title>{e(title)}</dc:title>'
+                   f'<dc:creator>{e(author)}</dc:creator><dc:language>en</dc:language><dc:source>{e(start_url)}</dc:source>'
+                   f'<meta property="dcterms:modified">{time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}</meta>'
+                   '</metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>'
+                   '<item id="css" href="style.css" media-type="text/css"/>' + "".join(man) +
+                   '</manifest><spine>' + "".join(spine) + '</spine></package>', zipfile.ZIP_DEFLATED)
+    os.replace(tmp, dest + ".epub")
+    return dest + ".epub", "epub", os.path.getsize(dest + ".epub")
+
+
+def _book_order(page, files):
+    """Chapter links are often laid out in a table by column; if each has a chapter number just before it, use it."""
+    flat = re.sub(r"\s+", " ", page)
+    nums = []
+    for url, text, kind in files:
+        name = url.rsplit("/", 1)[-1]
+        i = flat.find(name)
+        i = flat.rfind("<a", 0, i) if i > 0 else -1
+        before = re.sub(r"<[^>]*>", " ", flat[max(0, i - 160):i]) if i > 0 else ""
+        m = re.search(r"\b(\d{1,3})\s*$", before.strip())
+        nums.append(int(m.group(1)) if m else None)
+    have = [n for n in nums if n is not None]
+    if len(have) >= 0.7 * len(files) and len(set(have)) >= 0.8 * len(have):
+        front = re.compile(r"dedicat|preface|foreword|^toc$|contents|copyright|title", re.I)
+        rank = lambda k: 0 if nums[k] is None and front.search(files[k][1]) else 2 if nums[k] is None else 1
+        order = sorted(range(len(files)), key=lambda k: (rank(k), nums[k] or 0, k))  # front matter, chapters, appendices
+        return [files[k] for k in order]
+    return files
+
+
+def offline_copy(item, dest):
+    """Keep a copy of a web-only book on the server. Returns (path, fmt, size)."""
+    url = item.get("page_url") or ""
+    if not url or blocked(url):
+        raise ValueError("no page to copy")
+    words = [w for w in norm(item.get("title")) if len(w) > 3]
+    rel = _github_release_files(url)
+    if rel:
+        rel.sort(key=lambda c: c[2] != "epub")
+        got = _try_downloads(rel, dest)
+        if got:
+            return got
+    if re.match(r"https?://github\.com/[^/]+/[^/#?]+/?$", url):
+        ch = _github_book(url)
+        if ch and sum(len(b) for _, b in ch) > 5000:
+            return _write_epub(item, url, ch, dest)
+    if "digitalocean.com/community/books/" in url:  # their books sit at assets.digitalocean.com/books/<slug>.epub
+        slug = url.rstrip("/").rsplit("/", 1)[-1]
+        guesses = [slug, re.sub(r"^(digitalocean-ebook-|sysadmin-ebook-)", "", slug)]
+        got = _try_downloads([(f"https://assets.digitalocean.com/books/{g}.{x}", "", x) for g in dict.fromkeys(guesses)
+                              for x in ("epub", "pdf")], dest)
+        if got:
+            return got
+    page = fetch(url, 30)
+    files = [f for f in _file_links(_links(page, url)) if not PAID.search(f[0] + " " + f[1])]
+    # one file that is clearly the whole book: its name or link text matches the title, or says book/full/download
+    flat = re.sub(r"\s+", " ", page)
+
+    def whole(c):
+        i = flat.find(c[0].rsplit("/", 1)[-1] if not c[0].endswith("/download") else c[0].split("/")[-2])
+        i = flat.rfind("<a", 0, i) if i > 0 else -1
+        context = re.sub(r"<[^>]*>", " ", flat[max(0, i - 150):i]) if i > 0 and len(files) <= 3 else ""  # "Download it <a>here</a>"
+        path = urllib.parse.unquote(urllib.parse.urlparse(c[0]).path)
+        hay = set(norm(path + " " + c[1] + " " + context))
+        hay |= {w for w in words if w in re.sub(r"[^a-z]", "", path.lower())}  # "ComputerNetworks.epub"
+        foreign = hay & {"arabic", "spanish", "espanol", "french", "francais", "german", "deutsch", "chinese", "russian",
+                         "portuguese", "italian", "japanese", "korean", "turkish", "persian", "hindi", "translation"}
+        return (sum(w in hay for w in words) + 2 * bool(hay & {"book", "fullbook", "full", "entire", "whole", "download"})
+                - 6 * bool(foreign))  # an English edition before translations
+    best = sorted([c for c in files if whole(c) > 0], key=lambda c: (-whole(c), c[2] != "epub"))
+    if best and (len(files) <= 3 or whole(best[0]) >= 3 or
+                 sum(w in re.sub(r"[^a-z]", "", best[0][0].lower()) for w in words) >= 2):
+        got = _try_downloads(best, dest)
+        if got:
+            return got
+    hm = re.search(r"/handle/(\d+/\d+)", url)
+    if hm and not files:  # DSpace university repositories (theses): files live at /bitstream/handle/<id>/<name>
+        names = list(dict.fromkeys(re.findall(r"([\w.\-]+\.(?:pdf|epub))\b", re.sub(r"<[^>]+>", " ", page))))
+        u0 = urllib.parse.urlparse(url)
+        got = _try_downloads([(f"{u0.scheme}://{u0.netloc}/bitstream/handle/{hm.group(1)}/{urllib.parse.quote(n)}", n,
+                               file_kind(n)) for n in names], dest)
+        if got:
+            return got
+    same = [c for c in files if c[2] == "pdf" and host(c[0]) == host(url)]
+    if len(same) >= 4:
+        same = _book_order(page, same)
+        try:
+            return _join_pdfs(same[:120], dest)
+        except Exception as e:
+            print("join failed:", e, flush=True)
+    if len(files) in (1, 2):
+        got = _try_downloads(files, dest)
+        if got:
+            return got
+    return _web_epub(item, url, page, dest)
+
+
+# ------------------------------------------------------------------ about each book: description, why it's for you, preview
+# "About me" (Settings) lists what you're into. Each book is matched against it to say how it relates to you.
+ABOUT_ME = ("Learning DevOps on my own homelab: a k3s Kubernetes cluster on Raspberry Pis and a mini PC, Docker, "
+            "Linux servers, networking and Tailscale, Argo CD GitOps, Prometheus and Grafana monitoring, backups, "
+            "bash scripting, Python, CI/CD with GitHub Actions, and computer science foundations like algorithms, "
+            "data structures and operating systems.")
+INTERESTS = {  # word in a book -> (how it shows up in your world, "lab" = homelab skill, "cs" = foundations)
+    "kubernetes": ("Kubernetes (your k3s cluster)", "lab"), "kubectl": ("kubectl", "lab"), "docker": ("Docker", "lab"),
+    "container": ("containers", "lab"), "helm": ("Helm charts", "lab"), "gitops": ("GitOps (your Argo CD)", "lab"),
+    "linux": ("Linux", "lab"), "bash": ("bash scripting", "lab"), "shell": ("the shell", "lab"), "ssh": ("SSH", "lab"),
+    "network": ("networking", "lab"), "tcp": ("TCP/IP", "lab"), "dns": ("DNS (your Pi-hole)", "lab"),
+    "socket": ("sockets", "lab"), "firewall": ("firewalls", "lab"), "monitoring": ("monitoring (Prometheus + Grafana)", "lab"),
+    "prometheus": ("Prometheus", "lab"), "grafana": ("Grafana", "lab"), "alert": ("alerting", "lab"),
+    "reliability": ("reliability / SRE", "lab"), "on-call": ("being on call", "lab"), "outage": ("outages", "lab"),
+    "backup": ("backups (your B2 jobs)", "lab"), "git": ("Git", "lab"), "continuous integration": ("CI/CD", "lab"),
+    "deploy": ("deployments", "lab"), "kernel": ("the Linux kernel", "lab"), "file system": ("file systems", "lab"),
+    "virtual machine": ("virtual machines", "lab"), "ansible": ("Ansible", "lab"), "terraform": ("Terraform", "lab"),
+    "automation": ("automation", "lab"), "load balanc": ("load balancing", "lab"), "systemd": ("systemd", "lab"),
+    "python": ("Python", "cs"), "algorithm": ("algorithms", "cs"), "data structure": ("data structures", "cs"),
+    "operating system": ("operating systems", "cs"), "concurrency": ("concurrency", "cs"), "scheduling": ("scheduling", "cs"),
+    "statistics": ("statistics", "cs"), "probability": ("probability", "cs"), "proof": ("proofs", "cs"),
+    "recursion": ("recursion", "cs"), "complexity": ("complexity", "cs"), "graph": ("graphs", "cs"),
+    "virtual memory": ("virtual memory", "cs"), "compiler": ("compilers", "cs"),
+}
+GENERIC = {"compiler", "graph", "proof", "complexity", "shell", "network", "alert", "deploy", "automation", "container", "python",
+           "statistics", "probability", "scheduling", "git", "backup", "outage"}  # everyday words: need several mentions
+
+
+def book_text(path, fmt, pages=25):
+    """Plain text from the start of a book (for the preview and for matching it to you)."""
+    try:
+        if fmt == "epub":
+            z = zipfile.ZipFile(path)
+            cont = z.read("META-INF/container.xml").decode("utf-8", "replace")
+            opf_path = re.search(r'full-path="([^"]+)"', cont).group(1)
+            opf = z.read(opf_path).decode("utf-8", "replace")
+            base = os.path.dirname(opf_path)
+            items = dict(re.findall(r'<item\b[^>]*?id="([^"]+)"[^>]*?href="([^"]+)"', opf))
+            items.update({i: h for h, i in re.findall(r'<item\b[^>]*?href="([^"]+)"[^>]*?id="([^"]+)"', opf)})
+            desc = re.search(r"<dc:description[^>]*>(.*?)</dc:description>", opf, re.S)
+            parts = []
+            for idref in re.findall(r'<itemref\b[^>]*idref="([^"]+)"', opf)[:pages]:
+                href = items.get(idref)
+                if not href:
+                    continue
+                try:
+                    raw = z.read(os.path.normpath(os.path.join(base, urllib.parse.unquote(href))).replace("\\", "/"))
+                except KeyError:
+                    continue
+                t = re.sub(r"<(script|style)\b.*?</\1>", " ", raw.decode("utf-8", "replace"), flags=re.S | re.I)
+                parts.append(html.unescape(re.sub(r"<[^>]+>", " ", t)))
+            d = html.unescape(re.sub(r"<[^>]+>", " ", desc.group(1))).strip() if desc else ""
+            return parts, d
+        if fmt == "pdf":
+            pypdf = _pypdf()
+            r = pypdf.PdfReader(path)
+            parts = []
+            for i in range(min(len(r.pages), pages)):
+                try:
+                    parts.append(r.pages[i].extract_text() or "")
+                except Exception:
+                    parts.append("")
+            d = ""
+            try:
+                d = str((r.metadata or {}).get("/Subject") or "")
+            except Exception:
+                pass
+            return parts, d
+    except Exception as e:
+        print("book_text:", e, flush=True)
+    return [], ""
+
+
+SKIP_CH = re.compile(r"^(table of )?contents|^foreword|^preface|^part\b|^index|^acknowledg|^copyright|^bibliograph|"
+                     r"^about|^dedication|^cover|^title|^colophon|^references|^glossary|^appendix|^notes?$|^license|read the latest|print copies|view page|this book|^how to (use|read)|^what's new|feedback|"
+                     r"^problem:|^perspective|^further reading|^exercises|^summary$|^dedicat", re.I)
+
+
+def chapter_names(path, fmt, title=""):
+    names = []
+    try:
+        if fmt == "epub":
+            z = zipfile.ZipFile(path)
+            nav = next((n for n in z.namelist() if re.search(r"(nav\.xhtml|toc\.ncx)$", n)), None)
+            if nav:
+                raw = z.read(nav).decode("utf-8", "replace")
+                names = [html.unescape(re.sub(r"<[^>]+>", "", x)) for x in
+                         re.findall(r"<(?:a|text)\b[^>]*>(.*?)</(?:a|text)>", raw, re.S)]
+        elif fmt == "pdf":
+            r = _pypdf().PdfReader(path)
+            def flat(items, depth=0):
+                for o in items or []:
+                    if isinstance(o, list):
+                        if depth < 1:
+                            yield from flat(o, depth + 1)
+                    elif hasattr(o, "title"):
+                        yield o.title
+            names = list(flat(r.outline))
+    except Exception:
+        return []
+    out = []
+    for n in names:
+        n = re.sub(r"\s+", " ", n).strip()
+        n = re.sub(r"^(chapter|ch\.?|lecture|unit|part)?\s*(\d+|[IVX]+)(\.\d+)*[.:)\-–—]?\s+", "", n, flags=re.I).strip(" -–—:")
+        same = title and norm(n)[:3] == norm(title)[:3]
+        if 3 <= len(n) <= 70 and not SKIP_CH.search(n) and n not in out and not same:
+            out.append(n)
+    return out
+
+
+FRONT = re.compile(r"\b(contents|copyright|all rights reserved|isbn|license|licensed under|creative commons|"
+                   r"printed in|published by|acknowledg|dedicat|table of|this work is|project gutenberg|preface to the)\b", re.I)
+
+
+def pick_preview(parts, size=700):
+    """The first real passage of the book: skips covers, contents, copyright and licence pages."""
+    for p in parts:
+        t = re.sub(r"\s+", " ", p).strip()
+        t = re.sub(r"(\w)- (\w)", r"\1\2", t)
+        t = re.sub(r"View page source|Previous Next|Edit on GitHub|\[Google\]|¶", " ", t)
+        t = re.sub(r"\b(.{3,80}?)(?: \1\b)+", r"\1", t)  # "Foreword Foreword" -> "Foreword"
+        t = re.sub(r"\s+", " ", t).strip()
+        if re.match(r"(foreword|preface|about (this|the) (book|author)|praise for)\b", t, re.I):
+            continue
+        if len(t) < 600 or len(FRONT.findall(t[:1500])) >= 2 or t.count(". . .") > 3 or len(re.findall(r"\.{4,}", t)) > 3:
+            continue
+        start = 0  # begin at the first real sentence (10+ words), past headings
+        for m in re.finditer(r"[A-Z][^.!?]*[.!?]", t[:1500]):
+            sent = m.group(0)
+            if len(sent.split()) >= 10 and not re.search(r"(\b\w+\b)(?:\W+\w+){0,6}\W+\1\b.{0,40}\1", sent[:120]):
+                start = m.start()
+                cand = re.split(r"(?<=[a-z0-9,)])\s+(?=[A-Z][a-z]+ [a-z])", sent)
+                if len(cand) > 1 and len(cand[-1].split()) >= 8:
+                    start = m.start() + sent.rfind(cand[-1])
+                break
+        cut = t[start:start + size]
+        end = max(cut.rfind(". "), cut.rfind("? "), cut.rfind("! "))
+        return (cut[:end + 1] if end > 200 else cut.rsplit(" ", 1)[0] + "...").strip()
+    return ""
+
+
+def relates_line(b, text):
+    hay = " ".join([b.get("title") or "", text]).lower()
+    lab, cs = [], []
+    if re.search(r"fiction|fantasy|mystery|horror|romance|poetry|plays|children|humor|adventure", b.get("genre") or "", re.I):
+        return "A side read: a story, not one of your homelab or CS topics."
+    for word, (what, kind) in INTERESTS.items():
+        pat = r"\b" + re.escape(word) + (r"\b" if len(word) <= 4 else "")
+        n = len(re.findall(pat, hay))
+        n += 5 * bool(re.search(pat, (b.get("title") or "").lower()))
+        if n >= (8 if word in GENERIC and len(hay) > 3000 else 2 if len(hay) > 3000 else 1):
+            (lab if kind == "lab" else cs).append((n, what))
+    lab = [w for _, w in sorted(lab, reverse=True)][:3]
+    cs = [w for _, w in sorted(cs, reverse=True)][:3]
+    and_ = lambda l: l[0] if len(l) == 1 else ", ".join(l[:-1]) + " and " + l[-1]
+    topic = (b.get("topic") or "").strip()
+    out = [f"On your {topic} list."] if topic and topic not in ("Requests", "Test", "Other") else []
+    if lab:
+        out.append(f"Covers {and_(lab)}, which you run in your homelab.")
+    if cs:
+        out.append(f"{'Also builds' if lab else 'Builds'} your foundations in {and_(cs)}.")
+    if not lab and not cs:
+        out.append("A side read: it doesn't touch your homelab or CS topics.")
+    return " ".join(out)
+
+
+def describe_book(bid, force=False):
+    """Fill description / relates / preview for one book (runs in the background after saving)."""
+    b = rows("SELECT * FROM books WHERE id=?", (bid,))
+    if not b:
+        return
+    b = b[0]
+    if b["preview"] and b["relates"] and not force:
+        return
+    parts, meta_desc = book_text(os.path.join(BOOKS, b["file"]), b["fmt"]) if b["file"] else ([], "")
+    text = " ".join(parts)
+    preview = pick_preview(parts) if force or not b["preview"] else b["preview"]
+    desc = b["description"] or ""
+    if force and (len(desc) < 60 or re.match(r"(\d+ chapters, including|Chapters include)", desc)):
+        desc = ""  # keyword lists from PDF metadata; rebuild
+    md = re.sub(r"\s+", " ", meta_desc).strip()
+    if not desc and len(md) > 80 and "." in md:
+        desc = md[:600]
+    if not desc and b["file"]:
+        ch = chapter_names(os.path.join(BOOKS, b["file"]), b["fmt"], b["title"])
+        if len(ch) >= 3:
+            desc = "Chapters include " + ", ".join(ch[:6]) + ("." if len(ch) <= 6 else ", and more.")
+    relates = relates_line(b, (desc or "") + " " + text)
+    with db() as c:
+        c.execute("UPDATE books SET description=?, relates=?, preview=? WHERE id=?", (desc, relates, preview, bid))
+
+
+def describe_all():
+    for r in rows("SELECT id FROM books WHERE preview='' OR relates='' ORDER BY id"):
+        try:
+            describe_book(r["id"])
+        except Exception as e:
+            print("describe", r["id"], e, flush=True)
+
+
+def keep_offline(bid):
+    """Turn a web-only book already in the library into a copy on the server."""
+    b = rows("SELECT * FROM books WHERE id=?", (bid,))[0]
+    if b["file"]:
+        return
+    sub = os.path.join(BOOKS, safe_name(b["source"] or "web"))
+    os.makedirs(sub, exist_ok=True)
+    path, fmt, size = offline_copy(dict(b), os.path.join(sub, safe_name(f"{b['author'] or 'Unknown'} - {b['title']}")))
+    with db() as c:
+        c.execute("UPDATE books SET file=?, fmt=?, size=? WHERE id=?", (os.path.relpath(path, BOOKS), fmt, size, bid))
+    cov = save_cover(bid, path, "")
+    if cov:
+        with db() as c:
+            c.execute("UPDATE books SET cover=? WHERE id=?", (cov, bid))
+    describe_book(bid, force=True)
 
 
 # ------------------------------------------------------------------ weekly scan
@@ -582,9 +1410,9 @@ def scan(reason="weekly"):
             if t["auto_save"]:
                 n = 0
                 for r in fresh:
-                    if n >= 3 or not r["dl_url"]:
+                    if n >= 12:
                         continue
-                    if r["source"] == "web" and not trusted(r["dl_url"]):
+                    if r["source"] == "web" and not trusted(r["dl_url"] or r["page_url"]):
                         continue  # only auto-save web files from sites known to give books away
                     try:
                         save_find(r, topic=t["name"]); n += 1; saved += 1
@@ -594,7 +1422,7 @@ def scan(reason="weekly"):
             time.sleep(2)
         for req in rows("SELECT * FROM requests WHERE status='looking'"):
             q = (req["title"] + " " + (req["author"] or "")).strip()
-            res, _ = search_all(q, ["gutenberg", "openlibrary", "textbooks", "freeprog", "web"])
+            res, _ = search_all(q, ["popular", "gutenberg", "openlibrary", "textbooks", "freeprog", "web"])
             hits = [r for r in res if request_matches(req, r)]
             hits.sort(key=lambda r: (not r["dl_url"], r["source"] == "web", r["fmt"] != "epub"))
             msg = "Not free anywhere yet - still looking every week"
@@ -622,6 +1450,18 @@ def scan(reason="weekly"):
     finally:
         status["scanning"] = False
     return True
+
+
+def save_all_finds():
+    """'Add all' on New finds: keep every free find on the server (not web results from unknown sites)."""
+    for f in rows("SELECT f.*, t.name AS topic_name FROM finds f LEFT JOIN topics t ON t.id=f.topic_id "
+                  "WHERE f.status='new' ORDER BY f.id"):
+        if f["source"] == "web" and not trusted(f["dl_url"] or f["page_url"]):
+            continue
+        try:
+            save_find(f, topic=f["topic_name"] or "")
+        except Exception as e:
+            print("add all:", f["title"][:50], e, flush=True)
 
 
 def notify(new_by_topic, found_requests, saved):
@@ -724,6 +1564,41 @@ def svg_cover(b):
             f'{author.upper()}</text></svg>')
 
 
+# ------------------------------------------------------------------ phone home-screen icon (a PNG drawn by hand)
+def app_icon(size=512):
+    import struct, zlib
+    bg, white, pale, gold = (31, 53, 80), (255, 255, 255), (201, 214, 230), (227, 184, 102)
+    k = size / 32.0
+    rects = [(8, 7, 13, 25, white), (14.5, 9, 18.5, 25, pale)]
+    rows_ = []
+    for y in range(size):
+        row = bytearray([0])
+        for x in range(size):
+            fx, fy = x / k, y / k
+            c = bg
+            for x0, y0, x1, y1, col in rects:
+                if x0 <= fx < x1 and y0 <= fy < y1:
+                    c = col
+            sx = fx - (fy - 16) * 0.18  # the leaning book
+            if 19.6 <= sx < 24.1 and 7.6 <= fy < 25:
+                c = gold
+            if fy >= 25 and fy < 26 and 6 <= fx < 26:
+                c = (227, 184, 102) if False else (60, 86, 118)
+            row += bytes(c)
+        rows_.append(bytes(row))
+    raw = zlib.compress(b"".join(rows_), 9)
+    chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)) +
+            chunk(b"IDAT", raw) + chunk(b"IEND", b""))
+
+
+_ICONS = {}
+MANIFEST = json.dumps({"name": "Book Scout", "short_name": "Books", "start_url": "/", "display": "standalone",
+                       "background_color": "#f6f5f1", "theme_color": "#1f3550",
+                       "icons": [{"src": "/app-icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
+                                 {"src": "/app-icon-192.png", "sizes": "192x192", "type": "image/png"}]})
+
+
 # ------------------------------------------------------------------ web server
 class H(BaseHTTPRequestHandler):
     server_version = "BookScout"
@@ -794,6 +1669,13 @@ class H(BaseHTTPRequestHandler):
         try:
             if p == "/healthz":
                 return self.send(200, "ok", "text/plain")
+            if p == "/manifest.json":
+                return self.send(200, MANIFEST, "application/manifest+json")
+            if p in ("/app-icon.png", "/app-icon-192.png", "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png"):
+                n = 192 if "192" in p else 180 if "apple" in p else 512
+                if n not in _ICONS:
+                    _ICONS[n] = app_icon(n)
+                return self.send(200, _ICONS[n], "image/png")
             if p in ("/", "/index.html"):
                 return self.send(200, open(os.path.join(HERE, "index.html"), "rb").read(), "text/html; charset=utf-8")
             if p == "/read":
@@ -815,8 +1697,11 @@ class H(BaseHTTPRequestHandler):
                     downloads={k: v for k, v in status["downloads"].items() if v != "done"}))
             if p == "/api/finds":
                 st = (qs.get("status") or ["new"])[0]
-                return self.send(200, rows("SELECT f.*, t.name AS topic FROM finds f LEFT JOIN topics t ON t.id=f.topic_id "
-                                           "WHERE f.status=? ORDER BY f.found_at DESC, f.id LIMIT 400", (st,)))
+                fs = rows("SELECT f.*, t.name AS topic FROM finds f LEFT JOIN topics t ON t.id=f.topic_id "
+                          "WHERE f.status=? ORDER BY f.found_at DESC, f.id LIMIT 400", (st,))
+                for f in fs:
+                    f["relates"] = relates_line({"title": f["title"]}, f.get("extra") or "")
+                return self.send(200, fs)
             if p == "/api/books":
                 return self.send(200, rows("SELECT b.*, (SELECT COUNT(*) FROM notes n WHERE n.book_id=b.id) AS notes, "
                                            "(SELECT GROUP_CONCAT(shelf_id) FROM book_shelves s WHERE s.book_id=b.id) AS shelves "
@@ -923,6 +1808,9 @@ class H(BaseHTTPRequestHandler):
                     return self.send(200, {"ok": True, "book_id": bid})
                 except Exception as e:
                     return self.send(200, {"ok": False, "error": str(e)[:200]})
+            if p == "/api/finds/save-all":
+                threading.Thread(target=save_all_finds, daemon=True).start()
+                return self.send(200, {"ok": True})
             if p == "/api/finds/dismiss":
                 with db() as c:
                     if d.get("all"):
@@ -1000,11 +1888,22 @@ class H(BaseHTTPRequestHandler):
                         c.execute("UPDATE books SET genre=? WHERE id=?", ((d["genre"] or "Other").strip()[:60], bid))
                     if "topic" in d:
                         c.execute("UPDATE books SET topic=? WHERE id=?", ((d["topic"] or "").strip()[:60], bid))
+                    for col in ("description", "relates", "preview"):
+                        if col in d:
+                            c.execute(f"UPDATE books SET {col}=? WHERE id=?", ((d[col] or "").strip()[:2000], bid))
                     if "shelves" in d:
                         c.execute("DELETE FROM book_shelves WHERE book_id=?", (bid,))
                         c.executemany("INSERT OR IGNORE INTO book_shelves(book_id,shelf_id) VALUES(?,?)",
                                       [(bid, int(s)) for s in d["shelves"]])
                 return self.send(200, {"ok": True})
+            m = re.match(r"^/api/books/(\d+)/(keep|describe)$", p)
+            if m:
+                bid = int(m.group(1))
+                if m.group(2) == "keep":
+                    keep_offline(bid)
+                else:
+                    describe_book(bid, force=True)
+                return self.send(200, {"ok": True, "book": self.book(bid)})
             if p == "/api/blocked":
                 set_setting("blocked_extra", [s.strip().lower() for s in d.get("sites", []) if s.strip()])
                 return self.send(200, {"ok": True})
@@ -1048,5 +1947,6 @@ def check_request(rid):
 if __name__ == "__main__":
     init_db()
     threading.Thread(target=scheduler, daemon=True).start()
+    threading.Thread(target=describe_all, daemon=True).start()
     print(f"Book Scout on :{PORT}  db={DB}  books={BOOKS}  discord={'on' if HOOK else 'off'}", flush=True)
     ThreadingHTTPServer(("", PORT), H).serve_forever()

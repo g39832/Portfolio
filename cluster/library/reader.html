@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Reading - Book Scout</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%231f3550'/><rect x='8' y='7' width='5' height='18' rx='1' fill='%23fff'/><rect x='14.5' y='9' width='4' height='16' rx='1' fill='%23c9d6e6'/><rect x='20' y='7.5' width='4.5' height='17.5' rx='1' transform='rotate(10 22 16)' fill='%23e3b866'/></svg>">
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
@@ -14,15 +17,24 @@
   body.white { --bg:#fff; --fg:#222; --soft:#666; --line:#e3e3e3; --bar:#f4f4f4; }
   * { box-sizing:border-box; }
   html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow:hidden; }
-  .top { position:fixed; top:0; left:0; right:0; height:48px; display:flex; align-items:center; gap:4px; padding:0 8px; background:var(--bar); border-bottom:1px solid var(--line); z-index:5; padding-top:env(safe-area-inset-top); }
+  .top { position:fixed; top:0; left:0; right:0; height:calc(48px + env(safe-area-inset-top)); display:flex; align-items:center; gap:4px; padding:0 8px; background:var(--bar); border-bottom:1px solid var(--line); z-index:5; padding-top:env(safe-area-inset-top); }
   .top .title { flex:1; font:600 15px Georgia, serif; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 6px; }
-  .ib { background:none; border:0; color:var(--fg); font:inherit; font-size:14px; padding:7px 9px; border-radius:6px; cursor:pointer; white-space:nowrap; }
+  .ib { background:none; border:0; color:var(--fg); font:inherit; font-size:14px; padding:7px 9px; border-radius:8px; cursor:pointer; white-space:nowrap; display:inline-flex; align-items:center; gap:5px; min-height:40px; min-width:40px; justify-content:center; }
+  .ib svg { width:20px; height:20px; }
+  .aa { position:fixed; top:calc(52px + env(safe-area-inset-top)); right:8px; z-index:9; background:var(--bar); border:1px solid var(--line); border-radius:12px; padding:10px; display:none; box-shadow:0 8px 24px rgba(0,0,0,.2); width:230px; }
+  .aa.open { display:block; }
+  .aa .row { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+  .aa .row + .row { margin-top:8px; }
+  .aa .big { font:600 18px Georgia, serif; flex:1; border:1px solid var(--line); }
+  .aa .th button { flex:1; font:inherit; font-size:13.5px; padding:9px 0; border-radius:8px; border:1px solid var(--line); cursor:pointer; }
+  .aa .th button[data-t=white] { background:#fff; color:#222; } .aa .th button[data-t=sepia] { background:#f6f1e7; color:#2b2620; } .aa .th button[data-t=dark] { background:#1d1b18; color:#e6dfd3; }
+  .aa .th button.on { outline:2px solid var(--accent); outline-offset:1px; }
   .ib:hover { background:rgba(127,127,127,.15); }
-  #stage { position:fixed; top:48px; bottom:40px; left:0; right:0; }
+  #stage { position:fixed; top:calc(48px + env(safe-area-inset-top)); bottom:calc(40px + env(safe-area-inset-bottom)); left:0; right:0; }
   #view { position:absolute; inset:0 44px; }
   .edge { position:absolute; top:0; bottom:0; width:44px; display:flex; align-items:center; justify-content:center; color:var(--soft); font-size:26px; cursor:pointer; user-select:none; z-index:2; }
   .edge.l { left:0; } .edge.r { right:0; }
-  .bottom { position:fixed; bottom:0; left:0; right:0; height:40px; display:flex; align-items:center; gap:10px; padding:0 14px; border-top:1px solid var(--line); background:var(--bar); font-size:13px; color:var(--soft); padding-bottom:env(safe-area-inset-bottom); }
+  .bottom { position:fixed; bottom:0; left:0; right:0; height:calc(40px + env(safe-area-inset-bottom)); display:flex; align-items:center; gap:10px; padding:0 14px; border-top:1px solid var(--line); background:var(--bar); font-size:13px; color:var(--soft); padding-bottom:env(safe-area-inset-bottom); }
   .bottom input[type=range] { flex:1; accent-color:var(--accent); }
   #pdfwrap { position:absolute; inset:0; overflow:auto; display:none; text-align:center; }
   .page { position:relative; margin:12px auto; box-shadow:0 2px 10px rgba(0,0,0,.2); background:#fff; }
@@ -31,7 +43,7 @@
   .textLayer span, .textLayer br { color:transparent; position:absolute; white-space:pre; cursor:text; transform-origin:0% 0%; }
   .textLayer ::selection { background:rgba(53,80,112,.3); }
   .textLayer .hl { border-radius:2px; }
-  .drawer { position:fixed; top:48px; bottom:0; right:0; width:min(380px, 92vw); background:var(--bg); border-left:1px solid var(--line); z-index:6; transform:translateX(105%); transition:transform .2s; overflow:auto; padding:12px 16px 40px; box-shadow:-6px 0 20px rgba(0,0,0,.12); }
+  .drawer { position:fixed; top:calc(48px + env(safe-area-inset-top)); bottom:0; right:0; width:min(380px, 92vw); background:var(--bg); border-left:1px solid var(--line); z-index:6; transform:translateX(105%); transition:transform .2s; overflow:auto; padding:12px 16px 40px; box-shadow:-6px 0 20px rgba(0,0,0,.12); }
   .drawer.open { transform:none; }
   .drawer h3 { font:700 17px Georgia, serif; margin:6px 0 10px; }
   .drawer a { color:var(--fg); }
@@ -41,26 +53,36 @@
   .n q { font-family:Georgia, serif; }
   .n .m { font-size:12px; color:var(--soft); display:flex; justify-content:space-between; margin-top:4px; }
   .pop { position:fixed; left:50%; bottom:56px; transform:translateX(-50%); background:var(--bar); border:1px solid var(--line); border-radius:12px; padding:8px; display:none; gap:6px; align-items:center; z-index:8; box-shadow:0 6px 18px rgba(0,0,0,.25); flex-wrap:wrap; max-width:94vw; }
-  .dot { width:28px; height:28px; border-radius:50%; border:2px solid transparent; cursor:pointer; }
+  .dot { width:36px; height:36px; border-radius:50%; border:2px solid transparent; cursor:pointer; }
   .dot:hover { border-color:var(--fg); }
   textarea { width:100%; font:inherit; background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:8px; }
   .b { font:inherit; font-size:14px; padding:6px 11px; border:1px solid var(--accent); background:var(--accent); color:#fff; border-radius:6px; cursor:pointer; }
   .b.g { background:transparent; color:var(--accent); }
   #msg { position:fixed; top:40%; left:0; right:0; text-align:center; color:var(--soft); }
   .toast { position:fixed; top:60px; left:50%; transform:translateX(-50%); background:var(--fg); color:var(--bg); padding:7px 14px; border-radius:8px; font-size:14px; display:none; z-index:9; }
-  @media (max-width:600px) { #view { inset:0 6px; } .edge { width:22%; opacity:0; } .hide-s { display:none; } }
+  @media (max-width:600px) {
+    #view { inset:0 6px; } .edge { width:18%; opacity:0; } .hide-s { display:none; }
+    .ib span { display:none; } .ib { padding:7px; }
+    .drawer { width:100vw; border-left:0; }
+    .toc a { padding:11px 0; }
+    .b { padding:9px 14px; font-size:15px; }
+    textarea { font-size:16px; }  /* no auto-zoom on iPhone */
+    .bottom input[type=range] { height:28px; }
+  }
 </style>
 </head>
 <body>
 <div class="top">
-  <button class="ib" onclick="location.href='/'" title="Back to your books">&larr; Books</button>
+  <button class="ib" onclick="location.href='/'" title="Back to your books" aria-label="Back to your books"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg><span>Books</span></button>
   <div class="title" id="title"></div>
-  <button class="ib" onclick="drawer('toc')" title="Contents">Contents</button>
-  <button class="ib" onclick="drawer('notes')" title="Highlights and notes">Notes</button>
-  <button class="ib" onclick="bookmark()" title="Bookmark this page">Bookmark</button>
-  <button class="ib hide-s" onclick="font(-1)" title="Smaller text">A&minus;</button>
-  <button class="ib hide-s" onclick="font(1)" title="Bigger text">A+</button>
-  <button class="ib" onclick="theme()" title="Light / sepia / dark">Theme</button>
+  <button class="ib" onclick="drawer('toc')" title="Contents" aria-label="Contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Contents</span></button>
+  <button class="ib" onclick="drawer('notes')" title="Highlights and notes" aria-label="Highlights and notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h4"/></svg><span>Notes</span></button>
+  <button class="ib" onclick="bookmark()" title="Bookmark this page" aria-label="Bookmark this page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v16l-6-4-6 4z"/></svg><span>Bookmark</span></button>
+  <button class="ib" onclick="toggleAa()" title="Text size and theme" aria-label="Text size and theme"><b style="font:600 17px Georgia,serif">Aa</b></button>
+</div>
+<div class="aa" id="aa">
+  <div class="row"><button class="ib big" onclick="font(-1)" aria-label="Smaller text">A&minus;</button><span id="fs">100%</span><button class="ib big" onclick="font(1)" aria-label="Bigger text">A+</button></div>
+  <div class="row th"><button data-t="white" onclick="setTheme('white')">Light</button><button data-t="sepia" onclick="setTheme('sepia')">Sepia</button><button data-t="dark" onclick="setTheme('dark')">Dark</button></div>
 </div>
 <div id="stage">
   <div class="edge l" onclick="prev()">&lsaquo;</div>
@@ -204,9 +226,13 @@ function prev() { if (R) R.prev(); else if (PDF && pageNo > 1) showPage(pageNo -
 function font(d) {
   prefs.font = Math.min(200, Math.max(60, prefs.font + d * 10)); applyTheme();
   if (R) R.themes.fontSize(prefs.font + "%"); else if (PDF) showPage(pageNo);
-  toast("Text size " + prefs.font + "%");
+  markAa();
 }
-function theme() { prefs.theme = THEMES[(THEMES.indexOf(prefs.theme) + 1) % 3]; applyTheme(); if (R) R.themes.select(prefs.theme); }
+function theme() { setTheme(THEMES[(THEMES.indexOf(prefs.theme) + 1) % 3]); }
+function setTheme(t) { prefs.theme = t; applyTheme(); if (R) R.themes.select(t); markAa(); }
+function markAa() { $("#fs").textContent = prefs.font + "%"; document.querySelectorAll(".aa .th button").forEach(b => b.classList.toggle("on", b.dataset.t === prefs.theme)); }
+function toggleAa() { markAa(); $("#aa").classList.toggle("open"); }
+document.addEventListener("click", e => { if (!e.target.closest("#aa, [onclick='toggleAa()']")) $("#aa").classList.remove("open"); });
 
 function showPop(sel, clear) {
   const p = $("#pop");

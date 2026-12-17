@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1f3550">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Book Scout">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/app-icon.png">
 <title>Book Scout</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%231f3550'/><rect x='8' y='7' width='5' height='18' rx='1' fill='%23fff'/><rect x='14.5' y='9' width='4' height='16' rx='1' fill='%23c9d6e6'/><rect x='20' y='7.5' width='4.5' height='17.5' rx='1' transform='rotate(10 22 16)' fill='%23e3b866'/></svg>">
 <style>
@@ -31,6 +37,8 @@
   aside nav button:hover { background:rgba(255,255,255,.07); color:#fff; }
   aside nav button.on { background:rgba(255,255,255,.13); color:#fff; font-weight:600; }
   aside nav .count { margin-left:auto; background:#e3b866; color:#1f2a36; font-size:11.5px; font-weight:700; border-radius:10px; padding:0 7px; line-height:19px; }
+  .mobile-more { display:none !important; }
+  @media (max-width:900px) { .mobile-more { display:flex !important; } }
   .side-foot { margin-top:auto; padding:12px 10px 0; border-top:1px solid rgba(255,255,255,.12); font-size:12.5px; color:#a9b6c4; }
   .meter { height:5px; background:rgba(255,255,255,.15); border-radius:3px; margin:7px 0 4px; overflow:hidden; }
   .meter i { display:block; height:100%; background:#e3b866; }
@@ -66,6 +74,7 @@
   .badge { display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:600; padding:2px 8px; border-radius:5px; background:var(--sunk); color:var(--ink-2); white-space:nowrap; }
   .badge.ok { background:var(--ok-soft); color:var(--ok); }
   .badge.web { background:var(--accent-soft); color:var(--accent); }
+  .badge.famous { background:#f6ead2; color:#7a5310; }
   .badge.warn { background:var(--warn-soft); color:var(--warn); }
   .muted { color:var(--muted); }
   .card { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:18px 20px; margin-bottom:14px; }
@@ -110,6 +119,7 @@
   .res .meta { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; align-items:center; }
   .res .meta .src { font-size:12.5px; color:var(--muted); }
   .res .d { color:var(--muted); font-size:13px; margin-top:6px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .res .rel { font-size:13px; color:var(--accent); margin-top:6px; }
   .res .acts { display:flex; gap:4px; align-items:center; }
   .group-h { display:flex; align-items:baseline; gap:10px; margin:28px 0 10px; }
   .group-h:first-of-type { margin-top:0; }
@@ -139,12 +149,20 @@
 
   dialog { border:0; border-radius:12px; padding:0; width:min(720px,94vw); background:var(--surface); color:var(--ink); box-shadow:0 20px 60px rgba(0,0,0,.25); }
   dialog::backdrop { background:rgba(20,24,30,.45); }
-  .dlg { display:grid; grid-template-columns:200px 1fr; gap:26px; padding:26px; }
+  .dlg { display:grid; grid-template-columns:200px 1fr; gap:26px; padding:26px; max-height:90vh; overflow:auto; }
   .dlg h2 { font:600 24px/1.2 var(--serif); margin:0 0 4px; }
   .dlg .by { color:var(--ink-2); margin-bottom:12px; }
   .facts { display:grid; grid-template-columns:auto 1fr; gap:6px 16px; font-size:13.5px; margin:14px 0; }
   .facts dt { color:var(--muted); } .facts dd { margin:0; }
   .dlg .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:18px; }
+  .dlg .about { font-size:14px; color:var(--ink-2); margin:12px 0 0; }
+  .dlg .why { background:var(--accent-soft); border-radius:7px; padding:9px 12px; font-size:13.5px; color:#23415f; margin-top:12px; }
+  .dlg .why b { display:block; font-size:11.5px; text-transform:uppercase; letter-spacing:.5px; margin-bottom:2px; color:var(--accent); }
+  .peek { margin-top:16px; }
+  .peek summary { cursor:pointer; font-size:12.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; }
+  .peek blockquote { margin:8px 0 6px; padding:10px 14px; border-left:3px solid #e3b866; background:var(--sunk); font:14.5px/1.6 var(--serif); color:var(--ink); max-height:190px; overflow:auto; border-radius:0 6px 6px 0; }
+  .peek a { font-size:13px; }
+  .tile .why-s { font-size:12px; color:var(--accent); margin-top:3px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
   .dlg .organize { border-top:1px solid var(--line); margin-top:18px; padding-top:16px; display:grid; gap:12px; }
   .dlg label.l { font-size:12.5px; color:var(--muted); display:block; margin-bottom:3px; }
   .dlg .shelves { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:14px; align-items:center; }
@@ -152,34 +170,71 @@
   .spin { display:inline-block; width:14px; height:14px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:sp .8s linear infinite; vertical-align:-2px; }
   @keyframes sp { to { transform:rotate(360deg); } }
 
+  .mbrand, .more-sheet { display:none; }
   @media (max-width:900px) {
     .app { grid-template-columns:minmax(0,1fr); }
     aside, main { min-width:0; }
     html, body { overflow-x:hidden; }
-    .page-head .sub { flex-basis:100%; order:3; }
-    .gsearch { min-width:0; }
-    .res .acts { flex-wrap:wrap; }
-    .page-head .actions { margin-left:0; width:100%; }
-    .toolbar .seg { overflow-x:auto; max-width:100%; }
-    aside { position:sticky; top:0; z-index:10; height:auto; flex-direction:row; align-items:center; padding:8px 10px; gap:6px; overflow-x:auto; }
-    .brand { padding:0 6px 0 2px; } .brand span { display:none; }
-    aside nav { flex-direction:row; gap:2px; }
-    aside nav button { padding:7px 10px; white-space:nowrap; font-size:14px; }
-    aside nav button svg { display:none; }
-    .side-foot { display:none; }
-    .topbar { position:static; padding:10px 16px; }
+    body { font-size:16px; }
+    /* bottom tab bar, like a phone app */
+    aside { position:fixed; top:auto; bottom:0; left:0; right:0; z-index:20; height:auto; padding:6px 4px calc(6px + env(safe-area-inset-bottom));
+            flex-direction:row; gap:0; box-shadow:0 -4px 16px rgba(0,0,0,.12); }
+    .brand, .side-foot { display:none; }
+    aside nav { flex-direction:row; width:100%; justify-content:space-around; gap:0; }
+    aside nav button { flex:1; flex-direction:column; gap:3px; padding:6px 2px; font-size:11.5px; border-radius:10px; position:relative; min-height:52px; justify-content:center; }
+    aside nav button svg { width:23px; height:23px; opacity:1; }
+    aside nav button.on { background:rgba(255,255,255,.12); }
+    aside nav button.secondary { display:none; }
+    aside nav .count { position:absolute; top:2px; left:calc(50% + 6px); margin:0; font-size:10.5px; line-height:17px; padding:0 5px; }
+    .more-sheet { position:fixed; left:8px; right:8px; bottom:calc(76px + env(safe-area-inset-bottom)); z-index:25; background:var(--surface); border-radius:14px;
+                  box-shadow:0 12px 40px rgba(0,0,0,.3); padding:6px; }
+    .more-sheet.open { display:block; }
+    .more-sheet button { display:flex; width:100%; align-items:center; gap:12px; padding:14px; border:0; background:none; font-size:16px; border-radius:10px; text-align:left; }
+    .more-sheet button svg { width:22px; height:22px; color:var(--accent); }
+    .more-sheet button:active { background:var(--sunk); }
+    .topbar { position:sticky; top:0; padding:10px 14px; padding-top:calc(10px + env(safe-area-inset-top)); gap:10px; }
+    .mbrand { display:block; flex:none; }
     .status-line { display:none; }
-    .content { padding:20px 16px 60px; }
-    .page-head h1 { font-size:25px; }
-    .res { grid-template-columns:52px 1fr; padding:12px; gap:12px; }
-    .res img { width:52px; }
-    .res .acts { grid-column:1/-1; flex-direction:row; flex-wrap:wrap; min-width:0; }
-    .tile { width:112px; }
-    .grid { grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); gap:22px 14px; }
-    .dlg { grid-template-columns:1fr; padding:20px; }
-    .dlg > img { width:130px; }
-    .li { flex-wrap:wrap; }
+    .gsearch input { font-size:16px; padding:10px 12px 10px 36px; border-radius:10px; }
+    .content { padding:18px 14px calc(100px + env(safe-area-inset-bottom)); }
+    .page-head { margin-bottom:16px; gap:10px; }
+    .page-head h1 { font-size:26px; }
+    .page-head .sub { flex-basis:100%; order:3; }
+    .page-head .actions { margin-left:0; width:100%; }
+    .page-head .actions .btn { flex:1; }
+    .btn { min-height:44px; font-size:15px; padding:9px 14px; border-radius:9px; }
+    .btn.sm { min-height:38px; font-size:14px; }
+    .field { font-size:16px; padding:10px 12px; border-radius:9px; }
+    .toolbar { gap:8px; }
+    .toolbar .grow { flex-basis:100%; }
+    .toolbar .seg { overflow-x:auto; max-width:100%; flex:1; }
+    .seg button { padding:9px 13px; font-size:14px; white-space:nowrap; }
+    .res { grid-template-columns:58px minmax(0,1fr); padding:12px; gap:12px; }
+    .res img { width:58px; }
+    .res .acts { grid-column:1/-1; flex-wrap:wrap; }
+    .res .acts .btn:first-child { flex:1; }
+    .tile { width:118px; }
+    .row { gap:14px; margin:0 -14px; padding:4px 14px 14px; scroll-padding:14px; }
+    .grid { grid-template-columns:repeat(3, minmax(0,1fr)); gap:20px 12px; }
+    .continue { grid-template-columns:1fr; }
+    .chips { flex-wrap:nowrap; overflow-x:auto; margin:12px -14px 0; padding:0 14px; }
+    .chips label { white-space:nowrap; padding:8px 12px; }
+    .li { flex-wrap:wrap; padding:14px; }
+    .li .acts { width:100%; justify-content:flex-start; }
+    .form-row .field { flex-basis:100%; }
+    .form-row .btn { flex:1; }
+    /* book details: a full-screen sheet */
+    dialog { width:100vw; max-width:100vw; height:100dvh; max-height:100dvh; margin:0; border-radius:0; }
+    .dlg { grid-template-columns:1fr; padding:16px 16px calc(24px + env(safe-area-inset-bottom)); padding-top:calc(56px + env(safe-area-inset-top)); max-height:100dvh; gap:16px; }
+    .dlg > img { width:140px; margin:0 auto; }
+    .dlg h2 { font-size:22px; text-align:center; }
+    .dlg .by { text-align:center; }
+    .dlg .actions .btn { flex:1; }
+    .dlg-close { display:flex !important; }
+    .toast { bottom:calc(88px + env(safe-area-inset-bottom)); }
   }
+  .dlg-close { display:none; position:fixed; top:calc(10px + env(safe-area-inset-top)); left:10px; z-index:3; align-items:center; gap:4px; border:0; background:var(--sunk);
+               border-radius:20px; padding:8px 14px 8px 10px; font-size:15px; color:var(--ink); }
 </style>
 </head>
 <body>
@@ -191,13 +246,15 @@
   </aside>
   <main>
     <div class="topbar">
-      <form class="gsearch" onsubmit="event.preventDefault(); globalSearch()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="gq" placeholder="Search free books by title, author or subject"></form>
+      <svg class="mbrand" width="34" height="34" viewBox="0 0 32 32" onclick="go('shelf')"><rect width="32" height="32" rx="8" fill="#1f3550"/><rect x="8" y="7" width="5" height="18" rx="1" fill="#fff"/><rect x="14.5" y="9" width="4" height="16" rx="1" fill="#c9d6e6"/><rect x="20" y="7.5" width="4.5" height="17.5" rx="1" transform="rotate(10 22 16)" fill="#e3b866"/></svg>
+      <form class="gsearch" onsubmit="event.preventDefault(); globalSearch()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="gq" placeholder="Search free books"></form>
       <span class="status-line" id="statusline"></span>
     </div>
     <div class="content" id="main"></div>
   </main>
 </div>
 <dialog id="dlg"></dialog>
+<div class="more-sheet" id="more"></div>
 <div class="toast" id="toast"></div>
 <script>
 const ICON = {
@@ -207,10 +264,11 @@ const ICON = {
   requests:'<path d="M6 4h12v16l-6-4-6 4z"/>',
   topics:'<path d="M4 6h16M4 12h16M4 18h10"/>',
   notes:'<path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h4"/>',
+  more:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>'
 };
 const TABS = [["shelf","Library"],["finds","New finds"],["search","Discover"],["requests","Requests"],["topics","Topics"],["notes","Notes"],["settings","Settings"]];
-const SRC = {gutenberg:"Project Gutenberg", openlibrary:"Internet Archive", textbooks:"Open Textbook Library", freeprog:"Free Programming Books", web:"Web"};
+const SRC = {popular:"Famous & free", gutenberg:"Project Gutenberg", openlibrary:"Internet Archive", textbooks:"Open Textbook Library", freeprog:"Free Programming Books", web:"Web"};
 const GENRES = ["Programming & Tech","Math","Science","Fiction","Fantasy","Science Fiction","Mystery & Crime","Horror","Adventure","Romance","Poetry","Plays","Children's","Humor","History","Biography","Philosophy","Religion","Business & Money","Games & Hobbies","Self-Help","Other"];
 let tab = location.hash.slice(1) || "shelf", S = {}, lastSearch = {q:"", results:[]}, SHELVES = [], BOOKS = [];
 let groupBy = localStorage.getItem("bs-group") || "topic";
@@ -229,17 +287,22 @@ function avail(r) {
   const trusted = String(r.license || "").startsWith("Trusted");
   if (r.source === "web" && !trusted) return `<span class="badge warn">Check licence</span>`;
   if (r.dl_url && r.fmt !== "page") return `<span class="badge ok">Free download</span>`;
-  return `<span class="badge web">Free to read online</span>`;
+  return `<span class="badge ok">Free · copy kept on your server</span>`;
 }
 
 async function loadState() {
   S = await api("/api/state");
   const nNew = (S.counts.find(c => c.status === "new") || {}).n || 0;
-  $("#nav").innerHTML = TABS.map(([k, l]) => `<button class="${k===tab?"on":""}" onclick="go('${k}')">${icon(k)}${l}${k==="finds"&&nNew?`<span class="count">${nNew}</span>`:""}</button>`).join("");
+  const SECOND = ["requests", "topics", "settings"];
+  $("#nav").innerHTML = TABS.map(([k, l]) => `<button class="${k===tab?"on":""} ${SECOND.includes(k)?"secondary":""}" onclick="go('${k}')">${icon(k)}${l}${k==="finds"&&nNew?`<span class="count">${nNew}</span>`:""}</button>`).join("")
+    + `<button class="mobile-more ${SECOND.includes(tab)?"on":""}" onclick="event.stopPropagation(); toggleMore()">${icon("more")}More</button>`;
+  $("#more").innerHTML = TABS.filter(([k]) => SECOND.includes(k)).map(([k, l]) => `<button onclick="toggleMore(false); go('${k}')">${icon(k)}${l}</button>`).join("");
   const pct = S.free ? Math.max(1, Math.round(S.used / (S.used + S.free) * 100)) : 0;
   $("#foot").innerHTML = `Library uses ${size(S.used) || "0 KB"}${S.free ? `<div class="meter"><i style="width:${pct}%"></i></div>${size(S.free)} free on the drive` : ""}`;
   $("#statusline").innerHTML = S.scanning ? `<span class="spin"></span> Looking for books...` : `Next weekly look: ${when(S.next_scan)}`;
 }
+function toggleMore(force) { $("#more").classList.toggle("open", force); }
+document.addEventListener("click", e => { if (!e.target.closest("#more")) toggleMore(false); });
 function go(k) { tab = k; location.hash = k; render(); window.scrollTo(0, 0); }
 window.onhashchange = () => { const k = location.hash.slice(1); if (k && k !== tab) { tab = k; render(); } };
 function globalSearch() { const q = $("#gq").value.trim(); if (!q) return; lastSearch = {q, results:[]}; tab = "search"; location.hash = "search"; render().then(doSearch); }
@@ -257,7 +320,8 @@ async function shelf(m) {
   const dl = Object.entries(S.downloads || {});
   m.innerHTML = head("Library", BOOKS.length ? `${plural(BOOKS.length, "book")} · ${files} saved on your server · ${inprog} in progress` : "",
       `<button class="btn ghost" onclick="newShelf()">New collection</button><button class="btn" onclick="go('search')">Find books</button>`) +
-    (dl.length ? `<div class="card" style="padding:12px 16px">${dl.map(([k,v]) => String(v).startsWith("failed") ? `<div class="muted">A download ${esc(v)}</div>` : `<div><span class="spin"></span> Downloading a book...</div>`).join("")}</div>` : "") +
+    (() => { const busy = dl.filter(([k,v]) => !String(v).startsWith("failed")).length;
+      return busy ? `<div class="card" style="padding:12px 16px"><span class="spin"></span> Copying ${plural(busy, "book")} to your server...</div>` : ""; })() +
     (reading.length ? `<div class="shelf-head"><h2>Continue reading</h2></div><div class="continue">${reading.map(b => `<div class="cont" onclick="location.href='/read?id=${b.id}'"><img src="/cover/${b.id}" alt=""><div><div class="t">${esc(b.title)}</div><div class="a">${esc(b.author||"")}</div><div class="bar"><i style="width:${Math.round(b.pct)}%"></i></div><div class="p">${Math.round(b.pct)}% · ${ago(b.last_read)}</div></div></div>`).join("")}</div>` : "") +
     (BOOKS.length ? `<div class="toolbar"><input class="field grow" id="flt" placeholder="Filter by title, author or topic" oninput="filt()">
       <div class="seg" id="seg">${[["topic","Topic"],["genre","Genre"],["mine","Collections"],["status","Status"],["all","All"]].map(([k,l]) => `<button class="${k===groupBy?"on":""}" data-k="${k}" onclick="setGroup('${k}')">${l}</button>`).join("")}</div>
@@ -306,15 +370,18 @@ async function bookInfo(id) {
   const [b, shelves] = await Promise.all([api("/api/books/"+id), api("/api/shelves")]);
   const hl = b.notes_list.filter(n => n.kind !== "bookmark").length;
   const gl = !b.genre || GENRES.includes(b.genre) ? GENRES : [b.genre, ...GENRES];
-  $("#dlg").innerHTML = `<div class="dlg"><img class="cover" src="/cover/${b.id}" alt="">
+  $("#dlg").innerHTML = `<button class="dlg-close" onclick="dlg.close()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg>Library</button><div class="dlg"><img class="cover" src="/cover/${b.id}" alt="">
     <div><h2>${esc(b.title)}</h2><div class="by">${esc(b.author || "Author not listed")}</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">${b.file ? `<span class="badge ok">${esc(b.fmt.toUpperCase())} saved on your server</span>` : `<span class="badge web">Free to read online</span>`}${b.finished ? `<span class="badge">Finished</span>` : ""}</div>
       <dl class="facts"><dt>Source</dt><dd>${b.page_url ? `<a href="${esc(b.page_url)}" target="_blank" rel="noopener">${esc(SRC[b.source] || b.source)}</a>` : esc(SRC[b.source] || b.source)}</dd>
         ${b.size ? `<dt>Size</dt><dd>${size(b.size)}</dd>` : ""}<dt>Added</dt><dd>${new Date(b.added*1000).toLocaleDateString()}</dd>
         <dt>Progress</dt><dd>${b.pct ? `${Math.round(b.pct)}% · last read ${ago(b.last_read)}` : "Not started"}</dd>
         ${hl ? `<dt>Notes</dt><dd>${plural(hl, "highlight or note")}</dd>` : ""}</dl>
+      ${b.description ? `<p class="about">${esc(b.description)}</p>` : ""}
+      ${b.relates ? `<div class="why"><b>Why it's for you</b>${esc(b.relates)}</div>` : ""}
       <div class="actions">${b.file ? `<a class="btn" href="/read?id=${b.id}">${b.pct ? "Continue reading" : "Read now"}</a><a class="btn ghost" href="/download/${b.id}">Download to this device</a>`
-               : `<a class="btn" href="${esc(b.page_url)}" target="_blank" rel="noopener">Read on the web</a>`}</div>
+               : `<button class="btn" onclick="keepCopy(${b.id}, this)">Keep a copy on my server</button>`}</div>
+      ${b.preview ? `<details class="peek" open><summary>Preview</summary><blockquote>${esc(b.preview)}</blockquote>${b.file ? `<a href="/read?id=${b.id}">Keep reading</a>` : ""}</details>` : ""}
       <div class="organize">
         <div style="display:flex;gap:12px;flex-wrap:wrap"><div><label class="l">Genre</label><select class="field" id="bg">${gl.map(g => `<option ${g===(b.genre||"Other")?"selected":""}>${esc(g)}</option>`).join("")}</select></div>
           <div style="flex:1;min-width:150px"><label class="l">Topic</label><input class="field" style="width:100%" id="bt" value="${esc(b.topic||"")}"></div></div>
@@ -325,6 +392,11 @@ async function bookInfo(id) {
     </div></div>`;
   if (!dlg.open) dlg.showModal();
   dlg.onclose = () => saveMeta(b.id);
+}
+async function keepCopy(id, btn) {
+  btn.disabled = true; btn.innerHTML = `<span class="spin"></span> Copying the book to your server...`;
+  const r = await api(`/api/books/${id}/keep`, {});
+  if (r.ok) { toast("Saved on your server"); dlg.onclose = null; bookInfo(id); } else { btn.disabled = false; btn.textContent = "Try again"; toast("Couldn't copy it: " + r.error, 5000); }
 }
 async function saveMeta(id) {
   if (!$("#bg")) return;
@@ -348,15 +420,16 @@ function resultCard(r, extra="") {
   const saved = r.book_id || r.status === "saved";
   return `<div class="res"><img loading="lazy" src="${esc(r.cover_url || drawn(r.title, r.author))}" data-t="${esc(r.title)}" data-a="${esc(r.author)}" onerror="${FALLBACK}" alt="">
     <div style="min-width:0"><div class="t">${esc(r.title)}</div><div class="a">${esc(r.author || "Author not listed")}${r.year ? " · "+esc(r.year) : ""}</div>
-      <div class="meta">${avail(r)}<span class="src">${esc(SRC[r.source] || r.source)}${r.extra && (r.source === "freeprog" || r.source === "textbooks") ? " · "+esc(String(r.extra).split(",")[0]) : ""}</span></div>
-      ${r.extra && r.source !== "freeprog" && r.source !== "textbooks" ? `<div class="d">${esc(r.extra)}</div>` : ""}</div>
+      <div class="meta">${r.source === "popular" ? `<span class="badge famous">Famous</span>` : ""}${avail(r)}<span class="src">${esc(SRC[r.source] || r.source)}${r.extra && (r.source === "freeprog" || r.source === "textbooks") ? " · "+esc(String(r.extra).split(",")[0]) : ""}</span></div>
+      ${r.extra && r.source !== "freeprog" && r.source !== "textbooks" ? `<div class="d">${esc(r.extra)}</div>` : ""}
+      ${r.relates && !/side read/.test(r.relates) ? `<div class="rel">${esc(r.relates)}</div>` : ""}</div>
     <div class="acts">${saved ? `<button class="btn ghost sm" onclick="go('shelf')">In your library</button>` :
-      `<button class="btn sm" data-item="${esc(JSON.stringify(r))}" onclick="saveIt(this)">${r.dl_url ? "Add to library" : "Save to library"}</button>`}
+      `<button class="btn sm" data-item="${esc(JSON.stringify(r))}" onclick="saveIt(this)">Add to library</button>`}
       <a class="btn quiet sm" href="${esc(r.page_url)}" target="_blank" rel="noopener">View source</a>${extra}</div></div>`;
 }
 async function saveIt(btn) {
   const r = JSON.parse(btn.dataset.item);
-  btn.disabled = true; btn.innerHTML = `<span class="spin"></span> Adding`;
+  btn.disabled = true; btn.innerHTML = `<span class="spin"></span> ${r.dl_url && r.fmt !== "page" ? "Adding" : "Copying the book"}`;
   const res = await api("/api/save", r.found_at ? {find_id:r.id} : {item:r});
   if (res.ok) { btn.textContent = "Added"; btn.className = "btn ghost sm"; toast("Added to your library"); loadState(); }
   else { btn.disabled = false; btn.textContent = "Try again"; toast("Couldn't add it: " + res.error, 5000); }
@@ -366,9 +439,14 @@ async function finds(m) {
   const fs = await api("/api/finds?status=new");
   const by = new Map();
   fs.forEach(f => { const k = f.topic || "Requests and other"; if (!by.has(k)) by.set(k, []); by.get(k).push(f); });
-  m.innerHTML = head("New finds", fs.length ? `${plural(fs.length, "free book")} found by the weekly look` : "", fs.length ? `<button class="btn ghost" onclick="dismissAll()">Clear all</button>` : "") +
+  m.innerHTML = head("New finds", fs.length ? `${plural(fs.length, "free book")} found by the weekly look` : "", fs.length ? `<button class="btn ghost" onclick="dismissAll()">Clear all</button><button class="btn" onclick="addAll()">Add all to library</button>` : "") +
     (fs.length ? [...by].sort((a,b) => a[0].localeCompare(b[0])).map(([t, l]) => `<div class="group-h"><h2>${esc(t)}</h2><span class="muted">${l.length}</span></div><div class="results">${l.map(f => resultCard(f, `<button class="btn quiet sm" onclick="dismiss(${f.id})">Not interested</button>`)).join("")}</div>`).join("")
      : `<div class="empty"><b>You're all caught up</b>${S.topics.length ? "The next weekly look is " + when(S.next_scan) + "." : "Add a topic and Book Scout will look for free books every week."}<div style="margin-top:14px"><button class="btn ghost" onclick="go('topics')">Manage topics</button></div></div>`);
+}
+async function addAll() {
+  if (!confirm("Add every new find to your library? Each book is copied to your server. Web results from sites that aren't known free-book publishers are left out.")) return;
+  await api("/api/finds/save-all", {}); toast("Adding them in the background. They appear in your library as they finish.", 5000);
+  setTimeout(() => go("shelf"), 1500);
 }
 async function dismiss(id) { await api("/api/finds/dismiss", {id}); render(); }
 async function dismissAll() { if (confirm("Clear every new find?")) { await api("/api/finds/dismiss", {all:true}); render(); } }
