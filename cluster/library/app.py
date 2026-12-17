@@ -97,9 +97,11 @@ def init_db():
         cols = [r[1] for r in c.execute("PRAGMA table_info(books)")]
         if "genre" not in cols:
             c.execute("ALTER TABLE books ADD COLUMN genre TEXT DEFAULT ''")
-        for col in ("description", "relates", "preview"):
+        for col in ("description", "relates", "preview", "section"):
             if col not in cols:
                 c.execute(f"ALTER TABLE books ADD COLUMN {col} TEXT DEFAULT ''")
+        if "section_manual" not in cols:
+            c.execute("ALTER TABLE books ADD COLUMN section_manual INTEGER DEFAULT 0")
 
 
 def setting(k, default=None):
@@ -595,6 +597,49 @@ def subjects_for(item):
     return []
 
 
+BUY_NOTE = re.compile(r"can be (?:ordered|purchased|bought)|order (?:it|the book|a copy) from|buy (?:the|this) book|"
+                      r"purchase (?:the|this) book|service[- ]level agreement|register to download|sign up to download", re.I)
+STOP = {"guide", "introduction", "edition", "using", "learning", "about", "their", "beginners", "volume", "second", "third"}
+
+
+def check_book(path, fmt, title):
+    """Refuse files that aren't really the book: one-page "now sold by..." notes, licence or
+    contract PDFs, empty landing pages. Raises ValueError with a plain reason."""
+    if fmt == "epub":
+        z = zipfile.ZipFile(path)
+        text = sum(len(re.sub(rb"<[^>]+>|\s+", b"", z.read(n))) for n in z.namelist()
+                   if n.endswith((".xhtml", ".html", ".htm")))
+        if text < 3000:
+            raise ValueError("the file has almost no text - not the whole book")
+        return
+    if fmt != "pdf":
+        return
+    r = _pypdf().PdfReader(path)
+    n = len(r.pages)
+    if n < 5:
+        raise ValueError(f"the PDF is only {n} page{'s' if n != 1 else ''} - not the whole book")
+    first = " ".join((r.pages[i].extract_text() or "") for i in range(min(6, n)))
+    if n < 40 and BUY_NOTE.search(first):
+        raise ValueError("the free copy was replaced by a note about buying the book")
+    words = [w for w in re.findall(r"[a-z]{5,}", (title or "").lower()) if w not in STOP]
+    flat = re.sub(r"\s+", "", first.lower())
+    readable = len(re.findall(r"\b(?:the|and|of|to|is)\b", first.lower())) >= 15  # some PDFs' text comes out as garbage
+    if readable and words and not any(w in flat for w in words):
+        raise ValueError("the PDF there isn't this book")
+
+
+def checked(res, title):
+    """check_book on a fresh download; deletes the file if it isn't the book."""
+    path, fmt, size = res
+    try:
+        check_book(path, fmt, title)
+    except Exception:
+        if os.path.exists(path):
+            os.remove(path)
+        raise
+    return res
+
+
 def save_find(item, topic="", request_id=None):
     """Download one find into the library. Returns the book id (or raises with a plain reason)."""
     key = item["key"]
@@ -623,12 +668,12 @@ def save_find(item, topic="", request_id=None):
         dest = os.path.join(sub, safe_name(f"{item.get('author') or 'Unknown'} - {item.get('title') or 'Untitled'}"))
         if dl:
             try:
-                file_path, fmt, size = download(dl, dest)
+                file_path, fmt, size = checked(download(dl, dest), item.get("title"))
             except Exception:
                 if not item.get("page_url"):
                     raise
         if not file_path:
-            file_path, fmt, size = offline_copy(item, dest)  # web-only book: keep our own copy
+            file_path, fmt, size = checked(offline_copy(item, dest), item.get("title"))  # web-only book: keep our own copy
         with db() as c:
             cur = c.execute("INSERT INTO books(key,title,author,source,page_url,file,fmt,size,topic,added) "
                             "VALUES(?,?,?,?,?,?,?,?,?,?)",
@@ -1264,7 +1309,12 @@ def pick_preview(parts, size=700):
     """The first real passage of the book: skips covers, contents, copyright and licence pages."""
     for p in parts:
         t = re.sub(r"\s+", " ", p).strip()
-        t = re.sub(r"(\w)- (\w)", r"\1\2", t)
+        # Project Gutenberg wraps the book in a licence: keep only what's between START and END
+        g = re.search(r"\*\*\* ?START OF (?:THE|THIS) PROJECT GUTENBERG E?BOOK[^*]*\*\*\*", t, re.I)
+        if g:
+            t = t[g.end():]
+        t = re.split(r"\*\*\* ?END OF (?:THE|THIS) PROJECT GUTENBERG", t, flags=re.I)[0].strip()
+        t = re.sub(r"\[(?:Transcriber|Illustration|Editor)[^\]]{0,600}\]", " ", t, flags=re.I)
         t = re.sub(r"View page source|Previous Next|Edit on GitHub|\[Google\]|¶", " ", t)
         t = re.sub(r"\b(.{3,80}?)(?: \1\b)+", r"\1", t)  # "Foreword Foreword" -> "Foreword"
         t = re.sub(r"\s+", " ", t).strip()
@@ -1336,6 +1386,59 @@ def describe_book(bid, force=False):
     relates = relates_line(b, (desc or "") + " " + text)
     with db() as c:
         c.execute("UPDATE books SET description=?, relates=?, preview=? WHERE id=?", (desc, relates, preview, bid))
+    sort_sections(bid)
+
+
+# ------------------------------------------------------------------ sections inside each shelf
+# (shelf -> [(section, pattern)]); first match wins, checked against title + description.
+# A shelf is a book's topic, or its genre when it has no topic. You can change a book's section by hand.
+SECTIONS = {
+    "horror": [("Vampires", r"vampire|dracula|carmilla|blood-?suck|undead"),
+               ("Cosmic horror", r"lovecraft|cthulhu|cosmic|elder|great god pan|machen|king in yellow|the willows|blackwood|dunwich|innsmouth"),
+               ("Ghost stories", r"ghost|haunt|spirit|turn of the screw|phantom|apparition|m\. ?r\. james|spectre|specter"),
+               ("Monsters & mad science", r"frankenstein|monster|jekyll|hyde|moreau|invisible man|creature|experiment|werewolf|mummy|jewel of seven stars"),
+               ("Tales of terror", r"\bpoe\b|tales|stories|short|monkey's paw|terror"),
+               ("Gothic classics", r"gothic|castle|otranto|monk|udolpho|melmoth|abbey|wuthering")],
+    "devops": [("SRE & reliability", r"reliab|\bsre\b|on-call|incident|monitor|observab|alert"),
+               ("Kubernetes & containers", r"kubernetes|k8s|container|docker|helm"),
+               ("Git & version control", r"\bgit\b|version control"),
+               ("Security", r"secur|threat|crypt"),
+               ("Practices & culture", r"twelve-factor|12 factor|software engineering|practice|culture|team|agile|continuous")],
+    "kubernetes & docker": [("Kubernetes", r"kubernetes|k8s|helm|kubectl"), ("Docker & containers", r"docker|container|image")],
+    "computer science": [("Programming languages", r"python|javascript|rust|java\b|c\+\+|\blisp|scheme|haskell|language|interpreter|compiler|sicp|structure and interpretation"),
+                         ("Theory & math", r"math|logic|proof|theory|computation|discrete|automata|calculus|linear algebra|probab|statist"),
+                         ("Machine learning & data", r"machine learning|deep learning|neural|data science|statistical learning|pattern recognition"),
+                         ("Systems", r"system|operating|network|architecture|hardware|database|distributed"),
+                         ("Data structures & algorithms", r"algorithm|data structure|graph|sorting")],
+    "linux": [("Command line & shell", r"command line|shell|bash|terminal|scripting"),
+              ("Kernel & drivers", r"kernel|driver|device"),
+              ("Unix philosophy & history", r"unix|philosoph|history|art of"),
+              ("Administration", r"admin|sysadmin|server|system administration|install|boot")],
+    "networking": [("Web & HTTP", r"http|browser|web|tls|performance"), ("Protocols & TCP/IP", r"tcp|ip\b|protocol|routing|network")],
+    "operating systems": [("OS concepts", r"operating system|process|thread|memory|scheduling|virtual"), ("Writing an OS", r"write|writing|from scratch|bootloader|kernel")],
+    "algorithms": [("Data structures", r"data structure"), ("Algorithms", r"algorithm|sorting|graph|dynamic programming"), ("Math for CS", r"math|discrete|proof|combinator|probab")],
+    "science fiction": [("Space & aliens", r"space|mars|moon|alien|planet|star"), ("Time travel", r"time"), ("Future worlds", r"future|utopia|dystopia|machine")],
+}
+
+
+def section_for(b):
+    shelf = (b["topic"] or b["genre"] or "").lower()
+    rules = SECTIONS.get(shelf) or SECTIONS.get((b["genre"] or "").lower()) or []
+    text = " ".join([b["title"] or "", b["author"] or "", b["description"] or ""]).lower()
+    for name, pat in rules:
+        if re.search(pat, text):
+            return name
+    return ""
+
+
+def sort_sections(only=None):
+    """Give every book that has no hand-picked section an automatic one."""
+    q = "SELECT * FROM books WHERE section_manual=0" + (" AND id=?" if only else "")
+    for b in rows(q, (only,) if only else ()):
+        s = section_for(b)
+        if s != (b["section"] or ""):
+            with db() as c:
+                c.execute("UPDATE books SET section=? WHERE id=?", (s, b["id"]))
 
 
 def describe_all():
@@ -1353,7 +1456,7 @@ def keep_offline(bid):
         return
     sub = os.path.join(BOOKS, safe_name(b["source"] or "web"))
     os.makedirs(sub, exist_ok=True)
-    path, fmt, size = offline_copy(dict(b), os.path.join(sub, safe_name(f"{b['author'] or 'Unknown'} - {b['title']}")))
+    path, fmt, size = checked(offline_copy(dict(b), os.path.join(sub, safe_name(f"{b['author'] or 'Unknown'} - {b['title']}"))), b["title"])
     with db() as c:
         c.execute("UPDATE books SET file=?, fmt=?, size=? WHERE id=?", (os.path.relpath(path, BOOKS), fmt, size, bid))
     cov = save_cover(bid, path, "")
@@ -2006,6 +2109,9 @@ class H(BaseHTTPRequestHandler):
                         c.execute("UPDATE books SET genre=? WHERE id=?", ((d["genre"] or "Other").strip()[:60], bid))
                     if "topic" in d:
                         c.execute("UPDATE books SET topic=? WHERE id=?", ((d["topic"] or "").strip()[:60], bid))
+                    if "section" in d:  # empty = let Book Scout pick again
+                        sec = (d["section"] or "").strip()[:60]
+                        c.execute("UPDATE books SET section=?, section_manual=? WHERE id=?", (sec, int(bool(sec)), bid))
                     for col in ("description", "relates", "preview"):
                         if col in d:
                             c.execute(f"UPDATE books SET {col}=? WHERE id=?", ((d[col] or "").strip()[:2000], bid))
@@ -2013,6 +2119,7 @@ class H(BaseHTTPRequestHandler):
                         c.execute("DELETE FROM book_shelves WHERE book_id=?", (bid,))
                         c.executemany("INSERT OR IGNORE INTO book_shelves(book_id,shelf_id) VALUES(?,?)",
                                       [(bid, int(s)) for s in d["shelves"]])
+                sort_sections(bid)
                 return self.send(200, {"ok": True})
             m = re.match(r"^/api/books/(\d+)/(keep|describe)$", p)
             if m:
@@ -2065,6 +2172,7 @@ def check_request(rid):
 if __name__ == "__main__":
     init_db()
     threading.Thread(target=scheduler, daemon=True).start()
+    sort_sections()
     threading.Thread(target=describe_all, daemon=True).start()
     print(f"Book Scout on :{PORT}  db={DB}  books={BOOKS}  discord={'on' if HOOK else 'off'}", flush=True)
     ThreadingHTTPServer(("", PORT), H).serve_forever()
