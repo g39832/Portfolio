@@ -91,6 +91,16 @@
   .player button.main { background:var(--accent); color:#fff; width:46px; height:46px; }
   body.dark .player button.main { color:#1d1b18; }
   .player .rate { width:auto; padding:0 10px; border-radius:14px; border:1px solid var(--line); font-size:14px; font-weight:600; }
+  .player .sleep { width:auto; min-width:40px; padding:0 8px; gap:3px; border-radius:14px; font-size:13px; font-weight:600; }
+  .player .sleep.on { color:var(--accent); border:1px solid var(--accent); }
+  .sleepmenu { position:fixed; right:12px; bottom:calc(112px + env(safe-area-inset-bottom)); z-index:9; display:none; flex-direction:column; gap:2px; min-width:220px;
+               background:var(--bar); border:1px solid var(--line); border-radius:16px; padding:10px; box-shadow:0 12px 32px rgba(0,0,0,.3); }
+  .sleepmenu.open { display:flex; }
+  .sleepmenu b { font-size:13px; color:var(--soft); padding:2px 8px 6px; }
+  .sleepmenu button { background:none; border:0; color:var(--fg); text-align:left; font:inherit; font-size:15px; padding:10px 8px; border-radius:10px; cursor:pointer; }
+  .sleepmenu button:hover, .sleepmenu button:active { background:rgba(127,127,127,.12); }
+  .sleepmenu button.sel { color:var(--accent); font-weight:700; }
+  .sleepmenu .off { color:var(--soft); }
   .player .pi { flex:1; min-width:0; display:flex; flex-direction:column; padding:0 6px; line-height:1.25; }
   .player .pi b { font-size:13px; } .player .pi span { font-size:12px; color:var(--soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .endsheet { position:fixed; left:0; right:0; bottom:0; z-index:9; background:var(--bg); border-top:1px solid var(--line); border-radius:18px 18px 0 0; box-shadow:0 -10px 30px rgba(0,0,0,.25);
@@ -131,8 +141,15 @@
   <button id="tp" class="main" onclick="ttsToggle()" aria-label="Pause"></button>
   <button id="tf" onclick="ttsSkip(1)" aria-label="Next paragraph"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 6v12l8-6zM4 6v12l8-6z"/></svg></button>
   <div class="pi"><b>Listening</b><span id="tw"></span></div>
+  <button id="ts" class="sleep" onclick="sleepMenu()" aria-label="Sleep timer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
   <button id="tr" class="rate" onclick="ttsRate()" aria-label="Reading speed">1×</button>
   <button onclick="ttsStop()" aria-label="Stop reading aloud"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+<div class="sleepmenu" id="sleepmenu">
+  <b>Stop reading after</b>
+  <button onclick="setSleep(15)">15 minutes</button><button onclick="setSleep(30)">30 minutes</button>
+  <button onclick="setSleep(45)">45 minutes</button><button onclick="setSleep(60)">1 hour</button>
+  <button onclick="setSleep('chapter')" id="sleepch">End of this chapter</button><button onclick="setSleep('')" class="off">Turn off</button>
 </div>
 <div class="endsheet" id="endsheet"></div>
 <button class="fab" id="fab" onclick="toggleFab()" aria-label="Highlight, note or bookmark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>
@@ -397,7 +414,7 @@ function upcoming(n) {  // the next few pieces of text, so the server can make t
   while (out.length < n) {
     if (ci < ch.length) { out.push(ch[ci++]); continue; }
     bi++; if (bi >= TTS.els.length) break;
-    const b = TTS.els[bi]; ch = sentences(typeof b === "string" ? b : b.textContent); ci = 0;
+    ch = sentences(elText(TTS.els[bi])); ci = 0;
   }
   return out.filter(t => !/Project Gutenberg|\*\*\* ?(START|END) OF/i.test(t));
 }
@@ -421,11 +438,59 @@ function fillVoices() {
 if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = fillVoices;
 function setVoice(name) { TTS.voice = name; localStorage.setItem("bs-voice", name); if (TTS.playing) ttsRestartChunk(); }
 function natStop() { if (NAT.audio) { NAT.audio.dataset.gen = -1; NAT.audio.pause(); } }
+/* ---------------------------------------------------------------- making text read well aloud */
+// Words a voice gets wrong, spelled the way they sound.
+const SAY = {"Cthulhu":"Kuh-THOO-loo", "R'lyeh":"Rlyeh", "Nyarlathotep":"Nyar-LATH-oh-tep", "Yog-Sothoth":"Yog SOTH-oth", "Azathoth":"AZ-uh-thoth",
+  "Shub-Niggurath":"Shub NIG-ur-ath", "Necronomicon":"Neck-roh-NOM-ih-con", "Rorschach":"Ror-shock", "Sarasti":"Sah-RAH-stee", "qntm":"Q N T M",
+  "Kubernetes":"Koo-ber-NET-eez", "kubectl":"cube control", "nginx":"engine X", "sudo":"soo-doo", "GUI":"gooey", "YAML":"yammel", "JSON":"jay-son",
+  "SQL":"sequel", "SQLite":"sequel light", "macOS":"mac O S", "iOS":"eye O S", "GitHub":"Git Hub", "PostgreSQL":"post gress Q L",
+  "README":"read me", "regex":"rej-ex", "stdin":"standard in", "stdout":"standard out", "stderr":"standard error", "etc.":"et cetera"};
+const SAY_RE = new RegExp("(^|[^\\w'-])(" + Object.keys(SAY).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")(?=$|[^\\w'-])", "g");
+const ROMAN = r => { const v = {I:1,V:5,X:10,L:50,C:100}; let n = 0; for (let i = 0; i < r.length; i++) { const a = v[r[i]], b = v[r[i + 1]] || 0; n += a < b ? -a : a; } return n; };
+function speakable(t) {
+  t = (t || "").replace(/\s+/g, " ").trim();
+  if (!t) return "";
+  t = t.replace(/\[(?:\d+|[a-z]|\*|†|‡|note \d+)\]/gi, "")                      // footnote markers [12] [a]
+       .replace(/[†‡¶§]+/g, "")
+       .replace(/https?:\/\/\S+|www\.\S+/g, "a web link")
+       .replace(/\b(Mr|Mrs|Ms|Dr|Prof|Capt|Lt|Sgt|Gen|Col|Rev|Hon|Jr|Sr|St)\.(?=\s)/g, (m, a) => ({Mr:"Mister", Mrs:"Missus", Ms:"Miz", Dr:"Doctor", Prof:"Professor", Capt:"Captain", Lt:"Lieutenant",
+         Sgt:"Sergeant", Gen:"General", Col:"Colonel", Rev:"Reverend", Hon:"Honorable", Jr:"Junior", Sr:"Senior", St:"Saint"})[a])
+       .replace(/\be\.g\.,?/gi, "for example,").replace(/\bi\.e\.,?/gi, "that is,").replace(/\bvs?\.(?=\s)/gi, "versus")
+       .replace(/\bcf\.(?=\s)/gi, "compare").replace(/\bapprox\.(?=\s)/gi, "about").replace(/\bNo\.\s?(?=\d)/g, "number ")
+       .replace(/\b(fig|ch|vol|pp?|ed|eq)\.\s?(?=\d)/gi, (m, a) => ({fig:"figure ", ch:"chapter ", vol:"volume ", p:"page ", pp:"pages ", ed:"edition ", eq:"equation "})[a.toLowerCase()])
+       .replace(/\b(chapter|part|book|section|act|scene|volume|letter)\s+([IVXLC]+)\b\.?/gi, (m, w, r) => `${w} ${ROMAN(r.toUpperCase())}.`)
+       .replace(/^([IVXLC]{1,7})\.\s/, (m, r) => `${ROMAN(r)}. `)                    // a heading like "IV."
+       .replace(/\b([A-Z]{2,}(?:[\s'’-]+[A-Z]{2,}){1,})\b/g, m => m.toLowerCase().replace(/(^|\s)\w/g, c => c.toUpperCase()))  // SHOUTED HEADINGS
+       .replace(/\b[A-Z]{5,}\b/g, m => m[0] + m.slice(1).toLowerCase())  // a lone shouted word, not an acronym
+       .replace(/\b([A-Z]+)-0(\d+)\b/g, (m, a, d) => `${a} zero ${d.split("").join(" ")}`)  // SCP-055
+       .replace(/(\d)\s?%/g, "$1 percent").replace(/(\d)\s?°\s?([CF])\b/g, (m, d, u) => `${d} degrees ${u === "C" ? "Celsius" : "Fahrenheit"}`)
+       .replace(/(\d)\s?[×x]\s?(\d)/g, "$1 by $2").replace(/\s&\s/g, " and ").replace(/\band\/or\b/g, "and or")
+       .replace(/~(?=\d)/g, "about ").replace(/#\s?(?=\d|:)/g, "number ");
+  t = t.replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|hundred|thousand)\s*\(\d[\d,.]*\)/gi, "$1");  // "five (5)": say it once
+  t = t.replace(SAY_RE, (m, pre, w) => pre + SAY[w]);
+  // brackets and dashes: a short pause either side, like a person reading them
+  t = t.replace(/\s*[(\[]\s*/g, ", ").replace(/\s*[)\]]\s*(?=[.,;:!?])/g, "").replace(/\s*[)\]]\s*/g, ", ")
+       .replace(/\s*(—|–|--)\s*/g, ", ").replace(/,\s*,/g, ",").replace(/,\s*([.;:!?])/g, "$1").replace(/^,\s*/, "").replace(/\s+,/g, ",");
+  if (!/[.!?;:"”’)]$/.test(t)) t += ".";  // a heading or list item: pause after it
+  return t;
+}
+// the words of one block, without footnote numbers and other things nobody reads out
+function elText(b) {
+  if (typeof b === "string") return b;
+  if (!b) return "";
+  if (b.tagName === "PRE") return "There's a code example here.";
+  const c = b.cloneNode(true);
+  c.querySelectorAll("sup, rt, rp, script, style, .footnote, .noteref, [epub\\:type=noteref], a[href^='#fn'], a[href*='#note'], .pagenum, .pagebreak").forEach(x => x.remove());
+  return c.textContent;
+}
 function sentences(t) {
-  t = (t || "").replace(/\s+/g, " ").trim(); if (!t) return [];
+  t = speakable(t); if (!t) return [];
   const max = natural() ? 360 : 220;  // the natural voice sounds best with whole sentences together
-  const parts = t.match(/[^.!?;:]+(?:[.!?;:]+["”’)\]]*|$)\s*/g) || [t], out = []; let buf = "";
-  for (const p of parts) { if (buf && (buf + p).length > max) { out.push(buf.trim()); buf = p; } else buf += p; }
+  // break only where a sentence really ends: after . ! ? followed by a space, never inside "H. P." or "3.14"
+  const raw = t.split(/(?<=[.!?;:]["”’)\]]*)\s+(?=["“‘(]?[A-Z0-9])/), parts = [];
+  for (const p of raw) { if (parts.length && /(^|\s)[A-Z]\.$/.test(parts[parts.length - 1])) parts[parts.length - 1] += " " + p; else parts.push(p); }
+  const out = []; let buf = "";
+  for (const p of parts.map(x => x + " ")) { if (buf && (buf + p).length > max) { out.push(buf.trim()); buf = p; } else buf += p; }
   if (buf.trim()) out.push(buf.trim());
   return out.flatMap(s => s.length <= 260 ? [s] : (s.match(/.{1,240}(\s|$)/g) || [s]));
 }
@@ -467,7 +532,7 @@ async function pdfText(n) {
   const tc = await (await PDF.getPage(n)).getTextContent();
   return tc.items.map(i => i.str + (i.hasEOL ? " " : "")).join(" ").replace(/(\w)- (\w)/g, "$1$2");
 }
-function blockText() { const b = TTS.els[TTS.bi]; return typeof b === "string" ? b : (b ? b.textContent : ""); }
+function blockText() { return elText(TTS.els[TTS.bi]); }
 function markBlock() {
   if (TTS.last && TTS.last.classList) TTS.last.classList.remove("bs-tts");
   const b = TTS.els[TTS.bi];
@@ -481,6 +546,7 @@ async function ttsAdvance() {  // next paragraph; next chapter or page when this
   if (TTS.bi < TTS.els.length) return true;
   if (R) {
     if (TTS.info.endHere) return false;
+    if (SLEEP.mode === "chapter") return "sleep";  // sleep timer: stop where the chapter ends
     const nextIdx = TTS.info.idx + 1, sec = EB.spine.get(nextIdx);
     if (!sec) return false;
     TTS.driving = Date.now(); await R.display(sec.href);
@@ -493,6 +559,7 @@ async function ttsAdvance() {  // next paragraph; next chapter or page when this
   await showPage(pageNo + 1); TTS.els = [await pdfText(pageNo)]; TTS.bi = 0; return true;
 }
 function ttsSpeak() {
+  if (sleepDue()) { sleepNow(); return; }
   const gen = ++TTS.gen;
   if (TTS.ci >= TTS.chunks.length) { ttsNextBlock(gen); return; }
   if (TTS.ci === 0) {
@@ -507,7 +574,7 @@ function ttsSpeak() {
       clearTimeout(slow);
       if (gen !== TTS.gen || !TTS.playing) return;
       $("#tw").textContent = cur.chapter || "Reading aloud";
-      a.dataset.gen = gen; a.src = url; NAT.src = url; a.playbackRate = TTS.rate; a.preservesPitch = true;
+      a.dataset.gen = gen; a.src = url; NAT.src = url; a.playbackRate = TTS.rate; a.preservesPitch = true; try { a.volume = 1; } catch (e) {}
       a.play().catch(() => {});
       natAhead(gen);  // make the next sentences while this one plays
     }).catch(() => {
@@ -526,6 +593,10 @@ function ttsSpeak() {
 async function ttsNextBlock(gen) {
   const ok = await ttsAdvance();
   if (gen !== TTS.gen || !TTS.playing) return;
+  if (ok === "sleep") {
+    SLEEP.mode = ""; drawSleep(); ttsPause(); TTS.chunks = [];
+    const nx = EB.spine.get(TTS.info.idx + 1); if (nx) { TTS.driving = Date.now(); R.display(nx.href); }  // Play picks up at the next chapter
+    toast("End of the chapter. Stopped reading. Goodnight"); return; }
   if (!ok) { ttsStop(); toast("That's the end of the book"); showEnd(); return; }
   TTS.chunks = sentences(blockText()); TTS.ci = 0; ttsSpeak();
 }
@@ -576,6 +647,39 @@ function ttsSkip(d) {  // jump a paragraph back or forward
   if (d < 0) { TTS.bi = Math.max(0, TTS.bi - (TTS.ci > 1 ? 0 : 1)); TTS.chunks = sentences(blockText()); TTS.ci = 0; if (TTS.playing) setTimeout(ttsSpeak, 60); }
   else { TTS.ci = TTS.chunks.length; if (TTS.playing) setTimeout(ttsSpeak, 60); }
 }
+/* ---------------------------------------------------------------- sleep timer */
+const SLEEP = {mode:"", until:0, timer:null};
+function sleepMenu() {
+  const m = $("#sleepmenu"); m.classList.toggle("open");
+  $("#sleepch").style.display = R ? "" : "none";  // PDFs have no chapters to wait for
+  m.querySelectorAll("button").forEach(b => b.classList.toggle("sel", String(SLEEP.mode) === (b.getAttribute("onclick").match(/setSleep\('?([^')]*)/) || [])[1]));
+}
+document.addEventListener("click", e => { if (!e.target.closest("#sleepmenu, #ts")) $("#sleepmenu").classList.remove("open"); });
+function setSleep(m) {
+  SLEEP.mode = m; SLEEP.until = typeof m === "number" ? Date.now() + m * 60000 : 0;
+  $("#sleepmenu").classList.remove("open");
+  toast(!m ? "Sleep timer off" : m === "chapter" ? "Reading stops at the end of this chapter" : `Reading stops in ${m === 60 ? "1 hour" : m + " minutes"}`);
+  clearInterval(SLEEP.timer); if (typeof m === "number") SLEEP.timer = setInterval(sleepCheck, 1000);
+  drawSleep();
+}
+function drawSleep() {
+  const b = $("#ts"); if (!b) return;
+  const left = SLEEP.until - Date.now();
+  b.classList.toggle("on", !!SLEEP.mode);
+  b.innerHTML = b.innerHTML.replace(/<span>.*<\/span>$/, "") + (SLEEP.mode === "chapter" ? "<span>Ch</span>" : SLEEP.mode ? `<span>${Math.max(1, Math.ceil(left / 60000))}m</span>` : "");
+}
+function sleepDue() { return typeof SLEEP.mode === "number" && Date.now() >= SLEEP.until; }
+function sleepCheck() { if (sleepDue()) sleepNow(); else drawSleep(); }
+function sleepNow() {  // time's up: fade the voice out gently, then pause (your place is kept)
+  clearInterval(SLEEP.timer); SLEEP.mode = ""; drawSleep();
+  if (!TTS.playing) return;
+  const a = NAT.audio;
+  if (a && !a.paused) {
+    let v = 1; const f = setInterval(() => { v -= 0.05; try { a.volume = Math.max(0, v); } catch (e) {}
+      if (v <= 0) { clearInterval(f); ttsPause(); try { a.volume = 1; } catch (e) {} toast("Sleep timer: stopped reading. Goodnight"); } }, 300);
+  } else { ttsPause(); toast("Sleep timer: stopped reading. Goodnight"); }
+}
+
 function drawPlayer() {
   const p = $("#player");
   p.classList.toggle("open", TTS.on);

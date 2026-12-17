@@ -202,6 +202,9 @@ paintTheme(); matchMedia("(prefers-color-scheme: dark)").addEventListener("chang
   .note { background:var(--surface); border:1px solid var(--line); border-left:4px solid #e3b866; border-radius:6px; padding:12px 16px; margin-bottom:10px; }
   .note q { font:16px/1.5 var(--serif); }
   .note .n { margin-top:6px; }
+  #dlike { margin-top:14px; }
+  .results.like { grid-template-columns:1fr; }
+  .results.like .res .rel { font-weight:600; }
   .note .nk { font-size:11px; font-weight:700; letter-spacing:.5px; text-transform:uppercase; color:var(--muted); margin-bottom:4px; }
   .note .m a.del { color:var(--bad); }
   .noteform textarea { width:100%; margin-bottom:10px; }
@@ -581,6 +584,7 @@ async function bookInfo(id) {
                : `<button class="btn" onclick="keepCopy(${b.id}, this)">Keep a copy on my server</button>`}</div>
       <div id="bnotes" data-book="${b.id}"></div>
       <div id="dnext"></div>
+      <div id="dlike"><button class="btn ghost" style="width:100%" onclick="moreLike(${b.id})">Find more like this</button></div>
       ${b.preview ? `<details class="peek" open><summary>Preview</summary><blockquote>${esc(b.preview)}</blockquote>${b.file ? `<a href="/read?id=${b.id}">Keep reading</a>` : ""}</details>` : ""}
       <div class="organize">
         <div style="display:flex;gap:12px;flex-wrap:wrap"><div><label class="l">Genre</label><select class="field" id="bg">${gl.map(g => `<option ${g===(b.genre||"Other")?"selected":""}>${esc(g)}</option>`).join("")}</select></div>
@@ -621,6 +625,18 @@ async function addShelfHere(id) {
 }
 async function delBook(id) { const mine = (BOOKS.find(b => b.id === id) || {}).source === "upload";
   if (!confirm(mine ? "Delete this book you uploaded? Its file and notes are removed from your server for good (last night's backup still has it)." : "Remove this book, its file and its notes from your library?")) return; dlg.onclose = null; await api(`/api/books/${id}/delete`, {}); dlg.close(); toast("Removed from your library"); render(); }
+
+// free books outside your library that are like this one
+async function moreLike(id) {
+  const box = $("#dlike"); if (!box) return;
+  if (!navigator.onLine) { toast("Finding more books needs a connection"); return; }
+  box.innerHTML = `<div class="lbl-sm">More like this</div><div class="muted" style="padding:12px 0"><span class="spin"></span> Looking through free libraries...</div>`;
+  const res = await api(`/api/books/${id}/like`);
+  if (!$("#dlike")) return;
+  if (!Array.isArray(res) || !res.length) { box.innerHTML = `<div class="lbl-sm">More like this</div><p class="muted">Nothing new turned up this time. Try Discover with your own words.</p>`; return; }
+  box.innerHTML = `<div class="lbl-sm">More like this · ${res.length}</div><div class="results like">${res.map(r => resultCard(Object.assign(r, {relates:r.why}))).join("")}</div>`;
+  box.scrollIntoView({behavior:"smooth", block:"start"});
+}
 
 /* ---------------------------------------------------------------- results */
 function resultCard(r, extra="") {

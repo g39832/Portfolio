@@ -1571,6 +1571,7 @@ SECTIONS = {
                ("Killer machines", r"second variety|watchbird|cleveland depths|robot|machine|\bai\b|artificial intelligence|android"),
                ("Aliens among us", r"hanging stranger|the leech|invader|parasite|body snatch|alien"),
                ("After the end", r"glow worm|last man|apocalyp|nuclear|after the bomb"),
+               ("Strange files & collections", r"\bscp\b|machine of death|anthology|collection"),
                ("Classic horror", r"ghost|vampire|gothic|haunt|monster")],
     "devops": [("SRE & reliability", r"reliab|\bsre\b|on-call|incident|monitor|observab|alert"),
                ("Kubernetes & containers", r"kubernetes|k8s|container|docker|helm"),
@@ -1994,7 +1995,6 @@ FOLLOWS = [  # (finished title contains, next title contains, why)
     ("the king in yellow", "there is no antimemetics division", "Another idea that's dangerous to know"),
     ("there is no antimemetics division", "blindsight", "Minds versus the unthinkable"),
     ("blindsight", "starfish", "More Peter Watts"),
-    ("starfish", "creatures of the abyss", "More horror from the deep"),
     ("creatures of the abyss", "starfish", "Deeper and darker"),
     ("second variety", "watchbird", "More machines that kill"),
     ("watchbird", "the creature from cleveland depths", "Gadgets that take over"),
@@ -2002,7 +2002,90 @@ FOLLOWS = [  # (finished title contains, next title contains, why)
     ("the hanging stranger", "the leech", "Something new is here"),
     ("the leech", "the hanging stranger", "Another quiet invasion"),
     ("glow worm", "second variety", "After the bomb"),
+    ("starfish", "maelstrom", "Book two of the Rifters"),
+    ("maelstrom", "behemoth", "Book three of the Rifters"),
+    ("there is no antimemetics division", "scp foundation", "More from the Foundation"),
+    ("scp foundation", "there is no antimemetics division", "The Foundation's best long story"),
+    ("move under ground", "the call of cthulhu", "Where R'lyeh first rose"),
 ]
+
+
+# ---- "Find more like this": free books outside the library that are like one you have
+LIKE_SEEDS = {  # section -> Gutenberg searches by subject (s.) or author (a.); two s. terms must both match
+    "Cosmic horror": ["a.lovecraft", "a.william hope hodgson", "s.horror s.science fiction"],
+    "Deep space & deep sea": ["s.life on other planets s.science fiction", "s.space ships s.science fiction"],
+    "Killer machines": ["s.robots", "s.androids", "s.computers s.science fiction"],
+    "Aliens among us": ["s.human-alien encounters", "s.extraterrestrial"],
+    "After the end": ["s.end of the world s.science fiction", "s.nuclear warfare s.fiction"],
+}
+like_cache = {}
+
+
+def same_author(want, got):
+    """'Philip K. Dick' matches 'Philip K. Dick' or 'Dick, Philip K.', not 'Charles Dickens' or 'Isaac Watts'."""
+    w = [x for x in re.findall(r"[a-z]+", want.lower())]
+    g = set(re.findall(r"[a-z]+", got.lower()))
+    if not w or w[-1] not in g:
+        return False
+    first = w[0] if len(w) > 1 and len(w[0]) > 1 else ""
+    return not first or first in g
+
+
+def more_like(bid, n=12):
+    b = rows("SELECT * FROM books WHERE id=?", (bid,))
+    if not b:
+        return []
+    b = b[0]
+    hit = like_cache.get(bid)
+    if hit and time.time() - hit[0] < 86400:
+        return hit[1]
+    searches = []  # (query, why, sources, author surname that must match or "")
+    author = re.split(r",| and |;", (b["author"] or "").strip())[0].strip()
+    surname = (author.split() or [""])[-1].lower()
+    fiction = re.search(r"fiction|horror|fantasy|mystery|romance|adventure", (b["genre"] or "") + (b["topic"] or ""), re.I)
+    if author and not re.match(r"(?i)unknown|various|anonymous", author) and len(surname) > 2:
+        searches.append(("a." + author.lower() if fiction else author, f"More by {author}", ["gutenberg"] if fiction else None, author))
+    for q in LIKE_SEEDS.get(b["section"] or "", []):
+        searches.append((q, f"More {b['section'].lower()}", ["gutenberg"], ""))
+    if b["source"] == "gutenberg" and not LIKE_SEEDS.get(b["section"] or ""):  # the book's own subjects, e.g. "Robots -- Fiction"
+        subs = [re.sub(r"\s*--.*$", "", x).strip() for x in subjects_for({"source": "gutenberg", "key": b["key"]})]
+        subs = [x for x in dict.fromkeys(subs) if x and len(x) < 50 and
+                not re.match(r"(?i)^(science fiction|fiction|short stories|literature|text|war stories|juvenile.*|pr|ps|.*periodicals.*)$", x)]
+        for x in subs[:2]:
+            searches.append(("s." + x.lower(), f"Also about {x.lower()}", ["gutenberg"], ""))
+    if not fiction:  # technical books: what the shelf and section are about
+        topic = rows("SELECT query FROM topics WHERE name=?", (b["topic"] or "",))
+        for q in [topic[0]["query"].split("|")[0] if topic else "", re.sub(r"\s*&\s*", " ", b["section"] or "")]:
+            if q and not any(q == x[0] for x in searches):
+                searches.append((q, f"More on {q.lower()}", None, ""))
+    dismissed = {r["key"] for r in rows("SELECT key FROM finds WHERE status='dismissed'")}
+    mine = " ".join(norm(re.sub(r"\s*[:(\[-].*$", "", b["title"] or "")))
+    out, seen = [], set()
+
+    def run(x):
+        try:
+            return x, search_all(x[0], x[2], 10)[0]
+        except Exception:
+            return x, []
+    with ThreadPoolExecutor(4) as ex:
+        found = list(ex.map(run, searches[:6]))
+    for _ in range(10):  # take turns between the searches so one doesn't crowd out the rest
+        for (q, why, _s, must), res in found:
+            res = [r for r in res if not r.get("book_id") and r["key"] not in dismissed and r["key"] not in seen
+                   and " ".join(norm(re.sub(r"\s*[:(\[-].*$", "", r["title"]))) != mine and r.get("source") != "web"
+                   and not re.search(r"\((?!English)[A-Z][a-z]+\)\s*$", r["title"])  # another language's edition
+                   and (not must or same_author(must, r.get("author") or ""))]
+            if res:
+                r = res[0]; seen.add(r["key"])
+                head = " ".join(norm(r["title"])[:3])  # "From the Earth to the Moon" in three editions: show one
+                if head in seen:
+                    continue
+                seen.add(head); r["why"] = why; out.append(r)
+        if len(out) >= n:
+            break
+    out = out[:n]
+    like_cache[bid] = (time.time(), out)
+    return out
 
 
 def read_next(bid, n=4):
@@ -2153,6 +2236,9 @@ class H(BaseHTTPRequestHandler):
             m = re.match(r"^/vendor/([\w.]+)$", p)
             if m and m.group(1) in VENDOR:
                 return self.send(200, vendor_file(m.group(1)), "text/javascript; charset=utf-8", {"Cache-Control": "max-age=31536000, immutable"})
+            m = re.match(r"^/api/books/(\d+)/like$", p)
+            if m:
+                return self.send(200, more_like(int(m.group(1))))
             if p == "/api/voices":
                 return self.send(200, {"ok": voice_up(), "voices": [{"id": v, "name": n} for v, n in VOICES]})
             if p == "/api/tts":
