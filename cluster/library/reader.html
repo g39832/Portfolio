@@ -101,6 +101,27 @@
   .sleepmenu button:hover, .sleepmenu button:active { background:rgba(127,127,127,.12); }
   .sleepmenu button.sel { color:var(--accent); font-weight:700; }
   .sleepmenu .off { color:var(--soft); }
+  /* car mode: big, dark, nothing small to aim at */
+  .car.open ~ .sleepmenu, .toast { z-index:70; }
+  .car.open ~ .sleepmenu { right:18px; left:18px; bottom:calc(120px + env(safe-area-inset-bottom)); font-size:20px; }
+  .car { position:fixed; inset:0; z-index:60; background:#0d0f12; color:#f2f2f2; display:none; flex-direction:column;
+         padding:max(16px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom)); gap:14px; }
+  .car.open { display:flex; }
+  .car .ctop { display:flex; align-items:center; gap:12px; }
+  .car .ctop img { width:64px; height:92px; object-fit:cover; border-radius:6px; flex:none; background:#222; }
+  .car .ctop div { flex:1; min-width:0; } .car .ctop b { display:block; font-size:20px; line-height:1.2; }
+  .car .ctop span { display:block; color:#9aa3ad; font-size:16px; margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .car .x { width:56px; height:56px; border-radius:50%; border:0; background:#1d2127; color:#fff; font-size:26px; flex:none; }
+  .car .line { flex:1; display:flex; align-items:center; font-size:24px; line-height:1.4; color:#d7dce1; overflow:hidden; padding:4px 2px; }
+  .car .big { display:grid; grid-template-columns:1fr 1.4fr 1fr; gap:14px; }
+  .car .big button, .car .small button { border:0; border-radius:22px; background:#1d2127; color:#fff; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:4px; font-size:15px; }
+  .car .big button { height:120px; } .car .big svg { width:46px; height:46px; }
+  .car .big .play { background:#3b6ea5; } .car .big .play svg { width:64px; height:64px; }
+  .car .small { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; }
+  .car .small button { height:76px; font-size:15px; } .car .small svg { width:28px; height:28px; }
+  .car .next { display:none; border:0; border-radius:22px; background:#2c5e3a; color:#fff; padding:18px; font-size:20px; text-align:left; }
+  .car .next.show { display:block; }
+  @media (orientation:landscape) and (max-height:500px) { .car .line { font-size:20px; } .car .big button { height:90px; } .car .small button { height:58px; } }
   .player .pi { flex:1; min-width:0; display:flex; flex-direction:column; padding:0 6px; line-height:1.25; }
   .player .pi b { font-size:13px; } .player .pi span { font-size:12px; color:var(--soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .endsheet { position:fixed; left:0; right:0; bottom:0; z-index:9; background:var(--bg); border-top:1px solid var(--line); border-radius:18px 18px 0 0; box-shadow:0 -10px 30px rgba(0,0,0,.25);
@@ -142,8 +163,26 @@
   <button id="tf" onclick="ttsSkip(1)" aria-label="Next paragraph"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 6v12l8-6zM4 6v12l8-6z"/></svg></button>
   <div class="pi"><b>Listening</b><span id="tw"></span></div>
   <button id="ts" class="sleep" onclick="sleepMenu()" aria-label="Sleep timer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
+  <button id="tc" onclick="carOpen()" aria-label="Car mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M6 17v2M18 17v2M4 13l2-6h12l2 6v4H4z"/><circle cx="8" cy="14" r="1"/><circle cx="16" cy="14" r="1"/></svg></button>
   <button id="tr" class="rate" onclick="ttsRate()" aria-label="Reading speed">1×</button>
   <button onclick="ttsStop()" aria-label="Stop reading aloud"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+<div class="car" id="car" aria-label="Car mode">
+  <div class="ctop"><img id="carimg" alt=""><div><b id="cartitle"></b><span id="carch"></span></div>
+    <button class="x" onclick="carClose()" aria-label="Leave car mode">✕</button></div>
+  <div class="line" id="carline"></div>
+  <button class="next" id="carnext"></button>
+  <div class="big">
+    <button onclick="ttsSkip(-1)" aria-label="Back a paragraph"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 6v12l-8-6zM20 6v12l-8-6z"/></svg>Back</button>
+    <button class="play" id="carplay" onclick="ttsToggle()" aria-label="Play or pause"></button>
+    <button onclick="ttsSkip(1)" aria-label="Next paragraph"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 6v12l8-6zM4 6v12l8-6z"/></svg>Skip</button>
+  </div>
+  <div class="small">
+    <button onclick="ttsChapter(-1)" aria-label="Start of chapter"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zM20 6v12l-10-6z"/></svg>Chapter</button>
+    <button onclick="ttsChapter(1)" aria-label="Next chapter"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM4 6v12l10-6z"/></svg>Chapter</button>
+    <button id="carrate" onclick="ttsRate()" aria-label="Reading speed"></button>
+    <button onclick="sleepMenu()" aria-label="Sleep timer" id="carsleep"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><span>Sleep</span></button>
+  </div>
 </div>
 <div class="sleepmenu" id="sleepmenu">
   <b>Stop reading after</b>
@@ -415,17 +454,37 @@ function natAudio() {
   if (NAT.audio) return NAT.audio;
   const a = NAT.audio = new Audio(); a.preload = "auto";
   a.onended = () => { if (!TTS.playing || a.dataset.gen != TTS.gen) return; TTS.ci++; ttsSpeak(); };
+  // paused from outside Book Scout (car turned off, Bluetooth gone, a phone call): show it as paused,
+  // so the next Play (on the phone, the car or headphones) carries on from the same spot
+  a.onpause = () => {
+    if (a.ended || NAT.switching || a.dataset.gen != TTS.gen || !TTS.playing || a.src.startsWith("data:")) return;
+    TTS.playing = false; wake(false); drawPlayer();
+  };
   a.onerror = () => {
     if (!TTS.playing || a.dataset.gen != TTS.gen || a.src.startsWith("data:")) return;
     natDown(); toast("The natural voice isn't answering, so the phone's voice is reading for now"); ttsSpeak();
   };
-  if ("mediaSession" in navigator) {  // lock-screen and headphone buttons
-    navigator.mediaSession.setActionHandler("play", () => ttsPlay(false));
-    navigator.mediaSession.setActionHandler("pause", () => ttsPause());
-    navigator.mediaSession.setActionHandler("nexttrack", () => ttsSkip(1));
-    navigator.mediaSession.setActionHandler("previoustrack", () => ttsSkip(-1));
-  }
+  mediaButtons();
   return a;
+}
+// Lock screen, car screen (CarPlay / Bluetooth "now playing"), steering-wheel and headphone buttons.
+// Next / previous = skip or repeat a paragraph, like an audiobook app's 30-second buttons.
+function mediaButtons() {
+  if (!("mediaSession" in navigator) || NAT.buttons) return;
+  NAT.buttons = true;
+  const ms = navigator.mediaSession, on = (k, f) => { try { ms.setActionHandler(k, f); } catch (e) {} };
+  on("play", () => ttsPlay(false));
+  on("pause", () => ttsPause());
+  on("stop", () => ttsPause());
+  on("nexttrack", () => ttsSkip(1));
+  on("previoustrack", () => ttsSkip(-1));
+  on("seekforward", () => ttsSkip(1));
+  on("seekbackward", () => ttsSkip(-1));
+}
+function mediaInfo() {
+  if (!("mediaSession" in navigator) || !window.MediaMetadata || !B) return;
+  navigator.mediaSession.metadata = new MediaMetadata({title: cur.chapter || B.title, artist: B.title + (B.author ? " · " + B.author : ""),
+    album: "Book Scout", artwork: [{src: location.origin + "/cover/" + ID, sizes: "512x512"}]});
 }
 const ttsUrl = t => `/api/tts?v=${encodeURIComponent(TTS.voice.slice(2))}&t=${encodeURIComponent(t)}`;
 function upcoming(n) {  // the next few pieces of text, so the server can make them before they're needed
@@ -614,10 +673,11 @@ function ttsSpeak() {
   if (TTS.ci >= TTS.chunks.length) { ttsNextBlock(gen); return; }
   if (TTS.ci === 0) {
     const t = blockText();
-    if (/\*\*\* ?END OF (THE|THIS) PROJECT GUTENBERG/i.test(t)) { ttsStop(); toast("That's the end of the story"); showEnd(); return; }
+    if (/\*\*\* ?END OF (THE|THIS) PROJECT GUTENBERG/i.test(t)) { ttsStop(); toast("That's the end of the story"); showEnd(); if ($("#car").classList.contains("open")) carNext(); return; }
     if (/Project Gutenberg|\*\*\* ?START OF|gutenberg\.org|Release date:|Credits:|Language: English/i.test(t)) { TTS.ci = TTS.chunks.length; ttsSpeak(); return; }
     markBlock();
   }
+  carDraw();
   if (natural()) {
     const a = natAudio(), slow = setTimeout(() => { if (gen === TTS.gen) $("#tw").textContent = "Getting the voice ready..."; }, 700);
     const text = TTS.chunks[TTS.ci];
@@ -628,14 +688,14 @@ function ttsSpeak() {
       clearTimeout(slow);
       if (gen !== TTS.gen || !TTS.playing) return;
       $("#tw").textContent = cur.chapter || "Reading aloud";
-      a.dataset.gen = gen; a.src = url; NAT.src = url; a.playbackRate = TTS.rate; a.preservesPitch = true; try { a.volume = 1; } catch (e) {}
+      NAT.switching = true; a.dataset.gen = gen; a.src = url; NAT.src = url; NAT.switching = false; a.playbackRate = TTS.rate; a.preservesPitch = true; try { a.volume = 1; } catch (e) {}
       a.play().catch(() => {});
       natAhead(gen);  // make the next sentences while this one plays
     }).catch(() => {
       clearTimeout(slow); if (gen !== TTS.gen) return;
       natDown(); toast("The natural voice isn't answering, so the phone's voice is reading for now"); ttsSpeak();
     });
-    if ("mediaSession" in navigator && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({title:cur.chapter || B.title, artist:B.author || "", album:B.title});
+    mediaInfo();
     return;
   }
   const u = new SpeechSynthesisUtterance(TTS.chunks[TTS.ci]);
@@ -651,7 +711,7 @@ async function ttsNextBlock(gen) {
     SLEEP.mode = ""; drawSleep(); ttsPause(); TTS.chunks = [];
     const nx = EB.spine.get(TTS.info.idx + 1); if (nx) { TTS.driving = Date.now(); R.display(nx.href); }  // Play picks up at the next chapter
     toast("End of the chapter. Stopped reading. Goodnight"); return; }
-  if (!ok) { ttsStop(); toast("That's the end of the book"); showEnd(); return; }
+  if (!ok) { ttsStop(); toast("That's the end of the book"); showEnd(); if ($("#car").classList.contains("open")) carNext(); return; }
   const newPart = TTS.bi === 0;
   TTS.chunks = sentences(blockText()); TTS.ci = 0; ttsSpeak();
   if (newPart) setTimeout(natPrepare, 400);  // a new chapter or page: get the one after it ready too
@@ -731,6 +791,50 @@ function ttsSkip(d) {  // jump a paragraph back or forward
   if (d < 0) { TTS.bi = Math.max(0, TTS.bi - (TTS.ci > 1 ? 0 : 1)); TTS.chunks = sentences(blockText()); TTS.ci = 0; if (TTS.playing) setTimeout(ttsSpeak, 60); }
   else { TTS.ci = TTS.chunks.length; if (TTS.playing) setTimeout(ttsSpeak, 60); }
 }
+/* ---------------------------------------------------------------- car mode */
+function carOpen() {
+  $("#car").classList.add("open"); history.replaceState(null, "", location.pathname + "?id=" + ID + "&car=1");
+  $("#carimg").src = "/cover/" + ID; $("#cartitle").textContent = B ? B.title : "";
+  carDraw();
+  if (!TTS.playing) ttsPlay(false);
+}
+function carClose() { $("#car").classList.remove("open"); history.replaceState(null, "", location.pathname + "?id=" + ID); }
+function carDraw() {
+  if (!$("#car") || !$("#car").classList.contains("open")) return;
+  $("#carplay").innerHTML = (TTS.playing ? '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>Pause'
+                                         : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Play');
+  $("#carch").textContent = (cur.chapter || "") + (TTS.playing ? "" : " · paused");
+  $("#carrate").innerHTML = `<b style="font-size:26px">${TTS.rate}×</b>Speed`;
+  $("#carline").textContent = TTS.on ? (TTS.chunks[TTS.ci] || "") : "Tap Play to start reading";
+  $("#carsleep").querySelector("span").textContent = typeof SLEEP.mode === "number" ? Math.max(1, Math.ceil((SLEEP.until - Date.now()) / 60000)) + " min"
+                                                     : SLEEP.mode === "chapter" ? "Chapter end" : "Sleep";
+}
+async function carNext() {  // end of the book in the car: offer the next one in one big button
+  const nx = await api(`/api/books/${ID}/next`).catch(() => []);
+  const b = $("#carnext"); if (!nx.length) return;
+  b.innerHTML = `Up next: <b>${esc(nx[0].title)}</b><br><span style="font-size:16px;opacity:.8">Tap to open it in car mode</span>`;
+  b.onclick = () => location.href = `/read?id=${nx[0].id}&car=1`; b.classList.add("show");
+}
+async function ttsChapter(d) {  // start of this chapter (or the one before, if already near its start), or the next one
+  if (!TTS.on) { await ttsPlay(false); }
+  TTS.gen++; natStop(); if ("speechSynthesis" in window) speechSynthesis.cancel();
+  if (!R) {  // PDF: a page at a time
+    const n = Math.min(Math.max(1, pageNo + (d > 0 ? 1 : (TTS.bi > 0 || TTS.ci > 1 ? 0 : -1))), PDF.numPages);
+    await showPage(n); TTS.els = [await pdfText(pageNo)]; TTS.bi = 0;
+  } else {
+    let idx = TTS.info ? TTS.info.idx : R.currentLocation().start.index;
+    if (d > 0) idx++; else if (TTS.bi <= 1 && TTS.ci <= 1) idx--;
+    if (idx < 0 || !EB.spine.get(idx)) { toast(d > 0 ? "That's the last chapter" : "That's the first chapter"); idx = Math.max(0, Math.min(idx, EB.spine.length - 1)); }
+    const doc = await chapterDoc(idx); if (!doc) return;
+    TTS.info = Object.assign({c: null, idx}, blocksOf(doc)); TTS.els = TTS.info.els; TTS.bi = 0;
+    TTS.driving = Date.now(); R.display(EB.spine.get(idx).href).then(() => adoptPage(idx)).catch(() => {});
+  }
+  TTS.chunks = sentences(blockText()); TTS.ci = 0;
+  if (TTS.playing) { setTimeout(ttsSpeak, 60); setTimeout(natPrepare, 400); } else carDraw();
+}
+if (new URLSearchParams(location.search).get("car") === "1") setTimeout(() => { $("#car").classList.add("open"); $("#carimg").src = "/cover/" + ID;
+  $("#cartitle").textContent = B ? B.title : ""; carDraw(); }, 800);  // phones need a tap before sound: Play is right there
+
 /* ---------------------------------------------------------------- sleep timer */
 const SLEEP = {mode:"", until:0, timer:null};
 function sleepMenu() {
@@ -751,6 +855,7 @@ function drawSleep() {
   const left = SLEEP.until - Date.now();
   b.classList.toggle("on", !!SLEEP.mode);
   b.innerHTML = b.innerHTML.replace(/<span>.*<\/span>$/, "") + (SLEEP.mode === "chapter" ? "<span>Ch</span>" : SLEEP.mode ? `<span>${Math.max(1, Math.ceil(left / 60000))}m</span>` : "");
+  carDraw();
 }
 function sleepDue() { return typeof SLEEP.mode === "number" && Date.now() >= SLEEP.until; }
 function sleepCheck() { if (sleepDue()) sleepNow(); else drawSleep(); }
@@ -768,12 +873,14 @@ function drawPlayer() {
   const p = $("#player");
   p.classList.toggle("open", TTS.on);
   document.body.classList.toggle("listening", TTS.on);
-  if (!TTS.on) return;
+  if (!TTS.on) { carDraw(); return; }
   $("#tp").innerHTML = TTS.playing ? '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>'
                                    : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
   $("#tp").setAttribute("aria-label", TTS.playing ? "Pause" : "Play");
   $("#tr").textContent = TTS.rate + "×";
   $("#tw").textContent = TTS.playing ? (cur.chapter || "Reading aloud") : "Paused";
+  if ("mediaSession" in navigator) try { navigator.mediaSession.playbackState = TTS.playing ? "playing" : "paused"; } catch (e) {}
+  carDraw();
 }
 
 /* ---------------------------------------------------------------- open at a passage (?find=...) */
