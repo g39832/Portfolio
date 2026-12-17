@@ -71,6 +71,17 @@ def db():
     return c
 
 
+def new_book_id(c):
+    """A book id that has never been used. SQLite would hand out a deleted book's id again, and phones keep
+    covers and saved books by id, so a new book could show an old book's cover or open the old file."""
+    c.execute("CREATE TABLE IF NOT EXISTS counters(name TEXT PRIMARY KEY, n INTEGER NOT NULL)")
+    top = c.execute("SELECT COALESCE(MAX(id), 0) FROM books").fetchone()[0]
+    used = (c.execute("SELECT n FROM counters WHERE name='book'").fetchone() or [0])[0]
+    n = max(top, used, 98) + 1  # 98: the highest id handed out before this counter existed
+    c.execute("INSERT OR REPLACE INTO counters(name, n) VALUES('book', ?)", (n,))
+    return n
+
+
 def init_db():
     os.makedirs(os.path.dirname(DB) or ".", exist_ok=True)
     os.makedirs(COVERS, exist_ok=True)
@@ -602,15 +613,175 @@ BUY_NOTE = re.compile(r"can be (?:ordered|purchased|bought)|order (?:it|the book
 STOP = {"guide", "introduction", "edition", "using", "learning", "about", "their", "beginners", "volume", "second", "third"}
 
 
+# ---- EPUB repair: readers parse EPUB pages as strict XML, so one stray control character or unclosed
+# tag shows "This page contains the following errors" and cuts the book off there. Fix such pages.
+BAD_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
+VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+
+
+def xml_ok(data):
+    import xml.parsers.expat
+    p = xml.parsers.expat.ParserCreate()
+    p.UseForeignDTD(True)  # named entities like &nbsp; are fine
+    try:
+        p.Parse(data, True)
+        return True
+    except Exception:
+        return False
+
+
+def tidy_xhtml(text):
+    """Re-write messy HTML as well-formed XHTML: closes tags, drops stray end tags, escapes text."""
+    from html.parser import HTMLParser
+    out, stack = [], []
+    q = lambda v: html.escape(v or "", quote=True)
+
+    class P(HTMLParser):
+        def handle_starttag(self, tag, attrs, close=False):
+            a = "".join(f' {k}="{q(v)}"' for k, v in attrs if re.match(r"^[A-Za-z_][\w:.-]*$", k))
+            if tag in VOID or close:
+                out.append(f"<{tag}{a}/>")
+            else:
+                out.append(f"<{tag}{a}>"); stack.append(tag)
+
+        def handle_startendtag(self, tag, attrs):
+            self.handle_starttag(tag, attrs, True)
+
+        def handle_endtag(self, tag):
+            if tag in stack:
+                while stack:
+                    t = stack.pop(); out.append(f"</{t}>")
+                    if t == tag:
+                        break
+
+        def handle_data(self, d):
+            out.append(html.escape(d, quote=False))
+
+        def handle_pi(self, d):
+            if d.startswith("xml"):
+                out.append(f"<?{d}>")
+
+        def handle_decl(self, d):
+            out.append(f"<!{d}>")
+
+    p = P(convert_charrefs=True)
+    p.feed(BAD_CHARS.sub("", text)); p.close()
+    out += [f"</{t}>" for t in reversed(stack)]
+    doc = "".join(out)
+    if "xmlns=" not in doc[:2000]:
+        doc = re.sub(r"<html(?=[\s>])", '<html xmlns="http://www.w3.org/1999/xhtml"', doc, 1)
+    return doc
+
+
+def repair_epub(path):
+    """Fix pages that aren't valid XML, in place. Returns how many pages were fixed."""
+    try:
+        z = zipfile.ZipFile(path)
+    except Exception:
+        return 0
+    fixed, items = 0, []
+    with z:
+        for info in z.infolist():
+            data = z.read(info)
+            if info.filename.lower().endswith((".xhtml", ".html", ".htm", ".opf", ".ncx")) and not xml_ok(data):
+                text = data.decode("utf-8", "replace")
+                clean = BAD_CHARS.sub("", text)
+                if not xml_ok(clean.encode()) and info.filename.lower().endswith((".xhtml", ".html", ".htm")):
+                    clean = tidy_xhtml(text)
+                if xml_ok(clean.encode()):
+                    data, fixed = clean.encode(), fixed + 1
+            items.append((info, data))
+    if fixed:
+        tmp = path + ".fix"
+        with zipfile.ZipFile(tmp, "w") as out:
+            for info, data in items:
+                out.writestr(info.filename, data, zipfile.ZIP_STORED if info.filename == "mimetype" else zipfile.ZIP_DEFLATED)
+        os.replace(tmp, path)
+    return fixed
+
+
+def repair_all():
+    """Once per file (remembered by size): check every saved EPUB and fix broken pages."""
+    seen_path = os.path.join(os.path.dirname(DB) or ".", "epub-checked.json")
+    try:
+        seen = json.load(open(seen_path))
+    except Exception:
+        seen = {}
+    for b in rows("SELECT id, title, file FROM books WHERE fmt='epub' AND file!=''"):
+        path = os.path.join(BOOKS, b["file"])
+        try:
+            size = os.path.getsize(path)
+        except OSError:
+            continue
+        if seen.get(b["file"]) == size:
+            continue
+        n = repair_epub(path)
+        if n:
+            print(f"repaired {n} broken page(s) in #{b['id']} {b['title']}", flush=True)
+            with db() as c:  # phones compare sizes to know their saved copy is out of date
+                c.execute("UPDATE books SET size=? WHERE id=?", (os.path.getsize(path), b["id"]))
+        seen[b["file"]] = os.path.getsize(path)
+    json.dump(seen, open(seen_path, "w"))
+
+
+# ---- natural read-aloud voice: Kokoro (open source, runs on the mini PC; see k8s/66-library.yaml)
+VOICE_URL = os.environ.get("VOICE_URL", "http://voice.library.svc.cluster.local:8880")
+VOICES = [("af_heart", "Heart (US, warm)"), ("af_bella", "Bella (US)"), ("af_nicole", "Nicole (US, soft)"),
+          ("am_michael", "Michael (US)"), ("am_fenrir", "Fenrir (US, deep)"), ("am_puck", "Puck (US, lively)"),
+          ("bf_emma", "Emma (British)"), ("bf_isabella", "Isabella (British)"), ("bm_george", "George (British)"),
+          ("bm_fable", "Fable (British, storyteller)"), ("bm_lewis", "Lewis (British, deep)")]
+TTS_DIR = os.path.join(BOOKS, ".tts")
+tts_gate = threading.Semaphore(2)      # the mini PC's CPU makes the audio; two at a time keeps it quick
+tts_locks, voice_state = {}, {"ok": None, "at": 0}
+
+
+def voice_up():
+    if time.time() - voice_state["at"] > 60:
+        try:
+            urllib.request.urlopen(VOICE_URL + "/health", timeout=3).read()
+            voice_state["ok"] = True
+        except Exception:
+            voice_state["ok"] = False
+        voice_state["at"] = time.time()
+    return voice_state["ok"]
+
+
+def tts_file(voice, text):
+    """MP3 of `text` in `voice`, made once and kept (the same sentence never has to be made twice)."""
+    key = hashlib.sha1(f"{voice}\n{text}".encode()).hexdigest()
+    path = os.path.join(TTS_DIR, key[:2], key + ".mp3")
+    if os.path.exists(path):
+        return path
+    with lock:
+        lk = tts_locks.setdefault(key, threading.Lock())
+    with lk, tts_gate:
+        if not os.path.exists(path):
+            req = urllib.request.Request(VOICE_URL + "/v1/audio/speech", json.dumps(
+                {"model": "kokoro", "input": text, "voice": voice, "response_format": "mp3", "speed": 1.0}).encode(),
+                {"Content-Type": "application/json"})
+            data = urllib.request.urlopen(req, timeout=120).read()
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path + ".part", "wb") as f:
+                f.write(data)
+            os.replace(path + ".part", path)
+    tts_locks.pop(key, None)
+    return path
+
+
 def check_book(path, fmt, title):
     """Refuse files that aren't really the book: one-page "now sold by..." notes, licence or
     contract PDFs, empty landing pages. Raises ValueError with a plain reason."""
     if fmt == "epub":
+        repair_epub(path)
         z = zipfile.ZipFile(path)
         text = sum(len(re.sub(rb"<[^>]+>|\s+", b"", z.read(n))) for n in z.namelist()
                    if n.endswith((".xhtml", ".html", ".htm")))
         if text < 3000:
             raise ValueError("the file has almost no text - not the whole book")
+        body = b" ".join(z.read(n) for n in z.namelist() if n.endswith((".xhtml", ".html", ".htm")))
+        plain = re.sub(rb"<[^>]+>|&[#\w]+;", b"", body).decode("utf-8", "replace")
+        if plain and sum(ch.isalpha() or ch.isspace() for ch in plain) / len(plain) < 0.6:
+            raise ValueError("the file is unreadable (it's mostly binary data, not text)")
         return
     if fmt != "pdf":
         return
@@ -637,7 +808,7 @@ def checked(res, title):
         if os.path.exists(path):
             os.remove(path)
         raise
-    return res
+    return path, fmt, os.path.getsize(path)  # check_book may have repaired it
 
 
 def save_find(item, topic="", request_id=None):
@@ -675,9 +846,9 @@ def save_find(item, topic="", request_id=None):
         if not file_path:
             file_path, fmt, size = checked(offline_copy(item, dest), item.get("title"))  # web-only book: keep our own copy
         with db() as c:
-            cur = c.execute("INSERT INTO books(key,title,author,source,page_url,file,fmt,size,topic,added) "
-                            "VALUES(?,?,?,?,?,?,?,?,?,?)",
-                            (key, item.get("title"), item.get("author"), item.get("source"), item.get("page_url"),
+            cur = c.execute("INSERT INTO books(id,key,title,author,source,page_url,file,fmt,size,topic,added) "
+                            "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                            (new_book_id(c), key, item.get("title"), item.get("author"), item.get("source"), item.get("page_url"),
                              os.path.relpath(file_path, BOOKS) if file_path else "", fmt, size, topic, time.time()))
             bid = cur.lastrowid
         cov = save_cover(bid, file_path, cover_url)
@@ -1148,6 +1319,8 @@ def offline_copy(item, dest):
         if got:
             return got
     page = fetch(url, 30)
+    if page.lstrip().startswith(("%PDF", "PK\x03\x04")) or len(BAD_CHARS.findall(page[:20000])) > 20:
+        raise ValueError("the link is a file, not a web page, and that file isn't the whole book")
     files = [f for f in _file_links(_links(page, url)) if not PAID.search(f[0] + " " + f[1])]
     # one file that is clearly the whole book: its name or link text matches the title, or says book/full/download
     flat = re.sub(r"\s+", " ", page)
@@ -1393,12 +1566,12 @@ def describe_book(bid, force=False):
 # (shelf -> [(section, pattern)]); first match wins, checked against title + description.
 # A shelf is a book's topic, or its genre when it has no topic. You can change a book's section by hand.
 SECTIONS = {
-    "horror": [("Vampires", r"vampire|dracula|carmilla|blood-?suck|undead"),
-               ("Cosmic horror", r"lovecraft|cthulhu|cosmic|elder|great god pan|machen|king in yellow|the willows|blackwood|dunwich|innsmouth"),
-               ("Ghost stories", r"ghost|haunt|spirit|turn of the screw|phantom|apparition|m\. ?r\. james|spectre|specter"),
-               ("Monsters & mad science", r"frankenstein|monster|jekyll|hyde|moreau|invisible man|creature|experiment|werewolf|mummy|jewel of seven stars"),
-               ("Tales of terror", r"\bpoe\b|tales|stories|short|monkey's paw|terror"),
-               ("Gothic classics", r"gothic|castle|otranto|monk|udolpho|melmoth|abbey|wuthering")],
+    "horror": [("Cosmic horror", r"lovecraft|cthulhu|cosmic|king in yellow|antimemetic|qntm|colour out of space|mountains of madness|eldritch"),
+               ("Deep space & deep sea", r"blindsight|starfish|abyss|deep sea|ocean|first contact|watts"),
+               ("Killer machines", r"second variety|watchbird|cleveland depths|robot|machine|\bai\b|artificial intelligence|android"),
+               ("Aliens among us", r"hanging stranger|the leech|invader|parasite|body snatch|alien"),
+               ("After the end", r"glow worm|last man|apocalyp|nuclear|after the bomb"),
+               ("Classic horror", r"ghost|vampire|gothic|haunt|monster")],
     "devops": [("SRE & reliability", r"reliab|\bsre\b|on-call|incident|monitor|observab|alert"),
                ("Kubernetes & containers", r"kubernetes|k8s|container|docker|helm"),
                ("Git & version control", r"\bgit\b|version control"),
@@ -1539,13 +1712,15 @@ def add_upload(name, tmp_path, topic=""):
     else:
         path = f"{base}.{fmt}"
         os.replace(tmp_path, path)
+        if fmt == "epub":
+            repair_epub(path)
         size = os.path.getsize(path)
     title, author = _book_meta(path, fmt)
     title = title or re.sub(r"[_-]+", " ", os.path.splitext(name)[0]).strip() or "Untitled"
     key = "upload:" + hashlib.sha1(f"{name}{size}{time.time()}".encode()).hexdigest()[:16]
     with db() as c:
-        bid = c.execute("INSERT INTO books(key,title,author,source,page_url,file,fmt,size,topic,added) VALUES(?,?,?,?,?,?,?,?,?,?)",
-                        (key, title[:300], author[:200], "upload", "", os.path.relpath(path, BOOKS).replace(os.sep, "/"), fmt, size,
+        bid = c.execute("INSERT INTO books(id,key,title,author,source,page_url,file,fmt,size,topic,added) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                        (new_book_id(c), key, title[:300], author[:200], "upload", "", os.path.relpath(path, BOOKS).replace(os.sep, "/"), fmt, size,
                          (topic or "").strip()[:60] or "My uploads", time.time())).lastrowid
     cov = save_cover(bid, path, "")
     genre = genre_from([topic or ""], title)
@@ -1582,7 +1757,11 @@ def scan(reason="weekly"):
         log(f"Scan started ({reason})")
         for t in rows("SELECT * FROM topics ORDER BY id"):
             srcs = [s for s in (t["sources"] or "").split(",") if s] or SOURCES
-            res, errs = search_all(t["query"], srcs)
+            res, errs, seen = [], {}, set()
+            for q in [x.strip() for x in (t["query"] or "").split("|") if x.strip()]:  # "a|b|c" = several searches
+                r1, e1 = search_all(q, srcs)
+                res += [r for r in r1 if r["key"] not in seen and not seen.add(r["key"])]
+                errs.update(e1)
             for s, e in errs.items():
                 log(f"  {t['name']}: {s} didn't answer ({e[:80]})")
             fresh = []
@@ -1809,14 +1988,20 @@ FOLLOWS = [  # (finished title contains, next title contains, why)
     ("think python", "automate the boring stuff", "Put your Python to work"),
     ("structure and interpretation", "crafting interpreters", "Build the interpreter yourself"),
     ("operating systems: three easy pieces", "operating system in 1,000 lines", "Now write one"),
-    ("dracula", "carmilla", "The vampire story that came first"),
-    ("carmilla", "dracula", "The book it inspired"),
-    ("frankenstein", "island of doctor moreau", "More mad science"),
-    ("call of cthulhu", "the shunned house", "More Lovecraft"),
-    ("the king in yellow", "the great god pan", "More early cosmic horror"),
-    ("the great god pan", "the willows", "The story Lovecraft rated highest"),
-    ("turn of the screw", "ghost stories of an antiquary", "More classic ghosts"),
-    ("castle of otranto", "the monk", "The next great gothic novel"),
+    ("call of cthulhu", "at the mountains of madness", "Lovecraft goes to Antarctica"),
+    ("at the mountains of madness", "the colour out of space", "More Lovecraft"),
+    ("the colour out of space", "blindsight", "Alien and truly unknowable, but modern"),
+    ("the king in yellow", "there is no antimemetics division", "Another idea that's dangerous to know"),
+    ("there is no antimemetics division", "blindsight", "Minds versus the unthinkable"),
+    ("blindsight", "starfish", "More Peter Watts"),
+    ("starfish", "creatures of the abyss", "More horror from the deep"),
+    ("creatures of the abyss", "starfish", "Deeper and darker"),
+    ("second variety", "watchbird", "More machines that kill"),
+    ("watchbird", "the creature from cleveland depths", "Gadgets that take over"),
+    ("the creature from cleveland depths", "watchbird", "More machines with ideas"),
+    ("the hanging stranger", "the leech", "Something new is here"),
+    ("the leech", "the hanging stranger", "Another quiet invasion"),
+    ("glow worm", "second variety", "After the bomb"),
 ]
 
 
@@ -1968,6 +2153,19 @@ class H(BaseHTTPRequestHandler):
             m = re.match(r"^/vendor/([\w.]+)$", p)
             if m and m.group(1) in VENDOR:
                 return self.send(200, vendor_file(m.group(1)), "text/javascript; charset=utf-8", {"Cache-Control": "max-age=31536000, immutable"})
+            if p == "/api/voices":
+                return self.send(200, {"ok": voice_up(), "voices": [{"id": v, "name": n} for v, n in VOICES]})
+            if p == "/api/tts":
+                voice = (qs.get("v") or ["af_heart"])[0]
+                text = re.sub(r"\s+", " ", (qs.get("t") or [""])[0]).strip()[:700]
+                if voice not in dict(VOICES) or not text:
+                    return self.send(400, {"error": "pick a voice and some text"})
+                try:
+                    path = tts_file(voice, text)
+                except Exception as e:
+                    voice_state["at"] = 0
+                    return self.send(503, {"error": "the voice server isn't answering: " + str(e)[:120]})
+                return self.send_file(path, "audio/mpeg")
             if p == "/api/monsters":
                 return self.send(200, monster_ideas())
             m = re.match(r"^/api/books/(\d+)/next$", p)
@@ -2028,8 +2226,9 @@ class H(BaseHTTPRequestHandler):
                 b["shelf_ids"] = [r["shelf_id"] for r in rows("SELECT shelf_id FROM book_shelves WHERE book_id=?", (b["id"],))]
                 return self.send(200, b)
             if p == "/api/notes":
-                return self.send(200, rows("SELECT n.*, b.title AS book_title FROM notes n JOIN books b ON b.id=n.book_id "
-                                           "ORDER BY n.created DESC LIMIT 500"))
+                # book_id 0 = a general note that isn't about one book
+                return self.send(200, rows("SELECT n.*, COALESCE(b.title, 'General notes') AS book_title, b.author AS book_author "
+                                           "FROM notes n LEFT JOIN books b ON b.id=n.book_id ORDER BY n.created DESC LIMIT 2000"))
             m = re.match(r"^/(file|download)/(\d+)$", p)
             if m:
                 b = self.book(int(m.group(2)))
@@ -2286,5 +2485,6 @@ if __name__ == "__main__":
     threading.Thread(target=scheduler, daemon=True).start()
     sort_sections()
     threading.Thread(target=describe_all, daemon=True).start()
+    threading.Thread(target=repair_all, daemon=True).start()
     print(f"Book Scout on :{PORT}  db={DB}  books={BOOKS}  discord={'on' if HOOK else 'off'}", flush=True)
     ThreadingHTTPServer(("", PORT), H).serve_forever()

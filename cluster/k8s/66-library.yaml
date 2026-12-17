@@ -43,7 +43,8 @@ spec:
             - {name: DB, value: /data/library.db}
             - {name: BOOKS, value: /books}
             - {name: TZ, value: America/Chicago}
-            - {name: PUBLIC_URL, value: "http://100.65.25.77:30460"}
+            - {name: PUBLIC_URL, value: "https://raspberrypi.tail359496.ts.net"}
+            - {name: VOICE_URL, value: "http://voice.library.svc.cluster.local:8880"}
             - {name: SCAN_DAY, value: "6"}       # 0 = Monday ... 6 = Sunday
             - {name: SCAN_HOUR, value: "8"}
             - {name: MAX_MB, value: "150"}
@@ -81,3 +82,44 @@ spec:
   selector: {app: library}
   ports:
     - {name: http, port: 80, targetPort: http, nodePort: 30460}
+---
+# Natural "read aloud" voice: Kokoro (open-source, Apache-2.0, runs on the CPU, no paid API).
+# Book Scout's reader asks /api/tts, which forwards to this service and keeps the audio in /books/.tts.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: voice
+  namespace: library
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: voice}
+  template:
+    metadata:
+      labels: {app: voice}
+    spec:
+      nodeSelector: {kubernetes.io/hostname: minipc}
+      containers:
+        - name: kokoro
+          image: ghcr.io/remsky/kokoro-fastapi-cpu:v0.2.4
+          ports:
+            - {name: http, containerPort: 8880}
+          env:
+            - {name: ONNX_NUM_THREADS, value: "6"}
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 20
+            initialDelaySeconds: 20
+          resources:
+            requests: {cpu: 100m, memory: 512Mi}
+            limits: {cpu: "6", memory: 3Gi}   # leaves room for the Minecraft server
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: voice
+  namespace: library
+spec:
+  selector: {app: voice}
+  ports:
+    - {name: http, port: 8880, targetPort: http}

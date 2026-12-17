@@ -4,15 +4,28 @@
 //   bs-books  the book files you saved for offline (and their covers)
 // Book files are only stored when the page asks (Save on this phone, or opening a book with
 // "keep books I open" on). Online, everything else still comes fresh from the server first.
-const VERSION = "bs-shell-v1";
+const VERSION = "bs-shell-v3";
+// Ids 86-98 were given to new books on 2026-12-17 after older books with the same ids were deleted.
+// Drop anything this phone kept for the old books, and always re-check those covers with the server.
+const REUSED = new Set([86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98]);
 const SHELL = ["/", "/read", "/manifest.json", "/app-icon.png", "/app-icon-192.png",
   "/vendor/jszip.min.js", "/vendor/epub.min.js", "/vendor/pdf.min.js", "/vendor/pdf.worker.min.js"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSION).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => null)))).then(() => self.skipWaiting()));
 });
+async function purgeReused() {
+  for (const name of ["bs-books", "bs-api"]) {
+    const c = await caches.open(name);
+    for (const r of await c.keys()) {
+      const m = new URL(r.url).pathname.match(/^\/(?:file|cover|download|api\/books)\/(\d+)/);
+      if (m && REUSED.has(+m[1])) await c.delete(r);
+    }
+  }
+}
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("bs-shell-") && k !== VERSION).map(k => caches.delete(k))))
+    .then(purgeReused)
     .then(() => self.clients.claim()));
 });
 
@@ -56,7 +69,10 @@ self.addEventListener("fetch", e => {
   if (/^\/(file|download)\/\d+$/.test(p)) {
     e.respondWith(fromSavedBook(req).then(r => r || fetch(req)));
   } else if (/^\/cover\/\d+$/.test(p)) {
-    e.respondWith(caches.open("bs-books").then(c => c.match(p)).then(hit => hit || networkFirst(req, "bs-api", p, 6000)));
+    const fresh = REUSED.has(+p.split("/")[2]) ? new Request(req, {cache: "reload"}) : req;  // skip the browser's old copy
+    e.respondWith(caches.open("bs-books").then(c => c.match(p)).then(hit => hit || networkFirst(fresh, "bs-api", p, 6000)));
+  } else if (p === "/api/tts") {
+    return;  // natural-voice audio: straight to the server (it keeps every clip; the player needs range requests)
   } else if (p.startsWith("/api/")) {
     e.respondWith(networkFirst(req, "bs-api", url.pathname + url.search, 6000));
   } else if (req.mode === "navigate" || p === "/" || p === "/read") {

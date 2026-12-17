@@ -151,9 +151,9 @@ paintTheme(); matchMedia("(prefers-color-scheme: dark)").addEventListener("chang
   .shelf-head h2 { font:600 20px var(--serif); margin:0; }
   .shelf-head .n { color:var(--muted); font-size:13px; }
   .shelf-head .r { margin-left:auto; font-size:13px; }
-  .sub { margin:4px 0 6px; padding-left:12px; border-left:2px solid var(--line); }
-  .sub h3 { font:600 13px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif; text-transform:uppercase; letter-spacing:.6px; color:var(--ink-2); margin:6px 0 10px; }
-  .sub h3 span { color:var(--muted); font-weight:500; margin-left:4px; }
+  .shelf-sub { margin:4px 0 6px; padding-left:12px; border-left:2px solid var(--line); }
+  .shelf-sub h3 { font:600 13px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif; text-transform:uppercase; letter-spacing:.6px; color:var(--ink-2); margin:6px 0 10px; }
+  .shelf-sub h3 span { color:var(--muted); font-weight:500; margin-left:4px; }
   .row { display:flex; gap:22px; overflow-x:auto; padding:4px 2px 14px; scroll-snap-type:x proximity; }
   .row .tile { scroll-snap-align:start; }
   .row::-webkit-scrollbar { height:8px; } .row::-webkit-scrollbar-thumb { background:var(--line-2); border-radius:4px; }
@@ -202,6 +202,10 @@ paintTheme(); matchMedia("(prefers-color-scheme: dark)").addEventListener("chang
   .note { background:var(--surface); border:1px solid var(--line); border-left:4px solid #e3b866; border-radius:6px; padding:12px 16px; margin-bottom:10px; }
   .note q { font:16px/1.5 var(--serif); }
   .note .n { margin-top:6px; }
+  .note .nk { font-size:11px; font-weight:700; letter-spacing:.5px; text-transform:uppercase; color:var(--muted); margin-bottom:4px; }
+  .note .m a.del { color:var(--bad); }
+  .noteform textarea { width:100%; margin-bottom:10px; }
+  .noteform select { flex:1; min-width:0; }
   .note .m { font-size:12.5px; color:var(--muted); margin-top:8px; display:flex; gap:12px; }
 
   dialog { border:0; border-radius:12px; padding:0; width:min(720px,94vw); background:var(--surface); color:var(--ink); box-shadow:0 20px 60px rgba(0,0,0,.25); }
@@ -521,7 +525,7 @@ function sections(l) {
   if (named.size < 2 && !(named.size === 1 && l.some(b => !b.section))) return `<div class="row">${l.map(tile).join("")}</div>`;
   const by = new Map(); l.forEach(b => { const k = b.section || "More"; if (!by.has(k)) by.set(k, []); by.get(k).push(b); });
   const keys = [...by.keys()].sort((a, b) => (a === "More") - (b === "More") || by.get(b).length - by.get(a).length || a.localeCompare(b));
-  return keys.map(k => `<div class="sub"><h3>${esc(k)} <span>${by.get(k).length}</span></h3><div class="row">${by.get(k).map(tile).join("")}</div></div>`).join("");
+  return keys.map(k => `<div class="shelf-sub"><h3>${esc(k)} <span>${by.get(k).length}</span></h3><div class="row">${by.get(k).map(tile).join("")}</div></div>`).join("");
 }
 function filt() {
   const q = ($("#flt").value || "").toLowerCase(), so = $("#sort").value;
@@ -575,6 +579,7 @@ async function bookInfo(id) {
           ? `<button class="btn ghost" onclick="dropFromPhone(${b.id}).then(() => { toast('Removed from this phone'); bookInfo(${b.id}); })">${PHONE.replace('<svg', '<svg width="16" height="16"')}On this phone · Remove</button>`
           : `<button class="btn ghost" onclick="this.disabled=true;this.textContent='Saving...';saveOnPhone(${b.id}).then(() => bookInfo(${b.id}))">Save on this phone</button>`}<a class="btn quiet" href="/download/${b.id}">Download file</a>`
                : `<button class="btn" onclick="keepCopy(${b.id}, this)">Keep a copy on my server</button>`}</div>
+      <div id="bnotes" data-book="${b.id}"></div>
       <div id="dnext"></div>
       ${b.preview ? `<details class="peek" open><summary>Preview</summary><blockquote>${esc(b.preview)}</blockquote>${b.file ? `<a href="/read?id=${b.id}">Keep reading</a>` : ""}</details>` : ""}
       <div class="organize">
@@ -589,6 +594,7 @@ async function bookInfo(id) {
     </div></div>`;
   if (!dlg.open) dlg.showModal();
   dlg.onclose = () => saveMeta(b.id);
+  bookNotes(b.id, b.notes_list);
   if (b.file && navigator.onLine) api(`/api/books/${b.id}/next`).then(nx => { if (!Array.isArray(nx) || !nx.length || !$("#dnext")) return;
     $("#dnext").innerHTML = `<div class="lbl-sm">Read next</div><div class="upnext" style="grid-template-columns:1fr;margin-bottom:10px">${nx.slice(0, 3).map(x =>
       `<a href="#" onclick="event.preventDefault();bookInfo(${x.id})"><img src="/cover/${x.id}" alt=""><div><b>${esc(x.title)}</b><span>${esc(x.why)}</span></div></a>`).join("")}</div>`; });
@@ -706,26 +712,79 @@ async function scanNow() { await api("/api/scan", {}); toast("Looking for books 
 /* ---------------------------------------------------------------- notes */
 let NOTES = [];
 const COLOR = {yellow:"#e3b866", green:"#7fae7a", blue:"#6c9bd2", pink:"#de8f99"};
+// ---- Notes: highlights + notes from every book, notes on a whole book, and general notes (book 0)
 async function notes(m) {
-  NOTES = await api("/api/notes");
+  [NOTES, BOOKS] = await Promise.all([api("/api/notes"), BOOKS.length ? BOOKS : api("/api/books")]);
+  if (!Array.isArray(NOTES)) NOTES = []; if (!Array.isArray(BOOKS)) BOOKS = [];
   const n = NOTES.filter(x => x.kind !== "bookmark").length;
-  m.innerHTML = head("Notes", n ? `${n} highlight${n === 1 ? "" : "s"} and notes` : "", n ? `<button class="btn ghost" onclick="exportNotes()">Export as Markdown</button>` : "") +
+  m.innerHTML = head("Notes", n ? `${n} highlight${n === 1 ? "" : "s"} and notes` : "",
+      `<button class="btn" onclick="newNoteForm()">New note</button>${n ? `<button class="btn ghost" onclick="exportNotes()">Export as Markdown</button>` : ""}`) +
+    `<div id="nform"></div>` +
     (n ? `<div class="toolbar"><input class="field grow" id="nq" placeholder="Search your highlights and notes" oninput="drawNotes()"></div><div id="nl"></div>`
-       : `<div class="empty"><b>No notes yet</b>Select text while reading to highlight it or add a note. Everything you save shows up here.</div>`);
+       : `<div class="empty"><b>No notes yet</b>Write a note here, add one on a book's page, or in the reader tap the pen button to highlight a paragraph or note a page.</div>`);
   if (n) drawNotes();
+}
+// notes inside a book's details: what you've written about it, plus a box to add a note on the whole book
+async function bookNotes(id, list) {
+  const box = $("#bnotes"); if (!box) return;
+  if (!list) { const b = await api("/api/books/" + id); list = b.notes_list || []; }
+  const mine = list.filter(n => n.kind !== "bookmark").sort((a, b) => b.created - a.created);
+  mine.forEach(n => { n.book_id = id; if (!NOTES.find(x => x.id === n.id)) NOTES.push(n); else Object.assign(NOTES.find(x => x.id === n.id), n); });
+  box.innerHTML = `<div class="lbl-sm">Your notes${mine.length ? ` · ${mine.length}` : ""}</div>
+    <div class="form-row" style="margin-bottom:10px"><textarea class="field" id="bnote" rows="2" placeholder="Add a note about this book" style="flex:1;min-width:0"></textarea><button class="btn ghost sm" onclick="addBookNote(${id})">Save</button></div>
+    ${mine.slice(0, 6).map(noteCard).join("")}${mine.length > 6 ? `<a href="#notes" onclick="dlg.close()">See all ${mine.length} in Notes</a>` : ""}`;
+}
+async function addBookNote(id) {
+  const note = $("#bnote").value.trim(); if (!note) { toast("Write something first"); return; }
+  const r = await api(`/api/books/${id}/notes`, {kind:"note", loc:"", text:"", note, color:"blue", chapter:""});
+  if (r.ok) { toast("Note saved"); bookNotes(id); }
+}
+function newNoteForm(bookId) {
+  const opts = [`<option value="0">General (not about one book)</option>`, ...[...BOOKS].sort((a, b) => (a.title || "").localeCompare(b.title || ""))
+    .map(b => `<option value="${b.id}" ${b.id === bookId ? "selected" : ""}>${esc(b.title)}</option>`)].join("");
+  $("#nform").innerHTML = `<div class="card noteform"><h3>New note</h3>
+    <textarea class="field" id="nnew" rows="5" placeholder="What's on your mind? Ideas, questions, something to look up..."></textarea>
+    <div class="form-row"><select class="field" id="nbook">${opts}</select><button class="btn" onclick="saveNewNote()">Save note</button><button class="btn quiet" onclick="$('#nform').innerHTML=''">Cancel</button></div></div>`;
+  $("#nnew").focus();
+}
+async function saveNewNote() {
+  const note = $("#nnew").value.trim(); if (!note) { toast("Write something first"); return; }
+  const r = await api(`/api/books/${$("#nbook").value}/notes`, {kind:"note", loc:"", text:"", note, color:"blue", chapter:""});
+  if (r.ok) { toast("Note saved"); notes($("#main")); }
 }
 function drawNotes() {
   const q = ($("#nq").value || "").toLowerCase();
   const list = NOTES.filter(n => n.kind !== "bookmark" && (!q || [n.text, n.note, n.book_title, n.chapter].join(" ").toLowerCase().includes(q)));
   const by = new Map(); list.forEach(n => { if (!by.has(n.book_id)) by.set(n.book_id, []); by.get(n.book_id).push(n); });
-  $("#nl").innerHTML = [...by].map(([id, l]) => `<div class="group-h"><h2><a href="/read?id=${id}" style="color:inherit">${esc(l[0].book_title)}</a></h2><span class="muted">${l.length}</span></div>` + l.map(n =>
-    `<div class="note" style="border-left-color:${COLOR[n.color] || COLOR.yellow}">${n.text ? `<q>${esc(n.text)}</q>` : ""}${n.note ? `<div class="n">${esc(n.note)}</div>` : ""}
-      <div class="m"><span>${esc(n.chapter || "")}</span><span>${ago(n.created)}</span><a href="/read?id=${id}&go=${encodeURIComponent(n.loc)}">Open in book</a></div></div>`).join("")).join("") || `<div class="empty"><b>Nothing matches</b></div>`;
+  const order = [...by].sort((a, b) => (b[0] === 0) - (a[0] === 0));  // general notes first
+  $("#nl").innerHTML = order.map(([id, l]) => `<div class="group-h"><h2>${id ? `<a href="#" onclick="event.preventDefault();bookInfo(${id})" style="color:inherit">${esc(l[0].book_title)}</a>` : "General notes"}</h2><span class="muted">${l.length}</span></div>` + l.map(noteCard).join("")).join("")
+    || `<div class="empty"><b>Nothing matches</b></div>`;
 }
+const KIND = n => n.kind === "highlight" ? "Highlight" : n.loc ? "Page note" : n.book_id ? "Book note" : "Note";
+const noteCard = n => `<div class="note" id="note-${n.id}" style="border-left-color:${COLOR[n.color] || COLOR.yellow}">
+    <div class="nk">${KIND(n)}</div>${n.text ? `<q>${esc(n.text)}</q>` : ""}${n.note ? `<div class="n">${esc(n.note).replace(/\n/g, "<br>")}</div>` : ""}
+    <div class="m"><span>${esc(n.chapter || "")}</span><span>${ago(n.created)}</span>
+      ${n.loc && n.book_id ? `<a href="/read?id=${n.book_id}&go=${encodeURIComponent(n.loc)}">Open in book</a>` : ""}
+      <a href="#" onclick="event.preventDefault();editNoteCard(${n.id})">Edit</a><a href="#" class="del" onclick="event.preventDefault();delNoteCard(${n.id})">Delete</a></div></div>`;
+function editNoteCard(id) {
+  const n = NOTES.find(x => x.id === id), el = $("#note-" + id); if (!n || !el) return;
+  el.innerHTML = `${n.text ? `<q>${esc(n.text)}</q>` : ""}<textarea class="field" rows="4" style="width:100%;margin-top:8px" id="ne-${id}" placeholder="Your note">${esc(n.note || "")}</textarea>
+    <div class="form-row" style="margin-top:8px"><button class="btn sm" onclick="saveNoteCard(${id})">Save</button><button class="btn quiet sm" onclick="drawNotesOr(${id})">Cancel</button></div>`;
+  $("#ne-" + id).focus();
+}
+async function saveNoteCard(id) {
+  const n = NOTES.find(x => x.id === id), note = $("#ne-" + id).value.trim();
+  await api(`/api/books/${n.book_id}/notes`, {id, note, color:n.color}); n.note = note; toast("Saved"); drawNotesOr(id);
+}
+async function delNoteCard(id) {
+  const n = NOTES.find(x => x.id === id); if (!n || !confirm(n.kind === "highlight" ? "Delete this highlight and its note?" : "Delete this note?")) return;
+  await api(`/api/books/${n.book_id}/notes`, {delete:id}); NOTES = NOTES.filter(x => x.id !== id); toast("Deleted"); drawNotesOr(id);
+}
+function drawNotesOr(id) { if ($("#nl")) drawNotes(); else { const b = $("#bnotes"); if (b) b.dataset.book && bookNotes(+b.dataset.book); } }
 function exportNotes() {
   const by = new Map(); NOTES.filter(n => n.kind !== "bookmark").forEach(n => { if (!by.has(n.book_title)) by.set(n.book_title, []); by.get(n.book_title).push(n); });
   let md = `# Book Scout notes\n\nExported ${new Date().toLocaleString()}\n`;
-  for (const [t, l] of by) { md += `\n## ${t}\n`; l.forEach(n => { md += `\n${n.chapter ? `*${n.chapter}*\n\n` : ""}${n.text ? `> ${n.text.replace(/\n/g, "\n> ")}\n` : ""}${n.note ? `\n${n.note}\n` : ""}`; }); }
+  for (const [t, l] of by) { md += `\n## ${t}\n`; l.forEach(n => { md += `\n**${KIND(n)}**${n.chapter ? ` · *${n.chapter}*` : ""}\n\n`; md += `${n.text ? `> ${n.text.replace(/\n/g, "\n> ")}\n` : ""}${n.note ? `\n${n.note}\n` : ""}`; }); }
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([md], {type:"text/markdown"})); a.download = "book-scout-notes.md"; a.click();
 }
 
@@ -737,9 +796,9 @@ async function monsters(m) {
   const kinds = ["All", ...new Set(MON.map(x => x.kind))];
   m.innerHTML = head("Monster ideas", MON.length ? `${plural(MON.length, "idea")} from the horror books in your library, ready for your D&D table` : "",
       MON.length ? `<button class="btn" onclick="monRandom()">Surprise me</button>` : "") +
-    (MON.length ? `<div class="mon-tools"><input class="field grow" id="mq" placeholder="Search: vampire, curse, cat..." oninput="monDraw()" style="flex:1;min-width:180px">
+    (MON.length ? `<div class="mon-tools"><input class="field grow" id="mq" placeholder="Search: robot, alien, memory..." oninput="monDraw()" style="flex:1;min-width:180px">
       <div class="seg" id="mk">${kinds.map(k => `<button class="${k===monKind?"on":""}" onclick="monKind='${k}';document.querySelectorAll('#mk button').forEach(b=>b.classList.toggle('on',b.textContent==='${k}'));monDraw()">${k}</button>`).join("")}</div></div><div class="mon-grid" id="mg"></div>`
-     : `<div class="empty"><b>No horror books yet</b>Monster ideas show up here once the horror classics are in your library.</div>`);
+     : `<div class="empty"><b>No horror books yet</b>Monster ideas show up here once the horror books are in your library.</div>`);
   if (MON.length) monDraw();
 }
 function monText(x) { return `${x.name} (${x.kind}) - from ${x.book_title}\n${x.pitch}\nAt the table: ${x.dnd}\nHook: ${x.hook}`; }
@@ -750,10 +809,21 @@ function monDraw(hit) {
       <div><span class="kind ${x.kind.split(" ")[0]}">${esc(x.kind)}</span></div><h3>${esc(x.name)}</h3>
       <div class="src"><img src="/cover/${x.book_id}" alt=""><span>${esc(x.book_title)}${x.book_author ? " · " + esc(x.book_author) : ""}</span></div>
       <p>${esc(x.pitch)}</p><div class="lbl">At the table</div><p>${esc(x.dnd)}</p><div class="lbl">Hook</div><p>${esc(x.hook)}</p>
-      <div class="acts"><a class="btn sm" href="/read?id=${x.book_id}&find=${encodeURIComponent(x.find)}">Read it in the book</a><button class="btn ghost sm" onclick="monCopy(${MON.indexOf(x)})">Copy</button></div></article>`).join("")
+      <div class="acts"><a class="btn sm" href="/read?id=${x.book_id}&find=${encodeURIComponent(x.find)}">Read it in the book</a><button class="btn ghost sm" onclick="monCopy(${MON.indexOf(x)})">Copy</button><button class="btn ghost sm" onclick="monNote(${MON.indexOf(x)})">Note</button></div><div class="monnote" id="mn-${MON.indexOf(x)}"></div></article>`).join("")
     : `<div class="empty"><b>No matches</b>Try another word.</div>`;
 }
 function monCopy(i) { navigator.clipboard.writeText(monText(MON[i])).then(() => toast("Copied: paste it into your Campaign Ledger notes"), () => toast("Couldn't copy")); }
+function monNote(i) {
+  const box = $("#mn-" + i);
+  box.innerHTML = box.innerHTML ? "" : `<textarea class="field" rows="3" style="width:100%" id="mnt-${i}" placeholder="Your idea: how you'd use it, which session, which player..."></textarea>
+    <div class="form-row" style="margin-top:6px"><button class="btn sm" onclick="saveMonNote(${i})">Save note</button></div>`;
+  if (box.innerHTML) $("#mnt-" + i).focus();
+}
+async function saveMonNote(i) {
+  const x = MON[i], note = $("#mnt-" + i).value.trim(); if (!note) { toast("Write something first"); return; }
+  const r = await api(`/api/books/${x.book_id}/notes`, {kind:"note", loc:"", text:"", note, color:"pink", chapter:"Monster idea: " + x.name});
+  if (r.ok) { $("#mn-" + i).innerHTML = `<div class="muted" style="font-size:13px">Saved to your notes on ${esc(x.book_title)}</div>`; toast("Note saved"); }
+}
 function monRandom() {
   monKind = "All"; if ($("#mq")) $("#mq").value = ""; document.querySelectorAll("#mk button").forEach(b => b.classList.toggle("on", b.textContent === "All"));
   const x = MON[Math.floor(Math.random() * MON.length)]; monDraw(x.name);

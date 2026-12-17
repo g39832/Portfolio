@@ -53,8 +53,29 @@
   .n { border-left:4px solid #e9c46a; padding:6px 10px; margin:10px 0; cursor:pointer; background:rgba(127,127,127,.06); }
   .n q { font-family:Georgia, serif; }
   .n .m { font-size:12px; color:var(--soft); display:flex; justify-content:space-between; margin-top:4px; }
-  .pop { position:fixed; left:50%; bottom:56px; transform:translateX(-50%); background:var(--bar); border:1px solid var(--line); border-radius:12px; padding:8px; display:none; gap:6px; align-items:center; z-index:8; box-shadow:0 6px 18px rgba(0,0,0,.25); flex-wrap:wrap; max-width:94vw; }
-  .dot { width:36px; height:36px; border-radius:50%; border:2px solid transparent; cursor:pointer; }
+  .pop { position:fixed; left:50%; bottom:calc(56px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:var(--bar); border:1px solid var(--line); border-radius:16px; padding:12px; display:none; flex-direction:column; gap:10px; z-index:8; box-shadow:0 10px 30px rgba(0,0,0,.3); width:min(360px, 94vw); }
+  .pop .q { font:14px/1.4 Georgia, serif; color:var(--soft); max-height:3.2em; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .pop .row { display:flex; gap:8px; align-items:center; }
+  .pop .row .lab { font-size:13px; font-weight:600; margin-right:auto; }
+  .pop .row .b { flex:1; }
+  .fab { position:fixed; right:14px; bottom:calc(52px + env(safe-area-inset-bottom)); z-index:6; width:52px; height:52px; border-radius:50%; border:0; background:var(--accent); color:#fff;
+         display:flex; align-items:center; justify-content:center; box-shadow:0 6px 18px rgba(0,0,0,.3); cursor:pointer; }
+  .fab svg { width:22px; height:22px; } body.dark .fab { color:#1d1b18; }
+  body.listening .fab { bottom:calc(122px + env(safe-area-inset-bottom)); }
+  .fabmenu { position:fixed; right:14px; bottom:calc(112px + env(safe-area-inset-bottom)); z-index:8; background:var(--bar); border:1px solid var(--line); border-radius:16px; padding:6px;
+             box-shadow:0 12px 32px rgba(0,0,0,.3); display:none; width:min(320px, calc(100vw - 28px)); }
+  body.listening .fabmenu { bottom:calc(182px + env(safe-area-inset-bottom)); }
+  .fabmenu.open { display:block; }
+  .fabmenu button { display:flex; gap:12px; align-items:center; width:100%; background:none; border:0; color:var(--fg); text-align:left; padding:11px 10px; border-radius:10px; cursor:pointer; font:inherit; }
+  .fabmenu button:active, .fabmenu button:hover { background:rgba(127,127,127,.12); }
+  .fabmenu svg { width:22px; height:22px; color:var(--accent); flex:none; }
+  .fabmenu b { display:block; font-size:15px; } .fabmenu small { color:var(--soft); font-size:12.5px; }
+  .tapbar { position:fixed; top:calc(56px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); z-index:7; display:none; align-items:center; gap:10px;
+            background:var(--fg); color:var(--bg); border-radius:22px; padding:6px 6px 6px 16px; font-size:14px; box-shadow:0 6px 18px rgba(0,0,0,.25); white-space:nowrap; }
+  .tapbar.open { display:flex; }
+  .tapbar button { border:0; border-radius:16px; padding:7px 14px; background:var(--bg); color:var(--fg); font:inherit; font-weight:600; cursor:pointer; }
+  .n .kind { font-size:11px; font-weight:700; letter-spacing:.5px; text-transform:uppercase; color:var(--soft); }
+  .dot { width:34px; height:34px; flex:none; border-radius:50%; border:2px solid transparent; cursor:pointer; }
   .dot:hover { border-color:var(--fg); }
   textarea { width:100%; font:inherit; background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:8px; }
   .b { font:inherit; font-size:14px; padding:6px 11px; border:1px solid var(--accent); background:var(--accent); color:#fff; border-radius:6px; cursor:pointer; }
@@ -97,7 +118,6 @@
   <div class="title" id="title"></div>
   <button class="ib" onclick="drawer('toc')" title="Contents" aria-label="Contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Contents</span></button>
   <button class="ib" onclick="drawer('notes')" title="Highlights and notes" aria-label="Highlights and notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h4"/></svg><span>Notes</span></button>
-  <button class="ib" onclick="bookmark()" title="Bookmark this page" aria-label="Bookmark this page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v16l-6-4-6 4z"/></svg><span>Bookmark</span></button>
   <button class="ib" onclick="TTS.on ? ttsToggle() : ttsPlay(true)" title="Read aloud" aria-label="Read aloud"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="5" height="7" rx="2"/><rect x="16" y="14" width="5" height="7" rx="2"/></svg><span>Listen</span></button>
   <button class="ib" onclick="toggleAa()" title="Text size and theme" aria-label="Text size and theme"><b style="font:600 17px Georgia,serif">Aa</b></button>
 </div>
@@ -115,6 +135,13 @@
   <button onclick="ttsStop()" aria-label="Stop reading aloud"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
 </div>
 <div class="endsheet" id="endsheet"></div>
+<button class="fab" id="fab" onclick="toggleFab()" aria-label="Highlight, note or bookmark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>
+<div class="fabmenu" id="fabmenu">
+  <button onclick="toggleFab(false); tapMode(true)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><span><b>Highlight a paragraph</b><small>Tap any paragraph to highlight it</small></span></button>
+  <button onclick="toggleFab(false); pageNote()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h4"/></svg><span><b>Write a note on this page</b><small>No need to select anything</small></span></button>
+  <button onclick="toggleFab(false); bookmark()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v16l-6-4-6 4z"/></svg><span><b>Bookmark this page</b><small>Find it again under Notes</small></span></button>
+</div>
+<div class="tapbar" id="tapbar"><span>Tap a paragraph to highlight it</span><button onclick="tapMode(false)">Done</button></div>
 <div id="stage">
   <div class="edge l" onclick="prev()">&lsaquo;</div>
   <div id="view"></div>
@@ -174,6 +201,16 @@ addEventListener("online", flushOutbox); flushOutbox();
 // offline: register the helper and keep books you open on this phone
 const OFF = "serviceWorker" in navigator && isSecureContext;
 if (OFF) navigator.serviceWorker.register("/sw.js").catch(() => {});
+// A book saved on this phone that changed on the server since (Book Scout repaired it): drop the old copy
+// before opening, so the fixed one is read now and saved again afterwards.
+async function freshCopy() {
+  if (!OFF || !navigator.onLine || !B.size) return;
+  try {
+    const c = await caches.open("bs-books"), hit = await c.match("/file/" + ID);
+    const len = hit && +hit.headers.get("Content-Length");
+    if (hit && len && len !== B.size) { await c.delete("/file/" + ID); await c.add("/file/" + ID); }
+  } catch (e) {}
+}
 async function keepOnPhone() {
   if (!OFF || !navigator.onLine || localStorage.getItem("bs-keep-open") === "0" || (B.size || 0) > 80e6) return;
   try {
@@ -209,6 +246,7 @@ async function start() {
   document.title = B.title + " - Book Scout";
   $("#title").textContent = B.title;
   NOTES = B.notes_list || [];
+  await freshCopy();
   if (B.fmt === "epub") await openEpub(); else await openPdf();
   $("#msg").style.display = "none";
   fillVoices();
@@ -227,7 +265,7 @@ async function openEpub() {
   R.themes.select(prefs.theme); R.themes.fontSize(prefs.font + "%");
   const go = qs.get("go") || B.loc || undefined;
   await R.display(go && go.startsWith("epubcfi") ? go : undefined).catch(() => R.display());
-  NOTES.filter(n => n.kind !== "bookmark").forEach(markEpub);
+  NOTES.filter(n => n.kind === "highlight" && n.loc).forEach(markEpub);
   R.on("relocated", loc => {
     cur.loc = loc.start.cfi;
     if (EB.locations.length()) cur.pct = Math.round(EB.locations.percentageFromCfi(cur.loc) * 1000) / 10;
@@ -236,7 +274,7 @@ async function openEpub() {
     if (TTS.on) $("#tw").textContent = TTS.playing ? (cur.chapter || "Reading aloud") : "Paused";
     $("#pct").textContent = (cur.pct || 0) + "%"; $("#slider").value = cur.pct || 0;
     saveProgress();
-    if (loc.atEnd) showEnd();
+    if (loc.atEnd && (cur.pct || 0) >= 90) showEnd();  // never on a page that only looks like the end
     if (TTS.on && !TTS.playing && Date.now() - (TTS.driving || 0) > 1500) TTS.chunks = [];  // paused and you moved: resume from here
   });
   R.on("selected", (cfi, contents) => {
@@ -246,6 +284,7 @@ async function openEpub() {
     });
   });
   R.on("keyup", keys); document.addEventListener("keyup", keys);
+  R.on("click", tapEpub);
   let sx = null;   // swipe to turn pages on phones and tablets
   R.on("touchstart", e => sx = e.changedTouches[0].screenX);
   R.on("touchend", e => { if (sx === null) return; const dx = e.changedTouches[0].screenX - sx; sx = null; if (Math.abs(dx) > 60) dx < 0 ? next() : prev(); });
@@ -275,6 +314,7 @@ async function openPdf() {
   $("#slider").onchange = e => showPage(parseInt(e.target.value, 10));
   document.addEventListener("keyup", keys);
   document.addEventListener("mouseup", pdfSel); document.addEventListener("touchend", () => setTimeout(pdfSel, 350));
+  $("#pdfwrap").addEventListener("click", tapPdf);
   let sx = null;
   $("#pdfwrap").addEventListener("touchstart", e => sx = e.changedTouches[0].screenX, {passive:true});
   $("#pdfwrap").addEventListener("touchend", e => { if (sx === null || !window.getSelection().isCollapsed) return; const dx = e.changedTouches[0].screenX - sx; sx = null; if (Math.abs(dx) > 70) dx < 0 ? next() : prev(); });
@@ -303,7 +343,7 @@ async function showPage(n) {
 }
 function markPdf() {
   const spans = [...document.querySelectorAll(".textLayer span")];
-  NOTES.filter(n => n.kind !== "bookmark" && n.loc === String(pageNo)).forEach(n => {
+  NOTES.filter(n => n.kind === "highlight" && n.loc === String(pageNo)).forEach(n => {
     const t = n.text.replace(/\s+/g, " ");
     spans.forEach(s => { const st = s.textContent.replace(/\s+/g, " ").trim(); if (st.length > 2 && t.includes(st)) { s.classList.add("hl"); s.style.background = COLORS[n.color] || COLORS.yellow; s.style.opacity = ".5"; s.onclick = () => editNote(n); } });
   });
@@ -317,7 +357,50 @@ function pdfSel() {
 
 /* ---------------------------------------------------------------- read aloud (the phone's own voice) */
 const TTS = {on:false, playing:false, gen:0, els:[], bi:0, chunks:[], ci:0, info:null, lock:null, last:null,
-  rate:+(localStorage.getItem("bs-rate") || 1), voice:localStorage.getItem("bs-voice") || ""};
+  rate:+(localStorage.getItem("bs-rate") || 1), voice:localStorage.getItem("bs-voice") || "k:af_heart"};
+// Two engines: "k:<id>" = Book Scout's natural voice (Kokoro on the mini PC, sounds like a person),
+// anything else = a voice built into the phone (works with no connection, but sounds robotic).
+const NAT = {ok:false, voices:[], audio:null, src:"", blobs:new Map()};
+function natGet(t) {  // the audio for one piece of text, downloaded once and kept in memory
+  const k = TTS.voice + "|" + t;
+  if (!NAT.blobs.has(k)) {
+    NAT.blobs.set(k, fetch(ttsUrl(t)).then(r => { if (!r.ok) throw new Error("voice " + r.status); return r.blob(); }).then(b => URL.createObjectURL(b)));
+    if (NAT.blobs.size > 16) { const [old, p] = NAT.blobs.entries().next().value; NAT.blobs.delete(old); p.then(u => setTimeout(() => URL.revokeObjectURL(u), 60000)).catch(() => {}); }
+  }
+  return NAT.blobs.get(k);
+}
+async function natAhead(gen) {  // one at a time and in order, so the sentence you need next is never stuck behind others
+  for (const t of upcoming(3)) { if (gen !== TTS.gen) return; try { await natGet(t); } catch (e) { return; } }
+}
+const natural = () => TTS.voice.startsWith("k:") && NAT.ok && navigator.onLine;
+const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+fetch("/api/voices").then(r => r.json()).then(d => { NAT.ok = !!d.ok; NAT.voices = d.voices || []; fillVoices(); }).catch(() => fillVoices());
+function natAudio() {
+  if (NAT.audio) return NAT.audio;
+  const a = NAT.audio = new Audio(); a.preload = "auto";
+  a.onended = () => { if (!TTS.playing || a.dataset.gen != TTS.gen) return; TTS.ci++; ttsSpeak(); };
+  a.onerror = () => {
+    if (!TTS.playing || a.dataset.gen != TTS.gen || a.src.startsWith("data:")) return;
+    NAT.ok = false; toast("The natural voice isn't answering, so the phone's voice is reading for now"); fillVoices(); ttsSpeak();
+  };
+  if ("mediaSession" in navigator) {  // lock-screen and headphone buttons
+    navigator.mediaSession.setActionHandler("play", () => ttsPlay(false));
+    navigator.mediaSession.setActionHandler("pause", () => ttsPause());
+    navigator.mediaSession.setActionHandler("nexttrack", () => ttsSkip(1));
+    navigator.mediaSession.setActionHandler("previoustrack", () => ttsSkip(-1));
+  }
+  return a;
+}
+const ttsUrl = t => `/api/tts?v=${encodeURIComponent(TTS.voice.slice(2))}&t=${encodeURIComponent(t)}`;
+function upcoming(n) {  // the next few pieces of text, so the server can make them before they're needed
+  const out = []; let bi = TTS.bi, ci = TTS.ci + 1, ch = TTS.chunks;
+  while (out.length < n) {
+    if (ci < ch.length) { out.push(ch[ci++]); continue; }
+    bi++; if (bi >= TTS.els.length) break;
+    const b = TTS.els[bi]; ch = sentences(typeof b === "string" ? b : b.textContent); ci = 0;
+  }
+  return out.filter(t => !/Project Gutenberg|\*\*\* ?(START|END) OF/i.test(t));
+}
 const RATES = [0.8, 1, 1.2, 1.4, 1.6, 1.8, 2];
 const BLOCK = "p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,dt,dd,figcaption";
 function allVoices() { return "speechSynthesis" in window ? speechSynthesis.getVoices() : []; }
@@ -329,14 +412,20 @@ function pickVoice() {
 function fillVoices() {
   const sel = $("#vsel"); if (!sel) return;
   const vs = allVoices().filter(v => /^en/i.test(v.lang)), cur = pickVoice();
-  sel.innerHTML = vs.length ? vs.map(v => `<option value="${esc(v.name)}" ${cur && v.name === cur.name ? "selected" : ""}>${esc(v.name.replace(/^(Microsoft|Google|Apple) /, ""))} (${esc(v.lang)})</option>`).join("") : `<option>Phone default voice</option>`;
+  const nat = NAT.voices.length ? `<optgroup label="Natural voices${NAT.ok ? "" : " (offline right now)"}">` + NAT.voices.map(v =>
+      `<option value="k:${esc(v.id)}" ${TTS.voice === "k:" + v.id ? "selected" : ""}>${esc(v.name)}</option>`).join("") + `</optgroup>` : "";
+  const dev = `<optgroup label="Phone voices (work offline)">` + (vs.length ? vs.map(v => `<option value="${esc(v.name)}" ${!TTS.voice.startsWith("k:") && cur && v.name === cur.name ? "selected" : ""}>${esc(v.name.replace(/^(Microsoft|Google|Apple) /, ""))} (${esc(v.lang)})</option>`).join("")
+      : `<option value="">Phone default voice</option>`) + `</optgroup>`;
+  sel.innerHTML = nat + dev;
 }
 if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = fillVoices;
 function setVoice(name) { TTS.voice = name; localStorage.setItem("bs-voice", name); if (TTS.playing) ttsRestartChunk(); }
+function natStop() { if (NAT.audio) { NAT.audio.dataset.gen = -1; NAT.audio.pause(); } }
 function sentences(t) {
   t = (t || "").replace(/\s+/g, " ").trim(); if (!t) return [];
+  const max = natural() ? 360 : 220;  // the natural voice sounds best with whole sentences together
   const parts = t.match(/[^.!?;:]+(?:[.!?;:]+["”’)\]]*|$)\s*/g) || [t], out = []; let buf = "";
-  for (const p of parts) { if (buf && (buf + p).length > 220) { out.push(buf.trim()); buf = p; } else buf += p; }
+  for (const p of parts) { if (buf && (buf + p).length > max) { out.push(buf.trim()); buf = p; } else buf += p; }
   if (buf.trim()) out.push(buf.trim());
   return out.flatMap(s => s.length <= 260 ? [s] : (s.match(/.{1,240}(\s|$)/g) || [s]));
 }
@@ -412,6 +501,22 @@ function ttsSpeak() {
     if (/Project Gutenberg|\*\*\* ?START OF|gutenberg\.org|Release date:|Credits:|Language: English/i.test(t)) { TTS.ci = TTS.chunks.length; ttsSpeak(); return; }
     markBlock();
   }
+  if (natural()) {
+    const a = natAudio(), slow = setTimeout(() => { if (gen === TTS.gen) $("#tw").textContent = "Getting the voice ready..."; }, 700);
+    natGet(TTS.chunks[TTS.ci]).then(url => {
+      clearTimeout(slow);
+      if (gen !== TTS.gen || !TTS.playing) return;
+      $("#tw").textContent = cur.chapter || "Reading aloud";
+      a.dataset.gen = gen; a.src = url; NAT.src = url; a.playbackRate = TTS.rate; a.preservesPitch = true;
+      a.play().catch(() => {});
+      natAhead(gen);  // make the next sentences while this one plays
+    }).catch(() => {
+      clearTimeout(slow); if (gen !== TTS.gen) return;
+      NAT.ok = false; fillVoices(); toast("The natural voice isn't answering, so the phone's voice is reading for now"); ttsSpeak();
+    });
+    if ("mediaSession" in navigator && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({title:cur.chapter || B.title, artist:B.author || "", album:B.title});
+    return;
+  }
   const u = new SpeechSynthesisUtterance(TTS.chunks[TTS.ci]);
   u.rate = TTS.rate; const v = pickVoice(); if (v) { try { u.voice = v; u.lang = v.lang; } catch (e) {} }
   u.onend = () => { if (gen !== TTS.gen || !TTS.playing) return; TTS.ci++; ttsSpeak(); };
@@ -432,29 +537,42 @@ async function wake(on) {
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && TTS.playing) wake(true); });
 async function ttsPlay(fromHere) {
-  if (!("speechSynthesis" in window)) { toast("This browser can't read aloud"); return; }
-  const unlock = new SpeechSynthesisUtterance(" "); unlock.volume = 0; speechSynthesis.speak(unlock);  // iPhone: speech must start inside the tap
-  TTS.gen++; speechSynthesis.cancel();
+  if (natural()) {
+    const a = natAudio();
+    if (!fromHere && TTS.on && TTS.chunks.length && a.src === NAT.src && a.currentTime > 0 && !a.ended) {  // paused mid-sentence: carry on
+      TTS.playing = true; a.dataset.gen = TTS.gen; a.playbackRate = TTS.rate; a.play().catch(() => {}); drawPlayer(); wake(true); return;
+    }
+    a.dataset.gen = -1; a.src = SILENT; a.play().catch(() => {});  // iPhone: audio must start inside the tap
+  } else if (!("speechSynthesis" in window)) { toast("This browser can't read aloud"); return; }
+  else { const unlock = new SpeechSynthesisUtterance(" "); unlock.volume = 0; speechSynthesis.speak(unlock); }  // iPhone: speech must start inside the tap
+  TTS.gen++; if ("speechSynthesis" in window) speechSynthesis.cancel();
   TTS.on = true; TTS.playing = true; drawPlayer(); wake(true);
   if ((fromHere || !TTS.chunks.length) && !(await ttsLoad())) { toast("Nothing to read on this page"); ttsStop(); return; }
   setTimeout(ttsSpeak, 60);
 }
-function ttsPause() { TTS.playing = false; TTS.gen++; speechSynthesis.cancel(); wake(false); drawPlayer(); }
+function ttsPause() {
+  TTS.playing = false;
+  if (NAT.audio && !NAT.audio.paused && natural()) NAT.audio.pause();  // keep its place so Play carries on mid-sentence
+  else { TTS.gen++; natStop(); if ("speechSynthesis" in window) speechSynthesis.cancel(); }
+  wake(false); drawPlayer();
+}
 function ttsToggle() { TTS.playing ? ttsPause() : ttsPlay(false); }
-function ttsRestartChunk() { TTS.gen++; speechSynthesis.cancel(); setTimeout(ttsSpeak, 60); }
+function ttsRestartChunk() { TTS.gen++; natStop(); if ("speechSynthesis" in window) speechSynthesis.cancel(); TTS.chunks = sentences(blockText()); TTS.ci = 0; setTimeout(ttsSpeak, 60); }
 function ttsRate() {
   TTS.rate = RATES[(RATES.indexOf(TTS.rate) + 1) % RATES.length] || 1; localStorage.setItem("bs-rate", TTS.rate);
-  drawPlayer(); if (TTS.playing) ttsRestartChunk();
+  drawPlayer();
+  if (natural() && NAT.audio) { NAT.audio.playbackRate = TTS.rate; return; }  // the natural voice just speeds up, no restart
+  if (TTS.playing) ttsRestartChunk();
 }
 function ttsStop() {
   TTS.on = false; TTS.playing = false; TTS.gen++; TTS.chunks = [];
-  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  natStop(); if ("speechSynthesis" in window) speechSynthesis.cancel();
   if (TTS.last && TTS.last.classList) TTS.last.classList.remove("bs-tts");
   wake(false); drawPlayer();
 }
 function ttsSkip(d) {  // jump a paragraph back or forward
   if (!TTS.on) return;
-  TTS.gen++; speechSynthesis.cancel();
+  TTS.gen++; natStop(); if ("speechSynthesis" in window) speechSynthesis.cancel();
   if (d < 0) { TTS.bi = Math.max(0, TTS.bi - (TTS.ci > 1 ? 0 : 1)); TTS.chunks = sentences(blockText()); TTS.ci = 0; if (TTS.playing) setTimeout(ttsSpeak, 60); }
   else { TTS.ci = TTS.chunks.length; if (TTS.playing) setTimeout(ttsSpeak, 60); }
 }
@@ -530,7 +648,7 @@ async function showEnd(force) {
 async function finish() { await api(`/api/books/${ID}/finished`, {finished:true}); B.finished = 1; toast("Marked as finished"); showEnd(true); }
 
 /* ---------------------------------------------------------------- shared */
-function moved(p) { cur.noSave = false; if (TTS.on) { const was = TTS.playing; TTS.gen++; speechSynthesis.cancel(); Promise.resolve(p).then(() => setTimeout(() => was ? ttsPlay(true) : ttsLoad(), 250)); } }
+function moved(p) { cur.noSave = false; if (TTS.on) { const was = TTS.playing; TTS.gen++; natStop(); if ("speechSynthesis" in window) speechSynthesis.cancel(); Promise.resolve(p).then(() => setTimeout(() => was ? ttsPlay(true) : ttsLoad(), 250)); } }
 function next() { moved(R ? R.next() : (PDF && pageNo < PDF.numPages) ? showPage(pageNo + 1) : null); }
 function prev() { moved(R ? R.prev() : (PDF && pageNo > 1) ? showPage(pageNo - 1) : null); }
 function font(d) {
@@ -547,27 +665,60 @@ document.addEventListener("click", e => { if (!e.target.closest("#aa, [onclick='
 
 function showPop(sel, clear) {
   const p = $("#pop");
-  p.innerHTML = Object.keys(COLORS).map(c => `<div class="dot" title="Highlight ${c}" style="background:${COLORS[c]}" data-c="${c}"></div>`).join("") +
-    `<button class="b" id="pn">Note</button><button class="b g" id="pc">Copy</button><button class="b g" id="px">&times;</button>`;
+  toggleFab(false);
+  p.innerHTML = `<div class="q">&ldquo;${esc(sel.text.length > 160 ? sel.text.slice(0, 160) + "..." : sel.text)}&rdquo;</div>
+    <div class="row"><span class="lab">Highlight</span>${Object.keys(COLORS).map(c => `<div class="dot" role="button" aria-label="Highlight ${c}" style="background:${COLORS[c]}" data-c="${c}"></div>`).join("")}</div>
+    <div class="row"><button class="b" id="pn">Add note</button><button class="b g" id="pc">Copy</button><button class="b g" id="px">Cancel</button></div>`;
   p.style.display = "flex";
   p.querySelectorAll(".dot").forEach(d => d.onclick = () => { addNote(sel, d.dataset.c, ""); hide(); });
   $("#pn").onclick = () => { hide(); editNote({...sel, color:"yellow", note:""}, true); };
   $("#pc").onclick = () => { navigator.clipboard.writeText(sel.text); toast("Copied"); hide(); };
   $("#px").onclick = hide;
-  function hide() { p.style.display = "none"; clear && clear(); }
+  function hide() { p.style.display = "none"; clear && clear(); unflash(); }
 }
+/* ---------------------------------------------------------------- pen menu, tap-to-highlight, page notes */
+function toggleFab(force) { $("#fabmenu").classList.toggle("open", force); }
+document.addEventListener("click", e => { if (!e.target.closest("#fab, #fabmenu")) toggleFab(false); });
+let TAP = false, flashed = null;
+function tapMode(on) {
+  TAP = on; $("#tapbar").classList.toggle("open", on); $("#fab").style.display = on ? "none" : "";
+  if (on && PDF) toast("Tap a line of text");
+}
+function unflash() { if (flashed) { flashed.style.outline = ""; flashed.style.background = ""; flashed = null; } }
+function flash(el) { unflash(); flashed = el; el.style.outline = "2px solid rgba(233,196,106,.9)"; el.style.background = "rgba(233,196,106,.18)"; }
+function tapEpub(e) {  // a tap in the book while highlight mode is on
+  if (!TAP) return;
+  const el = e.target && e.target.closest && e.target.closest(BLOCK);
+  if (!el || !el.textContent.trim()) return;
+  const c = R.getContents().find(x => x.document === el.ownerDocument); if (!c) return;
+  const range = el.ownerDocument.createRange(); range.selectNodeContents(el);
+  let cfi; try { cfi = c.cfiFromRange(range); } catch (err) { return; }
+  flash(el);
+  showPop({loc:cfi, text:el.textContent.replace(/\s+/g, " ").trim(), chapter:cur.chapter});
+}
+function tapPdf(e) {
+  if (!TAP) return;
+  const sp = e.target.closest && e.target.closest(".textLayer span"); if (!sp) return;
+  const top = sp.getBoundingClientRect().top, line = [...sp.parentElement.querySelectorAll("span")].filter(x => Math.abs(x.getBoundingClientRect().top - top) < 4);
+  const text = line.map(x => x.textContent).join(" ").replace(/\s+/g, " ").trim(); if (!text) return;
+  flash(sp);
+  showPop({loc:String(pageNo), text, chapter:"Page " + pageNo});
+}
+function pageNote() { editNote({loc:cur.loc, text:"", chapter:cur.chapter || ("Page " + (PDF ? pageNo : "")), color:"blue", kind:"note"}, true); }
 async function addNote(sel, color, note) {
-  const r = await api(`/api/books/${ID}/notes`, {kind:"highlight", loc:sel.loc, text:sel.text, chapter:sel.chapter, color, note});
-  const n = {id:r.id, kind:"highlight", loc:sel.loc, text:sel.text, chapter:sel.chapter, color, note, created:Date.now()/1000};
+  const kind = sel.text ? "highlight" : "note";
+  const r = await api(`/api/books/${ID}/notes`, {kind, loc:sel.loc, text:sel.text, chapter:sel.chapter, color, note});
+  const n = {id:r.id, kind, loc:sel.loc, text:sel.text, chapter:sel.chapter, color, note, created:Date.now()/1000};
   NOTES.push(n);
-  if (R) markEpub(n); else markPdf();
-  toast(note ? "Note saved" : "Highlighted");
+  if (kind === "highlight") { if (R) markEpub(n); else markPdf(); }
+  unflash();
+  toast(kind === "note" ? "Note saved on this page" : note ? "Highlight and note saved" : "Highlighted");
   if (drawerKind === "notes") drawer("notes", true);
   return n;
 }
 function editNote(n, isNew) {
   const d = $("#drawer"); drawerKind = "edit"; d.classList.add("open");
-  d.innerHTML = `<h3>${isNew ? "New note" : "Your note"}</h3>${n.text ? `<p><q>${esc(n.text)}</q></p>` : ""}
+  d.innerHTML = `<h3>${isNew ? (n.text ? "Note on this highlight" : "Note on this page") : "Your note"}</h3>${n.text ? `<p><q>${esc(n.text)}</q></p>` : `<p style="color:var(--soft);font-size:14px">${esc(n.chapter || "")}</p>`}
     <textarea id="nt" rows="6" placeholder="Write your note...">${esc(n.note || "")}</textarea>
     <p>${Object.keys(COLORS).map(c => `<span class="dot" data-c="${c}" style="display:inline-block;vertical-align:middle;margin-right:6px;background:${COLORS[c]};${c === (n.color||"yellow") ? "border-color:var(--fg)" : ""}"></span>`).join("")}</p>
     <p><button class="b" id="ns">Save</button> <button class="b g" onclick="drawer('notes')">Cancel</button>
@@ -577,13 +728,14 @@ function editNote(n, isNew) {
   $("#nt").focus();
   $("#ns").onclick = async () => {
     const note = $("#nt").value.trim();
+    if (isNew && !n.text && !note) { toast("Write something first"); return; }
     if (isNew) await addNote(n, color, note);
-    else { await api(`/api/books/${ID}/notes`, {id:n.id, note, color}); n.note = note; n.color = color; if (R) { R.annotations.remove(n.loc, "highlight"); markEpub(n); } else showPage(pageNo); toast("Saved"); }
+    else { await api(`/api/books/${ID}/notes`, {id:n.id, note, color}); n.note = note; n.color = color; if (n.kind === "highlight") { if (R) { R.annotations.remove(n.loc, "highlight"); markEpub(n); } else showPage(pageNo); } toast("Saved"); }
     drawer("notes", true);
   };
   if (!isNew) $("#nd").onclick = async () => {
     await api(`/api/books/${ID}/notes`, {delete:n.id}); NOTES = NOTES.filter(x => x.id !== n.id);
-    if (R) R.annotations.remove(n.loc, "highlight"); else showPage(pageNo);
+    if (n.kind === "highlight") { if (R) R.annotations.remove(n.loc, "highlight"); else showPage(pageNo); }
     toast("Deleted"); drawer("notes", true);
   };
 }
@@ -608,10 +760,10 @@ function drawer(kind, keepOpen) {
     d.innerHTML = `<h3>Contents</h3><div class="toc">${items.join("")}</div>`;
   } else {
     const list = [...NOTES].sort((a, b) => (a.created || 0) - (b.created || 0));
-    d.innerHTML = `<h3>Highlights, notes & bookmarks</h3>` + (list.length ? list.map(n => `<div class="n" style="border-color:${BORDER[n.color] || BORDER.yellow}" onclick="jump('${esc(n.loc)}')">
-       ${n.kind === "bookmark" ? `<b>Bookmark</b>` : ""}${n.text ? `<q>${esc(n.text.length > 280 ? n.text.slice(0, 280) + "..." : n.text)}</q>` : ""}${n.note ? `<div>${esc(n.note)}</div>` : ""}
+    d.innerHTML = `<h3>Highlights, notes & bookmarks</h3><p><button class="b g" onclick="pageNote()">+ Note on this page</button></p>` + (list.length ? list.map(n => `<div class="n" style="border-color:${BORDER[n.color] || BORDER.yellow}" ${n.loc ? `onclick="jump('${esc(n.loc)}')"` : ""}>
+       <div class="kind">${n.kind === "bookmark" ? "Bookmark" : n.kind === "note" ? (n.loc ? "Page note" : "Book note") : "Highlight"}</div>${n.text ? `<q>${esc(n.text.length > 280 ? n.text.slice(0, 280) + "..." : n.text)}</q>` : ""}${n.note ? `<div>${esc(n.note)}</div>` : ""}
        <div class="m"><span>${esc(n.chapter || "")}</span><span><a href="#" onclick="event.stopPropagation();event.preventDefault();editNoteById(${n.id})">${n.kind === "bookmark" ? "remove" : "edit"}</a></span></div></div>`).join("")
-       : `<p>Select some text to highlight it or add a note. Your place is saved automatically.</p>`);
+       : `<p>Tap the pen button to highlight a paragraph, write a note on this page or bookmark it. You can also select text. Your place is saved automatically.</p>`);
   }
 }
 function editNoteById(id) {
