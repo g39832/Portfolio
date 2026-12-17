@@ -675,7 +675,8 @@ spec:
             - name: scripts
               configMap: {name: offsite-backup-scripts}
 ---
-# Book Scout: library database (topics, finds, requests, books, shelves, highlights, notes). mini PC.
+# Book Scout: library database (topics, finds, requests, books, shelves, highlights, notes) plus the
+# books Grayson uploads (those can't be downloaded again; the free books can). mini PC.
 # The book files on /mnt/ssd2/books are not included: they can all be downloaded again.
 apiVersion: batch/v1
 kind: CronJob
@@ -702,9 +703,12 @@ spec:
               image: ghcr.io/g39832/portfolio-blog:latest
               imagePullPolicy: IfNotPresent
               command: [python3, /scripts/snapshot.py]
+              env:
+                - {name: SKIP_NAMES, value: pylib}  # pip-installed helper, re-installs itself
               securityContext: {runAsUser: 0, runAsGroup: 0}
               volumeMounts:
                 - {name: library, mountPath: /data/library}
+                - {name: uploads, mountPath: /data/uploads, readOnly: true}
                 - {name: snapshot, mountPath: /snapshot}
                 - {name: scripts, mountPath: /scripts}
               resources:
@@ -735,6 +739,8 @@ spec:
           volumes:
             - name: library
               hostPath: {path: /opt/library, type: Directory}
+            - name: uploads
+              hostPath: {path: /mnt/ssd2/books/upload, type: DirectoryOrCreate}
             - {name: snapshot, emptyDir: {}}
             - {name: cache, emptyDir: {}}
             - name: scripts

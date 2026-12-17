@@ -171,6 +171,17 @@
   @keyframes sp { to { transform:rotate(360deg); } }
 
   .mbrand, .more-sheet { display:none; }
+  .upl { padding:12px 16px; margin-bottom:10px; }
+  .upl .ut { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .upl .bar { height:5px; background:var(--sunk); border-radius:3px; margin:8px 0 6px; overflow:hidden; }
+  .upl .bar i { display:block; height:100%; background:var(--accent); transition:width .2s; }
+  .upl .us { font-size:13.5px; color:var(--muted); }
+  .upl.ok .bar i { background:#3d8b5a; width:100% !important; } .upl.ok .us { color:#2f7a4c; }
+  .upl.err .bar i { background:#b54a3c; } .upl.err .us { color:#a33d30; }
+  .dropzone { display:none; position:fixed; inset:0; z-index:60; background:rgba(31,53,80,.82); color:#fff; align-items:center; justify-content:center; text-align:center; pointer-events:none; }
+  .dropzone > div { border:2px dashed rgba(255,255,255,.7); border-radius:18px; padding:40px 56px; display:flex; flex-direction:column; align-items:center; gap:8px; }
+  .dropzone b { font:600 22px Georgia, serif; } .dropzone span { opacity:.8; }
+  body.dropping .dropzone { display:flex; }
   @media (max-width:900px) {
     .app { grid-template-columns:minmax(0,1fr); }
     aside, main { min-width:0; }
@@ -255,6 +266,8 @@
 </div>
 <dialog id="dlg"></dialog>
 <div class="more-sheet" id="more"></div>
+<input type="file" id="upf" multiple accept=".pdf,.epub,.txt,.md,.markdown,application/pdf,application/epub+zip,text/plain" hidden onchange="uploadFiles(this.files); this.value=''">
+<div class="dropzone"><div><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg><b>Drop to add to your library</b><span>PDF, EPUB, TXT or Markdown</span></div></div>
 <div class="toast" id="toast"></div>
 <script>
 const ICON = {
@@ -268,7 +281,40 @@ const ICON = {
   settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>'
 };
 const TABS = [["shelf","Library"],["finds","New finds"],["search","Discover"],["requests","Requests"],["topics","Topics"],["notes","Notes"],["settings","Settings"]];
-const SRC = {popular:"Famous & free", gutenberg:"Project Gutenberg", openlibrary:"Internet Archive", textbooks:"Open Textbook Library", freeprog:"Free Programming Books", web:"Web"};
+const UPICON = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px;vertical-align:-3px"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>`;
+// ---- your own books: pick files (phone or computer) or drop them anywhere on the page
+const UPOK = /\.(pdf|epub|txt|md|markdown)$/i;
+let upBusy = 0;
+function uploadFiles(list) {
+  const files = [...list].filter(f => UPOK.test(f.name));
+  const bad = list.length - files.length;
+  if (bad) toast(`Skipped ${bad === 1 ? "a file" : bad + " files"}: Book Scout keeps PDF, EPUB, TXT and Markdown`, 4500);
+  if (!files.length) return;
+  if (tab !== "shelf") go("shelf");
+  files.forEach(f => {
+    const row = document.createElement("div");
+    row.className = "card upl";
+    row.innerHTML = `<div class="ut">${esc(f.name)}</div><div class="bar"><i style="width:0%"></i></div><div class="us">Uploading · ${size(f.size)}</div>`;
+    setTimeout(() => ($("#upq") || document.body).prepend(row), 50);
+    upBusy++;
+    const x = new XMLHttpRequest();
+    x.open("POST", "/api/upload?name=" + encodeURIComponent(f.name));
+    x.upload.onprogress = e => { if (e.lengthComputable) { const pc = Math.round(e.loaded / e.total * 100); row.querySelector("i").style.width = pc + "%";
+      row.querySelector(".us").textContent = pc < 100 ? `Uploading · ${pc}% of ${size(f.size)}` : "Adding to your library..."; } };
+    const done = (ok, msg) => { upBusy--; row.classList.add(ok ? "ok" : "err"); row.querySelector(".us").textContent = msg;
+      if (ok) setTimeout(() => row.remove(), 2500); if (!upBusy && tab === "shelf") setTimeout(() => go("shelf"), ok ? 600 : 0); };
+    x.onload = () => { let d = {}; try { d = JSON.parse(x.responseText); } catch (e) {}
+      d.ok ? done(true, `Added "${d.book.title}"`) : done(false, "Couldn't add it: " + (d.error || "server error " + x.status)); };
+    x.onerror = () => done(false, "Upload failed: check your connection");
+    x.send(f);
+  });
+}
+let dragN = 0;
+addEventListener("dragenter", e => { if ([...(e.dataTransfer?.types||[])].includes("Files")) { dragN++; document.body.classList.add("dropping"); } });
+addEventListener("dragleave", () => { if (--dragN <= 0) { dragN = 0; document.body.classList.remove("dropping"); } });
+addEventListener("dragover", e => e.preventDefault());
+addEventListener("drop", e => { e.preventDefault(); dragN = 0; document.body.classList.remove("dropping"); if (e.dataTransfer?.files?.length) uploadFiles(e.dataTransfer.files); });
+const SRC = {upload:"Your upload", popular:"Famous & free", gutenberg:"Project Gutenberg", openlibrary:"Internet Archive", textbooks:"Open Textbook Library", freeprog:"Free Programming Books", web:"Web"};
 const GENRES = ["Programming & Tech","Math","Science","Fiction","Fantasy","Science Fiction","Mystery & Crime","Horror","Adventure","Romance","Poetry","Plays","Children's","Humor","History","Biography","Philosophy","Religion","Business & Money","Games & Hobbies","Self-Help","Other"];
 let tab = location.hash.slice(1) || "shelf", S = {}, lastSearch = {q:"", results:[]}, SHELVES = [], BOOKS = [];
 let groupBy = localStorage.getItem("bs-group") || "topic";
@@ -319,7 +365,8 @@ async function shelf(m) {
   const files = BOOKS.filter(b => b.file).length, inprog = BOOKS.filter(b => b.pct > 0 && !b.finished).length;
   const dl = Object.entries(S.downloads || {});
   m.innerHTML = head("Library", BOOKS.length ? `${plural(BOOKS.length, "book")} · ${files} saved on your server · ${inprog} in progress` : "",
-      `<button class="btn ghost" onclick="newShelf()">New collection</button><button class="btn" onclick="go('search')">Find books</button>`) +
+      `<button class="btn ghost" onclick="newShelf()">New collection</button><button class="btn ghost" onclick="$('#upf').click()">${UPICON}Upload</button><button class="btn" onclick="go('search')">Find books</button>`) +
+    `<div id="upq"></div>` +
     (() => { const busy = dl.filter(([k,v]) => !String(v).startsWith("failed")).length;
       return busy ? `<div class="card" style="padding:12px 16px"><span class="spin"></span> Copying ${plural(busy, "book")} to your server...</div>` : ""; })() +
     (reading.length ? `<div class="shelf-head"><h2>Continue reading</h2></div><div class="continue">${reading.map(b => `<div class="cont" onclick="location.href='/read?id=${b.id}'"><img src="/cover/${b.id}" alt=""><div><div class="t">${esc(b.title)}</div><div class="a">${esc(b.author||"")}</div><div class="bar"><i style="width:${Math.round(b.pct)}%"></i></div><div class="p">${Math.round(b.pct)}% · ${ago(b.last_read)}</div></div></div>`).join("")}</div>` : "") +
@@ -413,7 +460,8 @@ async function addShelfHere(id) {
   await api(`/api/books/${id}/meta`, {genre:$("#bg").value, topic:$("#bt").value, shelves:[...keep, r.id]});
   bookInfo(id);
 }
-async function delBook(id) { if (!confirm("Remove this book, its file and its notes from your library?")) return; dlg.onclose = null; await api(`/api/books/${id}/delete`, {}); dlg.close(); toast("Removed from your library"); render(); }
+async function delBook(id) { const mine = (BOOKS.find(b => b.id === id) || {}).source === "upload";
+  if (!confirm(mine ? "Delete this book you uploaded? Its file and notes are removed from your server for good (last night's backup still has it)." : "Remove this book, its file and its notes from your library?")) return; dlg.onclose = null; await api(`/api/books/${id}/delete`, {}); dlg.close(); toast("Removed from your library"); render(); }
 
 /* ---------------------------------------------------------------- results */
 function resultCard(r, extra="") {

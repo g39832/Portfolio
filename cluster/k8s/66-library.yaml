@@ -6,7 +6,8 @@
 # shipped as the ConfigMap library-files. Put it up or update it with
 #   bash ~/Portfolio/cluster/library/deploy.sh        (on the mini PC, or anywhere with kubectl)
 # Database: /opt/library/library.db on the mini PC (nightly to B2, see 92-app-backups.yaml).
-# Book files + covers: /mnt/ssd2/books (second SSD; re-downloadable, not backed up).
+# Book files + covers: /mnt/ssd2/books (second SSD). Downloaded books can be fetched again; books you
+# upload (/mnt/ssd2/books/upload) are backed up to B2 nightly with the database (92-app-backups.yaml).
 # Weekly Discord summary: Secret library-discord (optional), made by deploy.sh from the backup-alert webhook.
 apiVersion: v1
 kind: Namespace

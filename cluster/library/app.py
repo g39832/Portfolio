@@ -1363,6 +1363,95 @@ def keep_offline(bid):
     describe_book(bid, force=True)
 
 
+# ------------------------------------------------------------------ your own books (uploads)
+UPLOADS = os.path.join(BOOKS, "upload")   # backed up to B2 every night (they can't be downloaded again)
+UPLOAD_MAX = int(os.environ.get("UPLOAD_MAX_MB", "300")) * 1024 * 1024
+
+
+def _book_meta(path, fmt):
+    """Title and author from inside the file (EPUB package data or PDF info)."""
+    title = author = ""
+    try:
+        if fmt == "epub":
+            z = zipfile.ZipFile(path)
+            cont = z.read("META-INF/container.xml").decode("utf-8", "replace")
+            opf = z.read(re.search(r'full-path="([^"]+)"', cont).group(1)).decode("utf-8", "replace")
+            t = re.search(r"<dc:title[^>]*>(.*?)</dc:title>", opf, re.S)
+            a = re.findall(r"<dc:creator[^>]*>(.*?)</dc:creator>", opf, re.S)
+            title = html.unescape(re.sub(r"<[^>]+>", "", t.group(1))).strip() if t else ""
+            author = ", ".join(html.unescape(re.sub(r"<[^>]+>", "", x)).strip() for x in a[:3])
+        elif fmt == "pdf":
+            info = _pypdf().PdfReader(path).metadata or {}
+            title, author = str(info.get("/Title") or "").strip(), str(info.get("/Author") or "").strip()
+    except Exception:
+        pass
+    if re.match(r"(untitled|microsoft word|document\d*|.*\.(docx?|tex|indd))$", title, re.I):
+        title = ""  # junk titles PDFs often carry
+    return title, author
+
+
+def _text_to_epub(raw, name, dest):
+    """A .txt or .md file -> EPUB, split into chapters at headings, so it opens in the reader."""
+    text = raw.decode("utf-8", "replace")
+    md = name.lower().endswith((".md", ".markdown"))
+    if not md:  # plain text: blank-line paragraphs; lines like "CHAPTER 1" / "Chapter One" become headings
+        text = re.sub(r"(?m)^[ \t]*((?i:chapter|part|book)[ \t]+[\w\-]+.*|[A-Z][A-Z \d'.,:-]{3,60})[ \t]*$", r"## \1", text)
+    parts = re.split(r"(?m)^(?=#{1,2} )", text)
+    chapters = []
+    for part in parts:
+        body = md_to_xhtml(part) if md or part.startswith("## ") else \
+            "".join(f"<p>{html.escape(p.strip())}</p>" for p in re.split(r"\n\s*\n", part) if p.strip())
+        if not re.sub(r"<.*?>|\s", "", body):
+            continue
+        h = re.search(r"<h[12]>(.*?)</h[12]>", body)
+        chapters.append(((html.unescape(re.sub(r"<.*?>", "", h.group(1))) if h else f"Part {len(chapters) + 1}")[:120], body))
+    if not chapters:
+        raise ValueError("the file is empty")
+    title = re.sub(r"[_-]+", " ", os.path.splitext(name)[0]).strip()
+    return _write_epub({"title": title, "author": ""}, "upload:" + name, chapters, dest)
+
+
+def add_upload(name, tmp_path, topic=""):
+    """Put an uploaded file into the library. Returns the new book id."""
+    name = os.path.basename(name or "book")
+    with open(tmp_path, "rb") as f:
+        head = f.read(8)
+    ext = os.path.splitext(name)[1].lower()
+    os.makedirs(UPLOADS, exist_ok=True)
+    base = os.path.join(UPLOADS, safe_name(os.path.splitext(name)[0]) or "book")
+    while any(os.path.exists(base + x) for x in (".pdf", ".epub")):
+        base += "-2"
+    if head.startswith(b"%PDF"):
+        fmt = "pdf"
+    elif head.startswith(b"PK") and ext != ".zip":
+        fmt = "epub"
+    elif ext in (".txt", ".md", ".markdown", ".text"):
+        fmt = "text"
+    else:
+        raise ValueError("Book Scout can keep PDF, EPUB, TXT and Markdown files")
+    if fmt == "text":
+        with open(tmp_path, "rb") as f:
+            path, fmt, size = _text_to_epub(f.read(), name, base)
+        os.remove(tmp_path)
+    else:
+        path = f"{base}.{fmt}"
+        os.replace(tmp_path, path)
+        size = os.path.getsize(path)
+    title, author = _book_meta(path, fmt)
+    title = title or re.sub(r"[_-]+", " ", os.path.splitext(name)[0]).strip() or "Untitled"
+    key = "upload:" + hashlib.sha1(f"{name}{size}{time.time()}".encode()).hexdigest()[:16]
+    with db() as c:
+        bid = c.execute("INSERT INTO books(key,title,author,source,page_url,file,fmt,size,topic,added) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                        (key, title[:300], author[:200], "upload", "", os.path.relpath(path, BOOKS).replace(os.sep, "/"), fmt, size,
+                         (topic or "").strip()[:60] or "My uploads", time.time())).lastrowid
+    cov = save_cover(bid, path, "")
+    genre = genre_from([topic or ""], title)
+    with db() as c:
+        c.execute("UPDATE books SET cover=?, genre=? WHERE id=?", (cov, genre, bid))
+    threading.Thread(target=describe_book, args=(bid,), daemon=True).start()
+    return bid
+
+
 # ------------------------------------------------------------------ weekly scan
 def log(msg):
     status["scan_log"] = (status["scan_log"] + [time.strftime("%H:%M:%S ") + msg])[-200:]
@@ -1754,8 +1843,37 @@ class H(BaseHTTPRequestHandler):
             traceback.print_exc()
             return self.send(500, {"error": str(e)[:300]})
 
+    def upload(self):
+        """The browser sends the file itself as the request body (name in ?name=), streamed to disk."""
+        qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        n = int(self.headers.get("Content-Length") or 0)
+        if n <= 0:
+            return self.send(400, {"error": "no file"})
+        if n > UPLOAD_MAX:
+            return self.send(413, {"error": f"that file is over {UPLOAD_MAX // 1048576} MB"})
+        os.makedirs(UPLOADS, exist_ok=True)
+        tmp = os.path.join(UPLOADS, f".incoming-{threading.get_ident()}-{time.time():.0f}")
+        try:
+            with open(tmp, "wb") as f:
+                left = n
+                while left:
+                    chunk = self.rfile.read(min(65536, left))
+                    if not chunk:
+                        break
+                    f.write(chunk); left -= len(chunk)
+            bid = add_upload((qs.get("name") or ["book"])[0], tmp, (qs.get("topic") or [""])[0])
+            return self.send(200, {"ok": True, "book": self.book(bid)})
+        except Exception as e:
+            traceback.print_exc()
+            return self.send(400, {"error": str(e)[:300]})
+        finally:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+
     def do_POST(self):
         p = urllib.parse.urlparse(self.path).path
+        if p == "/api/upload":
+            return self.upload()
         try:
             d = self.body()
             if p == "/api/topics":
