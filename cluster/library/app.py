@@ -726,24 +726,34 @@ def repair_all():
 
 # ---- natural read-aloud voice: Kokoro (open source, runs on the mini PC; see k8s/66-library.yaml)
 VOICE_URL = os.environ.get("VOICE_URL", "http://voice.library.svc.cluster.local:8880")
+# Several voice servers may be listed, comma-separated, fastest first: the first one that answers is used.
+VOICE_URLS = [u.strip().rstrip("/") for u in VOICE_URL.split(",") if u.strip()]
 VOICES = [("af_heart", "Heart (US, warm)"), ("af_bella", "Bella (US)"), ("af_nicole", "Nicole (US, soft)"),
           ("am_michael", "Michael (US)"), ("am_fenrir", "Fenrir (US, deep)"), ("am_puck", "Puck (US, lively)"),
           ("bf_emma", "Emma (British)"), ("bf_isabella", "Isabella (British)"), ("bm_george", "George (British)"),
           ("bm_fable", "Fable (British, storyteller)"), ("bm_lewis", "Lewis (British, deep)")]
 TTS_DIR = os.path.join(BOOKS, ".tts")
 tts_gate = threading.Semaphore(2)      # the mini PC's CPU makes the audio; two at a time keeps it quick
-tts_locks, voice_state = {}, {"ok": None, "at": 0}
+tts_locks, voice_state = {}, {}  # voice_state: url -> {"ok", "at"}
+
+
+def voice_alive():
+    """The voice servers that answer right now, in order (checked every 20 seconds, or 5 if it was down)."""
+    now = time.time()
+    for u in VOICE_URLS:
+        st = voice_state.setdefault(u, {"ok": False, "at": 0})
+        if now - st["at"] > (20 if st["ok"] else 5):  # a server that was down is looked at again sooner
+            try:
+                urllib.request.urlopen(u + "/health", timeout=3).read()
+                st["ok"] = True
+            except Exception:
+                st["ok"] = False
+            st["at"] = now
+    return [u for u in VOICE_URLS if voice_state[u]["ok"]]
 
 
 def voice_up():
-    if time.time() - voice_state["at"] > 60:
-        try:
-            urllib.request.urlopen(VOICE_URL + "/health", timeout=3).read()
-            voice_state["ok"] = True
-        except Exception:
-            voice_state["ok"] = False
-        voice_state["at"] = time.time()
-    return voice_state["ok"]
+    return bool(voice_alive())
 
 
 def tts_file(voice, text):
@@ -756,10 +766,19 @@ def tts_file(voice, text):
         lk = tts_locks.setdefault(key, threading.Lock())
     with lk, tts_gate:
         if not os.path.exists(path):
-            req = urllib.request.Request(VOICE_URL + "/v1/audio/speech", json.dumps(
-                {"model": "kokoro", "input": text, "voice": voice, "response_format": "mp3", "speed": 1.0}).encode(),
-                {"Content-Type": "application/json"})
-            data = urllib.request.urlopen(req, timeout=120).read()
+            body = json.dumps({"model": "kokoro", "input": text, "voice": voice, "response_format": "mp3", "speed": 1.0}).encode()
+            data, err = None, None
+            for u in voice_alive() or VOICE_URLS:  # fastest first; if it has just gone away, the next one
+                try:
+                    req = urllib.request.Request(u + "/v1/audio/speech", body, {"Content-Type": "application/json"})
+                    data = urllib.request.urlopen(req, timeout=120).read()
+                    break
+                except Exception as e:
+                    err = e
+                    voice_state.setdefault(u, {})["ok"] = False
+                    voice_state[u]["at"] = time.time()
+            if data is None:
+                raise err or OSError("no voice server answered")
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path + ".part", "wb") as f:
                 f.write(data)
