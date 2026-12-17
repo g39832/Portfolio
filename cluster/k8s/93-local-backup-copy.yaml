@@ -16,7 +16,7 @@ metadata:
   name: local-backup-copy
   namespace: cluster-backup
 data:
-  REPOS: "ledger blog cluster minipc-docker code-server crowdsec forgejo jellyfin minecraft grafana pihole-pi2 pihole-pi5 portainer speedtest"
+  REPOS: "ledger blog cluster minipc-docker kuma library code-server crowdsec forgejo jellyfin minecraft grafana pihole-pi2 pihole-pi5 portainer speedtest"
   copy.sh: |
     #!/bin/sh
     # Env from the offsite-backup Secret: B2_ACCOUNT_ID, B2_ACCOUNT_KEY, RESTIC_REPOSITORY

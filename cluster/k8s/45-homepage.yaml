@@ -171,9 +171,9 @@ data:
     - Monitoring:
         - Uptime Kuma:
             icon: uptime-kuma.png
-            href: http://100.65.25.77:3001
-            description: Is everything up? (mini PC, outside the cluster)
-            siteMonitor: http://192.168.1.39:3001
+            href: http://100.120.223.33:3001
+            description: Is everything up? (Pi 5, so it keeps watching when the mini PC is down)
+            siteMonitor: http://192.168.1.35:3001
         - Speedtest:
             icon: speedtest-tracker.png
             href: http://100.65.25.77:30450
@@ -331,7 +331,7 @@ spec:
       annotations:
         # Homepage doesn't notice ConfigMap changes (subPath mounts). Add 1 to this number in the
         # same commit as a config change, and Argo CD restarts Homepage with the new config.
-        homelab/config-version: "13"
+        homelab/config-version: "14"
     spec:
       serviceAccountName: homepage
       automountServiceAccountToken: true

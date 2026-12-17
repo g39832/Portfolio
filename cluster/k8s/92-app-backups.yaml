@@ -1,7 +1,7 @@
 # Nightly off-site backups of every other app's settings to Backblaze B2 (same bucket, password and
 # Discord failure alerts as 90-offsite-backup.yaml; each app gets its own folder b2:<bucket>:<app>).
 #   5:00 grafana   5:05 portainer   5:10 crowdsec   5:15 pihole-pi2   5:20 pihole-pi5
-#   5:25 jellyfin  5:30 minipc-docker (Uptime Kuma + Pi-hole #3)  5:35 forgejo  5:40 code-server  5:45 speedtest  5:55 library   Chicago time
+#   5:25 jellyfin  5:30 minipc-docker (Pi-hole #3)  5:32 kuma (Pi 5)  5:35 forgejo  5:40 code-server  5:45 speedtest  5:55 library   Chicago time
 # Same two steps: snapshot.py makes a consistent copy (SQLite via its backup API), backup.sh uploads
 # it with restic (encrypted), keeps 7 daily + 4 weekly + 12 monthly, checks the repository.
 # Snapshots run as root so they can read every app's files; nothing here ever writes to them.
@@ -408,7 +408,7 @@ spec:
             - name: scripts
               configMap: {name: offsite-backup-scripts}
 ---
-# The mini PC's plain-Docker apps (outside k3s): Uptime Kuma (monitors, Discord alert) and Pi-hole #3.
+# The mini PC's plain-Docker app (outside k3s): Pi-hole #3. (Uptime Kuma moved to the Pi 5: offsite-backup-kuma.)
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -438,7 +438,6 @@ spec:
               env:
                 - {name: SKIP_NAMES, value: "pihole-FTL.db,error.log,screenshots"}
               volumeMounts:
-                - {name: kuma, mountPath: /data/uptime-kuma}
                 - {name: pihole, mountPath: /data/pihole-minipc}
                 - {name: snapshot, mountPath: /snapshot}
                 - {name: scripts, mountPath: /scripts}
@@ -468,10 +467,75 @@ spec:
                 requests: {cpu: 50m, memory: 64Mi}
                 limits: {memory: 512Mi}
           volumes:
-            - name: kuma
-              hostPath: {path: /opt/uptime-kuma/data, type: Directory}
             - name: pihole
               hostPath: {path: /opt/pihole/etc, type: Directory}
+            - {name: snapshot, emptyDir: {}}
+            - {name: cache, hostPath: {path: /var/cache/restic-backups, type: DirectoryOrCreate}}
+            - name: scripts
+              configMap: {name: offsite-backup-scripts}
+---
+# Uptime Kuma (plain Docker on the Pi 5 since 2026-12, moved off the mini PC so it keeps watching
+# when the mini PC is down): monitors, status history, Discord alert settings.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: offsite-backup-kuma
+  namespace: cluster-backup
+spec:
+  schedule: "32 5 * * *"
+  timeZone: America/Chicago
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          restartPolicy: Never
+          nodeSelector: {kubernetes.io/hostname: raspberrypi}
+          initContainers:
+            - name: snapshot
+              image: ghcr.io/g39832/portfolio-blog:latest
+              imagePullPolicy: IfNotPresent
+              command: [python3, /scripts/snapshot.py]
+              securityContext: {runAsUser: 0, runAsGroup: 0}
+              env:
+                - {name: SKIP_NAMES, value: "screenshots"}
+              volumeMounts:
+                - {name: kuma, mountPath: /data/uptime-kuma}
+                - {name: snapshot, mountPath: /snapshot}
+                - {name: scripts, mountPath: /scripts}
+              resources:
+                requests: {cpu: 20m, memory: 32Mi}
+                limits: {memory: 256Mi}
+          containers:
+            - name: restic
+              image: restic/restic:0.19.1
+              command: [sh, /scripts/backup.sh]
+              envFrom:
+                - secretRef: {name: offsite-backup}
+              env:
+                - {name: APP, value: kuma}
+                - {name: REPO_NAME, value: kuma}
+                - {name: HOME, value: /cache}
+                - {name: RESTIC_CACHE_DIR, value: /cache/restic}
+                - name: NAMESPACE
+                  valueFrom: {fieldRef: {fieldPath: metadata.namespace}}
+                - name: JOB_NAME
+                  valueFrom: {fieldRef: {fieldPath: "metadata.labels['job-name']"}}
+              volumeMounts:
+                - {name: snapshot, mountPath: /snapshot}
+                - {name: scripts, mountPath: /scripts}
+                - {name: cache, mountPath: /cache}
+              resources:
+                requests: {cpu: 50m, memory: 64Mi}
+                limits: {memory: 512Mi}
+          volumes:
+            - name: kuma
+              hostPath: {path: /opt/uptime-kuma/data, type: Directory}
             - {name: snapshot, emptyDir: {}}
             - {name: cache, hostPath: {path: /var/cache/restic-backups, type: DirectoryOrCreate}}
             - name: scripts

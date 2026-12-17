@@ -39,7 +39,7 @@ Their saved data lives in `/var/lib/rancher/k3s/storage/` on this machine.
 | What | Address | Data |
 |---|---|---|
 | Pi-hole #3 (Tailscale's third DNS server) | DNS `:53`, admin `http://100.65.25.77:8082/admin` | `/opt/pihole/etc` |
-| Uptime Kuma (Discord alerts) | `http://100.65.25.77:3001` | `/opt/uptime-kuma/data` |
+| Uptime Kuma (Discord alerts) | moved to the Pi 5 (`http://100.120.223.33:3001`, `/opt/uptime-kuma/data` there) by `watch/move-kuma.sh` | |
 
 How they were started (re-run to recreate them; the data folders are reused):
 
