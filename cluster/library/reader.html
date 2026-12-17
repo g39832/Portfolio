@@ -257,6 +257,12 @@ addEventListener("online", flushOutbox); flushOutbox();
 // offline: register the helper and keep books you open on this phone
 const OFF = "serviceWorker" in navigator && isSecureContext;
 if (OFF) navigator.serviceWorker.register("/sw.js").catch(() => {});
+// When a new version of Book Scout arrives, switch to it right away (once) instead of showing the old page.
+if (OFF && navigator.serviceWorker.controller) {
+  let swapped = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!swapped && !(typeof TTS !== "undefined" && TTS.on)) { swapped = true; location.reload(); } });  // never while reading aloud
+  navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {});
+}
 // A book saved on this phone that changed on the server since (Book Scout repaired it): drop the old copy
 // before opening, so the fixed one is read now and saved again afterwards.
 async function freshCopy() {

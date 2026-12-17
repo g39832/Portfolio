@@ -4,7 +4,7 @@
 //   bs-books  the book files you saved for offline (and their covers)
 // Book files are only stored when the page asks (Save on this phone, or opening a book with
 // "keep books I open" on). Online, everything else still comes fresh from the server first.
-const VERSION = "bs-shell-v4";
+const VERSION = "bs-shell-v5";
 // Ids 86-98 were given to new books on 2026-12-17 after older books with the same ids were deleted.
 // Drop anything this phone kept for the old books, and always re-check those covers with the server.
 const REUSED = new Set([86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98]);
@@ -76,7 +76,7 @@ self.addEventListener("fetch", e => {
   } else if (p.startsWith("/api/")) {
     e.respondWith(networkFirst(req, "bs-api", url.pathname + url.search, 6000));
   } else if (req.mode === "navigate" || p === "/" || p === "/read") {
-    e.respondWith(networkFirst(req, VERSION, p === "/read" ? "/read" : "/", 5000));
+    e.respondWith(networkFirst(req, VERSION, p === "/read" ? "/read" : "/", 15000));  // a busy server is still better than an old page
   } else if (p.startsWith("/vendor/") || p.startsWith("/app-icon") || p === "/manifest.json") {
     e.respondWith(caches.match(p).then(hit => hit || fetch(req).then(r => { if (r.ok) caches.open(VERSION).then(c => c.put(p, r.clone())); return r; })));
   }

@@ -398,6 +398,8 @@ addEventListener("drop", e => { e.preventDefault(); dragN = 0; document.body.cla
 const SRC = {upload:"Your upload", popular:"Famous & free", gutenberg:"Project Gutenberg", openlibrary:"Internet Archive", textbooks:"Open Textbook Library", freeprog:"Free Programming Books", web:"Web"};
 const GENRES = ["Programming & Tech","Math","Science","Fiction","Fantasy","Science Fiction","Mystery & Crime","Horror","Adventure","Romance","Poetry","Plays","Children's","Humor","History","Biography","Philosophy","Religion","Business & Money","Games & Hobbies","Self-Help","Other"];
 let tab = location.hash.slice(1) || "shelf", S = {}, lastSearch = {q:"", results:[]}, SHELVES = [], BOOKS = [];
+// 2026-12-17: the calmer topic view is the new default; move everyone onto it once (other groupings still one tap away)
+if (!localStorage.getItem("bs-ui-topics")) { localStorage.setItem("bs-group", "topic"); localStorage.setItem("bs-topic", ""); localStorage.setItem("bs-ui-topics", "1"); }
 let groupBy = localStorage.getItem("bs-group") || "topic";
 let openTopic = localStorage.getItem("bs-topic") || "", openSec = "";
 const $ = s => document.querySelector(s);
@@ -433,6 +435,12 @@ const SECURE = "https://raspberrypi.tail359496.ts.net";   // Tailscale https add
 const OFF = "serviceWorker" in navigator && isSecureContext;
 let SAVED = new Set();
 if (OFF) { navigator.serviceWorker.register("/sw.js").catch(() => {}); navigator.storage?.persist?.().catch(() => {}); }
+// When a new version of Book Scout arrives, switch to it right away (once) instead of showing the old page.
+if (OFF && navigator.serviceWorker.controller) {
+  let swapped = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!swapped) { swapped = true; location.reload(); } });
+  navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {});
+}
 async function savedIds() {
   if (!OFF) return new Set();
   const keys = await (await caches.open("bs-books")).keys();
