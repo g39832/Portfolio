@@ -46,6 +46,19 @@ PAID = re.compile(r"o'?reilly|oreilly|manning|packt|apress|wiley|pearson|for dum
                   r"elsevier|pragmatic|addison|prentice|cengage|bookey|blinkist|getabstract|up and running|in action\b|"
                   r"cookbook|bible\b.*(edition|\d{4})|\b\d(st|nd|rd|th) edition|solutions? manual|test bank", re.I)
 
+# Topics about computing skip Project Gutenberg (it has almost no technical books; "operating systems" returned
+# surgery and tractor manuals) and keep only on-topic results from the other sources.
+TECH = re.compile(r"\b(comput\w*|program\w*|software|devops|linux|unix|kubernetes|k8s|docker|container\w*|cloud|network\w*|"
+                  r"algorithm\w*|data|database\w*|security|crypto\w*|operating|kernel|python|java\w*|rust|golang|go|c\+\+|"
+                  r"terraform|ansible|git|sre|reliability|machine learning|ai|deep learning|compiler\w*|web|backend|frontend|"
+                  r"api|systems?|engineering|math\w*|statistic\w*|bash|shell)\b", re.I)
+PUBLIC_DOMAIN_BEFORE = 1930   # US public domain cut-off for an Internet Archive scan to count as a free download
+
+
+def is_tech(q):
+    return bool(TECH.search(q or ""))
+
+
 lock = threading.RLock()
 status = {"scanning": False, "scan_log": [], "downloads": {}}
 
@@ -172,6 +185,9 @@ def src_openlibrary(q, n=8):
     for d in fetch_json(url).get("docs", []):
         if d.get("ebook_access") != "public" or not d.get("ia"):
             continue
+        year = d.get("first_publish_year") or 0
+        if not year or year >= PUBLIC_DOMAIN_BEFORE:
+            continue  # Open Library marks some modern paid books "public"; only old scans are safely free
         cov = f"https://covers.openlibrary.org/b/id/{d['cover_i']}-M.jpg" if d.get("cover_i") else \
             f"https://archive.org/services/img/{d['ia'][0]}"
         out.append(dict(key="openlibrary:" + d["key"].split("/")[-1], source="openlibrary", title=d.get("title", ""),
@@ -186,7 +202,13 @@ def src_openlibrary(q, n=8):
 def src_textbooks(q, n=6):
     d = fetch_json("https://open.umn.edu/opentextbooks/textbooks.json?term=" + urllib.parse.quote(q))
     out = []
-    for b in d.get("data", [])[:n]:
+    words = [w for w in norm(q) if len(w) > 2]
+    for b in d.get("data", [])[:n * 3]:
+        about = set(norm(b.get("title", "") + " " + " ".join(s.get("name", "") for s in b.get("subjects", []))))
+        if words and not any(w in about or w.rstrip("s") in about for w in words):
+            continue  # the site's text search also matches descriptions, which drags in unrelated books
+        if len(out) >= n:
+            break
         fm = {f.get("type"): f.get("url") for f in b.get("formats", [])}
         dl = next((u for t, u in fm.items() if t in ("PDF", "EPUB", "eBook") and file_kind(u or "")), "")
         dl = dl or fm.get("PDF") or fm.get("EPUB") or ""
@@ -223,7 +245,10 @@ def _freeprog_items():
 def src_freeprog(q, n=6):
     words = norm(q)
     out = []
-    for title, url, who, section in _freeprog_items():
+    items = list(_freeprog_items())
+    in_title = lambda t: all(w in norm(t) or w.rstrip("s") in [x.rstrip("s") for x in norm(t)] for w in words)
+    items.sort(key=lambda it: (not in_title(it[0]), not file_kind(it[1])))  # title matches first, then downloads
+    for title, url, who, section in items:
         hay = set(norm(title + " " + section))
         hay |= {w[:-1] for w in hay if w.endswith("s")}  # "systems" also matches "system"
         if all(w in hay or w.rstrip("s") in hay for w in words) and not blocked(url) \
@@ -241,7 +266,9 @@ def src_web(q, n=8):
     """General web search (DuckDuckGo's plain page). Keeps book-looking results, skips pirate sites and re-uploads
     of paid books. Only results from TRUSTED sites can be auto-downloaded; the rest say 'check the license'."""
     out, seen = [], set()
-    for query in (q + " free ebook pdf", q + " public domain book"):
+    # Best phrasings from a test of 8 on DuckDuckGo (kubernetes / operating systems / machine learning, 2026-12-16):
+    # "free textbook" and "creative commons book" found the most usable free books (9 each); "free ebook pdf" 5.
+    for query in (q + " free textbook", q + " creative commons book"):
         page = fetch("https://lite.duckduckgo.com/lite/?q=" + urllib.parse.quote(query), headers={"User-Agent": "Mozilla/5.0"})
         for m in re.finditer(r'<a[^>]*href="([^"]+)"[^>]*class=.result-link.[^>]*>(.*?)</a>(.*?)(?=class=.result-link.|$)', page, re.S):
             link = html.unescape(m.group(1))
@@ -255,6 +282,11 @@ def src_web(q, n=8):
             seen.add(link)
             if PAID.search(title + " " + urllib.parse.unquote(link)):
                 continue
+            if re.search(r"github(usercontent)?\.com/.+\.(pdf|epub)$", link, re.I) or "/blob/" in link:
+                continue  # personal GitHub folders of book files are mostly re-uploads of paid books
+            if re.search(r"archive\.org|openlibrary\.org|scribd\.com|academia\.edu|researchgate\.net|slideshare", link) \
+                    or re.search(r"\bbooks\b\s*(-|\||$)|free download, borrow|^free .* books", title, re.I):
+                continue  # lending pages and lists of books, not a book
             kind = file_kind(link)
             text = (title + " " + desc).lower()
             bookish = kind or re.search(r"\b(e-?books?|books?|textbook|novel|stories|guide|handbook|edition)\b", text)
@@ -278,6 +310,9 @@ SRC_FUN = dict(gutenberg=src_gutenberg, openlibrary=src_openlibrary, textbooks=s
 
 def search_all(q, sources=None, n=8):
     sources = [s for s in (sources or SOURCES) if s in SRC_FUN]
+    if is_tech(q) and len(sources) > 1:
+        # Gutenberg has almost no technical books, and the only Internet Archive scans we may download are pre-1930.
+        sources = [s for s in sources if s not in ("gutenberg", "openlibrary")]
     results, errors = [], {}
 
     def run(s):
@@ -291,9 +326,18 @@ def search_all(q, sources=None, n=8):
                 errors[s] = str(r)[:200]
             else:
                 results += r
-    have = {r["key"]: r["id"] for r in rows("SELECT key,id FROM books")}
-    for r in results:
-        r["book_id"] = have.get(r["key"])
+    seen, uniq = set(), []
+    for r in results:  # the same book often comes back from two sources; keep the first (sources run best-first)
+        k = " ".join(norm(re.sub(r"\s*[:(\[-].*$", "", r["title"])))
+        if k and k in seen:
+            continue
+        seen.add(k); uniq.append(r)
+    results = uniq
+    books = rows("SELECT key,id,title FROM books")
+    have = {r["key"]: r["id"] for r in books}
+    have_title = {" ".join(norm(re.sub(r"\s*[:(\[-].*$", "", r["title"] or ""))): r["id"] for r in books}
+    for r in results:  # already in the library, by link or by title
+        r["book_id"] = have.get(r["key"]) or have_title.get(" ".join(norm(re.sub(r"\s*[:(\[-].*$", "", r["title"]))))
     return results, errors
 
 
@@ -644,27 +688,40 @@ def opds():
 
 
 # ------------------------------------------------------------------ generated covers
-PALETTE = ["#264653", "#2a9d8f", "#8a5a44", "#6d597a", "#b56576", "#355070", "#3d405b", "#606c38", "#7f5539", "#1d3557"]
+PALETTE = [("#23395b", "#e3b866"), ("#2f4f4f", "#d9c9a3"), ("#5a3e36", "#e8c39e"), ("#3f3351", "#cdb4db"),
+           ("#1f4e5f", "#9ed2c6"), ("#6b2d2d", "#f0c987"), ("#2d3a2e", "#b5c99a"), ("#38404a", "#f2a65a")]
 
 
 def svg_cover(b):
+    """A designed stand-in cover: colour from the title, title set to fit, author and a rule at the foot."""
     h = int(hashlib.md5((b["title"] or "").encode()).hexdigest(), 16)
-    bg = PALETTE[h % len(PALETTE)]
-    words, lines, cur = (b["title"] or "Untitled").split(), [], ""
-    for w in words:
-        if len(cur) + len(w) > 14 and cur:
+    bg, ac = PALETTE[h % len(PALETTE)]
+    title = re.sub(r"\s*[:(\[].*$", "", b["title"] or "Untitled").strip() or (b["title"] or "Untitled")
+    size = 26 if len(title) < 22 else 22 if len(title) < 44 else 18
+    width = int(150 / (size * 0.52))
+    lines, cur = [], ""
+    for w in title.split():
+        if len(cur) + len(w) + 1 > width and cur:
             lines.append(cur); cur = w
         else:
             cur = (cur + " " + w).strip()
     lines.append(cur)
-    lines = lines[:5]
-    tl = "".join(f'<tspan x="20" dy="{0 if i == 0 else 30}">{html.escape(l)}</tspan>' for i, l in enumerate(lines))
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300" width="200" height="300">'
-            f'<rect width="200" height="300" fill="{bg}"/><rect x="0" y="0" width="12" height="300" fill="#000" opacity=".18"/>'
-            f'<rect x="20" y="24" width="160" height="2" fill="#fff" opacity=".55"/>'
-            f'<text x="20" y="70" fill="#fff" font-family="Georgia,serif" font-size="24" font-weight="bold">{tl}</text>'
-            f'<text x="20" y="270" fill="#fff" opacity=".85" font-family="Georgia,serif" font-size="14">'
-            f'{html.escape((b["author"] or "")[:26])}</text></svg>')
+    if len(lines) > 6:
+        lines = lines[:6]; lines[-1] = lines[-1][:width - 1] + "\u2026"
+    lh = int(size * 1.18)
+    tl = "".join(f'<tspan x="24" dy="{0 if i == 0 else lh}">{html.escape(l)}</tspan>' for i, l in enumerate(lines))
+    author = html.escape((b["author"] or "").split(",")[0][:30])
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300">'
+            f'<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".07"/>'
+            f'<stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient></defs>'
+            f'<rect width="200" height="300" fill="{bg}"/><rect width="200" height="300" fill="url(#g)"/>'
+            f'<rect x="0" width="9" height="300" fill="#000" opacity=".22"/><rect x="9" width="1.5" height="300" fill="#fff" opacity=".12"/>'
+            f'<rect x="24" y="36" width="28" height="3" fill="{ac}"/>'
+            f'<text x="24" y="{62 + size}" fill="#fff" font-family="Georgia,\'Times New Roman\',serif" font-size="{size}" '
+            f'font-weight="700" letter-spacing="-.2">{tl}</text>'
+            f'<rect x="24" y="252" width="152" height="1" fill="#fff" opacity=".3"/>'
+            f'<text x="24" y="274" fill="{ac}" font-family="Helvetica,Arial,sans-serif" font-size="11" letter-spacing="1.2">'
+            f'{author.upper()}</text></svg>')
 
 
 # ------------------------------------------------------------------ web server
