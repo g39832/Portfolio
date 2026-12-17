@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1f3550">
+<script>
+// dark mode before anything draws (no white flash): "auto" follows the phone/computer setting
+function themeNow() { const t = localStorage.getItem("bs-theme") || "auto";
+  return t === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : t; }
+function paintTheme() { const d = themeNow() === "dark"; document.documentElement.classList.toggle("dark", d);
+  document.querySelector('meta[name=theme-color]')?.setAttribute("content", d ? "#12161c" : "#1f3550"); }
+paintTheme(); matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paintTheme);
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Book Scout">
@@ -21,6 +29,27 @@
     --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
     --radius:8px; --shadow:0 1px 2px rgba(20,20,20,.06),0 4px 14px rgba(20,20,20,.06);
   }
+  html.dark {
+    color-scheme:dark;
+    --bg:#13171d; --surface:#1b2027; --sunk:#232932; --line:#2b323c; --line-2:#3a424e;
+    --ink:#e6e9ee; --ink-2:#b9c0ca; --muted:#8c95a1;
+    --brand:#0f141a; --accent:#7fa8d6; --accent-soft:#1f2d3d;
+    --ok:#7cc39a; --ok-soft:#1b2e24; --warn:#e3b866; --warn-soft:#2f2617; --bad:#ec8f80;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.3);
+  }
+  html.dark .btn:not(.ghost):not(.danger):not(.quiet) { color:#0f1620; }
+  html.dark .topbar { background:rgba(19,23,29,.92); }
+  html.dark .btn.danger { border-color:#5a2f29; }
+  html.dark .badge.famous { background:#33291a; color:#e9c886; }
+  html.dark .empty { background:rgba(255,255,255,.02); }
+  html.dark .dlg .why { color:#c7d8ea; }
+  html.dark .toast { color:var(--bg); }
+  html.dark aside { border-right:1px solid var(--line); }
+  html.dark .tile img, html.dark .cont img, html.dark .res img { filter:brightness(.92); }
+  html.dark dialog::backdrop { background:rgba(0,0,0,.6); }
+  .theme-btn { flex:none; width:40px; height:40px; border-radius:10px; border:1px solid var(--line-2); background:var(--surface); color:var(--ink-2);
+               display:inline-flex; align-items:center; justify-content:center; cursor:pointer; }
+  .theme-btn svg { width:19px; height:19px; }
   * { box-sizing:border-box; }
   html, body { margin:0; }
   body { background:var(--bg); color:var(--ink); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; -webkit-font-smoothing:antialiased; }
@@ -260,6 +289,7 @@
       <svg class="mbrand" width="34" height="34" viewBox="0 0 32 32" onclick="go('shelf')"><rect width="32" height="32" rx="8" fill="#1f3550"/><rect x="8" y="7" width="5" height="18" rx="1" fill="#fff"/><rect x="14.5" y="9" width="4" height="16" rx="1" fill="#c9d6e6"/><rect x="20" y="7.5" width="4.5" height="17.5" rx="1" transform="rotate(10 22 16)" fill="#e3b866"/></svg>
       <form class="gsearch" onsubmit="event.preventDefault(); globalSearch()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="gq" placeholder="Search free books"></form>
       <span class="status-line" id="statusline"></span>
+      <button class="theme-btn" id="themebtn" onclick="flipTheme()" aria-label="Switch light or dark"></button>
     </div>
     <div class="content" id="main"></div>
   </main>
@@ -347,6 +377,14 @@ async function loadState() {
   $("#foot").innerHTML = `Library uses ${size(S.used) || "0 KB"}${S.free ? `<div class="meter"><i style="width:${pct}%"></i></div>${size(S.free)} free on the drive` : ""}`;
   $("#statusline").innerHTML = S.scanning ? `<span class="spin"></span> Looking for books...` : `Next weekly look: ${when(S.next_scan)}`;
 }
+function drawThemeBtn() { const d = themeNow() === "dark";
+  $("#themebtn").innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' : '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>'}</svg>`;
+  $("#themebtn").title = d ? "Switch to light" : "Switch to dark"; }
+function setThemePref(t) { localStorage.setItem("bs-theme", t); paintTheme(); drawThemeBtn();
+  document.querySelectorAll("#themeseg button").forEach(b => b.classList.toggle("on", b.dataset.t === t)); }
+function flipTheme() { setThemePref(themeNow() === "dark" ? "light" : "dark"); }
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => drawThemeBtn());
+setTimeout(drawThemeBtn);
 function toggleMore(force) { $("#more").classList.toggle("open", force); }
 document.addEventListener("click", e => { if (!e.target.closest("#more")) toggleMore(false); });
 function go(k) { tab = k; location.hash = k; render(); window.scrollTo(0, 0); }
@@ -579,8 +617,11 @@ function exportNotes() {
 /* ---------------------------------------------------------------- settings */
 function settings(m) {
   const opds = location.origin + "/opds";
+  const tp = localStorage.getItem("bs-theme") || "auto";
   m.innerHTML = head("Settings") +
-   `<div class="card"><h3>Weekly look</h3><p>Every Sunday at 8 am. Last: ${when(S.last_scan)} · next: ${when(S.next_scan)}. Discord summary when it finds something: ${S.discord ? "on" : "off"}.</p></div>
+   `<div class="card"><h3>Appearance</h3><p>Auto matches your phone or computer, so it turns dark when they do.</p>
+     <div class="seg" id="themeseg">${[["auto","Auto"],["light","Light"],["dark","Dark"]].map(([k,l]) => `<button class="${k===tp?"on":""}" data-t="${k}" onclick="setThemePref('${k}')">${l}</button>`).join("")}</div></div>
+   <div class="card"><h3>Weekly look</h3><p>Every Sunday at 8 am. Last: ${when(S.last_scan)} · next: ${when(S.next_scan)}. Discord summary when it finds something: ${S.discord ? "on" : "off"}.</p></div>
    <div class="card"><h3>Storage</h3><p>Your books use ${size(S.used) || "0 KB"}${S.free ? `, with ${size(S.free)} free on the drive` : ""}. EPUB is picked over PDF when both exist because it is much smaller, and files over 150 MB are skipped.</p></div>
    <div class="card"><h3>Read in other apps</h3><p>Ebook apps that accept an OPDS catalog (KOReader, Moon+ Reader, Librera, Thorium) can add this address and download straight from your library.</p>
      <div class="form-row"><input class="field" value="${opds}" readonly onclick="this.select()"><button class="btn ghost" onclick="navigator.clipboard.writeText('${opds}').then(()=>toast('Copied'))">Copy</button></div></div>
