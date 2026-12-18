@@ -601,6 +601,7 @@ class Audiobooks:
         self.jobs = [tuple(j) for j in (self.get("audiobook_jobs", []) or [])]
         self.focus = None      # (bid, voice, chapter, sentence) someone is listening to
         self.keep = set()      # (bid, voice) someone other than the owner is listening to: never dropped
+        self.asked = {}        # (bid, voice) -> when someone pressed Listen on it: those stay first in line
         self.now = None        # what's being made right now
         self.speed = 6.0       # characters made per second (measured, used for "ready in about ...")
 
@@ -705,6 +706,7 @@ class Audiobooks:
         with self.lock:
             j = (bid, voice)
             self.jobs = [j] + [x for x in self.jobs if x != j]
+            self.asked[j] = time.time()
             if not sets_library:
                 self.keep.add(j)
             if ch is not None:
@@ -721,17 +723,25 @@ class Audiobooks:
 
     # The whole library, made ahead: every book becomes a finished audiobook in the background, so
     # nothing is ever made while you listen. Books you're reading first, then stories, then the long
-    # technical books. New books join the end of the line (checked every 6 hours).
+    # technical books. The line is re-sorted every 10 minutes, so a book you start reading moves up.
     order = None   # set by app.py: a function giving every book id in the order to make them
 
     def library(self):
         if not self.order:
             return
         voice = self.get("audiobook_voice", "af_heart")
+        order = self.order()
         with self.lock:
             have = set(self.jobs)
-            add = [(b, voice) for b in self.order() if (b, voice) not in have]
+            add = [(b, voice) for b in order if (b, voice) not in have]
             self.jobs += add
+            # Keep the line in today's order, not the order it had when it was first made: a book someone
+            # started reading since then moves up. Books someone pressed Listen on in the last 12 hours
+            # stay first (latest first); then the library order (books being read, stories, technical).
+            rank = {b: i for i, b in enumerate(order)}
+            now = time.time()
+            self.jobs.sort(key=lambda j: (0, -self.asked[j]) if now - self.asked.get(j, 0) < 12 * 3600
+                           else (1, rank.get(j[0], len(rank))))
             self.set("audiobook_jobs", [list(x) for x in self.jobs])
         if add:
             print(f"audiobook: {len(add)} book(s) added to the line to make in {voice}", flush=True)
@@ -743,7 +753,7 @@ class Audiobooks:
                 self.library()
             except Exception:
                 traceback.print_exc()
-            time.sleep(6 * 3600)
+            time.sleep(600)  # every 10 minutes: books you've started reading move up the line
 
     def forget(self, bid):
         with self.lock:
