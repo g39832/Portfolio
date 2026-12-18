@@ -63,7 +63,7 @@ spec:
             failureThreshold: 5
           resources:
             requests: {cpu: 20m, memory: 48Mi}
-            limits: {memory: 384Mi}
+            limits: {memory: 768Mi}   # reading big PDFs into audiobook chapters
       volumes:
         - name: app
           configMap: {name: library-files}
@@ -101,7 +101,7 @@ spec:
       nodeSelector: {kubernetes.io/hostname: minipc}
       containers:
         - name: kokoro
-          image: ghcr.io/remsky/kokoro-fastapi-cpu:v0.2.4
+          image: ghcr.io/remsky/kokoro-fastapi-cpu:v0.9.2   # v0.2.4 leaked memory every sentence (OOM-killed 2026-12-18)
           ports:
             - {name: http, containerPort: 8880}
           env:

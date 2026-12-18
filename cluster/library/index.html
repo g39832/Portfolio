@@ -621,6 +621,21 @@ async function editShelf(id) {
   if (n.trim()) await api("/api/shelves", {id, name:n}); else await api("/api/shelves/delete", {id});
   shelf($("#main"));
 }
+// The book as an audiobook: how long, how much of it is made, and a button to make all of it now.
+const abVoice = () => { const v = localStorage.getItem("bs-voice") || "k:af_heart"; return v.startsWith("k:") ? v.slice(2) : "af_heart"; };
+const abTime = s => { const h = Math.floor(s / 3600), m = Math.round(s % 3600 / 60); return h ? `${h} h ${m} min` : `${m} min`; };
+async function audiobookLine(id, st) {
+  const box = $("#dab"); if (!box) return;
+  if (!st) { box.innerHTML = `<div class="lbl-sm">Audiobook</div><p class="muted" style="margin:0 0 12px;font-size:14px">Looking...</p>`; st = await api(`/api/audiobook/${id}?v=${abVoice()}`).catch(() => null); }
+  if (!$("#dab") || !st || st.error || !st.chapters) { if ($("#dab")) $("#dab").innerHTML = ""; return; }
+  const done = st.ready >= st.total;
+  const line = done ? `Ready to listen · ${abTime(st.dur)} · ${st.total} chapter${st.total === 1 ? "" : "s"}`
+    : st.making ? `Being made: ${st.ready} of ${st.total} chapters ready${st.eta ? `, about ${abTime(st.eta)} to go` : ""}. You can start listening now.`
+    : `About ${abTime(st.dur)} · ${st.total} chapter${st.total === 1 ? "" : "s"} · ${st.ready ? st.ready + " ready" : "not made yet"}`;
+  $("#dab").innerHTML = `<div class="lbl-sm">Audiobook</div><p style="margin:0 0 8px;font-size:14px">${line}</p>
+    <div class="actions" style="margin:0 0 14px"><a class="btn" href="/read?id=${id}&car=1">Listen</a>${done || st.making ? "" :
+      `<button class="btn ghost" onclick="this.disabled=true;api('/api/audiobook/${id}/prepare',{v:abVoice()}).then(r => audiobookLine(${id}, r))">Make the whole audiobook now</button>`}</div>`;
+}
 async function bookInfo(id) {
   const [b, shelves] = await Promise.all([api("/api/books/"+id), api("/api/shelves"), savedIds()]);
   if (b.offline) { toast("You're offline and this book isn't saved on this phone", 3500); return; }
@@ -639,6 +654,7 @@ async function bookInfo(id) {
           ? `<button class="btn ghost" onclick="dropFromPhone(${b.id}).then(() => { toast('Removed from this phone'); bookInfo(${b.id}); })">${PHONE.replace('<svg', '<svg width="16" height="16"')}On this phone · Remove</button>`
           : `<button class="btn ghost" onclick="this.disabled=true;this.textContent='Saving...';saveOnPhone(${b.id}).then(() => bookInfo(${b.id}))">Save on this phone</button>`}<a class="btn quiet" href="/download/${b.id}">Download file</a>`
                : `<button class="btn" onclick="keepCopy(${b.id}, this)">Keep a copy on my server</button>`}</div>
+      <div id="dab"></div>
       <div id="bnotes" data-book="${b.id}"></div>
       <div id="dnext"></div>
       <div id="dlike"><button class="btn ghost" style="width:100%" onclick="moreLike(${b.id})">Find more like this</button></div>
@@ -656,6 +672,7 @@ async function bookInfo(id) {
   if (!dlg.open) dlg.showModal();
   dlg.onclose = () => saveMeta(b.id);
   bookNotes(b.id, b.notes_list);
+  if (b.file && navigator.onLine) audiobookLine(b.id);
   if (b.file && navigator.onLine) api(`/api/books/${b.id}/next`).then(nx => { if (!Array.isArray(nx) || !nx.length || !$("#dnext")) return;
     $("#dnext").innerHTML = `<div class="lbl-sm">Read next</div><div class="upnext" style="grid-template-columns:1fr;margin-bottom:10px">${nx.slice(0, 3).map(x =>
       `<a href="#" onclick="event.preventDefault();bookInfo(${x.id})"><img src="/cover/${x.id}" alt=""><div><b>${esc(x.title)}</b><span>${esc(x.why)}</span></div></a>`).join("")}</div>`; });

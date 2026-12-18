@@ -4,7 +4,7 @@
 //   bs-books  the book files you saved for offline (and their covers)
 // Book files are only stored when the page asks (Save on this phone, or opening a book with
 // "keep books I open" on). Online, everything else still comes fresh from the server first.
-const VERSION = "bs-shell-v7";
+const VERSION = "bs-shell-v8";
 // Ids 86-98 were given to new books on 2026-12-17 after older books with the same ids were deleted.
 // Drop anything this phone kept for the old books, and always re-check those covers with the server.
 const REUSED = new Set([86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98]);
@@ -75,8 +75,8 @@ self.addEventListener("fetch", e => {
   } else if (/^\/cover\/\d+$/.test(p)) {
     const fresh = REUSED.has(+p.split("/")[2]) ? new Request(req, {cache: "reload"}) : req;  // skip the browser's old copy
     e.respondWith(caches.open("bs-books").then(c => c.match(p)).then(hit => hit || networkFirst(fresh, "bs-api", p, 6000)));
-  } else if (p === "/api/tts") {
-    return;  // natural-voice audio: straight to the server (it keeps every clip; the player needs range requests)
+  } else if (p === "/api/tts" || p.startsWith("/audiobook/")) {
+    return;  // voice audio and chapter files: straight to the server (the player needs range requests to seek)
   } else if (p.startsWith("/api/")) {
     e.respondWith(networkFirst(req, "bs-api", url.pathname + url.search, 6000));
   } else if (req.mode === "navigate" || p === "/" || p === "/read") {

@@ -113,6 +113,8 @@ def init_db():
                 c.execute(f"ALTER TABLE books ADD COLUMN {col} TEXT DEFAULT ''")
         if "section_manual" not in cols:
             c.execute("ALTER TABLE books ADD COLUMN section_manual INTEGER DEFAULT 0")
+        if "listen" not in cols:  # where you are in the audiobook: {"v": voice, "ch": chapter, "t": seconds, "at": time}
+            c.execute("ALTER TABLE books ADD COLUMN listen TEXT DEFAULT ''")
 
 
 def setting(k, default=None):
@@ -844,6 +846,30 @@ def tts_file(voice, text):
             os.replace(path + ".part", path)
     tts_locks.pop(key, None)
     return path
+
+
+def _book_row(bid):
+    r = rows("SELECT * FROM books WHERE id=?", (bid,))
+    return r[0] if r else None
+
+
+# Whole books made into audiobooks ahead of time (see audiobook.py).
+import audiobook
+AB = audiobook.Audiobooks(BOOKS, setting, set_setting, _book_row, tts_file, voice_up, lambda: tts_busy[0] > 0,
+                          lambda: _pypdf())
+
+
+def _audiobook_order():
+    """Every book with a file, in the order to make the audiobooks: the ones you're reading or listening
+    to (latest first), then stories and other non-technical books, then technical ones, shortest first."""
+    bs = rows("SELECT id, topic, genre, size, pct, last_read, listen FROM books WHERE file != '' AND fmt IN ('epub','pdf')")
+    def key(b):
+        started = bool(b["pct"] or b["listen"])
+        return (not started, -(b["last_read"] or 0) if started else 0, is_tech(f"{b['topic']} {b['genre']}"), b["size"] or 0)
+    return [b["id"] for b in sorted(bs, key=key)]
+
+
+AB.order = _audiobook_order
 
 
 def check_book(path, fmt, title):
@@ -2271,7 +2297,7 @@ class H(BaseHTTPRequestHandler):
         r = rows("SELECT * FROM books WHERE id=?", (bid,))
         return r[0] if r else None
 
-    def send_file(self, path, ctype, name=None):
+    def send_file(self, path, ctype, name=None, cache=None):
         try:
             size = os.path.getsize(path)
         except OSError:
@@ -2290,6 +2316,8 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Length", str(end - start + 1))
+        if cache:
+            self.send_header("Cache-Control", cache)
         if name:
             self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + urllib.parse.quote(name))
         self.end_headers()
@@ -2338,6 +2366,23 @@ class H(BaseHTTPRequestHandler):
                         st["at"] = 0
                     return self.send(503, {"error": "the voice server isn't answering: " + str(e)[:120]})
                 return self.send_file(path, "audio/mpeg")
+            m = re.match(r"^/api/audiobook/(\d+)(?:/(\d+))?$", p)
+            if m:  # the audiobook's chapters (and how much is ready), or one chapter's sentences and times
+                voice = (qs.get("v") or ["af_heart"])[0]
+                if voice not in VOICE_IDS:
+                    return self.send(400, {"error": "unknown voice"})
+                if m.group(2) is None:
+                    return self.send(200, AB.status(int(m.group(1)), voice))
+                ch = AB.chapter(int(m.group(1)), voice, int(m.group(2)))
+                return self.send(200, ch) if ch else self.send(404, {"error": "no such chapter"})
+            m = re.match(r"^/audiobook/(\d+)/(\w+)/(\d+)\.mp3$", p)
+            if m:
+                if m.group(2) not in VOICE_IDS:
+                    return self.send(404, {"error": "unknown voice"})
+                f = AB.file(int(m.group(1)), m.group(2), int(m.group(3)))
+                if not f:
+                    return self.send(404, {"error": "this chapter isn't ready yet"})
+                return self.send_file(f, "audio/mpeg", cache="private, max-age=31536000, immutable" if qs.get("h") else "no-cache")
             if p == "/api/monsters":
                 return self.send(200, monster_ideas())
             m = re.match(r"^/api/books/(\d+)/next$", p)
@@ -2467,6 +2512,16 @@ class H(BaseHTTPRequestHandler):
                 if voice not in VOICE_IDS or not isinstance(d.get("texts"), list):
                     return self.send(400, {"error": "pick a voice and some text"})
                 return self.send(200, {"queued": tts_prepare(voice, d["texts"][:800])})
+            m = re.match(r"^/api/audiobook/(\d+)/prepare$", p)
+            if m:  # make the whole book in this voice, starting with the chapter being listened to
+                voice = d.get("v") or "af_heart"
+                if voice not in VOICE_IDS:
+                    return self.send(400, {"error": "unknown voice"})
+                bid = int(m.group(1))
+                if not self.book(bid):
+                    return self.send(404, {"error": "no such book"})
+                AB.queue(bid, voice, d.get("ch"), d.get("seg") or 0)
+                return self.send(200, AB.status(bid, voice))
             if p == "/api/topics":
                 name = (d.get("name") or "").strip()
                 if not name:
@@ -2532,7 +2587,7 @@ class H(BaseHTTPRequestHandler):
                     return self.send(200, {"ok": False, "error": "already scanning"})
                 threading.Thread(target=scan, args=("by hand",), daemon=True).start()
                 return self.send(200, {"ok": True})
-            m = re.match(r"^/api/books/(\d+)/(progress|delete|finished)$", p)
+            m = re.match(r"^/api/books/(\d+)/(progress|delete|finished|listen)$", p)
             if m:
                 bid, act = int(m.group(1)), m.group(2)
                 b = self.book(bid)
@@ -2542,6 +2597,10 @@ class H(BaseHTTPRequestHandler):
                     if act == "progress":
                         c.execute("UPDATE books SET loc=?, pct=?, last_read=? WHERE id=?",
                                   (str(d.get("loc") or ""), float(d.get("pct") or 0), time.time(), bid))
+                    elif act == "listen":
+                        pos = {"v": str(d.get("v") or "")[:20], "ch": int(d.get("ch") or 0), "t": round(float(d.get("t") or 0), 2),
+                               "at": time.time()}
+                        c.execute("UPDATE books SET listen=?, last_read=? WHERE id=?", (json.dumps(pos), time.time(), bid))
                     elif act == "finished":
                         c.execute("UPDATE books SET finished=? WHERE id=?", (int(bool(d.get("finished"))), bid))
                     else:
@@ -2550,6 +2609,8 @@ class H(BaseHTTPRequestHandler):
                         c.execute("DELETE FROM book_shelves WHERE book_id=?", (bid,))
                         c.execute("UPDATE finds SET status='new', book_id=NULL WHERE book_id=?", (bid,))
                 if act == "delete":
+                    AB.forget(bid)
+                    __import__("shutil").rmtree(os.path.join(AB.dir, str(bid)), ignore_errors=True)
                     for f in ([os.path.join(BOOKS, b["file"])] if b["file"] else []) + \
                              ([os.path.join(COVERS, b["cover"])] if b["cover"] else []):
                         try:
@@ -2664,5 +2725,7 @@ if __name__ == "__main__":
     threading.Thread(target=describe_all, daemon=True).start()
     threading.Thread(target=repair_all, daemon=True).start()
     threading.Thread(target=tts_prep_worker, daemon=True).start()
+    threading.Thread(target=AB.run, daemon=True).start()
+    threading.Thread(target=AB.library_loop, daemon=True).start()
     print(f"Book Scout on :{PORT}  db={DB}  books={BOOKS}  discord={'on' if HOOK else 'off'}", flush=True)
     ThreadingHTTPServer(("", PORT), H).serve_forever()
