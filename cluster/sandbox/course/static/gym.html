@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>Docker gym</title>
+<title>Practice gym</title>
 <meta name="theme-color" content="#0b1220">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24,7 +24,8 @@ code,pre,.cmd{font-family:"Geist Mono",ui-monospace,monospace}
 .top{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
 .top h1{margin:0;font-size:19px;flex:1;display:flex;align-items:center;gap:8px}
 .top h1 svg{width:26px;height:26px;flex:none}
-.top a{font-size:13px}
+.top select{font:inherit;font-size:14px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:36px;padding:4px 6px;max-width:150px}
+.foot a{color:var(--dim)}
 #topics{display:flex;gap:6px;overflow-x:auto;padding:10px 12px;border-bottom:1px solid var(--line);scrollbar-width:thin}
 #topics button{flex:none;min-height:36px;padding:4px 10px;font-size:14px;border-radius:18px;color:var(--dim)}
 #topics button.on{border-color:var(--blue);color:var(--ink);background:#132544}
@@ -65,20 +66,23 @@ code,pre,.cmd{font-family:"Geist Mono",ui-monospace,monospace}
 <body>
 <aside id="side">
   <div class="top">
-    <h1><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#2496ed" d="M3 15h23c1.6 0 3-.6 3.6-1.6.7.4 1.1 1 1.2 1.6-.9.6-2 .8-3 .6C25.9 22 21 26 13 26 6.7 26 3.4 22.3 3 15z"/><g fill="#2496ed"><rect x="6" y="11" width="3" height="3"/><rect x="10" y="11" width="3" height="3"/><rect x="14" y="11" width="3" height="3"/><rect x="18" y="11" width="3" height="3"/><rect x="10" y="7" width="3" height="3"/><rect x="14" y="7" width="3" height="3"/><rect x="14" y="3" width="3" height="3"/></g></svg>Docker gym</h1>
-    <a href="/">DevOps Path</a>
+    <h1><svg id="whale" viewBox="0 0 32 32" aria-hidden="true"><path fill="#2496ed" d="M3 15h23c1.6 0 3-.6 3.6-1.6.7.4 1.1 1 1.2 1.6-.9.6-2 .8-3 .6C25.9 22 21 26 13 26 6.7 26 3.4 22.3 3 15z"/><g fill="#2496ed"><rect x="6" y="11" width="3" height="3"/><rect x="10" y="11" width="3" height="3"/><rect x="14" y="11" width="3" height="3"/><rect x="18" y="11" width="3" height="3"/><rect x="10" y="7" width="3" height="3"/><rect x="14" y="7" width="3" height="3"/><rect x="14" y="3" width="3" height="3"/></g></svg><span id="gtitle">Practice gym</span></h1>
+    <select id="labsel" aria-label="Switch lab"></select>
   </div>
   <nav id="topics" aria-label="Topics"></nav>
   <section class="step" id="step" aria-live="polite"><p class="say">Loading...</p></section>
-  <div class="foot"><button id="wipe" class="small" type="button">Clean slate</button><span>Real Docker, only for the labs. Break things freely.</span></div>
+  <div class="foot"><button id="wipe" class="small" type="button">Clean slate</button><span>Your work goes in ~/gym. Break things freely. <a href="/">DevOps Path</a> · <a id="full" target="_blank" rel="noopener">Full-screen terminal</a></span></div>
 </aside>
-<main id="term"><iframe id="frame" title="Docker terminal" src="/term/?arg=docker&amp;embed=1"></iframe></main>
+<main id="term"><iframe id="frame" title="Lab terminal"></iframe></main>
 <script>
 {
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const md = s => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/(^|\s)\*([^*]+)\*/g, "$1<em>$2</em>");
-const KEY = "docker-gym-v2";
+const LAB = (location.pathname.match(/^\/gym\/([\w-]+)/) || [])[1] || "docker";
+const KEY = LAB === "docker" ? "docker-gym-v2" : "gym-" + LAB;
+$("#frame").src = `/term/?arg=${encodeURIComponent(LAB)}&embed=1`; $("#full").href = `/term/?arg=${encodeURIComponent(LAB)}`;
+if (LAB !== "docker") $("#whale").style.display = "none";
 let topics = [], st = {done: [], at: ""}, since = {}, poll = 0, showAns = false, showHint = false, busy = false;
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 const done = new Set(st.done);
@@ -86,7 +90,7 @@ const save = () => { st.done = [...done]; try { localStorage.setItem(KEY, JSON.s
 const key = (t, s) => t.id + "/" + s.id;
 const flat = () => topics.flatMap(t => t.steps.map(s => ({t, s, k: key(t, s)})));
 const cur = () => flat().find(x => x.k === st.at) || flat().find(x => !done.has(x.k)) || flat()[0];
-const post = (u, b) => fetch(u, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(b)}).then(r => r.json());
+const post = (u, b) => fetch(u, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(Object.assign({lab: LAB}, b))}).then(r => r.json());
 
 function drawTopics() {
   const c = cur();
@@ -144,16 +148,20 @@ $("#topics").addEventListener("click", e => {
   const t = topics.find(x => x.id === b.dataset.t), s = t.steps.find(x => !done.has(key(t, x))) || t.steps[0];
   go(key(t, s));
 });
+$("#labsel").onchange = e => { location.href = "/gym/" + e.target.value; };
 let armed = 0;
 $("#wipe").onclick = async () => {
   const w = $("#wipe");
-  if (!armed) { armed = setTimeout(() => { armed = 0; w.classList.remove("arm"); w.textContent = "Clean slate"; }, 4000); w.classList.add("arm"); w.textContent = "Tap again: wipe gym-* and restart"; return; }
+  if (!armed) { armed = setTimeout(() => { armed = 0; w.classList.remove("arm"); w.textContent = "Clean slate"; }, 4000); w.classList.add("arm"); w.textContent = "Tap again: wipe ~/gym and restart"; return; }
   clearTimeout(armed); armed = 0; w.disabled = true; w.textContent = "Cleaning...";
   try { await post("/api/gym-reset", {}); } catch (e) {}
   done.clear(); since = {}; st.at = ""; save(); go(cur().k);
   w.disabled = false; w.classList.remove("arm"); w.textContent = "Clean slate";
 };
-fetch("/api/gym").then(r => r.json()).then(d => { topics = d.topics; go(cur().k); setInterval(tick, 2500); })
+fetch("/api/gym?lab=" + encodeURIComponent(LAB)).then(r => r.json()).then(d => {
+  topics = d.topics; document.title = d.title; $("#gtitle").textContent = d.title;
+  $("#labsel").innerHTML = Object.entries(d.labs).map(([k, t]) => `<option value="${esc(k)}" ${k === LAB ? "selected" : ""}>${esc(t.replace(/ gym$/, ""))}</option>`).join("");
+  go(cur().k); setInterval(tick, 2500); })
   .catch(() => $("#step").innerHTML = `<p class="say">Couldn't load the gym. Reload the page.</p>`);
 }
 </script>

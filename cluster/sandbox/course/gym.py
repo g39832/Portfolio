@@ -201,12 +201,28 @@ TOPICS = [
   ]},
 ]
 
-STEPS = {f"{t['id']}/{s['id']}": s for t in TOPICS for s in t["steps"]}
+import gym_labs  # noqa: E402  the other labs' gyms
+
+GYMS = {"docker": {"title": "Docker gym", "topics": TOPICS, "setup": "", "clean": None}, **gym_labs.GYMS}
+STEPS = {(lab, f"{t['id']}/{s['id']}"): s for lab, g in GYMS.items() for t in g["topics"] for s in t["steps"]}
+SET_UP = set()
 
 
-def public():
-    return [{"id": t["id"], "title": t["title"],
-             "steps": [{k: s[k] for k in ("id", "kind", "say", "cmd", "hint", "file")} for s in t["steps"]]} for t in TOPICS]
+def lab_of(body):
+    lab = body.get("lab") or "docker"
+    if lab not in GYMS:
+        raise KeyError(lab)
+    return lab
+
+
+def public(lab, run_in_lab):
+    g = GYMS[lab]
+    if g["setup"] and lab not in SET_UP:       # sample files the steps use (~/gym-files), made once
+        run_in_lab(lab, g["setup"], timeout=60)
+        SET_UP.add(lab)
+    return {"lab": lab, "title": g["title"], "labs": {k: v["title"] for k, v in GYMS.items()},
+            "topics": [{"id": t["id"], "title": t["title"],
+                        "steps": [{k: s[k] for k in ("id", "kind", "say", "cmd", "hint", "file")} for s in t["steps"]]} for t in g["topics"]]}
 
 
 def history(home):
@@ -219,13 +235,14 @@ def history(home):
 
 def mark(body, lab_env):
     """Where the lab's history ends right now: a step only counts commands typed after this."""
-    _, home = lab_env("docker")
+    _, home = lab_env(lab_of(body))
     return {"n": len(history(home))}
 
 
 def check(body, run_in_lab, lab_env):
-    s = STEPS[body["id"]]
-    _, home = lab_env("docker")
+    lab = lab_of(body)
+    s = STEPS[(lab, body["id"])]
+    _, home = lab_env(lab)
     if s["typed"]:
         lines = history(home)
         since = int(body.get("since") or 0)
@@ -234,7 +251,7 @@ def check(body, run_in_lab, lab_env):
         if not any(r.search(l.strip()) for l in new):
             return {"ok": False}
     if s["sh"]:
-        code, _ = run_in_lab("docker", s["sh"], timeout=40)
+        code, _ = run_in_lab(lab, s["sh"], timeout=60)
         if code != 0:
             return {"ok": False}
     return {"ok": True}
@@ -249,8 +266,13 @@ docker rmi gym-app:1 gym-app:2 >/dev/null 2>&1
 rm -rf alpine-release gym-app gym-compose
 true
 """
+GYMS["docker"]["clean"] = CLEAN
 
 
 def reset(body, run_in_lab):
-    code, _ = run_in_lab("docker", CLEAN, timeout=90)
+    lab = lab_of(body)
+    g = GYMS[lab]
+    code, _ = run_in_lab(lab, g["clean"], timeout=120)
+    if g["setup"]:
+        run_in_lab(lab, g["setup"], timeout=60)
     return {"ok": code == 0}

@@ -16,7 +16,7 @@ anything sent by the browser. They run as the terminal's own user with the lab's
 so they can't do anything you couldn't do in that lab's terminal.
 """
 import glob, hashlib, json, os, random, subprocess, threading, time
-import gym  # Docker gym drills (course/gym.py), page static/docker.html
+import gym  # Docker gym drills (course/gym.py), page static/gym.html
 from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
@@ -1653,7 +1653,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/state":
                 return self.send(200, state())
             if path == "/api/gym":
-                return self.send(200, {"topics": gym.public()})
+                lab = parse_qs(urlparse(self.path).query).get("lab", ["docker"])[0]
+                return self.send(200, gym.public(gym.lab_of({"lab": lab}), run_in_lab))
             if path.startswith("/api/live/"):
                 key, n = unquote(path[len("/api/live/"):]).rsplit("/", 1)
                 return self.send(200, live(key, int(n)))
@@ -1661,7 +1662,7 @@ class Handler(BaseHTTPRequestHandler):
                 with LOCK:
                     p = load_progress()
                 return self.send(200, {"questions": review_set(p, "practice" in path)})
-            name = "index.html" if path in ("/", "") else "docker.html" if path.rstrip("/") in ("/docker", "/gym") else path.lstrip("/")
+            name = "index.html" if path in ("/", "") else "gym.html" if path.rstrip("/") in ("/docker", "/gym") or path.startswith("/gym/") else path.lstrip("/")
             full = os.path.normpath(os.path.join(HERE, "static", name))
             if not full.startswith(os.path.join(HERE, "static")) or not os.path.isfile(full):
                 full = os.path.join(HERE, "static", "index.html")     # the page does its own routing
