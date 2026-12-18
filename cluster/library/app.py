@@ -735,6 +735,145 @@ def repair_all():
     json.dump(seen, open(seen_path, "w"))
 
 
+
+# ---- PDFs that open fast on a phone
+# Before showing any page, the PDF reader in the browser (pdf.js) walks the list of every page record. In many
+# PDFs (LaTeX books especially) those records are spread through the whole file, so a phone has to download
+# nearly all of a 20 MB book before page 1 appears. Repacking the file puts the small records together near the
+# start. Pages, text and pictures stay exactly the same (checked page by page); the original is kept in
+# /books/.pdf-originals. Done once per file, remembered in pdf-fast.json.
+PDF_PIECE = 262144                    # the size of the pieces the reader asks for
+_pdf_fast_lock = threading.Lock()
+
+
+def _pikepdf():
+    lib = os.path.join(os.path.dirname(DB), "pylib")
+    if lib not in sys.path:
+        sys.path.insert(0, lib)
+    try:
+        import pikepdf
+    except ImportError:
+        import subprocess
+        subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", lib, "pikepdf"], check=True, timeout=600)
+        import importlib
+        importlib.invalidate_caches()
+        import pikepdf
+    return pikepdf
+
+
+def pdf_open_cost(path):
+    """How many pieces a phone must fetch to find every page record (what pdf.js does before page 1)."""
+    pypdf = _pypdf()
+    r = pypdf.PdfReader(path)
+    where = {}
+    for g in r.xref.values():
+        where.update(g)
+    pieces, todo, seen = set(), [r.trailer.raw_get("/Root").get_object().raw_get("/Pages")], set()
+    while todo:
+        ref = todo.pop()
+        n = getattr(ref, "idnum", None)
+        if n is not None:
+            if n in seen:
+                continue
+            seen.add(n)
+            off = where.get(n)
+            if off is None and n in r.xref_objStm:
+                off = where.get(r.xref_objStm[n][0])
+            if off is not None:
+                pieces.add(off // PDF_PIECE)
+        o = ref.get_object()
+        if "/Kids" in o:
+            todo.extend(o.raw_get("/Kids").get_object())
+    return len(pieces)
+
+
+def _same_pdf(a, b):
+    """True when two PDFs have the same pages, contents list and text (what the reader and audiobooks use)."""
+    pypdf = _pypdf()
+    ra, rb = pypdf.PdfReader(a), pypdf.PdfReader(b)
+    if len(ra.pages) != len(rb.pages):
+        return False
+    def marks(r):
+        out = []
+        try:
+            for o in r.outline or []:
+                if not isinstance(o, list) and hasattr(o, "title"):
+                    try:
+                        out.append((str(o.title), r.get_destination_page_number(o)))
+                    except Exception:
+                        out.append((str(o.title), None))
+        except Exception:
+            pass
+        return out
+    if marks(ra) != marks(rb):
+        return False
+    for x, y in zip(ra.pages, rb.pages):
+        try:
+            tx = x.extract_text() or ""
+        except Exception:
+            tx = None
+        try:
+            ty = y.extract_text() or ""
+        except Exception:
+            ty = None
+        if tx != ty or [round(float(v), 2) for v in x.mediabox] != [round(float(v), 2) for v in y.mediabox]:
+            return False
+    return True
+
+
+def speed_up_pdfs():
+    """Repack every saved PDF that would make a phone download most of the file before page 1."""
+    if not _pdf_fast_lock.acquire(blocking=False):
+        return
+    try:
+        seen_path = os.path.join(os.path.dirname(DB) or ".", "pdf-fast.json")
+        try:
+            seen = json.load(open(seen_path))
+        except Exception:
+            seen = {}
+        keep = os.path.join(BOOKS, ".pdf-originals")
+        for b in rows("SELECT id, title, file FROM books WHERE fmt='pdf' AND file!=''"):
+            path = os.path.join(BOOKS, b["file"])
+            try:
+                st = os.stat(path)
+            except OSError:
+                continue
+            if seen.get(b["file"]) == st.st_size:
+                continue
+            tmp = path + ".fast-tmp"
+            try:
+                before = pdf_open_cost(path)
+                if before > 3:
+                    pikepdf = _pikepdf()
+                    with pikepdf.open(path) as pdf:
+                        pdf.save(tmp, object_stream_mode=pikepdf.ObjectStreamMode.generate)
+                    after = pdf_open_cost(tmp)
+                    if after < before and _same_pdf(path, tmp):
+                        dest = os.path.join(keep, b["file"])
+                        os.makedirs(os.path.dirname(dest), exist_ok=True)
+                        if not os.path.exists(dest):
+                            os.link(path, dest) if hasattr(os, "link") else __import__("shutil").copy2(path, dest)
+                        os.utime(tmp, (st.st_atime, st.st_mtime))
+                        os.replace(tmp, path)
+                        with db() as c:  # phones compare sizes to know their saved copy is out of date
+                            c.execute("UPDATE books SET size=? WHERE id=?", (os.path.getsize(path), b["id"]))
+                        print(f"PDF #{b['id']} {b['title']}: opens after {after * PDF_PIECE // 1000} KB instead of "
+                              f"{before * PDF_PIECE // 1000} KB (original kept)", flush=True)
+                    else:
+                        print(f"PDF #{b['id']} {b['title']}: repacked copy not used (no gain or not identical)", flush=True)
+            except Exception as e:
+                print(f"PDF #{b['id']} {b['title']}: could not check ({e})", flush=True)
+            finally:
+                if os.path.exists(tmp):
+                    os.remove(tmp)
+            try:
+                seen[b["file"]] = os.path.getsize(path)
+            except OSError:
+                pass
+            json.dump(seen, open(seen_path, "w"))
+    finally:
+        _pdf_fast_lock.release()
+
 # ---- natural read-aloud voice: Kokoro (open source, runs on the mini PC; see k8s/66-library.yaml)
 VOICE_URL = os.environ.get("VOICE_URL", "http://voice.library.svc.cluster.local:8880")
 # Several voice servers may be listed, comma-separated, fastest first: the first one that answers is used.
@@ -1171,6 +1310,7 @@ def dl_worker():
                           (bid, size, size, time.time(), did))
             print(f"download #{did} done: {item.get('title')} -> book #{bid}", flush=True)
             AB.library()  # new books join the audiobook line
+            start_thread("fast PDFs", speed_up_pdfs)  # a new PDF is repacked to open quickly on phones
         except Exception as e:
             msg = friendly(e, item.get("dl_url") or item.get("page_url") or "")
             print(f"download #{did} failed: {item.get('title')}: {msg}", flush=True)
@@ -1498,6 +1638,7 @@ def _pypdf():
     lib = os.path.join(os.path.dirname(DB), "pylib")
     if lib not in __import__("sys").path:
         __import__("sys").path.insert(0, lib)
+    __import__("logging").getLogger("pypdf").setLevel(40)  # its notes about untidy PDFs would flood the server log
     try:
         import pypdf
         return pypdf
@@ -3666,7 +3807,7 @@ if __name__ == "__main__":
     start_thread("weekly scan", scheduler)
     sort_sections()
     start_thread("descriptions", describe_all)
-    start_thread("repairs", repair_all)
+    start_thread("repairs", lambda: (repair_all(), speed_up_pdfs()))
     start_thread("voice clips", tts_prep_worker)
     start_thread("audiobook maker", AB.run)
     start_thread("audiobook library", AB.library_loop)

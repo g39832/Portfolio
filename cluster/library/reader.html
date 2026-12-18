@@ -417,7 +417,8 @@ async function start() {
   fillVoices();
   if (qs.get("find")) findPassage(qs.get("find"));
   restorePlayer();
-  keepOnPhone();
+  // a big file waits a little so the pages you're reading come first
+  if ((B.size || 0) > 8e6) setTimeout(keepOnPhone, 20000); else keepOnPhone();
 }
 
 /* ---------------------------------------------------------------- EPUB */
@@ -473,7 +474,9 @@ function keys(e) { if (e.key === "ArrowRight") next(); if (e.key === "ArrowLeft"
 let pageNo = 1, scale = 1;
 async function openPdf() {
   pdfjsLib.GlobalWorkerOptions.workerSrc = "/vendor/pdf.worker.min.js";
-  PDF = await pdfjsLib.getDocument({url:"/file/" + ID, rangeChunkSize:262144}).promise;
+  // fetch only the pieces of the PDF the page you're on needs, not the whole file first
+  // (the phone copy for offline reading is saved separately, after the first page is up)
+  PDF = await pdfjsLib.getDocument({url:"/file/" + ID, rangeChunkSize:262144, disableAutoFetch:true, disableStream:true}).promise;
   $("#view").style.display = "none"; $("#pdfwrap").style.display = "block";
   const g = parseInt(qs.get("go") || B.loc || "1", 10);
   pageNo = Math.min(Math.max(1, isNaN(g) ? 1 : g), PDF.numPages);
@@ -486,8 +489,9 @@ async function openPdf() {
   $("#pdfwrap").addEventListener("touchstart", e => sx = e.changedTouches[0].screenX, {passive:true});
   $("#pdfwrap").addEventListener("touchend", e => { if (sx === null || !window.getSelection().isCollapsed) return; const dx = e.changedTouches[0].screenX - sx; sx = null; if (Math.abs(dx) > 70) dx < 0 ? next() : prev(); });
   window.addEventListener("resize", () => showPage(pageNo));
-  try { const o = await PDF.getOutline(); PDF._outline = o || []; } catch (e) { PDF._outline = []; }
-  await showPage(pageNo);
+  PDF._outline = [];
+  await showPage(pageNo);  // your page first; the contents list can take a while in a long book
+  PDF.getOutline().then(o => { PDF._outline = o || []; }).catch(() => {});
 }
 async function showPage(n) {
   pageNo = Math.min(Math.max(1, n), PDF.numPages);

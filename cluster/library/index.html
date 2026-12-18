@@ -934,7 +934,7 @@ async function admin(m, fresh) {
      <div class="card">${bar("Book files", P.books)}${bar("Your uploads", P.uploads)}${bar("Audiobooks", P.audiobooks)}${bar("Sentence clips", P.sentence_cache)}${bar("Covers", P.covers)}${bar("Database", st.database)}
        <div class="muted" style="font-size:13px;margin-top:8px">${st.books} books · ${st.counts.audiobook_files} audiobook chapter files · measured ${ago(st.at)} ${new Date(st.at * 1000).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"})}</div></div>
      <div class="shelf-head"><h2>Services</h2><span class="n">up ${dur(sv.uptime)}</span></div>
-     <div class="card"><dl class="kv">${Object.entries(sv.threads).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v ? "Running" : /^(descriptions|repairs)$/.test(k) ? "Finished (runs once at start)" : `<span class="err">Stopped</span>`}</dd>`).join("")}
+     <div class="card"><dl class="kv">${Object.entries(sv.threads).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v ? "Running" : /^(descriptions|repairs|fast PDFs)$/.test(k) ? "Finished (runs once at start)" : `<span class="err">Stopped</span>`}</dd>`).join("")}
        <dt>Weekly look</dt><dd>${sv.scanning ? "Looking now" : "last " + when(sv.last_scan) + ", next " + when(sv.next_scan)}</dd></dl></div>
      <div class="shelf-head"><h2>Catalog</h2><span class="n">${cat.length} books${dupes.length ? ` · ${dupes.length} possible duplicates` : ""}${broken.length ? ` · ${broken.length} missing files` : ""}</span></div>
      ${dupes.length || broken.length ? `<div class="tbl-wrap"><table class="tbl"><tr><th>Needs a look</th><th>Source</th><th>File</th><th>Readers</th><th></th><th></th></tr>${[...broken, ...dupes.filter(b => !b.missing)].map(bookRow).join("")}</table></div>` : ""}
