@@ -1605,7 +1605,7 @@ ACTIONS = {"read": act_read, "walk": act_walk, "open": act_open, "check": act_ch
            "boss-start": act_boss_start, "boss-submit": act_boss_submit, "resource": act_resource,
            "reps-answer": act_reps_answer, "reps-settings": act_reps_settings,
            "sprint": act_sprint, "sprint-settings": act_sprint_settings,
-           "gym-check": lambda b: gym.check(b, run_in_lab, lab_env), "gym-reset": lambda b: gym.reset(b, run_in_lab)}
+           "gym-check": lambda b: gym.check(b, run_in_lab, lab_env), "gym-mark": lambda b: gym.mark(b, lab_env), "gym-reset": lambda b: gym.reset(b, run_in_lab)}
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json"}
 
@@ -1653,7 +1653,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/state":
                 return self.send(200, state())
             if path == "/api/gym":
-                return self.send(200, {"drills": gym.public()})
+                return self.send(200, {"topics": gym.public()})
             if path.startswith("/api/live/"):
                 key, n = unquote(path[len("/api/live/"):]).rsplit("/", 1)
                 return self.send(200, live(key, int(n)))
