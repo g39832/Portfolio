@@ -2,306 +2,429 @@
 # Quests open on their dates and stay open after. A quest with a `check` is ticked by the check passing in
 # its lab (like a lesson task); one without is ticked by you. Lessons it lists are links, never auto-completed.
 # Progress: progress.json -> "sprint" (done quests, reminder setting). Quest ids are saved: keep them stable.
+# 2026-12-17: rewritten for a complete beginner (bare bones): one small step a day, every command written out.
 id: winter-2026
 title: Winter Break Sprint
-subtitle: Docker, networking, Python, databases and CI/CD before Spring 2027 starts
+subtitle: The bare basics of Docker, networking, Python, databases and CI/CD, from zero
 start: 2026-12-17
 end: 2027-01-11
 remind_at: "19:00"          # America/Chicago; the Discord reminder (k8s/56-course-reminder.yaml) runs then
 intro: |
-  Five short tracks, one after the other, each ending in a project on your own labs, then one final project that joins them all. They're picked to sit next to your Spring 2027 classes: **CIT 161** (networks), **CIT 144** (Python), **CIT 170** (databases), with Docker and CI/CD tying them together. You already know Linux, so it isn't here.
+  You don't need to know anything before starting. Each day is one small step: read a few lines, then type the commands exactly as they're written. Projects are tiny and every line you need is on the page.
 
-  About an hour a day is enough. If you haven't opened the course by the evening, you get a nudge on Discord (switch it off at the bottom of this page).
+  How to type a command: open the lab it names (the **Open terminal** button, or the **Docker gym** for Docker), type the line, press Enter. Lines that start with `$` are commands; don't type the `$` itself.
+
+  20 to 30 minutes a day is plenty. If you haven't opened the course by the evening, you get a nudge on Discord (switch it off at the bottom of this page).
 tracks:
   - id: docker
-    title: Docker and containers
+    title: Docker
     when: Dec 17 – 21
-    why: Every later project runs in containers, so this comes first.
+    why: Docker runs a program in its own little box, so it works the same everywhere. Everything later uses it.
     quests:
       - id: docker-basics
         day: 2026-12-17
-        title: Images, containers and the Docker architecture
+        title: Your first container
         kind: learn
         text: |
-          Client, engine, images, containers, registries: how the pieces talk. Watch the first hour of the video, then do the lessons in your Docker lab.
-        lessons: [docker/why, docker/run, docker/lifecycle, containers/inside]
+          Two words to know:
+
+          - An **image** is a packed-up program, like an app you download.
+          - A **container** is that image running. You can run many containers from one image.
+
+          Open the [Docker gym](/docker) and do the **Warm-up** drills (4 short ones). Each has a Hint and an answer if you get stuck. Then try these:
+
+          ```
+          $ docker run hello-world
+          $ docker ps -a
+          ```
+
+          The first downloads a tiny image and runs it: it prints a message and stops. The second lists your containers, including that stopped one.
+        lessons: [docker/why, docker/run]
         links:
-          - {title: "Docker Tutorial for Beginners, TechWorld with Nana (2 h 46 min, YouTube)", url: "https://www.youtube.com/watch?v=3c-iBn73dDE"}
-          - {title: "Docker 101 tutorial (official, hands-on)", url: "https://www.docker.com/101-tutorial/"}
+          - {title: "Docker Tutorial for Beginners, TechWorld with Nana (watch the first 30 min, YouTube)", url: "https://www.youtube.com/watch?v=3c-iBn73dDE"}
       - id: docker-images
         day: 2026-12-19
-        title: Dockerfiles, multi-stage builds, registries and debugging
+        title: Start, look at and stop a container
         kind: learn
-        lessons: [containers/dockerfile, containers/registry, containers/crash, containers/ship]
-        links:
-          - {title: "Multi-stage builds (Docker docs)", url: "https://docs.docker.com/build/building/multi-stage/"}
-          - {title: "Docker's learning paths", url: "https://docs.docker.com/get-started/"}
+        text: |
+          In the [Docker gym](/docker), do the **Containers** drills from "Run a web server in the background" to "Remove it". You'll learn the five commands you'll use the most:
+
+          | Command | What it does |
+          | --- | --- |
+          | `docker run` | start a new container |
+          | `docker ps` | list running containers |
+          | `docker logs NAME` | show what it printed |
+          | `docker stop NAME` | stop it |
+          | `docker rm NAME` | delete it |
+
+          `-d` means "run in the background", `--name` gives it a name, and `-p 8090:80` means "port 8090 on this computer goes to port 80 in the container".
+        lessons: [docker/lifecycle]
       - id: docker-compose
         day: 2026-12-20
-        title: Compose, volumes, networks and environment variables
+        title: Compose, a file that starts containers for you
         kind: learn
-        lessons: [docker/config, docker/networks, docker/data]
+        text: |
+          Typing long `docker run` lines gets old. **Docker Compose** lets you write them in a file called `compose.yaml` once, then start everything with `docker compose up -d` and stop it with `docker compose down`.
+
+          This file does the same as `docker run -d -p 8092:80 nginx`:
+
+          ```
+          services:
+            web:
+              image: nginx
+              ports:
+                - "8092:80"
+          ```
+
+          In YAML files the spaces at the start of a line matter: use 2 spaces per step, never tabs. Do the **Compose** drills in the [Docker gym](/docker).
         links:
           - {title: "Docker Compose quickstart (official)", url: "https://docs.docker.com/compose/gettingstarted/"}
-          - {title: "Volumes (Docker docs)", url: "https://docs.docker.com/engine/storage/volumes/"}
-          - {title: "Play with Docker (free browser lab)", url: "https://labs.play-with-docker.com/"}
       - id: docker-project
         day: 2026-12-21
-        title: "Project: Postgres in Compose that survives a restart"
+        title: "Project: your own web page in a container"
         kind: project
         lab: docker
         text: |
-          In the **Docker** lab, make `~/sprint/app/compose.yaml` with a service called **`db`** running `postgres:17-alpine`:
-
-          - its password comes from a `.env` file next to it (`POSTGRES_PASSWORD=...`, used as `${POSTGRES_PASSWORD}`), never written in the YAML
-          - its data lives in a **named volume** mounted at `/var/lib/postgresql/data`
-
-          Start it, make a table `notes` with at least one row, then `docker compose down` (**without** `-v`) and `docker compose up -d`. The row must still be there.
+          Goal: a web page that says **hello** with your name, served by nginx on port **8180**, started with Compose. Type these one at a time in the **Docker** lab:
 
           ```
-          $ mkdir -p ~/sprint/app && cd ~/sprint/app
-          $ docker compose up -d && until docker compose exec db pg_isready -U postgres; do sleep 1; done
-          $ docker compose exec db psql -U postgres -c "create table notes(id serial primary key, body text)"
-          $ docker compose exec db psql -U postgres -c "insert into notes(body) values ('survives restarts')"
+          $ mkdir -p ~/sprint/site && cd ~/sprint/site
+          $ echo "hello, I'm Grayson" > index.html
+          $ nano compose.yaml
+          ```
+
+          In nano, type this file, then save with Ctrl+O, Enter, and leave with Ctrl+X:
+
+          ```
+          services:
+            web:
+              image: nginx
+              ports:
+                - "8180:80"
+              volumes:
+                - ./index.html:/usr/share/nginx/html/index.html:ro
+          ```
+
+          The `volumes` line puts your `index.html` inside the container, where nginx looks for its page. Now start it and look at your page:
+
+          ```
+          $ docker compose up -d
+          $ curl localhost:8180
           ```
         hints:
-          - "volumes: at the bottom of the file declares the named volume; the service mounts it with - dbdata:/var/lib/postgresql/data"
-          - "docker compose config shows the file with ${POSTGRES_PASSWORD} filled in from .env"
+          - "If curl says it can't connect, wait 3 seconds and try again: nginx takes a moment to start"
+          - "If docker compose complains about the file, check the spaces: each step in is 2 spaces"
         check: |-
-          cd ~/sprint/app && test -f compose.yaml && test -f .env && ! grep -q 'POSTGRES_PASSWORD: *[^$ ]' compose.yaml \
-            && docker compose config --format json | python3 -c "import json,sys; c=json.load(sys.stdin); assert c.get('volumes'); assert 'db' in c['services']" \
-            && docker compose exec -T db psql -U postgres -tAc 'select count(*) from notes' | grep -qE '^[1-9]'
+          curl -s -m 5 localhost:8180 | grep -qi hello
 
   - id: network
     title: Networking
     when: Dec 22 – 27
-    why: Right next to CIT 161. The lessons are the theory; the project is the reverse proxy every real app sits behind.
+    why: How computers find and talk to each other. It's the base for everything on the internet (and CIT 161).
     quests:
       - id: net-basics
         day: 2026-12-22
-        title: Layers, TCP vs UDP, IPs, subnets, ports and DNS
-        kind: learn
-        lessons: [net/layers, net/tcpudp, net/routes, net/subnets, net/dns]
-        links:
-          - {title: "What is DNS? (Cloudflare Learning)", url: "https://www.cloudflare.com/learning/dns/what-is-dns/"}
-          - {title: "Killercoda: free browser Linux and networking playgrounds", url: "https://killercoda.com/playgrounds"}
-      - id: net-web
-        day: 2026-12-24
-        title: HTTP/HTTPS, NAT, firewalls, and following a request
-        kind: learn
-        lessons: [net/http, net/nat, net/firewalls, net/k8spath]
-        links:
-          - {title: "An overview of HTTP (MDN)", url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Overview"}
-          - {title: "Kube-Ops playground (free browser lab)", url: "https://kube-ops.com/en/labs/playground"}
-      - id: net-proxy-learn
-        day: 2026-12-26
-        title: Reverse proxies and load balancing
+        title: IP addresses, ports and DNS
         kind: learn
         text: |
-          A **reverse proxy** is one front door for many apps: the browser talks only to it, and it passes each request to the right app behind it, by path (`/a/`, `/b/`) or by name (`blog.example.com`). The same proxy can spread requests over several copies of one app: that's **load balancing**. Your homelab already does this: the Cloudflare tunnel and NodePort Services are both kinds of it.
+          - An **IP address** is a computer's address on a network, like `192.168.1.39` (your mini PC).
+          - A **port** is a numbered door on that computer. One program listens on each door: web servers usually use **80** (http) and **443** (https).
+          - **DNS** turns names into IP addresses, like a phone's contacts turn a name into a number.
+
+          Try these in the **Networking** lab:
 
           ```
-          browser ──► nginx :8188 ──/a/──► app-a:80
-                                 └─/b/──► app-b:80   (two copies? nginx takes turns: round robin)
+          $ ip -4 addr
+          $ dig +short example.com
+          $ curl -sI https://example.com
           ```
 
-          In nginx a `location /a/ { proxy_pass http://app-a:80/; }` block does the routing; an `upstream` block with two `server` lines does the balancing.
-        lessons: [docker/networks]
+          The first shows this computer's IP address. The second asks DNS for example.com's address. The third visits the site and shows just the reply's headers (the first line says if it worked).
+        lessons: [net/dns]
         links:
-          - {title: "HTTP load balancing (nginx docs)", url: "https://nginx.org/en/docs/http/load_balancing.html"}
-          - {title: "What is a reverse proxy? (Cloudflare Learning)", url: "https://www.cloudflare.com/learning/cdn/glossary/reverse-proxy/"}
+          - {title: "What is DNS? (Cloudflare Learning)", url: "https://www.cloudflare.com/learning/dns/what-is-dns/"}
+      - id: net-web
+        day: 2026-12-24
+        title: What happens when you open a web page
+        kind: learn
+        text: |
+          1. Your browser asks DNS for the site's IP address.
+          2. It connects to that address on port 443.
+          3. It sends a request: "GET /" means "give me the main page".
+          4. The server answers with a status code and the page. **200** means OK, **404** means not found, **500** means the server broke.
+
+          See it happen (the lines starting with `>` are what you sent, `<` is what came back):
+
+          ```
+          $ curl -v https://example.com 2>&1 | head -30
+          ```
+        lessons: [net/http]
+        links:
+          - {title: "An overview of HTTP (MDN)", url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Overview"}
       - id: net-project
         day: 2026-12-27
-        title: "Project: nginx in front of two containers"
+        title: "Project: two containers talk by name"
         kind: project
         lab: docker
         text: |
-          In the **Docker** lab, make `~/sprint/proxy/` with a Compose file that runs **two different web apps** (for example two `traefik/whoami` services, or two nginx containers serving different `index.html` files) and **nginx** in front of them on port **8188**:
+          Containers on the same Docker network can find each other by name (Docker runs a small DNS for them). In the **Docker** lab:
 
-          - `curl localhost:8188/a/` answers from the first app
-          - `curl localhost:8188/b/` answers from the second
+          ```
+          $ docker network create sprintnet
+          $ docker run -d --name sprintweb --network sprintnet nginx
+          $ mkdir -p ~/sprint
+          $ docker run --rm --network sprintnet busybox wget -qO- http://sprintweb > ~/sprint/net.txt
+          $ cat ~/sprint/net.txt
+          ```
 
-          Only nginx publishes a port; the two apps are reached by their service names on the Compose network.
+          The last container reached nginx just by its name, `sprintweb`, and saved the page it got back into `net.txt`.
         hints:
-          - "Mount your own nginx.conf: - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro"
-          - "location /a/ { proxy_pass http://app-a:80/; }  (the trailing / strips /a/ off the path)"
-          - "Stretch: scale one app to 2 copies (deploy: replicas: 2) and watch whoami's Hostname change between requests"
+          - "If the network or container already exists, that's fine: skip that line"
         check: |-
-          a=$(curl -s -m 5 localhost:8188/a/); b=$(curl -s -m 5 localhost:8188/b/); [ -n "$a" ] && [ -n "$b" ] && [ "$a" != "$b" ] \
-            && cd ~/sprint/proxy && docker compose ps --status running -q | wc -l | grep -qvE '^[0-2]$'
+          grep -qi nginx ~/sprint/net.txt
 
   - id: python
-    title: Python automation
+    title: Python
     when: Dec 28 – 30
-    why: CIT 144 teaches the language; this is how DevOps uses it. Not a beginner course, just the parts you'll script with.
+    why: The language most DevOps scripts are written in (and CIT 144). Just the first steps here.
     quests:
       - id: py-learn
         day: 2026-12-28
-        title: The automation toolkit
+        title: Your first lines of Python
         kind: learn
         text: |
-          Seven things cover most ops scripts. Try each one in a terminal (`python3`):
+          Open the **Bash** lab and type `python3`. You get a `>>>` prompt where Python runs each line you type:
 
-          | Need | Use |
-          | --- | --- |
-          | reuse code | functions, and a `main()` you call under `if __name__ == "__main__":` |
-          | files | `pathlib.Path("x").read_text()`, `with open(...) as f` |
-          | JSON | `json.load(f)`, `json.dumps(obj, indent=2)` |
-          | call an API / URL | `urllib.request.urlopen(url, timeout=3)` (no install needed) |
-          | errors | `try: ... except (URLError, TimeoutError) as e:` |
-          | logs | `logging.basicConfig(filename=..., format="%(asctime)s %(levelname)s %(message)s")` |
-          | run a command | `subprocess.run(["df", "-h"], capture_output=True, text=True, check=True)` |
-          | settings | `os.environ.get("HEALTH_TIMEOUT", "3")` |
+          ```
+          >>> print("hello")
+          >>> name = "Grayson"
+          >>> print("hi", name)
+          >>> for n in range(3):
+          ...     print(n)
+          ...
+          >>> exit()
+          ```
 
-          And `sys.exit(1)` when something's wrong, so cron, CI or Kubernetes can see it failed.
-        lessons: [bash/tools]
+          - `print` shows something.
+          - `name = ...` saves a value in a **variable**.
+          - `for` repeats the indented lines (4 spaces in). Press Enter on an empty line to finish it.
         links:
-          - {title: "The Python tutorial (official)", url: "https://docs.python.org/3/tutorial/"}
-          - {title: "Automate the Boring Stuff with Python (free online book)", url: "https://automatetheboringstuff.com/"}
-          - {title: "Logging HOWTO (Python docs)", url: "https://docs.python.org/3/howto/logging.html"}
-          - {title: "subprocess (Python docs)", url: "https://docs.python.org/3/library/subprocess.html"}
           - {title: "Python for Everybody lessons (free)", url: "https://www.py4e.com/lessons"}
+          - {title: "The Python tutorial (official)", url: "https://docs.python.org/3/tutorial/"}
       - id: py-project
         day: 2026-12-29
-        title: "Project: a health checker for your services"
+        title: "Project: a script that checks if a site is up"
         kind: project
         lab: bash
         text: |
-          In the **Bash** lab, write `~/sprint/health.py`. Run as `python3 health.py services.json`, it:
+          A **script** is Python saved in a file, so you can run it again any time. In the **Bash** lab:
 
-          1. reads a JSON file like `{"services": [{"name": "course", "url": "http://127.0.0.1:7700/"}]}`
-          2. requests each URL, with a timeout from the `HEALTH_TIMEOUT` environment variable (default 3 seconds)
-          3. logs one line per service with the `logging` module to **`health.log` next to the script**: `UP course` or `DOWN nothing (reason)`
-          4. never crashes on a dead service (catch the error), and exits **1** if anything was down, **0** if all were up
+          ```
+          $ mkdir -p ~/sprint && cd ~/sprint
+          $ nano up.py
+          ```
 
-          Then point it at your real services (start page, Grafana, the ledger) and run it from cron on the Pi.
+          Type this (the indented lines are 4 spaces in), save with Ctrl+O, Enter, Ctrl+X:
+
+          ```
+          import urllib.request
+
+          url = "http://127.0.0.1:7700/"
+
+          try:
+              urllib.request.urlopen(url, timeout=3)
+              print("UP", url)
+          except Exception:
+              print("DOWN", url)
+          ```
+
+          Run it:
+
+          ```
+          $ python3 up.py
+          ```
+
+          It tries to open the course's own page and prints UP or DOWN. `try` / `except` means "try this, and if it fails, do that instead of crashing".
         hints:
-          - "Path(__file__).with_name('health.log') is the log file next to the script"
-          - "urllib.request.urlopen raises URLError for a refused connection and TimeoutError for a slow one"
+          - "IndentationError means the spaces are off: the two lines under try: and the one under except: each start with 4 spaces"
         check: |-
-          cd ~/sprint && test -f health.py \
-            && printf '{"services":[{"name":"course","url":"http://127.0.0.1:7700/"},{"name":"nothing","url":"http://127.0.0.1:9/"}]}' > /tmp/sprint-hc.json \
-            && rm -f health.log; HEALTH_TIMEOUT=2 python3 health.py /tmp/sprint-hc.json >/dev/null 2>&1; rc=$?; \
-            [ "$rc" = 1 ] && grep -q "UP.*course" health.log && grep -q "DOWN.*nothing" health.log
+          cd ~/sprint && python3 up.py | grep -q "^UP"
 
   - id: db
     title: Databases
     when: Dec 31 – Jan 2
-    why: Alongside CIT 170. The class does design in depth; here you run a real Postgres the way ops does.
+    why: Where apps keep their data (and CIT 170). Tables, rows and a few SQL commands.
     quests:
       - id: db-learn
         day: 2026-12-31
-        title: SQL, keys, indexes and migrations
+        title: Tables, rows and SQL
         kind: learn
         text: |
-          - A **primary key** names each row once (`id serial primary key`). A **foreign key** says a column must match a row in another table (`service_id int references services(id)`), so you can't record a check for a service that doesn't exist.
-          - An **index** is the book's index for a column you search or join on often: `create index on checks(service_id, at)`. Faster reads, slightly slower writes.
-          - A **migration** is a numbered SQL file (`001_init.sql`, `002_add_index.sql`) kept in Git and run in order, so every copy of the database gets the same changes. Tools like Alembic or Flyway do the bookkeeping.
-          - A backup of a live database uses its own tool (`pg_dump`), never a file copy, and only counts once you've restored it.
-        lessons: [backups/verify]
+          A **database** keeps data in **tables**, like spreadsheet tabs. Each **row** is one thing, each **column** is one detail about it. You talk to it in **SQL**:
+
+          | SQL | Means |
+          | --- | --- |
+          | `CREATE TABLE pets (name TEXT, age INTEGER);` | make a table |
+          | `INSERT INTO pets VALUES ('Rex', 3);` | add a row |
+          | `SELECT * FROM pets;` | show every row |
+          | `SELECT name FROM pets WHERE age > 2;` | show some of it |
+
+          Every SQL command ends with `;`. Do the first 4 lessons on SQLBolt (they run in the browser).
         links:
           - {title: "SQLBolt: interactive SQL lessons", url: "https://sqlbolt.com/"}
-          - {title: "PostgreSQL tutorial (official)", url: "https://www.postgresql.org/docs/current/tutorial.html"}
-          - {title: "PostgreSQL Exercises", url: "https://pgexercises.com/"}
-          - {title: "SQL dump: backup and restore (PostgreSQL docs)", url: "https://www.postgresql.org/docs/current/backup-dump.html"}
       - id: db-project
         day: 2027-01-01
-        title: "Project: schema, migration, backup and a tested restore"
+        title: "Project: your first database"
         kind: project
-        lab: docker
+        lab: bash
         text: |
-          Use the Postgres from the Docker project (`~/sprint/app`):
-
-          1. Write `~/sprint/app/migrations/001_init.sql`: a `services` table (primary key) and a `checks` table (`service_id` **references** `services`, `ok boolean`, `at timestamptz default now()`), plus an **index** on `checks(service_id, at)`. Run it.
-          2. Insert a couple of services and some checks.
-          3. Back up with `pg_dump` into `~/sprint/app/backups/app.sql`.
-          4. Prove it: create a database `restore_test`, load the dump into it, and count the checks there.
+          **SQLite** is a whole database in one file. In the **Bash** lab:
 
           ```
-          $ cd ~/sprint/app && docker compose exec -T db psql -U postgres < migrations/001_init.sql
-          $ mkdir -p backups && docker compose exec -T db pg_dump -U postgres postgres > backups/app.sql
-          $ docker compose exec -T db createdb -U postgres restore_test
-          $ docker compose exec -T db psql -U postgres -d restore_test < backups/app.sql
+          $ mkdir -p ~/sprint && cd ~/sprint
+          $ sqlite3 pets.db
           ```
+
+          You get a `sqlite>` prompt. Type:
+
+          ```
+          CREATE TABLE pets (name TEXT, age INTEGER);
+          INSERT INTO pets VALUES ('Rex', 3);
+          INSERT INTO pets VALUES ('Milo', 1);
+          SELECT * FROM pets;
+          .quit
+          ```
+
+          Your data is saved in `pets.db`. Open it again later with `sqlite3 pets.db` and it's still there.
+        hints:
+          - "Forgot a ; at the end? sqlite shows ...> and waits: type ; and press Enter"
         check: |-
-          cd ~/sprint/app && ls migrations/*.sql >/dev/null 2>&1 && f=backups/app.sql && test -s $f \
-            && grep -qiE "REFERENCES|FOREIGN KEY" $f && grep -qi "CREATE INDEX" $f \
-            && docker compose exec -T db psql -U postgres -d restore_test -tAc "select count(*) from checks" | grep -qE '^[1-9]'
+          [ "$(sqlite3 ~/sprint/pets.db 'select count(*) from pets' 2>/dev/null)" -ge 2 ]
 
   - id: cicd
-    title: CI/CD with GitHub Actions
+    title: CI/CD
     when: Jan 3 – 5
-    why: "This is where it all joins up: every push tested, built into an image and published."
+    why: A robot that runs your checks every time you push code to GitHub, so mistakes get caught before anyone uses them.
     quests:
       - id: ci-learn
         day: 2027-01-03
-        title: Workflows, tests, image builds, registries and secrets
+        title: What CI is
         kind: learn
-        lessons: [ci/why, ci/yaml, ci/actions, ci/tests, ci/pipeline]
+        text: |
+          **CI** (continuous integration) means every time you push code, a computer at GitHub runs your checks for you. **GitHub Actions** is GitHub's built-in way to do it: you write the steps in a YAML file in `.github/workflows/` in your repo, and every push runs them. A green check mark means it all passed, a red X means something failed.
+
+          Watch the first 15 minutes of the video below.
+        lessons: [ci/why]
         links:
           - {title: "GitHub Actions Tutorial, TechWorld with Nana (33 min, YouTube)", url: "https://www.youtube.com/watch?v=R8_veQiYBjI"}
           - {title: "GitHub Actions quickstart (official)", url: "https://docs.github.com/en/actions/get-started/quickstart"}
-          - {title: "Publishing Docker images (GitHub docs)", url: "https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images"}
-          - {title: "Using secrets in GitHub Actions", url: "https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets"}
       - id: ci-project
         day: 2027-01-04
-        title: "Project: test, build and publish on every push"
+        title: "Project: your first workflow file"
         kind: project
         lab: ci
         text: |
-          In the **CI/CD** lab, write `~/sprint/ci.yml`, a workflow that on every push to `main`:
+          In the **CI/CD** lab:
 
-          1. a `test` job runs the Python tests (`python -m unittest` or `pytest`)
-          2. a `build` job that **`needs: test`** logs in to GHCR with the built-in `GITHUB_TOKEN` and builds + pushes the image to `ghcr.io/<you>/<repo>` (tag it with `${{ github.sha }}`)
-          3. has `permissions: packages: write` so the token may push
+          ```
+          $ mkdir -p ~/sprint && nano ~/sprint/ci.yml
+          ```
 
-          It has to pass `actionlint`. Then copy it into a real repo as `.github/workflows/ci.yml` (the final project's repo is a good home) and watch it go green.
+          Type this, save and exit:
+
+          ```
+          name: CI
+          on: push
+          jobs:
+            hello:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v5
+                - run: echo "hello from CI"
+                - run: ls
+          ```
+
+          It says: on every push, start an Ubuntu computer, get the code, print a message and list the files. Check it for mistakes:
+
+          ```
+          $ actionlint ~/sprint/ci.yml
+          ```
+
+          No output means no mistakes.
         hints:
-          - "docker/login-action with registry: ghcr.io, username: ${{ github.actor }}, password: ${{ secrets.GITHUB_TOKEN }}"
-          - "docker/build-push-action with push: true and tags: ghcr.io/${{ github.repository }}:${{ github.sha }}"
+          - "actionlint points at the line and column that's wrong: usually it's the spaces"
         check: |-
-          f=~/sprint/ci.yml; test -f $f && actionlint $f && grep -q "needs:" $f && grep -q "ghcr.io" $f \
-            && grep -qE "docker/build-push-action|docker (build|push)" $f && grep -qE "packages: *write" $f && grep -qE "unittest|pytest" $f
+          f=~/sprint/ci.yml; test -f $f && actionlint $f && grep -q "runs-on:" $f && grep -q "run:" $f
 
   - id: final
-    title: "Final project: ship a real app"
+    title: "Final project: put it together"
     when: Jan 6 – 11
-    why: One small app that uses everything above, running on your homelab and watched by your monitoring. It's the thing you show in an interview.
+    why: One tiny app of your own, in a container, on GitHub with CI. Small, but you built every piece.
     quests:
       - id: final-stack
         day: 2027-01-06
-        title: "A Python app + Postgres + nginx, in Compose"
+        title: A tiny Python web app in a container
         kind: project
         lab: docker
         text: |
-          In `~/sprint/final/`: a small Python web app (Flask or the standard library) with a **Dockerfile** (small base, not root, multi-stage if it helps), Postgres with a named volume, and nginx in front on port **8190**. `GET /health` returns `ok` after checking it can reach the database. Your `health.py` can be the app's first feature: store each check in the `checks` table.
+          In the **Docker** lab, make a folder with three small files:
+
+          ```
+          $ mkdir -p ~/sprint/final && cd ~/sprint/final
+          ```
+
+          **app.py** (a web server that answers "ok"):
+
+          ```
+          from http.server import BaseHTTPRequestHandler, HTTPServer
+
+          class Hello(BaseHTTPRequestHandler):
+              def do_GET(self):
+                  self.send_response(200)
+                  self.end_headers()
+                  self.wfile.write(b"ok")
+
+          HTTPServer(("0.0.0.0", 8000), Hello).serve_forever()
+          ```
+
+          **Dockerfile** (how to build the image):
+
+          ```
+          FROM python:3.13-alpine
+          COPY app.py .
+          CMD ["python", "app.py"]
+          ```
+
+          **compose.yaml** (build it and publish port 8190):
+
+          ```
+          services:
+            app:
+              build: .
+              ports:
+                - "8190:8000"
+          ```
+
+          Then:
+
+          ```
+          $ docker compose up -d --build
+          $ curl localhost:8190
+          ```
+        hints:
+          - "Make each file with nano app.py, nano Dockerfile, nano compose.yaml"
+          - "docker compose logs shows the app's errors if curl doesn't answer"
         check: |-
-          cd ~/sprint/final && test -f Dockerfile && test -f compose.yaml \
-            && [ "$(docker compose ps --status running -q | wc -l)" -ge 3 ] && curl -s -m 5 localhost:8190/health | grep -qi ok
+          curl -s -m 5 localhost:8190 | grep -qi ok
       - id: final-ci
         day: 2027-01-07
-        title: Its own GitHub repo, with the CI workflow building it to GHCR
-        kind: project
-        text: Push `~/sprint/final` to a new GitHub repo with your `ci.yml`. Tick this when a push gives a green run and a new image in GHCR.
-      - id: final-deploy
-        day: 2027-01-08
-        title: Deployed on the homelab, from the image (not a local build)
+        title: Put it on GitHub with your workflow
         kind: project
         text: |
-          Run it on the mini PC or a Pi from the GHCR image: as a Compose stack, or as Kubernetes manifests in `cluster/k8s` so Argo CD deploys it. Put it behind your Cloudflare tunnel or keep it on Tailscale. Tick it when it's up after a reboot.
-        lessons: [capstone/gitops]
-      - id: final-monitor
-        day: 2027-01-09
-        title: Watched by Prometheus and Grafana
-        kind: project
-        text: |
-          Expose `/metrics` (the `prometheus_client` package: a counter of health checks and their results), add it to Prometheus (a ServiceMonitor, or a scrape job), build a Grafana panel, and add one alert that fires when a service is down for 5 minutes. Add the app to Uptime Kuma too.
-        lessons: [capstone/metrics, observe/alerts]
-        links:
-          - {title: "Grafana + Prometheus getting started (Grafana docs)", url: "https://grafana.com/docs/grafana/latest/getting-started/get-started-grafana-prometheus/"}
+          Make a new repo on GitHub, put your `~/sprint/final` files in it, and add your workflow as `.github/workflows/ci.yml`. Push, then open the repo's **Actions** tab. Tick this when you see a green check mark.
       - id: final-writeup
         day: 2027-01-10
-        title: The README that explains it
+        title: A short README
         kind: project
         text: |
-          A README a stranger can follow: what it is, a diagram of how a request flows (browser → tunnel → nginx → app → Postgres, plus Prometheus scraping), how to run it, how it's tested and deployed, and one thing that broke while you built it and how you fixed it. Clear writing is a DevOps skill, and good practice for ENG 161.
+          Add a `README.md` to the repo with three parts: what the app is (one sentence), how to run it (`docker compose up -d --build`, then open `localhost:8190`), and one thing that went wrong while you built it and how you fixed it. Tick this when it's pushed.

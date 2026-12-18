@@ -41,7 +41,8 @@
     .replace(/`([^`]+)`/g, (_, c) => `<code>${c}</code>`)
     .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
     .replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>")
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/\[([^\]]+)\]\((\/[\w\/-]*)\)/g, '<a href="$2">$1</a>');   // a page of this site, like [Docker gym](/docker)
 
   /* A small Markdown: paragraphs, ### headings, - and 1. lists, > tips, ``` code, | tables | and
      ![caption](img/x.svg) figures. Lines in a
