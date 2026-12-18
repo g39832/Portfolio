@@ -4,7 +4,7 @@
 //   bs-books  the book files you saved for offline (and their covers)
 // Book files are only stored when the page asks (Save on this phone, or opening a book with
 // "keep books I open" on). Online, everything else still comes fresh from the server first.
-const VERSION = "bs-shell-v6";
+const VERSION = "bs-shell-v7";
 // Ids 86-98 were given to new books on 2026-12-17 after older books with the same ids were deleted.
 // Drop anything this phone kept for the old books, and always re-check those covers with the server.
 const REUSED = new Set([86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98]);

@@ -384,6 +384,7 @@ async function openEpub() {
     saveProgress();
     if (loc.atEnd && (cur.pct || 0) >= 90) showEnd();  // never on a page that only looks like the end
     if (TTS.on && !TTS.playing && Date.now() - (TTS.driving || 0) > 1500) TTS.chunks = [];  // paused and you moved: resume from here
+    if (!TTS.playing) warm();
   });
   R.on("selected", (cfi, contents) => {
     EB.getRange(cfi).then(range => {
@@ -446,7 +447,7 @@ async function showPage(n) {
   markPdf();
   cur.loc = String(pageNo); cur.pct = Math.round(pageNo / PDF.numPages * 1000) / 10; cur.chapter = "Page " + pageNo;
   $("#where").textContent = `Page ${pageNo} of ${PDF.numPages}`; $("#pct").textContent = cur.pct + "%"; $("#slider").value = pageNo;
-  saveProgress();
+  saveProgress(); if (!TTS.playing) warm();
   if (pageNo === PDF.numPages) showEnd();
 }
 function markPdf() {
@@ -488,7 +489,7 @@ async function natAhead(gen) {  // one at a time and in order, so the sentence y
 }
 const natural = () => TTS.voice.startsWith("k:") && NAT.ok && navigator.onLine;
 const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
-fetch("/api/voices").then(r => r.json()).then(d => { NAT.ok = !!d.ok; NAT.voices = d.voices || []; fillVoices(); if (!NAT.ok) natDown(); }).catch(() => { fillVoices(); natDown(); });
+fetch("/api/voices").then(r => r.json()).then(d => { NAT.ok = !!d.ok; NAT.voices = d.voices || []; fillVoices(); if (!NAT.ok) natDown(); else warm(); }).catch(() => { fillVoices(); natDown(); });
 // After a hiccup the phone's voice fills in, but keep checking and switch back to the natural voice
 // on the next sentence as soon as it answers again (it used to stay on the phone voice until a reload).
 function natDown() {
@@ -567,7 +568,7 @@ function fillVoices() {
   sel.innerHTML = nat + dev;
 }
 if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = fillVoices;
-function setVoice(name) { TTS.voice = name; localStorage.setItem("bs-voice", name); if (TTS.playing) ttsRestartChunk(); }
+function setVoice(name) { TTS.voice = name; localStorage.setItem("bs-voice", name); if (TTS.playing) ttsRestartChunk(); else warm(); }
 // A short sample of the chosen voice, at the chosen speed (while reading aloud you hear it already).
 const SAMPLE = "The lamp flickered, and somewhere below, a door opened that should have stayed closed.";
 let sampleAudio;
@@ -684,8 +685,44 @@ function startIndex(info) {  // the paragraph the page you're looking at starts 
 async function ttsLoad() {
   if (R) { TTS.info = epubInfo(); if (!TTS.info) return false; TTS.els = TTS.info.els; TTS.bi = startIndex(TTS.info); }
   else { TTS.els = [await pdfText(pageNo)]; TTS.bi = 0; }
-  TTS.chunks = sentences(blockText()); TTS.ci = 0;
+  TTS.chunks = quick(sentences(blockText())); TTS.ci = 0;
   return true;
+}
+// The first thing you hear after Play is short (one sentence, or up to a comma), so the voice
+// starts right away instead of waiting for a long paragraph to be made.
+function quick(ch) {
+  if (!natural() || !ch.length || ch[0].length <= 110) return ch;
+  const s = ch[0];
+  let head = s.split(/(?<=[.!?;:]["”’)\]]*)\s+(?=["“‘(]?[A-Z0-9])/)[0];
+  if (head.length > 110) {
+    const re = /[,;:—]\s/g; let x, cut = -1;
+    while ((x = re.exec(head)) && x.index <= 110) if (x.index >= 25) { cut = x.index + 1; break; }
+    if (cut < 0) { cut = head.lastIndexOf(" ", 100); if (cut < 40) return ch; }
+    head = head.slice(0, cut);
+  }
+  const rest = s.slice(head.length).trim();
+  return rest ? [head.trim(), rest, ...ch.slice(1)] : ch;
+}
+// As soon as a book opens or you turn the page (and you're not listening yet), have the server make
+// the first sentences from this page and bring the first two to the phone, so Play starts at once.
+let warmT;
+function warm() {
+  clearTimeout(warmT);
+  warmT = setTimeout(async () => {
+    if (TTS.playing || !TTS.voice.startsWith("k:") || !NAT.ok || !navigator.onLine) return;
+    try {
+      let els, bi;
+      if (R) { const info = epubInfo(); if (!info) return; els = info.els; bi = startIndex(info); }
+      else if (PDF) { els = [await pdfText(pageNo)]; bi = 0; } else return;
+      const texts = [];
+      for (let i = bi; i < els.length && texts.length < 14; i++) { const s = sentences(elText(els[i])); texts.push(...(i === bi ? quick(s) : s)); }
+      const want = texts.filter(readable).slice(0, 14);
+      if (!want.length || TTS.playing) return;
+      fetch("/api/tts/prepare", {method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({v: TTS.voice.slice(2), texts: want})}).catch(() => {});
+      for (const t of want.slice(0, 2)) { if (TTS.playing) return; await natGet(t).catch(() => {}); }
+    } catch (e) {}
+  }, 900);
 }
 async function pdfText(n) {
   const tc = await (await PDF.getPage(n)).getTextContent();
@@ -900,7 +937,7 @@ async function ttsChapter(d) {  // start of this chapter (or the one before, if 
     TTS.info = Object.assign({c: null, idx}, blocksOf(doc)); TTS.els = TTS.info.els; TTS.bi = 0;
     TTS.driving = Date.now(); R.display(EB.spine.get(idx).href).then(() => adoptPage(idx)).catch(() => {});
   }
-  TTS.chunks = sentences(blockText()); TTS.ci = 0;
+  TTS.chunks = quick(sentences(blockText())); TTS.ci = 0;
   if (TTS.playing) { setTimeout(ttsSpeak, 60); setTimeout(natPrepare, 400); } else carDraw();
 }
 if (new URLSearchParams(location.search).get("car") === "1") setTimeout(() => { $("#car").classList.add("open"); $("#carimg").src = "/cover/" + ID;

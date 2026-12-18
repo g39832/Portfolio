@@ -106,13 +106,15 @@ spec:
             - {name: http, containerPort: 8880}
           env:
             - {name: ONNX_NUM_THREADS, value: "6"}
-          readinessProbe:
+          readinessProbe:   # making a long sentence keeps it busy for seconds: don't call that "down"
             httpGet: {path: /health, port: http}
             periodSeconds: 20
             initialDelaySeconds: 20
+            timeoutSeconds: 15
+            failureThreshold: 6
           resources:
-            requests: {cpu: 100m, memory: 512Mi}
-            limits: {cpu: "6", memory: 3Gi}   # leaves room for the Minecraft server
+            requests: {cpu: 100m, memory: 1Gi}
+            limits: {cpu: "6", memory: 6Gi}   # 3Gi got it OOM-killed mid-chapter (2026-12-17); still leaves room for Minecraft
 ---
 apiVersion: v1
 kind: Service
