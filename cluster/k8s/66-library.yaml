@@ -106,6 +106,12 @@ spec:
             - {name: http, containerPort: 8880}
           env:
             - {name: ONNX_NUM_THREADS, value: "6"}
+            # memory freed after each sentence was kept by the program instead of given back, so it grew
+            # ~100 MB a minute until it was killed (27 times in 5 h on 2026-12-18). Big blocks now come straight
+            # from the system and go back to it when freed, and fewer memory pools are kept.
+            - {name: MALLOC_ARENA_MAX, value: "2"}
+            - {name: MALLOC_MMAP_THRESHOLD_, value: "131072"}
+            - {name: MALLOC_TRIM_THRESHOLD_, value: "131072"}
           readinessProbe:   # making a long sentence keeps it busy for seconds: don't call that "down"
             httpGet: {path: /health, port: http}
             periodSeconds: 20
