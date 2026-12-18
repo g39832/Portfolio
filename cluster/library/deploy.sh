@@ -17,7 +17,8 @@ $KUBECTL apply -f "$k8s/66-library.yaml"
 $KUBECTL -n library create configmap library-files \
   --from-file=app.py="$here/app.py" --from-file=index.html="$here/index.html" \
   --from-file=reader.html="$here/reader.html" --from-file=sw.js="$here/sw.js" \
-  --from-file=audiobook.py="$here/audiobook.py" \
+  --from-file=audiobook.py="$here/audiobook.py" --from-file=accounts.py="$here/accounts.py" \
+  --from-file=login.html="$here/login.html" --from-file=account.js="$here/account.js" \
   --from-file=monsters.json="$here/monsters.json" \
   --dry-run=client -o yaml > /tmp/library-files.yaml
 # replace, not apply: apply keeps a copy of the whole ConfigMap in an annotation, which tops out at 256 KB

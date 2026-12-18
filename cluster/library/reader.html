@@ -207,6 +207,7 @@
 <div class="top">
   <button class="ib" onclick="location.href='/'" title="Back to your books" aria-label="Back to your books"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg><span>Books</span></button>
   <div class="title" id="title"></div>
+  <button class="ib" onclick="drawer('search')" title="Search this book" aria-label="Search this book"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search</span></button>
   <button class="ib" onclick="drawer('toc')" title="Contents" aria-label="Contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Contents</span></button>
   <button class="ib" onclick="drawer('notes')" title="Highlights and notes" aria-label="Highlights and notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h4"/></svg><span>Notes</span></button>
   <button class="ib" onclick="listenTap()" title="Listen" aria-label="Read aloud"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="5" height="7" rx="2"/><rect x="16" y="14" width="5" height="7" rx="2"/></svg><span>Listen</span></button>
@@ -314,7 +315,7 @@ async function api(p, body) {
     if (body.delete < 0) { for (const x of all) if (x.tmp === body.delete) await obDel(x.k); return {ok:true}; }  // made and removed while offline
     if (body.id < 0) { for (const x of all) if (x.tmp === body.id) { Object.assign(x.body, {note:body.note, color:body.color}); await obPut(x); } return {ok:true}; }
     const tmp = -Date.now();
-    await obPut({k:Date.now() * 1000 + (obSeq++ % 1000), p, body, tmp});
+    await obPut({k:Date.now() * 1000 + (obSeq++ % 1000), p, body, tmp, u:(window.ME || {}).id});
     if (!/\/(progress|listen)$/.test(p)) toast("Offline: saved on this phone, will sync later");
     return {ok:true, id:tmp, queued:true};
   }
@@ -324,7 +325,8 @@ async function flushOutbox() {
   if (flushing) return; flushing = true;
   try {
     for (const x of await obAll()) {
-      try { const r = await fetch(x.p, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(x.body)}); if (!r.ok && r.status >= 500) break; }
+      if (x.u && x.u !== (window.ME || {}).id) continue;  // someone else's change on this phone: kept for them
+      try { const r = await fetch(x.p, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(x.body)}); if (r.status === 401 || (!r.ok && r.status >= 500)) break; }
       catch (e) { break; }
       await obDel(x.k);
     }
@@ -395,11 +397,11 @@ document.addEventListener("click", e => { const b = e.target.closest(".aa .seg b
 applyTheme();
 
 function saveProgress() {
-  if (cur.noSave) return;
+  if (cur.noSave || !cur.loc) return;  // no place yet (the book hasn't opened): never overwrite the saved one
   clearTimeout(saveT);
   saveT = setTimeout(() => api(`/api/books/${ID}/progress`, {loc:cur.loc, pct:cur.pct}), 800);
 }
-window.addEventListener("pagehide", () => !cur.noSave && navigator.onLine && navigator.sendBeacon && navigator.sendBeacon(`/api/books/${ID}/progress`, new Blob([JSON.stringify({loc:cur.loc, pct:cur.pct})], {type:"application/json"})));
+window.addEventListener("pagehide", () => !cur.noSave && cur.loc && navigator.onLine && navigator.sendBeacon && navigator.sendBeacon(`/api/books/${ID}/progress`, new Blob([JSON.stringify({loc:cur.loc, pct:cur.pct})], {type:"application/json"})));
 
 async function start() {
   B = await api("/api/books/" + ID);
@@ -430,6 +432,8 @@ async function openEpub() {
   R.hooks.content.register(c => lookInto(c.document));
   const go = qs.get("go") || B.loc || undefined;
   await R.display(go && go.startsWith("epubcfi") ? go : undefined).catch(() => R.display());
+  // epub.js can land one page early when the saved page began partway through a line: step on if the place is past this page
+  try { const L = R.currentLocation(); if (go && go.startsWith("epubcfi") && L && L.end && new ePub.CFI().compare(go, L.end.cfi) > 0) await R.next(); } catch (e) {}
   NOTES.filter(n => n.kind === "highlight" && n.loc).forEach(markEpub);
   R.on("relocated", loc => {
     cur.loc = loc.start.cfi;
@@ -697,7 +701,8 @@ async function playAt(i, t, play = TTS.playing, seg) {
   t = Math.max(0, Math.min(t, TTS.dur - 0.25));
   TTS.seg = segAt(t);
   if (!TTS.local && natural()) focusBuilder();
-  if (natural() && TTS.chap.url) { TTS.mode = "file"; loadFile(t, play, gen); }
+  // a finished chapter is a file on the server: it plays even while the voice server is busy or down
+  if (TTS.voice.startsWith("k:") && navigator.onLine && TTS.chap.url) { TTS.mode = "file"; loadFile(t, play, gen); }
   else if (natural()) { TTS.mode = "clips"; TTS.off = Math.max(0, t - TTS.starts[TTS.seg]); if (play) playClip(gen); else TTS.waiting = false; }
   else { TTS.mode = "phone"; TTS.off = 0; if (!("speechSynthesis" in window)) { toast("This browser can't read aloud"); TTS.playing = false; }
          else if (play) speakSeg(gen); TTS.waiting = false; }
@@ -789,7 +794,7 @@ function resume() {
   if (atBookEnd(TTS.ch, pos())) { listen(true); return; }  // at the very end: play from the page you're on
   const a = natAudio();
   TTS.playing = true;
-  if (natural() && TTS.mode === "file" && NAT.cur === TTS.chap.url && a.dataset.gen == TTS.gen) {
+  if (TTS.mode === "file" && NAT.cur === TTS.chap.url && a.dataset.gen == TTS.gen) {
     unlockedPlay(a); draw(); return;
   }
   if (natural() && TTS.mode === "clips" && +a.dataset.seg === TTS.seg && a.dataset.gen == TTS.gen && a.currentTime > 0 && !a.ended) { unlockedPlay(a); draw(); return; }
@@ -879,8 +884,12 @@ setInterval(async () => {
 function savePos(force) {
   if (!TTS.chap || !TTS.on) return;
   const p = {v: vid(), ch: TTS.ch, t: Math.round(pos() * 100) / 100, seg: TTS.seg, at: Date.now() / 1000};
+  // unchanged since it was opened or last saved: don't save it again. Re-saving would stamp an old spot as
+  // new and could replace a later one made on another phone or tablet.
+  const same = `${p.v}|${p.ch}|${Math.round(p.t)}`;
+  if (same === TTS.savedSpot) return;  // TTS.savedSpot: the spot the server already has
   localStorage.setItem("bs-listen-" + ID, JSON.stringify(p));
-  if (force || Date.now() - TTS.saved > 15000) { TTS.saved = Date.now(); api(`/api/books/${ID}/listen`, p).catch(() => {}); }
+  if (force || Date.now() - TTS.saved > 15000) { TTS.saved = Date.now(); TTS.savedSpot = same; api(`/api/books/${ID}/listen`, p).catch(() => {}); }
 }
 let tickAt = 0;
 function tick(force) {
@@ -1198,6 +1207,7 @@ async function restorePlayer() {
   c.voice = vid(); setChapter(s.ch, c);
   const t = s.v === vid() && s.t != null ? s.t : (TTS.starts[s.seg || 0] || 0);
   TTS.seg = segAt(t); TTS.off = t - TTS.starts[TTS.seg]; TTS.mode = "";
+  TTS.savedSpot = `${vid()}|${s.ch}|${Math.round(t)}`;  // already saved: closing the page now must not re-save it
   TTS.on = true; TTS.playing = false; draw(); mediaInfo();
   if (natural()) focusBuilder(true);  // you're listening to this book: keep making the rest of it
   if (!cur.userMoved && !qs.get("go") && !qs.get("find")) follow();  // open the page you were listening to
@@ -1233,6 +1243,58 @@ function sleepNow() {  // time's up: fade the voice out gently, then pause (your
     let v = 1; const f = setInterval(() => { v -= 0.05; try { a.volume = Math.max(0, v); } catch (e) {}
       if (v <= 0) { clearInterval(f); pause(); try { a.volume = 1; } catch (e) {} toast("Sleep timer: stopped reading. Goodnight"); } }, 300);
   } else { pause(); toast("Sleep timer: stopped reading. Goodnight"); }
+}
+
+/* ---------------------------------------------------------------- search inside the book */
+let FIND = {q:"", hits:[], run:0, done:true};
+async function bookSearch(q) {
+  q = (q || "").trim(); if (q.length < 2) { toast("Type at least 2 letters"); return; }
+  const run = ++FIND.run, lw = q.toLowerCase();
+  FIND = {q, hits:[], run, done:false}; drawHits();
+  const add = h => { if (run === FIND.run && FIND.hits.length < 300) FIND.hits.push(h); };
+  if (R) {
+    for (const item of EB.spine.spineItems) {
+      if (run !== FIND.run || FIND.hits.length >= 300) break;
+      try {
+        const doc = await item.load(EB.load.bind(EB)), d = doc.ownerDocument || doc, ch = chapterOf(item.href) || chapterOf(item.canonical || "");
+        const w = d.createTreeWalker(d.body || d.documentElement, NodeFilter.SHOW_TEXT);
+        for (let n; (n = w.nextNode());) {
+          const t = n.nodeValue, tl = t.toLowerCase();
+          for (let i = tl.indexOf(lw); i >= 0 && FIND.hits.length < 300; i = tl.indexOf(lw, i + lw.length)) {
+            const r = d.createRange(); r.setStart(n, i); r.setEnd(n, i + q.length);
+            add({loc:item.cfiFromRange(r), ch, pre:t.slice(Math.max(0, i - 60), i), hit:t.slice(i, i + q.length), post:t.slice(i + q.length, i + q.length + 70)});
+          }
+        }
+        item.unload();
+      } catch (e) {}
+      drawHits();
+    }
+  } else if (PDF) {
+    for (let pg = 1; pg <= PDF.numPages && run === FIND.run && FIND.hits.length < 300; pg++) {
+      try {
+        const t = await pdfText(pg), tl = t.toLowerCase();
+        for (let i = tl.indexOf(lw); i >= 0 && FIND.hits.length < 300; i = tl.indexOf(lw, i + lw.length))
+          add({loc:String(pg), ch:"Page " + pg, pre:t.slice(Math.max(0, i - 60), i), hit:t.slice(i, i + q.length), post:t.slice(i + q.length, i + q.length + 70)});
+      } catch (e) {}
+      if (pg % 10 === 0) drawHits();
+    }
+  }
+  if (run === FIND.run) { FIND.done = true; drawHits(); }
+}
+function drawHits() {
+  const box = $("#shits"); if (!box) return;
+  const n = FIND.hits.length;
+  box.innerHTML = `<p style="font-size:13px;opacity:.75;margin:0 0 8px">${FIND.done ? (n ? `${n}${n >= 300 ? "+" : ""} place${n === 1 ? "" : "s"}` : "Not found in this book") : `<span class="spin"></span> Searching... ${n} so far`}</p>` +
+    FIND.hits.map((h, i) => `<a href="#" class="hit" onclick="event.preventDefault();goHit(${i})" style="display:block;padding:8px 0;border-bottom:1px solid var(--line);text-decoration:none;color:inherit;font-size:14px;line-height:1.45">${h.ch ? `<small style="display:block;opacity:.7">${esc(h.ch)}</small>` : ""}...${esc(h.pre.replace(/\s+/g, " "))}<mark>${esc(h.hit)}</mark>${esc(h.post.replace(/\s+/g, " "))}...</a>`).join("");
+}
+async function goHit(i) {
+  const h = FIND.hits[i]; if (!h) return;
+  if (R) {
+    try { R.annotations.remove(FIND.mark, "highlight"); } catch (e) {}
+    await R.display(h.loc); moved();
+    try { R.annotations.highlight(h.loc, {}, () => {}, "bs-find", {fill:"#f4a261", "fill-opacity":"0.55", "mix-blend-mode":"multiply"}); FIND.mark = h.loc; } catch (e) {}
+  } else jump(h.loc);
+  if (innerWidth < 700) $("#drawer").classList.remove("open");
 }
 
 /* ---------------------------------------------------------------- open at a passage (?find=...) */
@@ -1402,6 +1464,11 @@ function drawer(kind, keepOpen) {
   const d = $("#drawer");
   if (!keepOpen && d.classList.contains("open") && drawerKind === kind) { d.classList.remove("open"); return; }
   drawerKind = kind; d.classList.add("open");
+  if (kind === "search") {
+    d.innerHTML = `<h3>Search this book</h3><form onsubmit="event.preventDefault();bookSearch($('#sq').value)" style="display:flex;gap:6px;margin-bottom:10px"><input id="sq" class="sq" type="search" placeholder="Words to find" value="${esc(FIND.q)}" autocomplete="off" style="flex:1;min-width:0;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit"><button class="b">Find</button></form><div id="shits"></div>`;
+    if (FIND.q) drawHits(); setTimeout(() => $("#sq") && $("#sq").focus(), 50);
+    return;
+  }
   if (kind === "toc") {
     let items = [];
     if (EB) { const walk = (l, sub) => l.forEach(i => { items.push(`<a href="#" class="${sub ? "sub" : ""}" onclick="event.preventDefault();jump('${esc(i.href)}')">${esc(i.label.trim())}</a>`); if (i.subitems) walk(i.subitems, true); }); walk(EB.navigation.toc); }

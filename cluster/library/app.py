@@ -9,7 +9,8 @@ Env: DB (sqlite path), BOOKS (folder for files + covers), PORT, DISCORD_WEBHOOK_
      PUBLIC_URL (link used in Discord messages), SCAN_DAY (0=Mon..6=Sun, default 6), SCAN_HOUR (default 8),
      MAX_MB (largest file it will download, default 150).
 """
-import hashlib, html, json, os, re, sqlite3, threading, time, traceback, urllib.parse, urllib.request
+import collections, hashlib, html, json, os, re, sqlite3, sys, threading, time, traceback, urllib.error, urllib.parse, urllib.request
+import accounts
 import xml.etree.ElementTree as ET
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
@@ -115,6 +116,13 @@ def init_db():
             c.execute("ALTER TABLE books ADD COLUMN section_manual INTEGER DEFAULT 0")
         if "listen" not in cols:  # where you are in the audiobook: {"v": voice, "ch": chapter, "t": seconds, "at": time}
             c.execute("ALTER TABLE books ADD COLUMN listen TEXT DEFAULT ''")
+        # accounts (2026-12-18). Only adds tables and columns: the old per-book reading columns stay as they
+        # were and are copied to the first (owner) account when it's made, after a backup of the database.
+        accounts.schema(c)
+        c.execute("""CREATE TABLE IF NOT EXISTS downloads(id INTEGER PRIMARY KEY, key TEXT, item TEXT, title TEXT, source TEXT,
+            user_id INTEGER, status TEXT DEFAULT 'queued', got INTEGER DEFAULT 0, total INTEGER DEFAULT 0, error TEXT DEFAULT '',
+            tries INTEGER DEFAULT 0, book_id INTEGER, created REAL, updated REAL)""")
+        c.execute("CREATE INDEX IF NOT EXISTS downloads_user ON downloads(user_id, id)")
 
 
 def setting(k, default=None):
@@ -508,6 +516,7 @@ def download(url, dest_noext):
                 if not chunk:
                     break
                 total += len(chunk)
+                _dl_progress(total, size)
                 if total > MAX_BYTES:
                     f.close(); os.remove(tmp)
                     raise ValueError("too big (over %d MB)" % (MAX_BYTES // 1048576))
@@ -862,7 +871,11 @@ AB = audiobook.Audiobooks(BOOKS, setting, set_setting, _book_row, tts_file, voic
 def _audiobook_order():
     """Every book with a file, in the order to make the audiobooks: the ones you're reading or listening
     to (latest first), then stories and other non-technical books, then technical ones, shortest first."""
-    bs = rows("SELECT id, topic, genre, size, pct, last_read, listen FROM books WHERE file != '' AND fmt IN ('epub','pdf')")
+    bs = rows("SELECT b.id, b.topic, b.genre, b.size, MAX(COALESCE(ub.pct, 0), COALESCE(b.pct, 0)) AS pct, "
+              "MAX(COALESCE(ub.last_read, 0), COALESCE(b.last_read, 0)) AS last_read, "
+              "MAX(COALESCE(ub.listen, ''), COALESCE(b.listen, '')) AS listen "
+              "FROM books b LEFT JOIN (SELECT book_id, MAX(pct) pct, MAX(last_read) last_read, MAX(listen) listen "
+              "FROM user_books GROUP BY book_id) ub ON ub.book_id=b.id WHERE b.file != '' AND b.fmt IN ('epub','pdf')")
     def key(b):
         started = bool(b["pct"] or b["listen"])
         return (not started, -(b["last_read"] or 0) if started else 0, is_tech(f"{b['topic']} {b['genre']}"), b["size"] or 0)
@@ -933,6 +946,8 @@ def save_find(item, topic="", request_id=None):
     try:
         dl = item.get("dl_url") or ""
         cover_url = item.get("cover_url") or ""
+        if dl.startswith("se:"):
+            dl = se_file(dl[3:])
         if dl.startswith("ia:"):
             dl, ia = resolve_ia(dl[3:])
             if not dl:
@@ -976,6 +991,498 @@ def save_find(item, topic="", request_id=None):
     except Exception as e:
         status["downloads"][key] = "failed: " + str(e)[:160]
         raise
+
+
+# ------------------------------------------------------------------ people: what's shared, what's yours
+# Books, covers and audiobook audio are shared by everyone. Whether a book is in YOUR library, how far
+# you've read, where you are in the audiobook, your notes and collections are yours (user_books, notes,
+# collections; see accounts.py).
+BOOK_COLS = ("b.id, b.key, b.title, b.author, b.source, b.page_url, b.file, b.fmt, b.size, b.cover, b.topic, b.added, "
+             "b.genre, b.description, b.relates, b.preview, b.section, b.section_manual")
+UB_COLS = ("COALESCE(ub.in_library,0) AS in_library, COALESCE(ub.status,'') AS status, COALESCE(ub.favorite,0) AS favorite, "
+           "COALESCE(ub.loc,'') AS loc, COALESCE(ub.pct,0) AS pct, ub.last_read AS last_read, COALESCE(ub.listen,'') AS listen, "
+           "ub.listen_at AS listen_at, COALESCE(ub.finished,0) AS finished, ub.added AS lib_added")
+UB_FIELDS = {"in_library", "status", "favorite", "loc", "pct", "last_read", "listen", "listen_at", "finished", "added"}
+STATUSES = ("", "want", "reading", "finished")
+
+
+def books_for(uid, where="1=1", args=(), order="COALESCE(ub.last_read, 0) DESC, b.added DESC", limit=None):
+    """Catalog books as one person sees them (their progress, their library), never anyone else's."""
+    return rows(f"SELECT {BOOK_COLS}, {UB_COLS} FROM books b LEFT JOIN user_books ub ON ub.book_id=b.id AND ub.user_id=? "
+                f"WHERE {where} ORDER BY {order}" + (f" LIMIT {int(limit)}" if limit else ""), (uid, *args))
+
+
+def book_for(uid, bid):
+    r = books_for(uid, "b.id=?", (bid,))
+    return r[0] if r else None
+
+
+def ub_set(uid, bid, **f):
+    assert set(f) <= UB_FIELDS
+    with db() as c:
+        c.execute("INSERT OR IGNORE INTO user_books(user_id, book_id, added) VALUES(?,?,?)", (uid, bid, time.time()))
+        if f:
+            c.execute("UPDATE user_books SET " + ", ".join(f"{k}=?" for k in f) + " WHERE user_id=? AND book_id=?",
+                      (*f.values(), uid, bid))
+
+
+def add_to_library(uid, bid):
+    r = rows("SELECT in_library, status FROM user_books WHERE user_id=? AND book_id=?", (uid, bid))
+    if not r or not r[0]["in_library"]:
+        ub_set(uid, bid, in_library=1, added=time.time(), **({} if r and r[0]["status"] else {"status": "want"}))
+
+
+# ------------------------------------------------------------------ server log for the owner (Admin > Server log)
+SERVER_LOG = collections.deque(maxlen=600)
+STARTED = time.time()
+
+
+class _Tee:
+    def __init__(self, real):
+        self.real, self.buf = real, ""
+
+    def write(self, x):
+        try:
+            self.real.write(x)
+        except Exception:
+            pass
+        self.buf += x
+        while "\n" in self.buf:
+            line, self.buf = self.buf.split("\n", 1)
+            if line.strip():
+                SERVER_LOG.append((time.time(), line[:500]))
+        return len(x)
+
+    def flush(self):
+        try:
+            self.real.flush()
+        except Exception:
+            pass
+
+
+# ------------------------------------------------------------------ download queue
+# One book at a time, in order. Each row: queued -> downloading (bytes so far / total) -> done | failed.
+# Already in the catalog (same link or same title)? Then it's simply added to your library.
+_dl_local = threading.local()
+DLQ = {"wake": threading.Event(), "now": None}
+
+
+def _dl_progress(got, total):
+    cb = getattr(_dl_local, "cb", None)
+    if cb:
+        cb(got, total)
+
+
+def friendly(e, url=""):
+    """A plain-words reason a download failed."""
+    h = host(url) if url else "the source"
+    if isinstance(e, urllib.error.HTTPError):
+        if e.code == 404:
+            return f"{h} doesn't have this file any more (404). Try another source for the same book."
+        if e.code in (401, 403):
+            return f"{h} refused the download ({e.code}). It may only be readable on their site."
+        if e.code == 429:
+            return f"{h} says we're asking too often. Try again in a few minutes."
+        if e.code >= 500:
+            return f"{h} is having problems right now ({e.code}). Try again later."
+        return f"{h} answered with an error ({e.code})."
+    if isinstance(e, (urllib.error.URLError, TimeoutError, ConnectionError)) or "timed out" in str(e):
+        return f"Couldn't reach {h}. It may be down or slow; try again later."
+    return str(e)[:220] or e.__class__.__name__
+
+
+def public_url(u):
+    """Only real internet addresses: never this server, the home network or the cluster's own services."""
+    try:
+        p = urllib.parse.urlparse(u)
+        if p.scheme not in ("http", "https") or not p.hostname:
+            return False
+        import ipaddress, socket
+        for *_, addr in socket.getaddrinfo(p.hostname, p.port or (443 if p.scheme == "https" else 80)):
+            if not ipaddress.ip_address(addr[0].split("%")[0]).is_global:
+                return False
+        return True
+    except Exception:
+        return False
+
+
+def dl_add(item, uid):
+    """Queue a book (a search result) to download. Returns the download row as the person should see it."""
+    if not item.get("key") or not item.get("title"):
+        raise ValueError("That result is missing its details")
+    item = {k: (str(item.get(k))[:2000] if item.get(k) is not None else None)
+            for k in ("key", "source", "title", "author", "year", "cover_url", "page_url", "dl_url", "fmt", "license", "extra",
+                      "description", "topic")}
+    dl = item.get("dl_url") or ""
+    if dl and not (dl.startswith(("se:", "ia:")) or public_url(dl)):
+        raise ValueError("That download link isn't a public web address")
+    if item.get("page_url") and not public_url(item["page_url"]):
+        item["page_url"] = ""
+    if item.get("cover_url") and not public_url(item["cover_url"]):
+        item["cover_url"] = ""
+    if dl and blocked(dl):
+        raise ValueError("That site isn't allowed")
+    have = rows("SELECT id FROM books WHERE key=?", (item["key"],))
+    if not have:
+        want = re.sub(r"[^a-z0-9]", "", item["title"].lower())
+        have = [b for b in rows("SELECT id, title FROM books") if len(want) > 5 and re.sub(r"[^a-z0-9]", "", (b["title"] or "").lower()) == want]
+    if have:  # already on the server: no second copy, just put it in your library
+        add_to_library(uid, have[0]["id"])
+        return {"status": "done", "book_id": have[0]["id"], "dupe": True, "title": item["title"]}
+    busy = rows("SELECT * FROM downloads WHERE key=? AND user_id=? AND status IN ('queued','downloading')", (item["key"], uid))
+    if busy:
+        return busy[0]
+    if not item.get("dl_url") and not item.get("page_url"):
+        raise ValueError("This one has no file to download")
+    with db() as c:
+        did = c.execute("INSERT INTO downloads(key,item,title,source,user_id,status,created,updated) VALUES(?,?,?,?,?,?,?,?)",
+                        (item["key"], json.dumps(item), item["title"][:200], item.get("source") or "", uid, "queued",
+                         time.time(), time.time())).lastrowid
+    DLQ["wake"].set()
+    return rows("SELECT * FROM downloads WHERE id=?", (did,))[0]
+
+
+def dl_worker():
+    with db() as c:  # the server restarted in the middle of one: start it again
+        c.execute("UPDATE downloads SET status='queued' WHERE status='downloading'")
+    while True:
+        job = rows("SELECT * FROM downloads WHERE status='queued' ORDER BY id LIMIT 1")
+        if not job:
+            DLQ["wake"].wait(30); DLQ["wake"].clear(); continue
+        job = job[0]; did = job["id"]
+        item = json.loads(job["item"] or "{}")
+        with db() as c:
+            c.execute("UPDATE downloads SET status='downloading', got=0, total=0, error='', updated=? WHERE id=?", (time.time(), did))
+        last = [0.0]
+
+        def cb(got, total):
+            if time.time() - last[0] > 0.7:
+                last[0] = time.time()
+                with db() as c:
+                    c.execute("UPDATE downloads SET got=?, total=?, updated=? WHERE id=?", (got, total or 0, time.time(), did))
+        _dl_local.cb = cb
+        DLQ["now"] = did
+        try:
+            bid = save_find(item, topic=item.get("topic") or "")
+            add_to_library(job["user_id"], bid)
+            size = (rows("SELECT size FROM books WHERE id=?", (bid,)) or [{"size": 0}])[0]["size"] or 0
+            with db() as c:
+                c.execute("UPDATE downloads SET status='done', book_id=?, got=?, total=?, updated=? WHERE id=?",
+                          (bid, size, size, time.time(), did))
+            print(f"download #{did} done: {item.get('title')} -> book #{bid}", flush=True)
+            AB.library()  # new books join the audiobook line
+        except Exception as e:
+            msg = friendly(e, item.get("dl_url") or item.get("page_url") or "")
+            print(f"download #{did} failed: {item.get('title')}: {msg}", flush=True)
+            with db() as c:
+                c.execute("UPDATE downloads SET status='failed', error=?, tries=tries+1, updated=? WHERE id=?", (msg, time.time(), did))
+        finally:
+            _dl_local.cb = None
+            DLQ["now"] = None
+            time.sleep(1)  # be polite to the book sites
+
+
+# ------------------------------------------------------------------ discovery: more legal free sources
+def _gx_author(a):
+    n = a.get("name") or ""
+    if "," in n:  # "Shelley, Mary Wollstonecraft" -> "Mary Wollstonecraft Shelley"
+        last, first = [x.strip() for x in n.split(",", 1)]
+        n = f"{first} {last}"
+    return n
+
+
+def src_gutendex(q="", n=10, topic="", popular=False):
+    """Project Gutenberg through Gutendex (search by title and author, or by subject; most downloaded first)."""
+    qs = {}
+    if q:
+        qs["search"] = q
+    if topic:
+        qs["topic"] = topic
+    qs["languages"] = "en"
+    d = fetch_json("https://gutendex.com/books/?" + urllib.parse.urlencode(qs), timeout=9)
+    out = []
+    for b in d.get("results", []):
+        f = b.get("formats") or {}
+        epub = next((u for k, u in f.items() if k.startswith("application/epub")), "")
+        if not epub or b.get("copyright"):
+            continue
+        gid = b["id"]
+        authors = [_gx_author(a) for a in b.get("authors", [])][:2]
+        subs = [re.sub(r"\s*--.*$", "", s) for s in (b.get("subjects") or [])][:4]
+        summ = (b.get("summaries") or [""])[0]
+        out.append(dict(key=f"gutenberg:{gid}", source="gutenberg", title=b.get("title", "")[:200], author=", ".join(authors),
+                        year="", cover_url=f.get("image/jpeg") or f"https://www.gutenberg.org/cache/epub/{gid}/pg{gid}.cover.medium.jpg",
+                        page_url=f"https://www.gutenberg.org/ebooks/{gid}", dl_url=f"https://www.gutenberg.org/ebooks/{gid}.epub3.images",
+                        fmt="epub", license="Public domain (Project Gutenberg)", extra=", ".join(dict.fromkeys(subs)),
+                        description=re.sub(r"\s*\(This is an automatically generated summary\.\)\s*$", "", summ)[:600],
+                        downloads=b.get("download_count") or 0))
+        if len(out) >= n:
+            break
+    return out
+
+
+_gx_down = [0.0]
+
+
+def src_pg(q="", n=10, mode="any"):
+    """Project Gutenberg: Gutendex (has summaries and subjects) when it answers quickly, otherwise
+    Gutenberg's own catalog feed (a.author / s.subject searches, most downloaded first)."""
+    if time.time() - _gx_down[0] > 600:  # it was down a moment ago: don't wait on it again for 10 minutes
+        try:
+            return src_gutendex(topic=q, n=n) if mode == "subject" else src_gutendex(q, n, popular=not q)
+        except Exception as e:
+            _gx_down[0] = time.time()
+            print("gutendex didn't answer, using gutenberg.org for 10 minutes:", str(e)[:80], flush=True)
+    if not q:
+        url = "https://www.gutenberg.org/ebooks/search.opds/?sort_order=downloads"
+        return src_gutenberg_url(url, n)
+    return src_gutenberg({"author": "a.", "subject": "s."}.get(mode, "") + q, n)
+
+
+def src_gutenberg_url(url, n):
+    feed = fetch(url)
+    out = []
+    for m in re.finditer(r"<entry>(.*?)</entry>", feed, re.S):
+        e = m.group(1)
+        gid = re.search(r'href="/ebooks/(\d+)\.opds"', e)
+        if not gid:
+            continue
+        gid = gid.group(1)
+        title = html.unescape(re.search(r"<title>(.*?)</title>", e, re.S).group(1).strip())
+        author = re.search(r'<content type="text">(.*?)</content>', e, re.S)
+        author = html.unescape(author.group(1).strip()) if author else ""
+        if re.match(r"^\d+ downloads$", author):
+            author = ""
+        out.append(dict(key="gutenberg:" + gid, source="gutenberg", title=title, author=author, year="",
+                        cover_url=f"https://www.gutenberg.org/cache/epub/{gid}/pg{gid}.cover.medium.jpg",
+                        page_url=f"https://www.gutenberg.org/ebooks/{gid}", dl_url=f"https://www.gutenberg.org/ebooks/{gid}.epub3.images",
+                        fmt="epub", license="Public domain (Project Gutenberg)"))
+        if len(out) >= n:
+            break
+    return out
+
+
+def src_standard(q, n=8):
+    """Standard Ebooks: carefully made, public-domain EPUBs (CC0)."""
+    page = fetch("https://standardebooks.org/ebooks?" + urllib.parse.urlencode({"query": q, "per-page": 24}), timeout=25)
+    out = []
+    for m in re.finditer(r'<li typeof="schema:Book" about="(/ebooks/[^"]+)">(.*?)</li>', page, re.S):
+        path, body = m.group(1), m.group(2)
+        title = re.search(r'<span property="schema:name">(.*?)</span>', body, re.S)
+        author = re.search(r'class="author".*?<span property="schema:name">(.*?)</span>', body, re.S)
+        img = re.search(r'<img src="([^"]+)"', body)
+        if not title:
+            continue
+        out.append(dict(key="standardebooks:" + path, source="standardebooks", title=html.unescape(title.group(1)).strip(),
+                        author=html.unescape(author.group(1)).strip() if author else "", year="",
+                        cover_url=("https://standardebooks.org" + img.group(1)) if img else "",
+                        page_url="https://standardebooks.org" + path, dl_url="se:" + path, fmt="epub",
+                        license="Public domain (Standard Ebooks, CC0)"))
+        if len(out) >= n:
+            break
+    return out
+
+
+def se_file(path):
+    """Standard Ebooks hands a file out through a short 'download started' page with a one-time token."""
+    if not re.fullmatch(r"/ebooks/[a-z0-9\-/]+", path):
+        raise ValueError("not a Standard Ebooks book")
+    name = "_".join(path.split("/")[2:]) + ".epub"
+    page = fetch(f"https://standardebooks.org{path}/downloads/{name}", timeout=25)
+    m = re.search(r'http-equiv="refresh" content="\d+;\s*url=([^"]+)"', page)
+    if not m:
+        raise ValueError("Standard Ebooks didn't hand out the file. Try again later.")
+    u = html.unescape(m.group(1))
+    if not u.startswith(f"{path}/downloads/"):  # never follow anything else on that page
+        raise ValueError("Standard Ebooks sent an unexpected link")
+    return "https://standardebooks.org" + u
+
+
+def src_isbn(isbn, n=8):
+    """An ISBN: find the book's title on Open Library, then look for a free legal copy of that title."""
+    isbn = re.sub(r"[^0-9Xx]", "", isbn)
+    if len(isbn) not in (10, 13):
+        raise ValueError("An ISBN has 10 or 13 digits")
+    d = fetch_json(f"https://openlibrary.org/isbn/{isbn}.json", timeout=20)
+    title = d.get("title") or ""
+    if not title:
+        return [], ""
+    out = []
+    for f in (lambda: src_standard(title, 4), lambda: src_pg(title, 4, "title"), lambda: src_openlibrary(title, 4)):
+        try:
+            out += [r for r in f() if set(norm(title)[:3]) <= set(norm(r["title"])) or norm(r["title"])[:3] == norm(title)[:3]]
+        except Exception:
+            pass
+    return out[:n], title
+
+
+CATEGORIES = [  # (name, kind, query): kind "story" = Project Gutenberg subject, "tech" = the textbook sources
+    ("Science fiction", "story", "science fiction"), ("Horror", "story", "horror"), ("Mystery", "story", "detective"),
+    ("Adventure", "story", "adventure"), ("Fantasy", "story", "fantasy"), ("Romance", "story", "love stories"),
+    ("Classics", "story", "classics"), ("Short stories", "story", "short stories"), ("Poetry", "story", "poetry"),
+    ("Philosophy", "story", "philosophy"), ("History", "story", "history"), ("Children's", "story", "children"),
+    ("Computer science", "tech", "computer science"), ("Programming", "tech", "programming"), ("Networking", "tech", "computer networks"),
+    ("Linux", "tech", "linux"), ("DevOps", "tech", "devops"), ("Cybersecurity", "tech", "security"),
+    ("Algorithms", "tech", "algorithms"), ("Databases", "tech", "databases"), ("Math", "tech", "mathematics"),
+]
+_disc_cache = {}
+
+
+def discover(q, mode="any", fmt="", sources=None):
+    """Search for books to add. mode: any, title, author, subject, isbn. fmt: '', epub, pdf."""
+    q = (q or "").strip()
+    ck = (q.lower(), mode, fmt, tuple(sources or ()))
+    hit = _disc_cache.get(ck)
+    if hit and time.time() - hit[0] < 900:
+        res, errs, note = hit[1]
+    else:
+        errs, note, res = {}, "", []
+        if mode == "isbn":
+            try:
+                res, title = src_isbn(q)
+                note = f"ISBN {q} is \u201c{title}\u201d." if title else "Open Library doesn't know that ISBN."
+                if title and not res:
+                    note += " There's no free, legal copy of it that Book Scout can find (it's probably still in copyright)."
+            except Exception as e:
+                errs["isbn"] = friendly(e, "https://openlibrary.org")
+        else:
+            jobs = []
+            fiction = not is_tech(q)
+            want = sources or (["standardebooks", "gutendex", "popular", "openlibrary", "textbooks", "freeprog"] if fiction
+                               else ["popular", "textbooks", "freeprog", "standardebooks", "gutendex", "web"])
+            olq = {"author": f'author:"{q}"', "subject": f'subject:"{q}"', "title": f'title:"{q}"'}.get(mode, q)
+            for s in want:
+                if s == "gutendex":
+                    jobs.append((s, lambda: src_pg(q, 12, mode)))
+                elif s == "standardebooks" and mode != "subject":
+                    jobs.append((s, lambda: src_standard(q, 10)))
+                elif s == "openlibrary":
+                    jobs.append((s, lambda: src_openlibrary(olq, 8)))
+                elif s in SRC_FUN and s != "gutenberg":
+                    jobs.append((s, lambda s=s: SRC_FUN[s](q, 8)))
+
+            def run(j):
+                try:
+                    return j[0], j[1]()
+                except Exception as e:
+                    return j[0], e
+            with ThreadPoolExecutor(len(jobs) or 1) as ex:
+                for s, r in ex.map(run, jobs):
+                    if isinstance(r, Exception):
+                        errs[s] = friendly(r, {"gutendex": "https://gutendex.com", "standardebooks": "https://standardebooks.org",
+                                               "openlibrary": "https://openlibrary.org"}.get(s, ""))
+                    else:
+                        res += r
+            words = [w for w in norm(q) if len(w) > 2]
+            if mode == "title" and words:
+                res = [r for r in res if all(w in norm(r["title"]) for w in words)]
+            if mode == "author" and words:
+                res = [r for r in res if any(w in norm(r.get("author") or "") for w in words)]
+        seen, uniq = set(), []
+        for r in res:
+            k = " ".join(norm(re.sub(r"\s*[:(\[-].*$", "", r["title"])))
+            if k and k in seen:
+                continue
+            seen.add(k); uniq.append(r)
+        res = uniq
+        _disc_cache[ck] = (time.time(), (res, errs, note))
+    if fmt:
+        res = [r for r in res if fmt in (r.get("fmt") or "")]
+    return mark_have(res), errs, note
+
+
+def mark_have(res):
+    books = rows("SELECT key, id, title FROM books")
+    have = {r["key"]: r["id"] for r in books}
+    have_title = {" ".join(norm(re.sub(r"\s*[:(\[-].*$", "", r["title"] or ""))): r["id"] for r in books}
+    for r in res:
+        r["book_id"] = have.get(r["key"]) or have_title.get(" ".join(norm(re.sub(r"\s*[:(\[-].*$", "", r["title"]))))
+        r.setdefault("relates", relates_line({"title": r["title"]}, r.get("extra") or ""))
+    return res
+
+
+def browse(cat="", page="popular"):
+    """Popular books, or one category."""
+    ck = ("browse", cat, page)
+    hit = _disc_cache.get(ck)
+    if hit and time.time() - hit[0] < 6 * 3600:
+        return mark_have(hit[1][0]), hit[1][1]
+    errs, res = {}, []
+    try:
+        if not cat:
+            res = [dict(r) for r in src_pg(n=24)]
+            res += src_popular("", 12)
+        else:
+            c = next((x for x in CATEGORIES if x[0] == cat), None)
+            if not c:
+                return [], {"category": "no such category"}
+            if c[1] == "story":
+                res = src_pg(c[2], 24, "subject")
+            else:
+                res, errs = search_all(c[2], ["popular", "textbooks", "freeprog"], 10)
+    except Exception as e:
+        errs["browse"] = friendly(e, "https://gutendex.com")
+    if res:
+        _disc_cache[ck] = (time.time(), (res, errs))
+    return mark_have(res), errs
+
+
+# ------------------------------------------------------------------ storage and services (Admin)
+_store = {"at": 0, "data": None}
+
+
+def storage(force=False):
+    if _store["data"] and not force and time.time() - _store["at"] < 600:
+        return _store["data"]
+    parts = {"books": 0, "audiobooks": 0, "sentence_cache": 0, "covers": 0, "uploads": 0}
+    counts = {"audiobook_files": 0}
+    for root, dirs, files in os.walk(BOOKS):
+        rel = os.path.relpath(root, BOOKS).replace("\\", "/")
+        top = rel.split("/")[0]
+        k = {".audiobook": "audiobooks", ".tts": "sentence_cache", ".covers": "covers", "upload": "uploads"}.get(top, "books")
+        for f in files:
+            try:
+                parts[k] += os.path.getsize(os.path.join(root, f))
+            except OSError:
+                pass
+            if k == "audiobooks" and f.endswith(".mp3"):
+                counts["audiobook_files"] += 1
+    disk = {}
+    if hasattr(os, "statvfs"):
+        st = os.statvfs(BOOKS)
+        disk = {"total": st.f_blocks * st.f_frsize, "free": st.f_bavail * st.f_frsize}
+    else:
+        import shutil
+        u = shutil.disk_usage(BOOKS)
+        disk = {"total": u.total, "free": u.free}
+    try:
+        dbsize = sum(os.path.getsize(DB + x) for x in ("", "-wal") if os.path.exists(DB + x))
+    except OSError:
+        dbsize = 0
+    _store.update(at=time.time(), data={"parts": parts, "counts": counts, "disk": disk, "database": dbsize,
+                                         "books": rows("SELECT COUNT(*) n FROM books")[0]["n"], "at": time.time()})
+    return _store["data"]
+
+
+THREADS = {}
+
+
+def start_thread(name, fn, *args):
+    t = threading.Thread(target=fn, args=args, daemon=True, name=name)
+    THREADS[name] = t
+    t.start()
+
+
+def services():
+    try:
+        import resource
+        mem = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024
+    except Exception:
+        mem = 0
+    return {"uptime": time.time() - STARTED, "threads": {k: t.is_alive() for k, t in THREADS.items()},
+            "voice": {u: voice_state.get(u, {}).get("ok", False) for u in VOICE_URLS} or {}, "voice_up": voice_up(),
+            "last_scan": setting("last_scan", 0), "next_scan": next_scan(), "scanning": status["scanning"],
+            "memory_peak": mem, "download_now": DLQ["now"], "discord": bool(HOOK)}
 
 
 # ------------------------------------------------------------------ offline copies of web-only books
@@ -2195,7 +2702,7 @@ def more_like(bid, n=12):
     return out
 
 
-def read_next(bid, n=8):
+def read_next(bid, n=8, uid=0):
     b = rows("SELECT * FROM books WHERE id=?", (bid,))
     if not b:
         return []
@@ -2205,7 +2712,7 @@ def read_next(bid, n=8):
     me = surname(b["author"])
     picks = []
     norm = lambda t: re.sub(r"[^a-z0-9]+", " ", (t or "").lower().split(":")[0]).strip()
-    for x in rows("SELECT * FROM books WHERE id!=? AND file!='' AND finished=0", (bid,)):
+    for x in books_for(uid, "b.id!=? AND b.file!='' AND COALESCE(ub.finished,0)=0", (bid,)):
         if norm(x["title"]) == norm(b["title"]):
             continue  # another copy of the same book
         score, why = 0, ""
@@ -2267,11 +2774,63 @@ MANIFEST = json.dumps({"name": "Book Scout", "short_name": "Books", "start_url":
 
 
 # ------------------------------------------------------------------ web server
+# Book Scout's own addresses (the Tailscale https name reaches it through a proxy that may rename the host)
+OWN_HOSTS = {urllib.parse.urlparse(u.strip()).netloc.lower() for u in
+             (os.environ.get("PUBLIC_URL", "") + "," + os.environ.get("EXTRA_URLS", "")).split(",") if u.strip()}
+
+
 class H(BaseHTTPRequestHandler):
     server_version = "BookScout"
 
     def log_message(self, *a):
         pass
+
+    user = None
+
+    def ip(self):
+        return (self.headers.get("X-Forwarded-For") or self.client_address[0]).split(",")[0].strip()
+
+    def secure(self):
+        """Came over https (Tailscale's address): then the sign-in cookie is only ever sent over https."""
+        return (self.headers.get("X-Forwarded-Proto") or "").lower() == "https" or \
+            (self.headers.get("Host") or "").split(":")[0].endswith(".ts.net") or \
+            (self.headers.get("Origin") or "").startswith("https://")
+
+    def auth(self):
+        tok = accounts.cookie_token(self.headers.get("Cookie"))
+        if not tok:
+            return None
+        with db() as c:
+            self.user = accounts.user_for(c, tok)
+        return self.user
+
+    def same_site(self):
+        """A change must come from Book Scout's own pages (not another site the browser has open)."""
+        o = self.headers.get("Origin") or self.headers.get("Referer") or ""
+        if not o:
+            return True  # not a browser (or an old one); the SameSite cookie still has to match
+        got = urllib.parse.urlparse(o).netloc.lower()
+        ok = {(self.headers.get(h) or "").lower() for h in ("Host", "X-Forwarded-Host")} | OWN_HOSTS
+        if got in ok:
+            return True
+        print(f"refused a change from {got!r} (this server is {sorted(x for x in ok if x)})", flush=True)
+        return False
+
+    def page(self, name):
+        """Serve a page with who's signed in written into it (the page reads it before anything else)."""
+        h = open(os.path.join(HERE, name), "rb").read().decode("utf-8")
+        u = self.user or {}
+        me = {"id": u.get("id"), "username": u.get("username"), "name": u.get("name"), "role": u.get("role"),
+              "prefs": json.loads(u.get("prefs") or "{}")}
+        tag = ('<script>window.ME=' + json.dumps(me).replace("</", "<\\/") + ';</script><script src="/account.js"></script>')
+        h = h.replace("<script", tag + "<script", 1)
+        return self.send(200, h, "text/html; charset=utf-8")
+
+    def need_admin(self):
+        if (self.user or {}).get("role") != "admin":
+            self.send(403, {"error": "Only the library's owner can do that"})
+            return True
+        return False
 
     def send(self, code, body, ctype="application/json", extra=None):
         if isinstance(body, (dict, list)):
@@ -2279,19 +2838,28 @@ class H(BaseHTTPRequestHandler):
         if isinstance(body, str):
             body = body.encode()
         self.send_response(code)
+        self.safety_headers()
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         if "Cache-Control" not in (extra or {}):
-            self.send_header("Cache-Control", "no-store" if ctype.startswith(("application/json", "text/html")) else "max-age=86400")
+            self.send_header("Cache-Control", "no-store" if code >= 300 or ctype.startswith(("application/json", "text/html")) else "max-age=86400")
         for k, v in (extra or {}).items():
             self.send_header(k, v)
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
 
+    def safety_headers(self):
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "same-origin")
+        self.send_header("X-Frame-Options", "SAMEORIGIN")
+
     def body(self):
         n = int(self.headers.get("Content-Length") or 0)
-        return json.loads(self.rfile.read(n) or b"{}") if n else {}
+        if n > 2 * 1024 * 1024:
+            raise ValueError("request too big")
+        d = json.loads(self.rfile.read(n) or b"{}") if n else {}
+        return d if isinstance(d, dict) else {}
 
     def book(self, bid):
         r = rows("SELECT * FROM books WHERE id=?", (bid,))
@@ -2313,6 +2881,7 @@ class H(BaseHTTPRequestHandler):
             self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
         else:
             self.send_response(200)
+        self.safety_headers()
         self.send_header("Content-Type", ctype)
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Length", str(end - start + 1))
@@ -2330,6 +2899,279 @@ class H(BaseHTTPRequestHandler):
                     break
                 self.wfile.write(chunk); left -= len(chunk)
 
+    # ---------------------------------------------------------------- signing in
+    def auth_post(self, p, d):
+        ip, ua = self.ip(), self.headers.get("User-Agent") or ""
+        if p == "/api/auth/logout":
+            with db() as c:
+                accounts.end_session(c, accounts.cookie_token(self.headers.get("Cookie")))
+            return self.send(200, {"ok": True}, extra={"Set-Cookie": accounts.cookie("", self.secure(), clear=True)})
+        username, pw = str(d.get("username") or "").strip(), str(d.get("password") or "")
+        if p == "/api/auth/login":
+            if accounts.too_many(ip, username):
+                return self.send(429, {"error": "Too many wrong passwords. Wait 10 minutes and try again."})
+            with db() as c:
+                r = c.execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
+                ok = accounts.check_pw(pw, r["pw"]) if r else accounts.check_pw(pw, accounts.DUMMY)
+                if not ok or r["disabled"]:
+                    accounts.failed(ip, username)
+                    print(f"sign-in failed for {username[:32]!r} from {ip}", flush=True)
+                    return self.send(401, {"error": "That user name and password don't match"})
+                accounts.cleared(ip, username)
+                tok = accounts.new_session(c, r["id"], ua, ip)
+            print(f"{r['username']} signed in from {ip}", flush=True)
+            return self.send(200, {"ok": True}, extra={"Set-Cookie": accounts.cookie(tok, self.secure())})
+        if p == "/api/auth/setup":  # the very first account (the owner), with the code from the server log
+            if accounts.too_many(ip, "#setup"):
+                return self.send(429, {"error": "Too many wrong codes. Wait 10 minutes."})
+            with lock, db() as c:
+                code = accounts.setup_code(c)
+                if not code:
+                    return self.send(400, {"error": "The owner account already exists. Sign in instead."})
+                if not accounts.same(str(d.get("code") or "").strip().upper(), code):
+                    accounts.failed(ip, "#setup")
+                    return self.send(401, {"error": "That setup code isn't right. It's in the server log."})
+                bad = accounts.name_problem(username) or accounts.pw_problem(pw)
+                if bad:
+                    return self.send(400, {"error": bad})
+                accounts.backup(DB, c)  # a full copy before the old reading data is given to the owner
+                uid = accounts.create_user(c, username, pw, "admin", str(d.get("name") or ""))
+                accounts.adopt_old_data(c, uid)
+                accounts.setup_code(c)
+                tok = accounts.new_session(c, uid, ua, ip)
+            print(f"owner account {username} made", flush=True)
+            return self.send(200, {"ok": True}, extra={"Set-Cookie": accounts.cookie(tok, self.secure())})
+        if p == "/api/auth/join":  # an invite link from the owner
+            if accounts.too_many(ip, "#invite"):
+                return self.send(429, {"error": "Too many tries. Wait 10 minutes."})
+            with lock, db() as c:
+                inv = accounts.invite_ok(c, str(d.get("invite") or ""))
+                if not inv:
+                    accounts.failed(ip, "#invite")
+                    return self.send(400, {"error": "This invite link has been used or has expired. Ask for a new one."})
+                try:
+                    uid = accounts.create_user(c, username, pw, inv["role"], str(d.get("name") or inv["name"] or ""))
+                except ValueError as e:
+                    return self.send(400, {"error": str(e)})
+                c.execute("UPDATE invites SET used_by=? WHERE code=?", (uid, inv["code"]))
+                tok = accounts.new_session(c, uid, ua, ip)
+            print(f"account {username} made from an invite", flush=True)
+            return self.send(200, {"ok": True}, extra={"Set-Cookie": accounts.cookie(tok, self.secure())})
+        return self.send(404, {"error": "not found"})
+
+    # ---------------------------------------------------------------- your things (GET)
+    def get_more(self, p, qs, uid):
+        q1 = lambda k, dflt="": (qs.get(k) or [dflt])[0]
+        if p == "/api/me":
+            u = self.user
+            return self.send(200, {"id": u["id"], "username": u["username"], "name": u["name"], "role": u["role"],
+                                   "prefs": json.loads(u["prefs"] or "{}")})
+        if p == "/api/dashboard":
+            mine = books_for(uid, "ub.in_library=1")
+            touched = books_for(uid, "ub.last_read IS NOT NULL", order="ub.last_read DESC", limit=8)
+            reading = [b for b in mine if b["status"] == "reading" and not b["finished"]][:12]
+            listening = sorted([b for b in books_for(uid, "COALESCE(ub.listen,'')!=''") if not b["finished"]],
+                               key=lambda b: -(b["listen_at"] or 0))[:6]
+            added = books_for(uid, "b.file!=''", order="b.added DESC", limit=12)
+            rec = []
+            if touched:
+                rec = [x for x in read_next(touched[0]["id"], 10, uid) if not any(x["id"] == b["id"] for b in mine)][:8]
+            if len(rec) < 6:
+                have = {x["id"] for x in rec} | {b["id"] for b in mine}
+                rec += [dict(id=b["id"], title=b["title"], author=b["author"], fmt=b["fmt"], why="New in the catalog")
+                        for b in added if b["id"] not in have][:6 - len(rec)]
+            dls = rows("SELECT id, title, source, status, got, total, error, book_id, updated FROM downloads WHERE user_id=? "
+                       "ORDER BY id DESC LIMIT 8", (uid,))
+            counts = {k: sum(1 for b in mine if b["status"] == k) for k in ("want", "reading", "finished")}
+            counts["library"] = len(mine)
+            counts["favorites"] = sum(1 for b in mine if b["favorite"])
+            counts["notes"] = rows("SELECT COUNT(*) n FROM notes WHERE user_id=?", (uid,))[0]["n"]
+            return self.send(200, {"recent": touched, "reading": reading, "listening": listening, "added": added,
+                                   "recommended": rec, "downloads": dls, "counts": counts})
+        if p == "/api/discover":
+            q = q1("q").strip()[:200]
+            mode = q1("mode", "any")
+            if mode not in ("any", "title", "author", "subject", "isbn"):
+                mode = "any"
+            if re.fullmatch(r"[\d\- ]{10,17}[Xx]?", q):
+                mode = "isbn"
+            if not q:
+                return self.send(400, {"error": "Type a title, author, subject or ISBN"})
+            fmt = q1("fmt") if q1("fmt") in ("epub", "pdf") else ""
+            src = [x for x in q1("sources").split(",") if x] or None
+            res, errs, note = discover(q, mode, fmt, src)
+            return self.send(200, {"results": res, "errors": errs, "note": note, "mode": mode})
+        if p == "/api/browse":
+            res, errs = browse(q1("cat"))
+            fmt = q1("fmt")
+            if fmt in ("epub", "pdf"):
+                res = [r for r in res if fmt in (r.get("fmt") or "")]
+            return self.send(200, {"results": res, "errors": errs, "categories": [c[0] for c in CATEGORIES]})
+        if p == "/api/downloads":
+            if q1("all") and self.user["role"] == "admin":
+                return self.send(200, rows("SELECT d.id, d.title, d.source, d.status, d.got, d.total, d.error, d.tries, d.book_id, "
+                                           "d.created, d.updated, u.username FROM downloads d LEFT JOIN users u ON u.id=d.user_id "
+                                           "ORDER BY d.id DESC LIMIT 200"))
+            return self.send(200, rows("SELECT id, title, source, status, got, total, error, tries, book_id, created, updated "
+                                       "FROM downloads WHERE user_id=? ORDER BY id DESC LIMIT 100", (uid,)))
+        if p.startswith("/api/admin/"):
+            if self.need_admin():
+                return True
+            return self.admin_get(p, qs)
+        return None
+
+    def admin_get(self, p, qs):
+        if p == "/api/admin/overview":
+            users = rows("SELECT u.id, u.username, u.name, u.role, u.created, u.last_login, u.disabled, "
+                         "(SELECT COUNT(*) FROM user_books ub WHERE ub.user_id=u.id AND ub.in_library=1) AS books, "
+                         "(SELECT COUNT(*) FROM sessions s WHERE s.user_id=u.id AND s.expires>?) AS devices FROM users u ORDER BY u.id",
+                         (time.time(),))
+            invites = rows("SELECT code, role, name, created, expires FROM invites WHERE used_by IS NULL AND expires>? "
+                           "ORDER BY created DESC", (time.time(),))
+            dl = {r["status"]: r["n"] for r in rows("SELECT status, COUNT(*) n FROM downloads GROUP BY status")}
+            ab_now = AB.now
+            made = {"now": None, "line": len(AB.jobs), "voice": setting("audiobook_voice", "af_heart"), "voice_up": voice_up()}
+            if ab_now:
+                b = self.book(ab_now[0])
+                made["now"] = {"book": b["title"] if b else ab_now[0], "voice": ab_now[1], "chapter": ab_now[2] + 1,
+                               "done": ab_now[3], "of": ab_now[4]}
+            made["next"] = []
+            for bid, v in list(AB.jobs)[:8]:
+                b = self.book(bid)
+                made["next"].append({"id": bid, "title": b["title"] if b else f"#{bid}", "voice": v})
+            errors = [(t, x) for t, x in SERVER_LOG if re.search(r"(?i)error|failed|traceback|exception", x)][-40:]
+            return self.send(200, {"users": users, "invites": invites, "downloads": dl, "audiobooks": made,
+                                   "storage": storage(bool(qs.get("fresh"))), "services": services(), "errors": errors})
+        if p == "/api/admin/log":
+            return self.send(200, [{"t": t, "line": x} for t, x in list(SERVER_LOG)[-400:]])
+        if p == "/api/admin/books":
+            bs = rows("SELECT b.id, b.title, b.author, b.source, b.fmt, b.size, b.file, b.added, b.genre, b.topic, "
+                      "(SELECT COUNT(*) FROM user_books ub WHERE ub.book_id=b.id AND ub.in_library=1) AS readers FROM books b "
+                      "ORDER BY b.added DESC")
+            groups = {}
+            for b in bs:
+                k = " ".join(norm(re.sub(r"\s*[:(\[-].*$", "", b["title"] or "")))
+                b["missing"] = bool(b["file"]) and not os.path.exists(os.path.join(BOOKS, b["file"]))
+                groups.setdefault(k, []).append(b["id"])
+            dup = {i for ids in groups.values() if len(ids) > 1 for i in ids}
+            for b in bs:
+                b["duplicate"] = b["id"] in dup
+                b.pop("file")
+            return self.send(200, bs)
+        return self.send(404, {"error": "not found"})
+
+    # ---------------------------------------------------------------- your things (POST)
+    def post_more(self, p, d, uid):
+        if p == "/api/me/prefs":  # reading and listening settings, the same on every device you use
+            cur = json.loads(self.user.get("prefs") or "{}")
+            for k, v in (d.get("prefs") or {}).items():
+                if re.fullmatch(r"bs-[a-z\-]{2,20}", str(k)) and len(json.dumps(v)) < 2000:
+                    cur[k] = v
+            with db() as c:
+                c.execute("UPDATE users SET prefs=? WHERE id=?", (json.dumps(cur)[:20000], uid))
+            return self.send(200, {"ok": True})
+        if p == "/api/me/password":
+            with db() as c:
+                r = c.execute("SELECT pw FROM users WHERE id=?", (uid,)).fetchone()
+                if not accounts.check_pw(str(d.get("old") or ""), r["pw"]):
+                    return self.send(400, {"error": "Your current password isn't right"})
+                bad = accounts.pw_problem(str(d.get("new") or ""))
+                if bad:
+                    return self.send(400, {"error": bad})
+                c.execute("UPDATE users SET pw=? WHERE id=?", (accounts.hash_pw(d["new"]), uid))
+                keep = accounts._digest(accounts.cookie_token(self.headers.get("Cookie")))
+                c.execute("DELETE FROM sessions WHERE user_id=? AND token!=?", (uid, keep))
+            return self.send(200, {"ok": True})
+        m = re.match(r"^/api/books/(\d+)/library$", p)
+        if m:  # your library: add, remove (the book stays on the server), status, favorite
+            bid = int(m.group(1))
+            if not self.book(bid):
+                return self.send(404, {"error": "no such book"})
+            f = {}
+            if "in_library" in d:
+                f["in_library"] = int(bool(d["in_library"]))
+                if f["in_library"]:
+                    f["added"] = time.time()
+            if d.get("status") in STATUSES:
+                f["status"] = d["status"]
+                f["finished"] = int(d["status"] == "finished")
+                if d["status"]:
+                    f["in_library"] = 1
+            if "favorite" in d:
+                f["favorite"] = int(bool(d["favorite"]))
+                if f["favorite"]:
+                    f["in_library"] = 1
+            if f.get("in_library") == 1 and not rows("SELECT status FROM user_books WHERE user_id=? AND book_id=? AND status!=''", (uid, bid)) \
+                    and "status" not in f:
+                f["status"] = "want"
+            ub_set(uid, bid, **f)
+            return self.send(200, {"ok": True, "book": book_for(uid, bid)})
+        if p == "/api/downloads":
+            try:
+                return self.send(200, {"ok": True, "download": dl_add(d.get("item") or {}, uid)})
+            except ValueError as e:
+                return self.send(400, {"error": str(e)})
+        if p == "/api/downloads/retry":
+            q = "UPDATE downloads SET status='queued', error='', updated=? WHERE id=? AND status='failed'"
+            args = (time.time(), d.get("id"))
+            if self.user["role"] != "admin":
+                q += " AND user_id=?"; args += (uid,)
+            with db() as c:
+                n = c.execute(q, args).rowcount
+            DLQ["wake"].set()
+            return self.send(200, {"ok": bool(n)})
+        if p == "/api/downloads/clear":
+            with db() as c:
+                c.execute("DELETE FROM downloads WHERE user_id=? AND status IN ('done','failed')", (uid,))
+            return self.send(200, {"ok": True})
+        if p.startswith("/api/admin/"):
+            if self.need_admin():
+                return True
+            return self.admin_post(p, d, uid)
+        return None
+
+    def admin_post(self, p, d, uid):
+        if p == "/api/admin/invite":
+            with db() as c:
+                code = accounts.make_invite(c, uid, d.get("role") or "user", str(d.get("name") or ""))
+            return self.send(200, {"ok": True, "code": code, "path": "/login?invite=" + code})
+        if p == "/api/admin/invite/delete":
+            with db() as c:
+                c.execute("DELETE FROM invites WHERE code=? AND used_by IS NULL", (str(d.get("code") or ""),))
+            return self.send(200, {"ok": True})
+        if p == "/api/admin/user":
+            tid = int(d.get("id") or 0)
+            if tid == uid:
+                return self.send(400, {"error": "You can't change your own account here (use Settings)"})
+            with db() as c:
+                if not c.execute("SELECT 1 FROM users WHERE id=?", (tid,)).fetchone():
+                    return self.send(404, {"error": "no such account"})
+                if "disabled" in d:
+                    c.execute("UPDATE users SET disabled=? WHERE id=?", (int(bool(d["disabled"])), tid))
+                    if d["disabled"]:
+                        c.execute("DELETE FROM sessions WHERE user_id=?", (tid,))
+                if d.get("role") in ("admin", "user"):
+                    c.execute("UPDATE users SET role=? WHERE id=?", (d["role"], tid))
+                if d.get("signout"):
+                    c.execute("DELETE FROM sessions WHERE user_id=?", (tid,))
+                if d.get("password"):
+                    bad = accounts.pw_problem(str(d["password"]))
+                    if bad:
+                        return self.send(400, {"error": bad})
+                    c.execute("UPDATE users SET pw=? WHERE id=?", (accounts.hash_pw(str(d["password"])), tid))
+                    c.execute("DELETE FROM sessions WHERE user_id=?", (tid,))
+            return self.send(200, {"ok": True})
+        if p == "/api/admin/storage":
+            return self.send(200, storage(True))
+        if p == "/api/admin/library-voice":
+            v = d.get("voice")
+            if v not in VOICE_IDS:
+                return self.send(400, {"error": "unknown voice"})
+            set_setting("audiobook_voice", v)
+            AB.library()
+            return self.send(200, {"ok": True})
+        return self.send(404, {"error": "not found"})
+
     def do_HEAD(self):
         self.do_GET()
 
@@ -2339,12 +3181,44 @@ class H(BaseHTTPRequestHandler):
         try:
             if p == "/healthz":
                 return self.send(200, "ok", "text/plain")
+            if p == "/login":
+                return self.send(200, open(os.path.join(HERE, "login.html"), "rb").read(), "text/html; charset=utf-8")
+            if p == "/account.js":
+                return self.send(200, open(os.path.join(HERE, "account.js"), "rb").read(), "text/javascript; charset=utf-8",
+                                 {"Cache-Control": "no-cache"})
+            if p == "/api/auth/state":
+                inv = None
+                with db() as c:
+                    need = accounts.setup_code(c) is not None
+                    code = (qs.get("invite") or [""])[0]
+                    if code:
+                        i = accounts.invite_ok(c, code)
+                        inv = {"ok": bool(i), "name": (i or {}).get("name", "")}
+                return self.send(200, {"setup": need, "invite": inv, "signed_in": bool(self.auth())})
             if p == "/sw.js":  # the offline helper; must live at the top so it covers every page
                 return self.send(200, open(os.path.join(HERE, "sw.js"), "rb").read(), "text/javascript; charset=utf-8",
                                  {"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
             m = re.match(r"^/vendor/([\w.]+)$", p)
             if m and m.group(1) in VENDOR:
                 return self.send(200, vendor_file(m.group(1)), "text/javascript; charset=utf-8", {"Cache-Control": "max-age=31536000, immutable"})
+            if p == "/manifest.json":
+                return self.send(200, MANIFEST, "application/manifest+json")
+            if p in ("/app-icon.png", "/app-icon-192.png", "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png"):
+                n = 192 if "192" in p else 180 if "apple" in p else 512
+                if n not in _ICONS:
+                    _ICONS[n] = app_icon(n)
+                return self.send(200, _ICONS[n], "image/png")
+            if p == "/favicon.ico":
+                return self.send(204, b"", "image/x-icon")
+            if not self.auth():  # everything below needs you to be signed in
+                if p in ("/", "/index.html", "/read", "/admin"):
+                    back = urllib.parse.quote(self.path, safe="")
+                    return self.send(302, "", "text/plain", {"Location": "/login?next=" + back, "Cache-Control": "no-store"})
+                return self.send(401, {"error": "Please sign in", "signin": True})
+            uid = self.user["id"]
+            got = self.get_more(p, qs, uid)
+            if got is not None:
+                return got
             m = re.match(r"^/api/books/(\d+)/like$", p)
             if m:
                 return self.send(200, more_like(int(m.group(1))))
@@ -2387,18 +3261,11 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, monster_ideas())
             m = re.match(r"^/api/books/(\d+)/next$", p)
             if m:
-                return self.send(200, read_next(int(m.group(1))))
-            if p == "/manifest.json":
-                return self.send(200, MANIFEST, "application/manifest+json")
-            if p in ("/app-icon.png", "/app-icon-192.png", "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png"):
-                n = 192 if "192" in p else 180 if "apple" in p else 512
-                if n not in _ICONS:
-                    _ICONS[n] = app_icon(n)
-                return self.send(200, _ICONS[n], "image/png")
-            if p in ("/", "/index.html"):
-                return self.send(200, open(os.path.join(HERE, "index.html"), "rb").read(), "text/html; charset=utf-8")
+                return self.send(200, read_next(int(m.group(1)), uid=uid))
+            if p in ("/", "/index.html", "/admin"):
+                return self.page("index.html")
             if p == "/read":
-                return self.send(200, open(os.path.join(HERE, "reader.html"), "rb").read(), "text/html; charset=utf-8")
+                return self.page("reader.html")
             if p == "/opds":
                 return self.send(200, opds(), "application/atom+xml;profile=opds-catalog")
             if p == "/api/state":
@@ -2407,7 +3274,7 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, dict(
                     topics=rows("SELECT * FROM topics ORDER BY name"),
                     requests=rows("SELECT r.*, b.title AS book_title FROM requests r LEFT JOIN books b ON b.id=r.book_id "
-                                  "ORDER BY r.status='looking' DESC, r.created DESC"),
+                                  "WHERE r.user_id=? ORDER BY r.status='looking' DESC, r.created DESC", (uid,)),
                     counts=rows("SELECT status, COUNT(*) n FROM finds GROUP BY status"),
                     scanning=status["scanning"], scan_log=status["scan_log"][-60:],
                     last_scan=setting("last_scan", 0), next_scan=next_scan(), discord=bool(HOOK),
@@ -2422,12 +3289,19 @@ class H(BaseHTTPRequestHandler):
                     f["relates"] = relates_line({"title": f["title"]}, f.get("extra") or "")
                 return self.send(200, fs)
             if p == "/api/books":
-                return self.send(200, rows("SELECT b.*, (SELECT COUNT(*) FROM notes n WHERE n.book_id=b.id) AS notes, "
-                                           "(SELECT GROUP_CONCAT(shelf_id) FROM book_shelves s WHERE s.book_id=b.id) AS shelves "
-                                           "FROM books b ORDER BY COALESCE(b.last_read, 0) DESC, b.added DESC"))
-            if p == "/api/shelves":
-                return self.send(200, rows("SELECT s.*, (SELECT COUNT(*) FROM book_shelves x WHERE x.shelf_id=s.id) AS n "
-                                           "FROM shelves s ORDER BY name"))
+                bs = books_for(uid)
+                nn = {r["book_id"]: r["n"] for r in rows("SELECT book_id, COUNT(*) n FROM notes WHERE user_id=? GROUP BY book_id", (uid,))}
+                sh = {}
+                for r in rows("SELECT cb.book_id, cb.collection_id FROM collection_books cb JOIN collections c ON c.id=cb.collection_id "
+                              "WHERE c.user_id=?", (uid,)):
+                    sh.setdefault(r["book_id"], []).append(str(r["collection_id"]))
+                for b in bs:
+                    b["notes"] = nn.get(b["id"], 0)
+                    b["shelves"] = ",".join(sh.get(b["id"], [])) or None
+                return self.send(200, bs)
+            if p == "/api/shelves":  # your collections
+                return self.send(200, rows("SELECT c.id, c.name, c.created, (SELECT COUNT(*) FROM collection_books x WHERE x.collection_id=c.id) AS n "
+                                           "FROM collections c WHERE c.user_id=? ORDER BY c.name", (uid,)))
             if p == "/api/search":
                 q = (qs.get("q") or [""])[0].strip()
                 if not q:
@@ -2436,16 +3310,18 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, {"results": res, "errors": errs})
             m = re.match(r"^/api/books/(\d+)$", p)
             if m:
-                b = self.book(int(m.group(1)))
+                b = book_for(uid, int(m.group(1)))
                 if not b:
                     return self.send(404, {"error": "no such book"})
-                b["notes_list"] = rows("SELECT * FROM notes WHERE book_id=? ORDER BY created", (b["id"],))
-                b["shelf_ids"] = [r["shelf_id"] for r in rows("SELECT shelf_id FROM book_shelves WHERE book_id=?", (b["id"],))]
+                b["notes_list"] = rows("SELECT * FROM notes WHERE book_id=? AND user_id=? ORDER BY created", (b["id"], uid))
+                b["shelf_ids"] = [r["collection_id"] for r in rows("SELECT cb.collection_id FROM collection_books cb JOIN collections c "
+                                                                  "ON c.id=cb.collection_id WHERE cb.book_id=? AND c.user_id=?", (b["id"], uid))]
                 return self.send(200, b)
             if p == "/api/notes":
                 # book_id 0 = a general note that isn't about one book
                 return self.send(200, rows("SELECT n.*, COALESCE(b.title, 'General notes') AS book_title, b.author AS book_author "
-                                           "FROM notes n LEFT JOIN books b ON b.id=n.book_id ORDER BY n.created DESC LIMIT 2000"))
+                                           "FROM notes n LEFT JOIN books b ON b.id=n.book_id WHERE n.user_id=? "
+                                           "ORDER BY n.created DESC LIMIT 2000", (uid,)))
             m = re.match(r"^/(file|download)/(\d+)$", p)
             if m:
                 b = self.book(int(m.group(2)))
@@ -2468,7 +3344,7 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, svg_cover({"title": (qs.get("t") or [""])[0], "author": (qs.get("a") or [""])[0]}),
                                  "image/svg+xml")
             return self.send(404, {"error": "not found"})
-        except BrokenPipeError:
+        except ConnectionError:  # the phone went away mid-answer
             pass
         except Exception as e:
             traceback.print_exc()
@@ -2493,7 +3369,9 @@ class H(BaseHTTPRequestHandler):
                         break
                     f.write(chunk); left -= len(chunk)
             bid = add_upload((qs.get("name") or ["book"])[0], tmp, (qs.get("topic") or [""])[0])
-            return self.send(200, {"ok": True, "book": self.book(bid)})
+            add_to_library(self.user["id"], bid)
+            AB.library()
+            return self.send(200, {"ok": True, "book": book_for(self.user["id"], bid)})
         except Exception as e:
             traceback.print_exc()
             return self.send(400, {"error": str(e)[:300]})
@@ -2503,10 +3381,24 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         p = urllib.parse.urlparse(self.path).path
+        if not self.same_site():
+            return self.send(403, {"error": "That request didn't come from Book Scout"})
+        if p.startswith("/api/auth/"):
+            try:
+                return self.auth_post(p, self.body())
+            except Exception as e:
+                traceback.print_exc()
+                return self.send(500, {"error": str(e)[:200]})
+        if not self.auth():
+            return self.send(401, {"error": "Please sign in", "signin": True})
+        uid = self.user["id"]
         if p == "/api/upload":
             return self.upload()
         try:
             d = self.body()
+            got = self.post_more(p, d, uid)
+            if got is not None:
+                return got
             if p == "/api/tts/prepare":
                 voice = d.get("v") or "af_heart"
                 if voice not in VOICE_IDS or not isinstance(d.get("texts"), list):
@@ -2520,8 +3412,11 @@ class H(BaseHTTPRequestHandler):
                 bid = int(m.group(1))
                 if not self.book(bid):
                     return self.send(404, {"error": "no such book"})
-                AB.queue(bid, voice, d.get("ch"), d.get("seg") or 0)
+                AB.queue(bid, voice, d.get("ch"), d.get("seg") or 0, sets_library=self.user["role"] == "admin")
                 return self.send(200, AB.status(bid, voice))
+            if p in ("/api/topics", "/api/topics/delete", "/api/scan", "/api/blocked", "/api/finds/save-all", "/api/finds/dismiss") \
+                    and self.need_admin():
+                return
             if p == "/api/topics":
                 name = (d.get("name") or "").strip()
                 if not name:
@@ -2546,21 +3441,29 @@ class H(BaseHTTPRequestHandler):
                 if not title:
                     return self.send(400, {"error": "type the book's title"})
                 with db() as c:
-                    rid = c.execute("INSERT INTO requests(title,author,created,message) VALUES(?,?,?,?)",
-                                    (title, (d.get("author") or "").strip(), time.time(), "Looking now...")).lastrowid
+                    rid = c.execute("INSERT INTO requests(title,author,created,message,user_id) VALUES(?,?,?,?,?)",
+                                    (title, (d.get("author") or "").strip(), time.time(), "Looking now...", uid)).lastrowid
                 threading.Thread(target=check_request, args=(rid,), daemon=True).start()
                 return self.send(200, {"ok": True, "id": rid})
             if p == "/api/requests/delete":
                 with db() as c:
-                    c.execute("DELETE FROM requests WHERE id=?", (d["id"],))
+                    c.execute("DELETE FROM requests WHERE id=? AND user_id=?", (d["id"], uid))
                 return self.send(200, {"ok": True})
             if p == "/api/requests/retry":
                 with db() as c:
-                    c.execute("UPDATE requests SET status='looking', message='Looking now...' WHERE id=?", (d["id"],))
-                threading.Thread(target=check_request, args=(d["id"],), daemon=True).start()
+                    n = c.execute("UPDATE requests SET status='looking', message='Looking now...' WHERE id=? AND user_id=?",
+                                  (d["id"], uid)).rowcount
+                if n:
+                    threading.Thread(target=check_request, args=(d["id"],), daemon=True).start()
                 return self.send(200, {"ok": True})
             if p == "/api/save":
-                item = d.get("item") or {}
+                if d.get("item"):  # a search result: through the download queue (it checks the links)
+                    try:
+                        r = dl_add(d["item"], uid)
+                        return self.send(200, {"ok": True, "book_id": r.get("book_id"), "queued": r.get("status") != "done"})
+                    except ValueError as e:
+                        return self.send(200, {"ok": False, "error": str(e)})
+                item = {}
                 if not item.get("key"):
                     fr = rows("SELECT * FROM finds WHERE id=?", (d.get("find_id"),))
                     if not fr:
@@ -2569,6 +3472,8 @@ class H(BaseHTTPRequestHandler):
                     item["topic"] = (rows("SELECT name FROM topics WHERE id=?", (item["topic_id"],)) or [{"name": ""}])[0]["name"]
                 try:
                     bid = save_find(item, topic=item.get("topic") or d.get("topic") or "")
+                    add_to_library(uid, bid)
+                    AB.library()
                     return self.send(200, {"ok": True, "book_id": bid})
                 except Exception as e:
                     return self.send(200, {"ok": False, "error": str(e)[:200]})
@@ -2593,21 +3498,31 @@ class H(BaseHTTPRequestHandler):
                 b = self.book(bid)
                 if not b:
                     return self.send(404, {"error": "no such book"})
-                with db() as c:
-                    if act == "progress":
-                        c.execute("UPDATE books SET loc=?, pct=?, last_read=? WHERE id=?",
-                                  (str(d.get("loc") or ""), float(d.get("pct") or 0), time.time(), bid))
-                    elif act == "listen":
-                        pos = {"v": str(d.get("v") or "")[:20], "ch": int(d.get("ch") or 0), "t": round(float(d.get("t") or 0), 2),
-                               "at": time.time()}
-                        c.execute("UPDATE books SET listen=?, last_read=? WHERE id=?", (json.dumps(pos), time.time(), bid))
-                    elif act == "finished":
-                        c.execute("UPDATE books SET finished=? WHERE id=?", (int(bool(d.get("finished"))), bid))
-                    else:
+                if act == "delete" and self.need_admin():  # deleting from the server; "remove from my library" is /library
+                    return
+                mine = (rows("SELECT status, finished FROM user_books WHERE user_id=? AND book_id=?", (uid, bid)) or [{}])[0]
+                st = {} if mine.get("finished") or mine.get("status") == "finished" else {"status": "reading"}
+                if act == "progress":
+                    if not str(d.get("loc") or "").strip():  # a page closed before the book opened: keep the real place
+                        return self.send(200, {"ok": True, "kept": True})
+                    ub_set(uid, bid, loc=str(d.get("loc") or "")[:400], pct=max(0.0, min(100.0, float(d.get("pct") or 0))),
+                           last_read=time.time(), in_library=1, **st)
+                elif act == "listen":
+                    pos = {"v": str(d.get("v") or "")[:20], "ch": int(d.get("ch") or 0), "t": round(float(d.get("t") or 0), 2),
+                           "at": time.time()}
+                    ub_set(uid, bid, listen=json.dumps(pos), listen_at=time.time(), last_read=time.time(), in_library=1, **st)
+                elif act == "finished":
+                    done = int(bool(d.get("finished")))
+                    ub_set(uid, bid, finished=done, status="finished" if done else "reading", in_library=1)
+                else:
+                    with db() as c:
                         c.execute("DELETE FROM books WHERE id=?", (bid,))
                         c.execute("DELETE FROM notes WHERE book_id=?", (bid,))
                         c.execute("DELETE FROM book_shelves WHERE book_id=?", (bid,))
+                        c.execute("DELETE FROM user_books WHERE book_id=?", (bid,))
+                        c.execute("DELETE FROM collection_books WHERE book_id=?", (bid,))
                         c.execute("UPDATE finds SET status='new', book_id=NULL WHERE book_id=?", (bid,))
+                    print(f"book #{bid} deleted by {self.user['username']}: {b['title']}", flush=True)
                 if act == "delete":
                     AB.forget(bid)
                     __import__("shutil").rmtree(os.path.join(AB.dir, str(bid)), ignore_errors=True)
@@ -2621,38 +3536,55 @@ class H(BaseHTTPRequestHandler):
             m = re.match(r"^/api/books/(\d+)/notes$", p)
             if m:
                 bid = int(m.group(1))
-                with db() as c:
+                if bid and not self.book(bid):
+                    return self.send(404, {"error": "no such book"})
+                color = d.get("color") if d.get("color") in ("yellow", "green", "blue", "pink") else "yellow"
+                with db() as c:  # only ever your own notes
                     if d.get("delete"):
-                        c.execute("DELETE FROM notes WHERE id=? AND book_id=?", (d["delete"], bid))
+                        c.execute("DELETE FROM notes WHERE id=? AND book_id=? AND user_id=?", (d["delete"], bid, uid))
                         return self.send(200, {"ok": True})
                     if d.get("id"):
-                        c.execute("UPDATE notes SET note=?, color=? WHERE id=? AND book_id=?",
-                                  (d.get("note") or "", d.get("color") or "yellow", d["id"], bid))
-                        return self.send(200, {"ok": True, "id": d["id"]})
-                    nid = c.execute("INSERT INTO notes(book_id,kind,loc,text,note,color,chapter,created) VALUES(?,?,?,?,?,?,?,?)",
-                                    (bid, d.get("kind") or "highlight", str(d.get("loc") or ""), d.get("text") or "",
-                                     d.get("note") or "", d.get("color") or "yellow", d.get("chapter") or "",
-                                     time.time())).lastrowid
+                        n = c.execute("UPDATE notes SET note=?, color=? WHERE id=? AND book_id=? AND user_id=?",
+                                      (str(d.get("note") or "")[:20000], color, d["id"], bid, uid)).rowcount
+                        return self.send(200, {"ok": True, "id": d["id"]}) if n else self.send(404, {"error": "no such note"})
+                    kind = d.get("kind") if d.get("kind") in ("highlight", "note", "bookmark") else "highlight"
+                    nid = c.execute("INSERT INTO notes(book_id,kind,loc,text,note,color,chapter,created,user_id) VALUES(?,?,?,?,?,?,?,?,?)",
+                                    (bid, kind, str(d.get("loc") or "")[:400], str(d.get("text") or "")[:20000],
+                                     str(d.get("note") or "")[:20000], color, str(d.get("chapter") or "")[:200],
+                                     time.time(), uid)).lastrowid
                 return self.send(200, {"ok": True, "id": nid})
             if p == "/api/shelves":
                 name = (d.get("name") or "").strip()[:60]
                 if not name:
                     return self.send(400, {"error": "give the shelf a name"})
-                with db() as c:
+                with db() as c:  # your own collections
                     if d.get("id"):
-                        c.execute("UPDATE shelves SET name=? WHERE id=?", (name, d["id"]))
+                        c.execute("UPDATE collections SET name=? WHERE id=? AND user_id=?", (name, d["id"], uid))
                         return self.send(200, {"ok": True, "id": d["id"]})
-                    c.execute("INSERT OR IGNORE INTO shelves(name,created) VALUES(?,?)", (name, time.time()))
-                    sid = c.execute("SELECT id FROM shelves WHERE name=?", (name,)).fetchone()["id"]
+                    c.execute("INSERT OR IGNORE INTO collections(user_id,name,created) VALUES(?,?,?)", (uid, name, time.time()))
+                    sid = c.execute("SELECT id FROM collections WHERE user_id=? AND name=?", (uid, name)).fetchone()["id"]
                 return self.send(200, {"ok": True, "id": sid})
             if p == "/api/shelves/delete":
                 with db() as c:
-                    c.execute("DELETE FROM shelves WHERE id=?", (d["id"],))
-                    c.execute("DELETE FROM book_shelves WHERE shelf_id=?", (d["id"],))
+                    if c.execute("DELETE FROM collections WHERE id=? AND user_id=?", (d["id"], uid)).rowcount:
+                        c.execute("DELETE FROM collection_books WHERE collection_id=?", (d["id"],))
                 return self.send(200, {"ok": True})
             m = re.match(r"^/api/books/(\d+)/meta$", p)
             if m:
                 bid = int(m.group(1))
+                if not self.book(bid):
+                    return self.send(404, {"error": "no such book"})
+                if "shelves" in d:  # which of YOUR collections it's in
+                    mine = {r["id"] for r in rows("SELECT id FROM collections WHERE user_id=?", (uid,))}
+                    with db() as c:
+                        c.execute("DELETE FROM collection_books WHERE book_id=? AND collection_id IN "
+                                  "(SELECT id FROM collections WHERE user_id=?)", (bid, uid))
+                        c.executemany("INSERT OR IGNORE INTO collection_books(collection_id,book_id) VALUES(?,?)",
+                                      [(int(x), bid) for x in d["shelves"] if int(x) in mine])
+                    add_to_library(uid, bid)
+                    d = {k: v for k, v in d.items() if k != "shelves"}
+                if d and self.need_admin():  # the book's own details are shared, so only the owner changes them
+                    return
                 with db() as c:
                     if "genre" in d:
                         c.execute("UPDATE books SET genre=? WHERE id=?", ((d["genre"] or "Other").strip()[:60], bid))
@@ -2664,27 +3596,37 @@ class H(BaseHTTPRequestHandler):
                     for col in ("description", "relates", "preview"):
                         if col in d:
                             c.execute(f"UPDATE books SET {col}=? WHERE id=?", ((d[col] or "").strip()[:2000], bid))
-                    if "shelves" in d:
-                        c.execute("DELETE FROM book_shelves WHERE book_id=?", (bid,))
-                        c.executemany("INSERT OR IGNORE INTO book_shelves(book_id,shelf_id) VALUES(?,?)",
-                                      [(bid, int(s)) for s in d["shelves"]])
+                    if "title" in d and (d["title"] or "").strip():
+                        c.execute("UPDATE books SET title=? WHERE id=?", (d["title"].strip()[:300], bid))
+                    if "author" in d:
+                        c.execute("UPDATE books SET author=? WHERE id=?", ((d["author"] or "").strip()[:300], bid))
                 sort_sections(bid)
                 return self.send(200, {"ok": True})
             m = re.match(r"^/api/books/(\d+)/(keep|describe)$", p)
             if m:
                 bid = int(m.group(1))
+                if not self.book(bid):
+                    return self.send(404, {"error": "no such book"})
                 if m.group(2) == "keep":
                     keep_offline(bid)
                 else:
                     describe_book(bid, force=True)
-                return self.send(200, {"ok": True, "book": self.book(bid)})
+                return self.send(200, {"ok": True, "book": book_for(uid, bid)})
             if p == "/api/blocked":
                 set_setting("blocked_extra", [s.strip().lower() for s in d.get("sites", []) if s.strip()])
                 return self.send(200, {"ok": True})
             return self.send(404, {"error": "not found"})
+        except ConnectionError:
+            pass
         except Exception as e:
             traceback.print_exc()
             return self.send(500, {"error": str(e)[:300]})
+
+    def handle(self):
+        try:
+            super().handle()
+        except ConnectionError:
+            pass
 
 
 def check_request(rid):
@@ -2719,13 +3661,19 @@ def check_request(rid):
 
 
 if __name__ == "__main__":
+    sys.stdout, sys.stderr = _Tee(sys.stdout), _Tee(sys.stderr)
     init_db()
-    threading.Thread(target=scheduler, daemon=True).start()
+    start_thread("weekly scan", scheduler)
     sort_sections()
-    threading.Thread(target=describe_all, daemon=True).start()
-    threading.Thread(target=repair_all, daemon=True).start()
-    threading.Thread(target=tts_prep_worker, daemon=True).start()
-    threading.Thread(target=AB.run, daemon=True).start()
-    threading.Thread(target=AB.library_loop, daemon=True).start()
+    start_thread("descriptions", describe_all)
+    start_thread("repairs", repair_all)
+    start_thread("voice clips", tts_prep_worker)
+    start_thread("audiobook maker", AB.run)
+    start_thread("audiobook library", AB.library_loop)
+    start_thread("downloads", dl_worker)
+    with db() as c:
+        code = accounts.setup_code(c)
+    if code:
+        print(f"No accounts yet. Open Book Scout and make the owner account with this setup code: {code}", flush=True)
     print(f"Book Scout on :{PORT}  db={DB}  books={BOOKS}  discord={'on' if HOOK else 'off'}", flush=True)
     ThreadingHTTPServer(("", PORT), H).serve_forever()

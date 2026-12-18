@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f3550">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Book Scout">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/app-icon.png">
+<title>Sign in · Book Scout</title>
+<script>
+(function () { const t = localStorage.getItem("bs-theme") || "auto";
+  const d = t === "auto" ? matchMedia("(prefers-color-scheme: dark)").matches : t === "dark";
+  document.documentElement.classList.toggle("dark", d); })();
+</script>
+<style>
+  :root { --bg:#f6f5f1; --surface:#fff; --line:#e4e0d7; --ink:#1d1f23; --muted:#767a82; --accent:#2d5b8a; --bad:#a33a2c;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif; }
+  html.dark { color-scheme:dark; --bg:#13171d; --surface:#1b2027; --line:#2b323c; --ink:#e6e9ee; --muted:#8c95a1; --accent:#7fa8d6; --bad:#ec8f80; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; min-height:100dvh; display:flex; align-items:center; justify-content:center; background:var(--bg); color:var(--ink);
+    font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; padding:24px 18px calc(24px + env(safe-area-inset-bottom)); }
+  main { width:100%; max-width:380px; }
+  .brand { display:flex; align-items:center; gap:10px; font:600 22px var(--serif); margin-bottom:26px; }
+  h1 { font:600 20px/1.3 var(--serif); margin:0 0 6px; }
+  p.sub { margin:0 0 20px; color:var(--muted); font-size:14.5px; }
+  label { display:block; font-size:13.5px; font-weight:600; margin:14px 0 6px; }
+  input { width:100%; font:inherit; font-size:16px; padding:11px 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--ink); }
+  input:focus { outline:2px solid var(--accent); outline-offset:-1px; border-color:transparent; }
+  button { width:100%; margin-top:22px; padding:12px; font:600 16px inherit; font-family:inherit; border:0; border-radius:8px; background:var(--accent); color:#fff; cursor:pointer; }
+  html.dark button { color:#0f1620; }
+  button:disabled { opacity:.6; }
+  .msg { min-height:22px; margin-top:12px; font-size:14px; color:var(--bad); }
+  .hint { font-size:13px; color:var(--muted); margin-top:6px; }
+  .foot { margin-top:30px; font-size:13px; color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><svg width="30" height="30" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#2b4a6e"/><rect x="8" y="7" width="5" height="18" rx="1" fill="#fff"/><rect x="14.5" y="9" width="4" height="16" rx="1" fill="#c9d6e6"/><rect x="20" y="7.5" width="4.5" height="17.5" rx="1" transform="rotate(10 22 16)" fill="#e3b866"/></svg>Book Scout</div>
+  <div id="box"><p class="sub">Loading...</p></div>
+</main>
+<script>
+const qs = new URLSearchParams(location.search), invite = qs.get("invite") || "";
+const next = (() => { const n = qs.get("next") || "/"; return n.startsWith("/") && !n.startsWith("//") && !n.startsWith("/login") ? n : "/"; })();
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const field = (id, label, type = "text", extra = "") => `<label for="${id}">${label}</label><input id="${id}" type="${type}" ${extra}>`;
+function form(title, sub, fields, btn, send) {
+  document.getElementById("box").innerHTML = `<h1>${title}</h1><p class="sub">${sub}</p><form id="f">${fields}<button id="go">${btn}</button><div class="msg" id="msg" role="alert"></div></form>`;
+  const f = document.getElementById("f"); f.querySelector("input")?.focus();
+  f.onsubmit = async e => {
+    e.preventDefault(); const b = document.getElementById("go"), m = document.getElementById("msg");
+    const d = {}; f.querySelectorAll("input").forEach(i => d[i.id] = i.value);
+    if (d.password2 !== undefined && d.password !== d.password2) { m.textContent = "The two passwords don't match"; return; }
+    b.disabled = true; m.textContent = "";
+    try {
+      const r = await fetch(send, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(Object.assign(d, {invite}))});
+      const j = await r.json();
+      if (j.ok) { location.replace(next); return; }
+      m.textContent = j.error || "That didn't work. Try again.";
+    } catch (err) { m.textContent = "Can't reach Book Scout. Check your connection."; }
+    b.disabled = false;
+  };
+}
+const NEWPW = field("password", "Password", "password", 'autocomplete="new-password" minlength="8" required') + `<div class="hint">At least 8 characters.</div>` +
+  field("password2", "Password again", "password", 'autocomplete="new-password" required');
+const NEWNAME = field("name", "Your name", "text", 'autocomplete="name" placeholder="Shown on your home page"') +
+  field("username", "User name", "text", 'autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required pattern="[A-Za-z0-9_.\\-]{2,32}"') +
+  `<div class="hint">Letters, numbers, dots or dashes. You sign in with this.</div>`;
+(async () => {
+  let st = {};
+  try { st = await (await fetch("/api/auth/state" + (invite ? "?invite=" + encodeURIComponent(invite) : ""))).json(); } catch (e) {}
+  if (st.signed_in && !invite) { location.replace(next); return; }
+  if (st.setup) {
+    form("Set up Book Scout", "Make the owner account. Everything already in the library (books, places, notes, collections) becomes yours. The setup code is in the server log.",
+      field("code", "Setup code", "text", 'autocapitalize="characters" autocomplete="off" placeholder="XXXX-XXXX-XXXX" required') + NEWNAME + NEWPW, "Make my account", "/api/auth/setup");
+  } else if (invite) {
+    if (!st.invite || !st.invite.ok) {
+      document.getElementById("box").innerHTML = `<h1>This invite can't be used</h1><p class="sub">It has already been used or it has expired. Ask for a new link.</p><p><a href="/login">Sign in instead</a></p>`;
+      return;
+    }
+    form(`Welcome${st.invite.name ? ", " + esc(st.invite.name) : ""}`, "Make your Book Scout account. Your library, reading places, listening spots and notes are yours alone.",
+      NEWNAME.replace('id="name" type="text"', `id="name" type="text" value="${esc(st.invite.name || "")}"`) + NEWPW, "Make my account", "/api/auth/join");
+  } else {
+    form("Sign in", "Your library, places and notes are waiting.",
+      field("username", "User name", "text", 'autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required') +
+      field("password", "Password", "password", 'autocomplete="current-password" required'), "Sign in", "/api/auth/login");
+  }
+})();
+</script>
+</body>
+</html>

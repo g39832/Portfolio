@@ -600,6 +600,7 @@ class Audiobooks:
         self.scripts = {}      # book id -> (stamp, script)
         self.jobs = [tuple(j) for j in (self.get("audiobook_jobs", []) or [])]
         self.focus = None      # (bid, voice, chapter, sentence) someone is listening to
+        self.keep = set()      # (bid, voice) someone other than the owner is listening to: never dropped
         self.now = None        # what's being made right now
         self.speed = 6.0       # characters made per second (measured, used for "ready in about ...")
 
@@ -696,16 +697,22 @@ class Audiobooks:
         mp3, _ = self._paths(bid, voice, i, sc["chapters"][i])
         return mp3 if os.path.exists(mp3) else None
 
-    def queue(self, bid, voice, ch=None, seg=0):
+    def queue(self, bid, voice, ch=None, seg=0, sets_library=True):
+        """Put a book first in line in this voice. Only the library's owner choosing a new voice changes
+        the voice the whole library is made in (sets_library); anyone else listening in another voice
+        gets the book they're on made in their voice, and nobody's audio or line is dropped."""
         changed = False
         with self.lock:
             j = (bid, voice)
             self.jobs = [j] + [x for x in self.jobs if x != j]
+            if not sets_library:
+                self.keep.add(j)
             if ch is not None:
                 self.focus = (bid, voice, int(ch), int(seg or 0))
-                if self.get("audiobook_voice", "af_heart") != voice:  # you listen in a new voice now:
+                if sets_library and self.get("audiobook_voice", "af_heart") != voice:  # you listen in a new voice now:
                     self.set("audiobook_voice", voice)                  # the library gets made in that one
-                    self.jobs = [x for x in self.jobs if x[1] == voice]
+                    # other voices' background books are dropped, but not a book someone is on now
+                    self.jobs = [x for x in self.jobs if x[1] == voice or x in self.keep]
                     changed = True
             self.set("audiobook_jobs", [list(x) for x in self.jobs])
         if changed and self.order:

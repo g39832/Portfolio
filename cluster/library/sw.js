@@ -4,15 +4,17 @@
 //   bs-books  the book files you saved for offline (and their covers)
 // Book files are only stored when the page asks (Save on this phone, or opening a book with
 // "keep books I open" on). Online, everything else still comes fresh from the server first.
-const VERSION = "bs-shell-v8";
+const VERSION = "bs-shell-v10";
 // Ids 86-98 were given to new books on 2026-12-17 after older books with the same ids were deleted.
 // Drop anything this phone kept for the old books, and always re-check those covers with the server.
 const REUSED = new Set([86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98]);
-const SHELL = ["/", "/read", "/manifest.json", "/app-icon.png", "/app-icon-192.png",
+const SHELL = ["/", "/read", "/account.js", "/manifest.json", "/app-icon.png", "/app-icon-192.png",
   "/vendor/jszip.min.js", "/vendor/epub.min.js", "/vendor/pdf.min.js", "/vendor/pdf.worker.min.js"];
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(VERSION).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => null)))).then(() => self.skipWaiting()));
+  // a page that answered with the sign-in page (signed out) is not kept as the app
+  e.waitUntil(caches.open(VERSION).then(c => Promise.all(SHELL.map(u => fetch(u).then(r => r.ok && !r.redirected ? c.put(u, r) : null).catch(() => null))))
+    .then(() => self.skipWaiting()));
 });
 async function purgeReused() {  // once per phone: later updates must not delete books saved since
   // a phone that already ran v3-v5 (they purged on every update) has done it
@@ -39,7 +41,7 @@ async function networkFirst(req, cacheName, key, ms) {
   const c = await caches.open(cacheName);
   try {
     const r = await timeout(fetch(req), ms);
-    if (r.ok) c.put(key || req, r.clone());
+    if (r.ok && !r.redirected && r.type !== "opaqueredirect") c.put(key || req, r.clone());
     return r;
   } catch (err) {
     const hit = await c.match(key || req, {ignoreSearch: !key && req.mode === "navigate"});
@@ -77,8 +79,14 @@ self.addEventListener("fetch", e => {
     e.respondWith(caches.open("bs-books").then(c => c.match(p)).then(hit => hit || networkFirst(fresh, "bs-api", p, 6000)));
   } else if (p === "/api/tts" || p.startsWith("/audiobook/")) {
     return;  // voice audio and chapter files: straight to the server (the player needs range requests to seek)
+  } else if (/^\/api\/(discover|browse|search|downloads|admin\/)|^\/api\/books\/\d+\/like$/.test(p)) {
+    return;  // searching free-book sites can take a while and is never kept offline: straight to the server
   } else if (p.startsWith("/api/")) {
     e.respondWith(networkFirst(req, "bs-api", url.pathname + url.search, 6000));
+  } else if (p === "/login" || p.startsWith("/api/auth/")) {
+    return;  // signing in: always the server
+  } else if (p === "/account.js") {
+    e.respondWith(networkFirst(req, VERSION, p, 6000));
   } else if (req.mode === "navigate" || p === "/" || p === "/read") {
     e.respondWith(networkFirst(req, VERSION, p === "/read" ? "/read" : "/", 15000));  // a busy server is still better than an old page
   } else if (p.startsWith("/vendor/") || p.startsWith("/app-icon") || p === "/manifest.json") {

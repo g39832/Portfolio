@@ -325,6 +325,34 @@ paintTheme(); matchMedia("(prefers-color-scheme: dark)").addEventListener("chang
   }
   .dlg-close { display:none; position:fixed; top:calc(10px + env(safe-area-inset-top)); left:10px; z-index:3; box-shadow:0 2px 10px rgba(0,0,0,.25); align-items:center; gap:4px; border:0; background:var(--sunk);
                border-radius:20px; padding:8px 14px 8px 10px; font-size:15px; color:var(--ink); }
+
+/* ---- accounts, dashboard, discover queue, admin (2026-12-18) */
+.dash-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:4px 0 22px}
+@media (max-width:560px){.dash-grid{grid-template-columns:1fr 1fr}}
+.stat{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--surface)}
+.stat b{display:block;font-size:22px;font-weight:650;letter-spacing:-.01em}.stat span{font-size:13px;color:var(--muted)}
+.stat:hover{border-color:var(--accent)}
+.lst{border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden;margin-bottom:22px}
+.lst .it{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--line);font-size:14px}
+.lst .it:first-child{border-top:0}.lst .it .grow{flex:1;min-width:0}.lst .it .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lst .it .s{color:var(--muted);font-size:13px}.lst .it img{width:34px;height:50px;object-fit:cover;border-radius:3px;flex:none}
+.pbar{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin-top:6px}.pbar i{display:block;height:100%;background:var(--accent)}
+.err{color:var(--bad)}
+.disc-form{display:grid;grid-template-columns:1fr auto auto auto;gap:8px;margin-bottom:12px}
+@media (max-width:700px){.disc-form{grid-template-columns:1fr 1fr}.disc-form input{grid-column:1/-1}.disc-form .btn{grid-column:1/-1}}
+.cats{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;margin:0 0 18px}
+.cats a{color:var(--muted);text-decoration:none;padding:3px 0;border-bottom:2px solid transparent}
+.cats a.on,.cats a:hover{color:var(--ink);border-bottom-color:var(--accent)}
+@media (max-width:700px){.cats{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;scrollbar-width:none;margin-right:-14px;padding-right:14px}.cats::-webkit-scrollbar{display:none}}
+.res .desc{font-size:13px;color:var(--muted);margin-top:4px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px}.tbl th{text-align:left;font-weight:600;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding:8px 10px;border-bottom:1px solid var(--line)}
+.tbl td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface);margin-bottom:20px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;font-size:14px;margin:0}.kv dt{color:var(--muted)}.kv dd{margin:0}
+.logbox{font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;max-height:360px;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.who{font-size:13px;margin-top:10px}.who a{color:inherit}
+.libctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 4px}
+.store-row{display:grid;grid-template-columns:140px 1fr 80px;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.store-row .pbar{margin:0;height:8px}
 </style>
 </head>
 <body>
@@ -336,7 +364,7 @@ paintTheme(); matchMedia("(prefers-color-scheme: dark)").addEventListener("chang
   </aside>
   <main>
     <div class="topbar">
-      <svg class="mbrand" width="34" height="34" viewBox="0 0 32 32" onclick="go('shelf')"><rect width="32" height="32" rx="8" fill="#1f3550"/><rect x="8" y="7" width="5" height="18" rx="1" fill="#fff"/><rect x="14.5" y="9" width="4" height="16" rx="1" fill="#c9d6e6"/><rect x="20" y="7.5" width="4.5" height="17.5" rx="1" transform="rotate(10 22 16)" fill="#e3b866"/></svg>
+      <svg class="mbrand" width="34" height="34" viewBox="0 0 32 32" onclick="go('home')"><rect width="32" height="32" rx="8" fill="#1f3550"/><rect x="8" y="7" width="5" height="18" rx="1" fill="#fff"/><rect x="14.5" y="9" width="4" height="16" rx="1" fill="#c9d6e6"/><rect x="20" y="7.5" width="4.5" height="17.5" rx="1" transform="rotate(10 22 16)" fill="#e3b866"/></svg>
       <form class="gsearch" onsubmit="event.preventDefault(); globalSearch()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="gq" placeholder="Search free books"></form>
       <span class="status-line" id="statusline"></span>
       <button class="theme-btn" id="themebtn" onclick="flipTheme()" aria-label="Switch light or dark"></button>
@@ -351,6 +379,8 @@ paintTheme(); matchMedia("(prefers-color-scheme: dark)").addEventListener("chang
 <div class="toast" id="toast"></div>
 <script>
 const ICON = {
+  home:'<path d="M4 11l8-7 8 7v9h-5v-6h-6v6H4z"/>',
+  admin:'<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
   shelf:'<path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 5l3.5 1-3.8 14.5-3.5-1z"/>',
   finds:'<path d="M12 3l2.6 5.6 6 .6-4.5 4 1.3 6L12 16.3 6.6 19.2l1.3-6-4.5-4 6-.6z"/>',
   search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
@@ -361,7 +391,9 @@ const ICON = {
   monsters:'<path d="M6 20V10a6 6 0 0 1 12 0v10l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5z"/><circle cx="10" cy="10" r=".9"/><circle cx="14" cy="10" r=".9"/>',
   settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>'
 };
-const TABS = [["shelf","Library"],["finds","New finds"],["search","Discover"],["requests","Requests"],["topics","Topics"],["notes","Notes"],["monsters","Monster ideas"],["settings","Settings"]];
+const ME = window.ME || {}, ADMIN = ME.role === "admin";
+const TABS = [["home","Home"],["shelf","My library"],["search","Discover"],["notes","Notes"],["finds","New finds"],["requests","Requests"],
+  ...(ADMIN ? [["topics","Topics"]] : []),["monsters","Monster ideas"],["settings","Settings"],...(ADMIN ? [["admin","Admin"]] : [])];
 const UPICON = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px;vertical-align:-3px"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>`;
 // ---- your own books: pick files (phone or computer) or drop them anywhere on the page
 const UPOK = /\.(pdf|epub|txt|md|markdown)$/i;
@@ -395,9 +427,9 @@ addEventListener("dragenter", e => { if ([...(e.dataTransfer?.types||[])].includ
 addEventListener("dragleave", () => { if (--dragN <= 0) { dragN = 0; document.body.classList.remove("dropping"); } });
 addEventListener("dragover", e => e.preventDefault());
 addEventListener("drop", e => { e.preventDefault(); dragN = 0; document.body.classList.remove("dropping"); if (e.dataTransfer?.files?.length) uploadFiles(e.dataTransfer.files); });
-const SRC = {upload:"Your upload", popular:"Famous & free", gutenberg:"Project Gutenberg", openlibrary:"Internet Archive", textbooks:"Open Textbook Library", freeprog:"Free Programming Books", web:"Web"};
+const SRC = {standardebooks:"Standard Ebooks", upload:"Your upload", popular:"Famous & free", gutenberg:"Project Gutenberg", openlibrary:"Internet Archive", textbooks:"Open Textbook Library", freeprog:"Free Programming Books", web:"Web"};
 const GENRES = ["Programming & Tech","Math","Science","Fiction","Fantasy","Science Fiction","Mystery & Crime","Horror","Adventure","Romance","Poetry","Plays","Children's","Humor","History","Biography","Philosophy","Religion","Business & Money","Games & Hobbies","Self-Help","Other"];
-let tab = location.hash.slice(1) || "shelf", S = {}, lastSearch = {q:"", results:[]}, SHELVES = [], BOOKS = [];
+let tab = location.hash.slice(1) || (location.pathname === "/admin" ? "admin" : "home"), S = {}, lastSearch = {q:"", results:[]}, SHELVES = [], BOOKS = [];
 // 2026-12-17: the calmer topic view is the new default; move everyone onto it once (other groupings still one tap away)
 if (!localStorage.getItem("bs-ui-topics")) { localStorage.setItem("bs-group", "topic"); localStorage.setItem("bs-topic", ""); localStorage.setItem("bs-ui-topics", "1"); }
 let groupBy = localStorage.getItem("bs-group") || "topic";
@@ -423,7 +455,8 @@ async function flushOutbox() {
   if (flushing) return; flushing = true;
   try {
     for (const x of await obAll()) {
-      try { const r = await fetch(x.p, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(x.body)}); if (!r.ok && r.status >= 500) break; }
+      if (x.u && x.u !== ME.id) continue;  // someone else's change made on this phone: kept for when they sign in
+      try { const r = await fetch(x.p, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(x.body)}); if (r.status === 401 || (!r.ok && r.status >= 500)) break; }
       catch (e) { break; }
       await obDel(x.k);
     }
@@ -485,12 +518,13 @@ async function loadState() {
   S = await api("/api/state");
   if (!S.counts) S = {counts:[], downloads:{}, offline:true};
   const nNew = (S.counts.find(c => c.status === "new") || {}).n || 0;
-  const SECOND = ["requests", "topics", "monsters", "settings"];
+  const SECOND = ["finds", "requests", "topics", "monsters", "settings", "admin"];
   $("#nav").innerHTML = TABS.map(([k, l]) => `<button class="${k===tab?"on":""} ${SECOND.includes(k)?"secondary":""}" onclick="go('${k}')">${icon(k)}${l}${k==="finds"&&nNew?`<span class="count">${nNew}</span>`:""}</button>`).join("")
     + `<button class="mobile-more ${SECOND.includes(tab)?"on":""}" onclick="event.stopPropagation(); toggleMore()">${icon("more")}More</button>`;
   $("#more").innerHTML = TABS.filter(([k]) => SECOND.includes(k)).map(([k, l]) => `<button onclick="toggleMore(false); go('${k}')">${icon(k)}${l}</button>`).join("");
   const pct = S.free ? Math.max(1, Math.round(S.used / (S.used + S.free) * 100)) : 0;
-  $("#foot").innerHTML = `Library uses ${size(S.used) || "0 KB"}${S.free ? `<div class="meter"><i style="width:${pct}%"></i></div>${size(S.free)} free on the drive` : ""}`;
+  $("#foot").innerHTML = `Library uses ${size(S.used) || "0 KB"}${S.free ? `<div class="meter"><i style="width:${pct}%"></i></div>${size(S.free)} free on the drive` : ""}`
+    + `<div class="who">Signed in as <b>${esc(ME.name || ME.username || "")}</b> · <a href="#" onclick="event.preventDefault();signOut()">Sign out</a></div>`;
   $("#statusline").innerHTML = S.scanning ? `<span class="spin"></span> Looking for books...` : `Next weekly look: ${when(S.next_scan)}`;
 }
 function drawThemeBtn() { const d = themeNow() === "dark";
@@ -508,33 +542,38 @@ window.onhashchange = () => { const k = location.hash.slice(1); if (k && k !== t
 function globalSearch() { const q = $("#gq").value.trim(); if (!q) return; lastSearch = {q, results:[]}; tab = "search"; location.hash = "search"; render().then(doSearch); }
 async function render() {
   await loadState();
-  return ({shelf, finds, search, requests, topics, notes, monsters, settings}[tab] || shelf)($("#main"));
+  if (tab === "admin" && !ADMIN) tab = "home";
+  return ({home, shelf, finds, search, requests, topics, notes, monsters, settings, admin}[tab] || home)($("#main"));
 }
 const head = (title, sub, actions="") => `<div class="page-head"><h1>${title}</h1><span class="sub">${sub||""}</span><div class="actions">${actions}</div></div>`;
 
 /* ---------------------------------------------------------------- Library */
+let libScope = "mine", LIST = [];
+function setScope(k) { libScope = k; shelf($("#main")); }
 async function shelf(m) {
   [BOOKS, SHELVES] = await Promise.all([api("/api/books"), api("/api/shelves"), savedIds()]);
   if (!Array.isArray(BOOKS)) BOOKS = []; if (!Array.isArray(SHELVES)) SHELVES = [];
+  const ALL = BOOKS; BOOKS = libScope === "all" ? ALL : ALL.filter(b => b.in_library); LIST = BOOKS;
+  const scope = `<div class="seg" style="margin:0 0 14px"><button class="${libScope === "mine" ? "on" : ""}" onclick="setScope('mine')">My books · ${ALL.filter(b => b.in_library).length}</button><button class="${libScope === "all" ? "on" : ""}" onclick="setScope('all')">Whole catalog · ${ALL.length}</button></div>`;
   const reading = BOOKS.filter(b => b.pct > 0 && !b.finished && b.file).sort((a,b) => (b.last_read||0) - (a.last_read||0)).slice(0, 4);
   const files = BOOKS.filter(b => b.file).length, inprog = BOOKS.filter(b => b.pct > 0 && !b.finished).length;
   const dl = Object.entries(S.downloads || {});
-  m.innerHTML = head("Library", BOOKS.length ? `${plural(BOOKS.length, "book")} · ${files} saved on your server · ${inprog} in progress` : "",
+  m.innerHTML = head(libScope === "all" ? "Catalog" : "My library", libScope === "all" ? "Every book on the server. Add any of them to your library." : BOOKS.length ? `${plural(BOOKS.length, "book")} · ${inprog} in progress` : "",
       `<button class="btn ghost" onclick="newShelf()">New collection</button><button class="btn ghost" onclick="$('#upf').click()">${UPICON}Upload</button><button class="btn" onclick="go('search')">Find books</button>`) +
-    `<div id="netbar"></div><div id="upq"></div>` +
+    scope + `<div id="netbar"></div><div id="upq"></div>` +
     (() => { const busy = dl.filter(([k,v]) => !String(v).startsWith("failed")).length;
       return busy ? `<div class="card" style="padding:12px 16px"><span class="spin"></span> Copying ${plural(busy, "book")} to your server...</div>` : ""; })() +
     `<div id="upnext"></div>` + (reading.length ? `<div class="shelf-head"><h2>Continue reading</h2></div><div class="continue">${reading.map(b => `<div class="cont" onclick="location.href='/read?id=${b.id}'"><img src="/cover/${b.id}" alt=""><div><div class="t">${esc(b.title)}</div><div class="a">${esc(b.author||"")}</div><div class="bar"><i style="width:${Math.round(b.pct)}%"></i></div><div class="p">${Math.round(b.pct)}% · ${ago(b.last_read)}</div></div></div>`).join("")}</div>` : "") +
     (BOOKS.length ? `<div class="toolbar"><input class="field grow" id="flt" placeholder="Filter by title, author or topic" oninput="filt()">
-      <div class="seg" id="seg">${[["topic","Topic"],["genre","Genre"],["mine","Collections"],["status","Status"],["all","All"]].map(([k,l]) => `<button class="${k===groupBy?"on":""}" data-k="${k}" onclick="setGroup('${k}')">${l}</button>`).join("")}</div>
+      <div class="seg" id="seg">${[["topic","Topic"],["genre","Genre"],["mine","Collections"],["status","Status"],["fav","Favorites"],["all","All"]].map(([k,l]) => `<button class="${k===groupBy?"on":""}" data-k="${k}" onclick="setGroup('${k}')">${l}</button>`).join("")}</div>
       <select class="field" id="sort" onchange="filt()"><option value="read">Recently read</option><option value="added">Recently added</option><option value="title">Title A–Z</option></select></div><div id="sh"></div>`
-     : `<div class="empty"><b>Your library is empty</b>Add a topic and Book Scout finds free books every week, or search for one now.<div style="margin-top:14px"><button class="btn" onclick="go('search')">Find books</button></div></div>`);
+     : `<div class="empty"><b>Your library is empty</b>Add books from the catalog that's already on the server, or find new free books.<div style="margin-top:14px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn ghost" onclick="setScope('all')">Browse the catalog</button><button class="btn" onclick="go('search')">Find books</button></div></div>`);
   if (BOOKS.length) filt();
   netBar(); upNext();
 }
 function setGroup(k) { groupBy = k; localStorage.setItem("bs-group", k); document.querySelectorAll("#seg button").forEach(b => b.classList.toggle("on", b.dataset.k === k)); filt(); }
 const PHONE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>`;
-const tile = b => `<div class="tile ${!navigator.onLine && !SAVED.has(b.id) ? "dim" : ""}" onclick="bookInfo(${b.id})" title="${esc(b.title)}"><div class="cv"><img class="cover" loading="lazy" src="/cover/${b.id}" alt="">${SAVED.has(b.id) ? `<span class="onphone" title="On this phone">${PHONE}</span>` : ""}<span class="fmt">${b.file ? esc(b.fmt.toUpperCase()) : "WEB"}</span></div>
+const tile = b => `<div class="tile ${!navigator.onLine && !SAVED.has(b.id) ? "dim" : ""}" onclick="bookInfo(${b.id})" title="${esc(b.title)}"><div class="cv"><img class="cover" loading="lazy" src="/cover/${b.id}" alt="">${SAVED.has(b.id) ? `<span class="onphone" title="On this phone">${PHONE}</span>` : ""}${libScope === "all" && b.in_library && tab === "shelf" ? `<span class="fmt" style="left:6px;right:auto">Yours</span>` : ""}<span class="fmt">${b.file ? esc(b.fmt.toUpperCase()) : "WEB"}</span></div>
    <div class="t">${esc(b.title)}</div><div class="a">${esc(b.author||"")}</div>${b.pct ? `<div class="bar"><i style="width:${Math.round(b.pct)}%"></i></div>` : ""}</div>`;
 // "Up next": picks after the book you finished or read most recently
 async function upNext() {
@@ -566,15 +605,16 @@ function filt() {
   const sh = $("#sh");
   if (!bs.length) { sh.innerHTML = `<div class="empty"><b>No matches</b>Try another word.</div>`; return; }
   if (groupBy === "all") { sh.innerHTML = `<div class="grid">${bs.map(tile).join("")}</div>`; return; }
+  if (groupBy === "fav") { const f = bs.filter(b => b.favorite); sh.innerHTML = f.length ? `<div class="grid">${f.map(tile).join("")}</div>` : `<div class="empty"><b>No favorites yet</b>Open a book and tick Favorite.</div>`; return; }
   if (groupBy === "topic" && !q) return topicView(bs);
   const groups = new Map(), put = (k, b) => { if (!groups.has(k)) groups.set(k, []); groups.get(k).push(b); };
   bs.forEach(b => {
     if (groupBy === "topic") put(b.topic || "Other", b);
     else if (groupBy === "genre") put(b.genre || "Other", b);
-    else if (groupBy === "status") put(b.finished ? "Finished" : b.pct > 0 ? "Reading" : "Not started", b);
+    else if (groupBy === "status") put(b.finished || b.status === "finished" ? "Finished" : b.status === "reading" || b.pct > 0 ? "Reading" : b.status === "want" ? "Want to read" : "Not started", b);
     else { const ids = String(b.shelves || "").split(",").filter(Boolean); if (!ids.length) put("Not in a collection", b); ids.forEach(i => { const s = SHELVES.find(x => x.id == i); put(s ? s.name : "?", b); }); }
   });
-  const last = /^(Other|Not in a collection)$/, order = {"Reading":0, "Not started":1, "Finished":2};
+  const last = /^(Other|Not in a collection)$/, order = {"Reading":0, "Want to read":1, "Not started":2, "Finished":3};
   const keys = [...groups.keys()].sort((a, b) => groupBy === "status" ? order[a] - order[b] : (last.test(a) - last.test(b)) || a.localeCompare(b));
   if (groupBy === "mine") SHELVES.filter(s => !groups.has(s.name)).forEach(s => keys.push(s.name));
   sh.innerHTML = keys.map(k => { const l = groups.get(k) || [], sid = groupBy === "mine" ? (SHELVES.find(s => s.name === k) || {}).id : null;
@@ -654,20 +694,23 @@ async function bookInfo(id) {
           ? `<button class="btn ghost" onclick="dropFromPhone(${b.id}).then(() => { toast('Removed from this phone'); bookInfo(${b.id}); })">${PHONE.replace('<svg', '<svg width="16" height="16"')}On this phone · Remove</button>`
           : `<button class="btn ghost" onclick="this.disabled=true;this.textContent='Saving...';saveOnPhone(${b.id}).then(() => bookInfo(${b.id}))">Save on this phone</button>`}<a class="btn quiet" href="/download/${b.id}">Download file</a>`
                : `<button class="btn" onclick="keepCopy(${b.id}, this)">Keep a copy on my server</button>`}</div>
+      <div class="libctl"><select class="field" id="bstat" onchange="setLib(${b.id}, {status:this.value})">${[["","Not in a list"],["want","Want to read"],["reading","Currently reading"],["finished","Finished"]].map(([k, l]) => `<option value="${k}" ${(b.status||"") === k ? "selected" : ""}>${l}</option>`).join("")}</select>
+        <label class="check"><input type="checkbox" ${b.favorite ? "checked" : ""} onchange="setLib(${b.id}, {favorite:this.checked})"> Favorite</label>
+        ${b.in_library ? `<button class="btn quiet sm" onclick="setLib(${b.id}, {in_library:false}, true)">Remove from my library</button>` : `<button class="btn sm" onclick="setLib(${b.id}, {in_library:true}, true)">Add to my library</button>`}</div>
       <div id="dab"></div>
       <div id="bnotes" data-book="${b.id}"></div>
       <div id="dnext"></div>
       <div id="dlike"><button class="btn ghost" style="width:100%" onclick="moreLike(${b.id})">Find more like this</button></div>
       ${b.preview ? `<details class="peek" open><summary>Preview</summary><blockquote>${esc(b.preview)}</blockquote>${b.file ? `<a href="/read?id=${b.id}">Keep reading</a>` : ""}</details>` : ""}
       <div class="organize">
+        ${ADMIN ? `<div style="display:flex;gap:12px;flex-wrap:wrap"><div style="flex:2;min-width:180px"><label class="l">Title</label><input class="field" style="width:100%" id="btt" value="${esc(b.title||"")}"></div><div style="flex:1;min-width:150px"><label class="l">Author</label><input class="field" style="width:100%" id="bau" value="${esc(b.author||"")}"></div></div>
         <div style="display:flex;gap:12px;flex-wrap:wrap"><div><label class="l">Genre</label><select class="field" id="bg">${gl.map(g => `<option ${g===(b.genre||"Other")?"selected":""}>${esc(g)}</option>`).join("")}</select></div>
           <div style="flex:1;min-width:150px"><label class="l">Topic</label><input class="field" style="width:100%" id="bt" value="${esc(b.topic||"")}"></div>
           <div style="flex:1;min-width:150px"><label class="l">Section</label><input class="field" style="width:100%" id="bsec" list="secl" placeholder="Picked for you" value="${esc(b.section_manual ? b.section : "")}"><datalist id="secl">${[...new Set(BOOKS.filter(x => x.section && (x.topic||x.genre) === (b.topic||b.genre)).map(x => x.section))].map(x => `<option value="${esc(x)}">`).join("")}</datalist>
-            ${!b.section_manual && b.section ? `<div class="muted" style="font-size:12px;margin-top:3px">Now: ${esc(b.section)}</div>` : ""}</div></div>
-        <div><label class="l">Collections</label><div class="shelves">${shelves.map(s => `<label class="check"><input type="checkbox" class="bsh" value="${s.id}" ${b.shelf_ids.includes(s.id)?"checked":""}> ${esc(s.name)}</label>`).join("")}<a href="#" onclick="event.preventDefault();addShelfHere(${b.id})">+ New collection</a></div></div>
-        <label class="check"><input type="checkbox" id="bf" ${b.finished?"checked":""}> I've finished this book</label>
+            ${!b.section_manual && b.section ? `<div class="muted" style="font-size:12px;margin-top:3px">Now: ${esc(b.section)}</div>` : ""}</div></div>` : ""}
+        <div><label class="l">Your collections</label><div class="shelves">${shelves.map(s => `<label class="check"><input type="checkbox" class="bsh" value="${s.id}" ${b.shelf_ids.includes(s.id)?"checked":""}> ${esc(s.name)}</label>`).join("")}<a href="#" onclick="event.preventDefault();addShelfHere(${b.id})">+ New collection</a></div></div>
       </div>
-      <div class="actions" style="justify-content:space-between"><button class="btn danger sm" onclick="delBook(${b.id})">Remove from library</button><button class="btn ghost" onclick="dlg.close()">Done</button></div>
+      <div class="actions" style="justify-content:space-between">${ADMIN ? `<button class="btn danger sm" onclick="delBook(${b.id})">Delete from the server</button>` : "<span></span>"}<button class="btn ghost" onclick="dlg.close()">Done</button></div>
     </div></div>`;
   if (!dlg.open) dlg.showModal();
   dlg.onclose = () => saveMeta(b.id);
@@ -682,23 +725,33 @@ async function keepCopy(id, btn) {
   const r = await api(`/api/books/${id}/keep`, {});
   if (r.ok) { toast("Saved on your server"); dlg.onclose = null; bookInfo(id); } else { btn.disabled = false; btn.textContent = "Try again"; toast("Couldn't copy it: " + r.error, 5000); }
 }
+function metaBody() {
+  const d = {shelves:[...document.querySelectorAll(".bsh:checked")].map(e => +e.value)};
+  if (ADMIN && $("#bg")) Object.assign(d, {genre:$("#bg").value, topic:$("#bt").value, section:$("#bsec").value, title:$("#btt").value, author:$("#bau").value});
+  return d;
+}
 async function saveMeta(id) {
-  if (!$("#bg")) return;
+  if (!$("#bstat")) return;
   dlg.onclose = null;
-  await api(`/api/books/${id}/meta`, {genre:$("#bg").value, topic:$("#bt").value, section:$("#bsec").value, shelves:[...document.querySelectorAll(".bsh:checked")].map(e => +e.value)});
-  await api(`/api/books/${id}/finished`, {finished:$("#bf").checked});
-  if (tab === "shelf") shelf($("#main"));
+  await api(`/api/books/${id}/meta`, metaBody());
+  if (tab === "shelf") shelf($("#main")); else if (tab === "home") home($("#main"));
+}
+async function setLib(id, f, redraw) {
+  const r = await api(`/api/books/${id}/library`, f);
+  if (r.error) return toast(r.error, 4000);
+  toast(f.in_library === false ? "Removed from your library (it stays in the catalog)" : f.in_library ? "Added to your library" : "Saved");
+  if (redraw) { await api(`/api/books/${id}/meta`, metaBody()); dlg.onclose = null; bookInfo(id); }
 }
 async function addShelfHere(id) {
   const n = prompt("Name the new collection:"); if (!n) return;
   const r = await api("/api/shelves", {name:n});
   const keep = [...document.querySelectorAll(".bsh:checked")].map(e => +e.value);
   dlg.onclose = null;
-  await api(`/api/books/${id}/meta`, {genre:$("#bg").value, topic:$("#bt").value, section:$("#bsec").value, shelves:[...keep, r.id]});
+  await api(`/api/books/${id}/meta`, Object.assign(metaBody(), {shelves:[...keep, r.id]}));
   bookInfo(id);
 }
 async function delBook(id) { const mine = (BOOKS.find(b => b.id === id) || {}).source === "upload";
-  if (!confirm(mine ? "Delete this book you uploaded? Its file and notes are removed from your server for good (last night's backup still has it)." : "Remove this book, its file and its notes from your library?")) return; dlg.onclose = null; await api(`/api/books/${id}/delete`, {}); dlg.close(); toast("Removed from your library"); render(); }
+  if (!confirm(mine ? "Delete this uploaded book from the server for everyone? Its file, audio and everyone's notes on it are removed (last night's backup still has it)." : "Delete this book from the server for everyone? Its file, audio and everyone's notes on it are removed.")) return; dlg.onclose = null; const r = await api(`/api/books/${id}/delete`, {}); dlg.close(); toast(r.ok ? "Deleted from the server" : r.error || "Couldn't delete it"); render(); }
 
 // free books outside your library that are like this one
 async function moreLike(id) {
@@ -719,25 +772,60 @@ function resultCard(r, extra="") {
     <div style="min-width:0"><div class="t">${esc(r.title)}</div><div class="a">${esc(r.author || "Author not listed")}${r.year ? " · "+esc(r.year) : ""}</div>
       <div class="meta">${r.source === "popular" ? `<span class="badge famous">Famous</span>` : ""}${avail(r)}<span class="src">${esc(SRC[r.source] || r.source)}${r.extra && (r.source === "freeprog" || r.source === "textbooks") ? " · "+esc(String(r.extra).split(",")[0]) : ""}</span></div>
       ${r.extra && r.source !== "freeprog" && r.source !== "textbooks" ? `<div class="d">${esc(r.extra)}</div>` : ""}
+      ${r.description ? `<div class="desc">${esc(r.description)}</div>` : ""}
       ${r.relates && !/side read/.test(r.relates) ? `<div class="rel">${esc(r.relates)}</div>` : ""}</div>
-    <div class="acts">${saved ? `<button class="btn ghost sm" onclick="go('shelf')">In your library</button>` :
+    <div class="acts">${saved ? `<button class="btn ghost sm" onclick="bookInfo(${r.book_id})">${(BOOKS.find(b => b.id === r.book_id) || {}).in_library ? "In your library" : "On the server · Open"}</button>` :
       `<button class="btn sm" data-item="${esc(JSON.stringify(r))}" onclick="saveIt(this)">Add to library</button>`}
       <a class="btn quiet sm" href="${esc(r.page_url)}" target="_blank" rel="noopener">View source</a>${extra}</div></div>`;
 }
 async function saveIt(btn) {
   const r = JSON.parse(btn.dataset.item);
-  btn.disabled = true; btn.innerHTML = `<span class="spin"></span> ${r.dl_url && r.fmt !== "page" ? "Adding" : "Copying the book"}`;
-  const res = await api("/api/save", r.found_at ? {find_id:r.id} : {item:r});
-  if (res.ok) { btn.textContent = "Added"; btn.className = "btn ghost sm"; toast("Added to your library"); loadState(); }
-  else { btn.disabled = false; btn.textContent = "Try again"; toast("Couldn't add it: " + res.error, 5000); }
+  if (r.found_at) {  // a weekly find: added straight away, as before
+    btn.disabled = true; btn.innerHTML = `<span class="spin"></span> Adding`;
+    const res = await api("/api/save", {find_id:r.id});
+    if (res.ok) { btn.textContent = "Added"; btn.className = "btn ghost sm"; toast("Added to your library"); loadState(); }
+    else { btn.disabled = false; btn.textContent = "Try again"; toast("Couldn't add it: " + res.error, 5000); }
+    return;
+  }
+  btn.disabled = true; btn.innerHTML = `<span class="spin"></span> Adding`;
+  const res = await api("/api/downloads", {item:r});
+  if (res.error) { btn.disabled = false; btn.textContent = "Try again"; toast(res.error, 5000); return; }
+  if (res.download.dupe) { btn.textContent = "In your library"; btn.className = "btn ghost sm"; toast("Already on the server, so it was added to your library straight away"); return; }
+  btn.textContent = "Downloading"; btn.className = "btn ghost sm";
+  toast("Downloading. It appears in your library when it's done.");
+  pollDownloads();
 }
+let DLS = [], dlTimer = null;
+function dlLine(d) {
+  const pct = d.total ? Math.round(d.got / d.total * 100) : 0;
+  const st = d.status === "queued" ? "Waiting" : d.status === "downloading" ? (d.total ? `${pct}% · ${size(d.got)} of ${size(d.total)}` : d.got ? size(d.got) + " so far" : "Starting")
+    : d.status === "done" ? "Done" : "Failed";
+  return `<div class="it"><div class="grow"><div class="t">${esc(d.title)}</div><div class="s ${d.status === "failed" ? "err" : ""}">${esc(SRC[d.source] || d.source || "")} · ${st}${d.status === "failed" && d.error ? ": " + esc(d.error) : ""}</div>
+    ${d.status === "downloading" ? `<div class="pbar"><i style="width:${d.total ? pct : 8}%"></i></div>` : ""}</div>
+    ${d.status === "failed" ? `<button class="btn ghost sm" onclick="retryDl(${d.id})">Retry</button>` : d.status === "done" && d.book_id ? `<button class="btn quiet sm" onclick="bookInfo(${d.book_id})">Open</button>` : ""}</div>`;
+}
+function drawDownloads() {
+  const box = $("#dlq"); if (!box) return;
+  const show = DLS.filter(d => d.status !== "done" || Date.now()/1000 - d.updated < 600).slice(0, 8);
+  box.innerHTML = show.length ? `<div class="shelf-head"><h2>Downloads</h2>${DLS.some(d => d.status === "done" || d.status === "failed") ? `<a class="r" href="#" onclick="event.preventDefault();api('/api/downloads/clear',{}).then(pollDownloads)">Clear finished</a>` : ""}</div><div class="lst">${show.map(dlLine).join("")}</div>` : "";
+}
+async function pollDownloads() {
+  clearTimeout(dlTimer);
+  const r = await api("/api/downloads"); if (!Array.isArray(r)) return;
+  const wasBusy = DLS.filter(d => d.status === "queued" || d.status === "downloading").map(d => d.id);
+  DLS = r; drawDownloads();
+  const fin = r.filter(d => wasBusy.includes(d.id) && d.status === "done");
+  if (fin.length) { toast(`${fin.map(d => d.title).join(", ")} is in your library`); BOOKS = []; }
+  if (r.some(d => d.status === "queued" || d.status === "downloading")) dlTimer = setTimeout(pollDownloads, 1500);
+}
+async function retryDl(id) { await api("/api/downloads/retry", {id}); toast("Trying again"); pollDownloads(); }
 
 async function finds(m) {
   const fs = await api("/api/finds?status=new");
   const by = new Map();
   fs.forEach(f => { const k = f.topic || "Requests and other"; if (!by.has(k)) by.set(k, []); by.get(k).push(f); });
-  m.innerHTML = head("New finds", fs.length ? `${plural(fs.length, "free book")} found by the weekly look` : "", fs.length ? `<button class="btn ghost" onclick="dismissAll()">Clear all</button><button class="btn" onclick="addAll()">Add all to library</button>` : "") +
-    (fs.length ? [...by].sort((a,b) => a[0].localeCompare(b[0])).map(([t, l]) => `<div class="group-h"><h2>${esc(t)}</h2><span class="muted">${l.length}</span></div><div class="results">${l.map(f => resultCard(f, `<button class="btn quiet sm" onclick="dismiss(${f.id})">Not interested</button>`)).join("")}</div>`).join("")
+  m.innerHTML = head("New finds", fs.length ? `${plural(fs.length, "free book")} found by the weekly look` : "", fs.length && ADMIN ? `<button class="btn ghost" onclick="dismissAll()">Clear all</button><button class="btn" onclick="addAll()">Add all to library</button>` : "") +
+    (fs.length ? [...by].sort((a,b) => a[0].localeCompare(b[0])).map(([t, l]) => `<div class="group-h"><h2>${esc(t)}</h2><span class="muted">${l.length}</span></div><div class="results">${l.map(f => resultCard(f, ADMIN ? `<button class="btn quiet sm" onclick="dismiss(${f.id})">Not interested</button>` : "")).join("")}</div>`).join("")
      : `<div class="empty"><b>You're all caught up</b>${S.topics.length ? "The next weekly look is " + when(S.next_scan) + "." : "Add a topic and Book Scout will look for free books every week."}<div style="margin-top:14px"><button class="btn ghost" onclick="go('topics')">Manage topics</button></div></div>`);
 }
 async function addAll() {
@@ -748,24 +836,130 @@ async function addAll() {
 async function dismiss(id) { await api("/api/finds/dismiss", {id}); render(); }
 async function dismissAll() { if (confirm("Clear every new find?")) { await api("/api/finds/dismiss", {all:true}); render(); } }
 
-function search(m) {
-  m.innerHTML = head("Discover", "Search free and open books across every source at once") +
-    `<form class="form-row" onsubmit="event.preventDefault(); doSearch()"><input class="field" id="q" placeholder="Try: kubernetes, operating systems, linear algebra, Sherlock Holmes" value="${esc(lastSearch.q)}"><button class="btn">Search</button></form>
-    <div class="chips">${S.sources.map(s => `<label><input type="checkbox" class="sc" value="${s}" checked> ${SRC[s]}</label>`).join("")}</div>
-    <div id="res" class="results" style="margin-top:20px"></div>`;
-  $("#res").innerHTML = lastSearch.results.length ? lastSearch.results.map(r => resultCard(r)).join("")
-    : `<div class="empty"><b>Search the free shelves</b>Project Gutenberg, Internet Archive public-domain scans, the Open Textbook Library, Free Programming Books and the web.</div>`;
+const DSRC = [["standardebooks","Standard Ebooks"],["gutendex","Project Gutenberg"],["openlibrary","Internet Archive"],["textbooks","Open Textbook Library"],["freeprog","Free Programming Books"],["popular","Famous & free"],["web","Web (trusted sites only)"]];
+const CATS = ["Science fiction","Horror","Mystery","Adventure","Fantasy","Romance","Classics","Short stories","Poetry","Philosophy","History","Children's","Computer science","Programming","Networking","Linux","DevOps","Cybersecurity","Algorithms","Databases","Math"];
+let browseCat = "";
+async function search(m) {
+  await loadBooksIfNeeded();
+  const ls = lastSearch;
+  m.innerHTML = head("Discover", "Free, legal books: Standard Ebooks, Project Gutenberg, Internet Archive, open textbooks and more") +
+    `<form class="disc-form" onsubmit="event.preventDefault(); doSearch()"><input class="field" id="q" placeholder="Title, author, subject or ISBN" value="${esc(ls.q)}" autocomplete="off">
+      <select class="field" id="qmode">${[["any","Anything"],["title","Title"],["author","Author"],["subject","Subject"],["isbn","ISBN"]].map(([k, l]) => `<option value="${k}" ${ls.mode === k ? "selected" : ""}>${l}</option>`).join("")}</select>
+      <select class="field" id="qfmt" onchange="refilter()">${[["","Any format"],["epub","EPUB"],["pdf","PDF"]].map(([k, l]) => `<option value="${k}" ${ls.fmt === k ? "selected" : ""}>${l}</option>`).join("")}</select>
+      <button class="btn">Search</button></form>
+    <details style="margin:-4px 0 12px"><summary class="muted" style="font-size:13.5px;cursor:pointer">Sources</summary><div class="chips" style="margin-top:8px">${DSRC.map(([k, l]) => `<label><input type="checkbox" class="sc" value="${k}" checked> ${l}</label>`).join("")}</div></details>
+    <div class="cats"><a href="#" class="${!ls.q && !browseCat ? "on" : ""}" onclick="event.preventDefault();doBrowse('')">Popular</a>${CATS.map(c => `<a href="#" class="${!ls.q && browseCat === c ? "on" : ""}" onclick="event.preventDefault();doBrowse(${esc(JSON.stringify(c))})">${esc(c)}</a>`).join("")}</div>
+    <div id="dlq"></div><div id="res" class="results"></div>`;
+  pollDownloads();
+  if (ls.q && ls.results.length) drawResults(ls); else if (ls.q) doSearch(); else doBrowse(browseCat);
+}
+function refilter() { if (lastSearch.q) doSearch(); else doBrowse(browseCat); }
+function drawResults(r) {
+  const fmt = $("#qfmt") ? $("#qfmt").value : "";
+  const list = (r.results || []).filter(x => !fmt || String(x.fmt || "").includes(fmt));
+  const err = Object.entries(r.errors || {}).map(([s, e]) => `<div class="muted" style="font-size:13px">${esc((DSRC.find(x => x[0] === s) || [0, SRC[s] || s])[1])}: ${esc(e)}</div>`).join("");
+  $("#res").innerHTML = (r.note ? `<div class="card" style="padding:12px 16px;font-size:14px">${esc(r.note)}</div>` : "") + err +
+    (list.length ? `<div class="muted" style="font-size:13.5px">${r.title || plural(list.length, "result")}</div>` + list.map(x => resultCard(x)).join("")
+     : `<div class="empty"><b>No free copies found</b>Try another spelling, or make a request and Book Scout keeps looking every week.<div style="margin-top:14px"><button class="btn ghost" onclick="go('requests')">Request a book</button></div></div>`);
 }
 async function doSearch() {
-  const q = $("#q").value.trim(); if (!q) return;
-  const srcs = [...document.querySelectorAll(".sc:checked")].map(e => e.value).join(",");
-  $("#res").innerHTML = `<div class="empty"><span class="spin"></span> Searching ${plural(srcs.split(",").length, "source")}...</div>`;
-  const r = await api("/api/search?q="+encodeURIComponent(q)+"&sources="+srcs);
-  lastSearch = {q, results: r.results || []};
-  const err = Object.keys(r.errors || {}).map(s => SRC[s]).join(", ");
-  $("#res").innerHTML = (err ? `<div class="muted" style="font-size:13.5px">${esc(err)} didn't answer this time.</div>` : "") +
-    (lastSearch.results.length ? `<div class="muted" style="font-size:13.5px">${plural(lastSearch.results.length, "result")}</div>` + lastSearch.results.map(x => resultCard(x)).join("")
-     : `<div class="empty"><b>No free copies found</b>Make a request and Book Scout will keep looking every week.<div style="margin-top:14px"><button class="btn ghost" onclick="go('requests')">Request a book</button></div></div>`);
+  const q = $("#q").value.trim(); if (!q) return doBrowse(browseCat);
+  const mode = $("#qmode").value, fmt = $("#qfmt").value;
+  const srcs = [...document.querySelectorAll(".sc:checked")].map(e => e.value);
+  document.querySelectorAll(".cats a").forEach(a => a.classList.remove("on"));
+  $("#res").innerHTML = `<div class="empty"><span class="spin"></span> Searching...</div>`;
+  const r = await api(`/api/discover?q=${encodeURIComponent(q)}&mode=${mode}&fmt=${fmt}` + (srcs.length < DSRC.length ? "&sources=" + srcs.join(",") : ""));
+  if (r.error) { $("#res").innerHTML = `<div class="empty"><b>${r.offline ? "Couldn't reach Book Scout" : esc(r.error)}</b>${r.offline ? "Check your connection and try again." : ""}</div>`; return; }
+  if (r.mode === "isbn" && $("#qmode")) $("#qmode").value = "isbn";
+  lastSearch = {q, mode, fmt, results: r.results || [], errors: r.errors, note: r.note};
+  drawResults(lastSearch);
+}
+async function doBrowse(cat) {
+  browseCat = cat; lastSearch = {q:"", results:[]}; if ($("#q")) $("#q").value = "";
+  document.querySelectorAll(".cats a").forEach(a => a.classList.toggle("on", a.textContent === (cat || "Popular")));
+  $("#res").innerHTML = `<div class="empty"><span class="spin"></span> Loading ${esc(cat || "popular books")}...</div>`;
+  const r = await api("/api/browse?cat=" + encodeURIComponent(cat));
+  if (tab !== "search") return;
+  drawResults(Object.assign(r, {title: cat ? `${esc(cat)} · free to keep` : "Most read free books"}));
+}
+
+/* ---------------------------------------------------------------- Home (your dashboard) */
+const fmtPos = l => { try { const j = JSON.parse(l); return `Chapter ${j.ch + 1} · ${Math.floor(j.t / 60)}:${String(Math.floor(j.t % 60)).padStart(2, "0")}`; } catch (e) { return ""; } };
+async function home(m) {
+  const [d] = await Promise.all([api("/api/dashboard"), savedIds()]);
+  if (d.offline || !d.counts) { m.innerHTML = head("Home") + `<div class="empty"><b>You're offline</b>Your saved books are under My library.<div style="margin-top:14px"><button class="btn" onclick="go('shelf')">My library</button></div></div>`; return; }
+  const c = d.counts, hr = new Date().getHours();
+  const card = b => `<div class="cont" onclick="location.href='/read?id=${b.id}'"><img src="/cover/${b.id}" alt=""><div><div class="t">${esc(b.title)}</div><div class="a">${esc(b.author||"")}</div><div class="bar"><i style="width:${Math.round(b.pct)}%"></i></div><div class="p">${Math.round(b.pct)}% · ${ago(b.last_read)}</div></div></div>`;
+  const lcard = b => `<div class="cont" onclick="location.href='/read?id=${b.id}&car=1'"><img src="/cover/${b.id}" alt=""><div><div class="t">${esc(b.title)}</div><div class="a">${esc(b.author||"")}</div><div class="p">${esc(fmtPos(b.listen))} · ${ago(b.listen_at)}</div></div></div>`;
+  m.innerHTML = head(`Good ${hr < 12 ? "morning" : hr < 18 ? "afternoon" : "evening"}, ${esc(ME.name || ME.username)}`, c.notes ? `<a href="#notes" style="color:inherit">${c.notes} ${c.notes === 1 ? "note or highlight" : "notes and highlights"}</a>` : "") +
+    `<div class="dash-grid">
+      <a class="stat" href="#shelf" style="text-decoration:none;color:inherit"><b>${c.library}</b><span>in my library</span></a>
+      <a class="stat" href="#shelf" onclick="groupBy='status'" style="text-decoration:none;color:inherit"><b>${c.reading}</b><span>reading now</span></a>
+      <a class="stat" href="#shelf" onclick="groupBy='status'" style="text-decoration:none;color:inherit"><b>${c.want}</b><span>want to read</span></a>
+      <a class="stat" href="#shelf" onclick="groupBy='status'" style="text-decoration:none;color:inherit"><b>${c.finished}</b><span>finished</span></a></div>` +
+    (d.reading.length ? `<div class="shelf-head"><h2>Currently reading</h2></div><div class="continue">${d.reading.slice(0, 6).map(card).join("")}</div>` : "") +
+    (d.listening.length ? `<div class="shelf-head"><h2>Currently listening</h2></div><div class="continue">${d.listening.map(lcard).join("")}</div>` : "") +
+    (!d.reading.length && !d.listening.length ? `<div class="empty" style="margin-bottom:22px"><b>Nothing open yet</b>Pick something from the catalog or find a new free book.<div style="margin-top:14px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn ghost" onclick="libScope='all';go('shelf')">Browse the catalog</button><button class="btn" onclick="go('search')">Discover</button></div></div>` : "") +
+    (d.recent.length ? `<div class="shelf-head"><h2>Recently opened</h2></div><div class="row sm" style="margin-bottom:22px">${d.recent.map(tile).join("")}</div>` : "") +
+    (d.recommended.length ? `<div class="shelf-head"><h2>Recommended for you</h2></div><div class="upnext" style="margin-bottom:22px">${d.recommended.slice(0, 6).map(b => `<a href="#" onclick="event.preventDefault();bookInfo(${b.id})"><img src="/cover/${b.id}" alt=""><div><b>${esc(b.title)}</b><span>${esc(b.why)}</span></div></a>`).join("")}</div>` : "") +
+    (d.added.length ? `<div class="shelf-head"><h2>New on the server</h2><a class="r" href="#" onclick="event.preventDefault();libScope='all';go('shelf')">Whole catalog &rsaquo;</a></div><div class="row sm" style="margin-bottom:22px">${d.added.map(tile).join("")}</div>` : "") +
+    (d.downloads.length ? `<div class="shelf-head"><h2>Download activity</h2><a class="r" href="#search">Discover &rsaquo;</a></div><div class="lst">${d.downloads.map(dlLine).join("")}</div>` : "");
+  if (d.downloads.some(x => x.status === "queued" || x.status === "downloading")) setTimeout(() => tab === "home" && home($("#main")), 3000);
+}
+
+/* ---------------------------------------------------------------- Admin (owner only) */
+const dur = s => s > 86400 ? `${Math.floor(s / 86400)} d ${Math.floor(s % 86400 / 3600)} h` : s > 3600 ? `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min` : `${Math.floor(s / 60)} min`;
+async function admin(m, fresh) {
+  if (!ADMIN) return home(m);
+  const [o, cat, dls] = await Promise.all([api("/api/admin/overview" + (fresh ? "?fresh=1" : "")), api("/api/admin/books"), api("/api/downloads?all=1")]);
+  if (o.error) { m.innerHTML = head("Admin") + `<div class="empty"><b>${esc(o.error)}</b></div>`; return; }
+  const st = o.storage, P = st.parts, tot = st.disk.total || 1, a = o.audiobooks, sv = o.services;
+  const bar = (l, n) => `<div class="store-row"><span>${l}</span><div class="pbar"><i style="width:${Math.max(0.5, n / tot * 100)}%"></i></div><span style="text-align:right">${size(n) || "0 KB"}</span></div>`;
+  const dupes = cat.filter(b => b.duplicate), broken = cat.filter(b => b.missing);
+  const bookRow = b => `<tr><td><a href="#" onclick="event.preventDefault();bookInfo(${b.id})">${esc(b.title)}</a><div class="muted">${esc(b.author || "")}</div></td><td>${esc(SRC[b.source] || b.source || "")}</td><td>${esc((b.fmt || "").toUpperCase())} ${size(b.size)}</td><td>${b.readers}</td><td>${b.missing ? `<span class="err">file missing</span>` : b.duplicate ? "possible duplicate" : ""}</td><td><button class="btn quiet sm" onclick="delBook(${b.id})">Delete</button></td></tr>`;
+  m.innerHTML = head("Admin", "Only you can see this page", `<button class="btn ghost" onclick="admin($('#main'), true)">Refresh</button>`) +
+    `<div class="shelf-head"><h2>People</h2><a class="r" href="#" onclick="event.preventDefault();invite()">Invite someone</a></div><div id="inv"></div>
+     <div class="lst">${o.users.map(u => `<div class="it" style="flex-wrap:wrap"><div class="grow"><div class="t">${esc(u.name || u.username)} <span class="muted" style="font-weight:400">· ${esc(u.username)} · ${u.role === "admin" ? "Owner" : "Reader"}${u.disabled ? " · turned off" : ""}</span></div>
+       <div class="s">${plural(u.books, "book")} in their library · signed in on ${plural(u.devices, "device")} · last sign-in ${u.last_login ? when(u.last_login) : "never"}</div></div>
+       ${u.id === ME.id ? `<span class="s">You</span>` : `<div style="display:flex;flex-wrap:wrap;gap:4px"><button class="btn quiet sm" onclick="userAct(${u.id}, {signout:true}, 'Signed out of every device')">Sign out everywhere</button><button class="btn quiet sm" onclick="userPw(${u.id})">Set password</button><button class="btn quiet sm" onclick="userAct(${u.id}, {disabled:${u.disabled ? "false" : "true"}}, '${u.disabled ? "Turned on" : "Turned off"}')">${u.disabled ? "Turn on" : "Turn off"}</button></div>`}</div>`).join("")}</div>
+     ${o.invites.length ? `<div class="lst">${o.invites.map(i => `<div class="it"><div class="grow"><div class="t">Invite${i.name ? " for " + esc(i.name) : ""}</div><div class="s">Unused · works until ${when(i.expires)}</div></div><button class="btn quiet sm" onclick="copyInvite('${i.code}')">Copy link</button><button class="btn quiet sm" onclick="api('/api/admin/invite/delete',{code:'${i.code}'}).then(()=>admin($('#main')))">Cancel</button></div>`).join("")}</div>` : ""}
+     <div class="shelf-head"><h2>Audiobook making</h2></div>
+     <div class="card"><dl class="kv"><dt>Voice server</dt><dd>${a.voice_up ? "Running" : `<span class="err">Not answering</span>`}</dd>
+       <dt>Making now</dt><dd>${a.now ? `${esc(a.now.book)}, chapter ${a.now.chapter} (${a.now.done} of ${a.now.of} sentences) in ${esc(a.now.voice)}` : "Nothing (waiting)"}</dd>
+       <dt>Books in line</dt><dd>${a.line}</dd><dt>Library voice</dt><dd>${esc(a.voice)}</dd></dl>
+       ${a.next.length ? `<div class="muted" style="font-size:13px;margin-top:10px">Next: ${a.next.map(x => esc(x.title) + (x.voice !== a.voice ? ` (${esc(x.voice)})` : "")).join(" · ")}</div>` : ""}</div>
+     <div class="shelf-head"><h2>Downloads</h2><span class="n">${Object.entries(o.downloads).map(([k, n]) => `${n} ${k}`).join(" · ") || "none yet"}</span></div>
+     ${Array.isArray(dls) && dls.length ? `<div class="lst">${dls.slice(0, 15).map(d => dlLine(d).replace('<div class="grow">', `<div class="grow"><div class="s">${esc(d.username || "")}</div>`)).join("")}</div>` : ""}
+     <div class="shelf-head"><h2>Storage</h2><span class="n">${size(st.disk.free)} free of ${size(st.disk.total)}</span></div>
+     <div class="card">${bar("Book files", P.books)}${bar("Your uploads", P.uploads)}${bar("Audiobooks", P.audiobooks)}${bar("Sentence clips", P.sentence_cache)}${bar("Covers", P.covers)}${bar("Database", st.database)}
+       <div class="muted" style="font-size:13px;margin-top:8px">${st.books} books · ${st.counts.audiobook_files} audiobook chapter files · measured ${ago(st.at)} ${new Date(st.at * 1000).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"})}</div></div>
+     <div class="shelf-head"><h2>Services</h2><span class="n">up ${dur(sv.uptime)}</span></div>
+     <div class="card"><dl class="kv">${Object.entries(sv.threads).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v ? "Running" : /^(descriptions|repairs)$/.test(k) ? "Finished (runs once at start)" : `<span class="err">Stopped</span>`}</dd>`).join("")}
+       <dt>Weekly look</dt><dd>${sv.scanning ? "Looking now" : "last " + when(sv.last_scan) + ", next " + when(sv.next_scan)}</dd></dl></div>
+     <div class="shelf-head"><h2>Catalog</h2><span class="n">${cat.length} books${dupes.length ? ` · ${dupes.length} possible duplicates` : ""}${broken.length ? ` · ${broken.length} missing files` : ""}</span></div>
+     ${dupes.length || broken.length ? `<div class="tbl-wrap"><table class="tbl"><tr><th>Needs a look</th><th>Source</th><th>File</th><th>Readers</th><th></th><th></th></tr>${[...broken, ...dupes.filter(b => !b.missing)].map(bookRow).join("")}</table></div>` : ""}
+     <details><summary class="muted" style="cursor:pointer;margin-bottom:10px">Every book</summary><div class="tbl-wrap"><table class="tbl"><tr><th>Book</th><th>Source</th><th>File</th><th>Readers</th><th></th><th></th></tr>${cat.map(bookRow).join("")}</table></div></details>
+     <div class="shelf-head"><h2>Errors and failed jobs</h2><a class="r" href="#" onclick="event.preventDefault();fullLog()">Full server log</a></div>
+     <div class="logbox" id="errs">${o.errors.length ? o.errors.map(([t, x]) => `${new Date(t * 1000).toLocaleString([], {month:"short", day:"numeric", hour:"2-digit", minute:"2-digit"})}  ${esc(x)}`).join("\n") : "No errors since the server started."}</div>`;
+}
+async function fullLog() { const l = await api("/api/admin/log"); $("#errs").innerHTML = l.map(x => `${new Date(x.t * 1000).toLocaleTimeString()}  ${esc(x.line)}`).join("\n"); $("#errs").scrollTop = 1e9; }
+async function invite() {
+  const name = prompt("Who is the invite for? (their name, optional)"); if (name === null) return;
+  const r = await api("/api/admin/invite", {name}); if (!r.ok) return toast(r.error || "Couldn't make it");
+  await admin($("#main")); copyInvite(r.code);
+}
+function copyInvite(code) {
+  const link = location.origin + "/login?invite=" + code;
+  $("#inv").innerHTML = `<div class="card"><p style="margin:0 0 8px">Send this link. It works once, for 7 days. They pick their own user name and password.</p><div class="form-row"><input class="field" value="${esc(link)}" readonly onclick="this.select()"><button class="btn ghost" onclick="navigator.clipboard.writeText('${link}').then(()=>toast('Copied'))">Copy</button></div></div>`;
+  navigator.clipboard && navigator.clipboard.writeText(link).then(() => toast("Invite link copied"), () => {});
+}
+async function userAct(id, f, msg) { const r = await api("/api/admin/user", Object.assign({id}, f)); toast(r.ok ? msg : r.error || "Couldn't do that"); admin($("#main")); }
+async function userPw(id) { const p = prompt("New password for this account (at least 8 characters). They'll be signed out everywhere."); if (p) userAct(id, {password:p}, "Password changed"); }
+
+/* ---------------------------------------------------------------- your account */
+async function changePw() {
+  const r = await api("/api/me/password", {old:$("#pwo").value, new:$("#pwn").value});
+  if (r.ok) { toast("Password changed. Your other devices were signed out."); $("#pwo").value = $("#pwn").value = ""; } else toast(r.error || "Couldn't change it", 4000);
 }
 
 /* ---------------------------------------------------------------- requests, topics */
@@ -942,20 +1136,23 @@ function settings(m) {
   const tp = localStorage.getItem("bs-theme") || "auto";
   const keep = localStorage.getItem("bs-keep-open") !== "0";
   m.innerHTML = head("Settings") +
-   `<div class="card"><h3>Offline reading</h3>${OFF
+   `<div class="card"><h3>Your account</h3><p>Signed in as <b>${esc(ME.name || ME.username)}</b> (${esc(ME.username)})${ADMIN ? ", the library's owner" : ""}. Your library, places, listening spots, notes and settings are yours alone; books and their audio are shared.</p>
+     <div class="form-row"><input class="field" type="password" id="pwo" placeholder="Current password" autocomplete="current-password"><input class="field" type="password" id="pwn" placeholder="New password (8+ characters)" autocomplete="new-password"><button class="btn ghost" onclick="changePw()">Change password</button></div>
+     <button class="btn danger" style="margin-top:10px" onclick="signOut()">Sign out on this device</button></div>
+   <div class="card"><h3>Offline reading</h3>${OFF
       ? `<p id="offinfo">Checking this phone...</p>
          <label class="check" style="margin:6px 0 12px"><input type="checkbox" ${keep ? "checked" : ""} onchange="localStorage.setItem('bs-keep-open', this.checked ? '1' : '0')"> Keep every book I open on this phone</label>
          <div class="form-row"><button class="btn ghost" onclick="saveReading(this)">Save the books I'm reading</button><button class="btn danger" onclick="clearPhone()">Remove all from this phone</button></div>`
       : `<p>Offline reading and listening need Book Scout's secure address, <a href="${SECURE}/#settings">${SECURE.replace("https://", "")}</a>. Open it on your phone and use Share &rarr; Add to Home Screen; that icon then works with no connection.</p>`}</div>
    <div class="card"><h3>Appearance</h3><p>Auto matches your phone or computer, so it turns dark when they do.</p>
      <div class="seg" id="themeseg">${[["auto","Auto"],["light","Light"],["dark","Dark"]].map(([k,l]) => `<button class="${k===tp?"on":""}" data-t="${k}" onclick="setThemePref('${k}')">${l}</button>`).join("")}</div></div>
-   <div class="card"><h3>Weekly look</h3><p>Every Sunday at 8 am. Last: ${when(S.last_scan)} · next: ${when(S.next_scan)}. Discord summary when it finds something: ${S.discord ? "on" : "off"}.</p></div>
+   ${ADMIN ? "" : "<!--"}<div class="card"><h3>Weekly look</h3><p>Every Sunday at 8 am. Last: ${when(S.last_scan)} · next: ${when(S.next_scan)}. Discord summary when it finds something: ${S.discord ? "on" : "off"}.</p></div>
    <div class="card"><h3>Storage</h3><p>Your books use ${size(S.used) || "0 KB"}${S.free ? `, with ${size(S.free)} free on the drive` : ""}. EPUB is picked over PDF when both exist because it is much smaller, and files over 150 MB are skipped.</p></div>
    <div class="card"><h3>Read in other apps</h3><p>Ebook apps that accept an OPDS catalog (KOReader, Moon+ Reader, Librera, Thorium) can add this address and download straight from your library.</p>
      <div class="form-row"><input class="field" value="${opds}" readonly onclick="this.select()"><button class="btn ghost" onclick="navigator.clipboard.writeText('${opds}').then(()=>toast('Copied'))">Copy</button></div></div>
    <div class="card"><h3>Where books come from</h3><p>Only free, legal sources: Project Gutenberg, public-domain scans on the Internet Archive (published before 1930), the Open Textbook Library, the Free Programming Books list and a web search. Known pirate sites and re-uploads of paid books are skipped. Web results from sites that are not known free-book publishers are marked <span class="badge warn">Check licence</span> and are never added automatically.</p>
      <label class="muted" style="font-size:13px">More sites to skip, one per line</label><textarea class="field" id="blk" rows="3" style="width:100%;margin:6px 0 10px">${esc((S.blocked_extra||[]).join("\n"))}</textarea>
-     <button class="btn ghost" onclick="api('/api/blocked',{sites:$('#blk').value.split('\\n')}).then(()=>toast('Saved'))">Save</button></div>`;
+     <button class="btn ghost" onclick="api('/api/blocked',{sites:$('#blk').value.split('\\n')}).then(()=>toast('Saved'))">Save</button></div>${ADMIN ? "" : "-->"}`;
 }
 render();
 setInterval(() => { if (Object.keys(S.downloads || {}).length || S.scanning) loadState(); }, 5000);
