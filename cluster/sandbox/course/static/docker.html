@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Docker gym</title>
+<meta name="theme-color" content="#0b1220">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400..600&display=swap">
+<style>
+:root{--bg:#0b1220;--panel:#111a2c;--line:#1f2b44;--ink:#e7edf7;--dim:#94a3bd;--blue:#2496ed;--ok:#3ccf8e;--warn:#f5b14c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr)}
+button{font:inherit;color:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--panel);padding:10px 14px;min-height:44px}
+button:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+button.go{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+a{color:var(--blue)}
+code,pre{font-family:"Geist Mono",ui-monospace,monospace}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:10px 16px;border-bottom:1px solid var(--line);background:#0e1628}
+header h1{margin:0;font-size:22px;line-height:1.1;display:flex;align-items:center;gap:10px}
+header h1 svg{width:30px;height:30px;flex:none}
+.meter{display:flex;align-items:center;gap:10px;flex:1 1 220px}
+.meter .bar{flex:1;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.meter .bar i{display:block;height:100%;background:var(--ok);width:0;transition:width .3s}
+.meter b{font-variant-numeric:tabular-nums;white-space:nowrap}
+header .links{display:flex;gap:8px;align-items:center}
+header .links a{font-size:14px;padding:8px}
+.tabs{display:none}
+main{display:grid;grid-template-columns:minmax(340px,440px) minmax(0,1fr);min-height:0}
+#drills{overflow-y:auto;padding:12px 14px 40px;border-right:1px solid var(--line)}
+#term{display:flex;flex-direction:column;min-height:0;background:#000}
+#term iframe{flex:1;border:0;width:100%;min-height:0;background:#000}
+h2{font-size:13px;color:var(--dim);font-weight:600;margin:18px 4px 6px}
+.d{border:1px solid var(--line);border-radius:10px;margin-bottom:6px;background:var(--panel)}
+.d>button.t{all:unset;box-sizing:border-box;display:flex;gap:10px;align-items:center;width:100%;padding:11px 12px;min-height:44px;cursor:pointer;border-radius:10px}
+.d>button.t:focus-visible{outline:2px solid var(--blue)}
+.dot{width:18px;height:18px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center}
+.d.done .dot{background:var(--ok);border-color:var(--ok)}
+.d.done .dot::after{content:"";width:6px;height:9px;border:solid #0b1220;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+.d.done .t span{color:var(--dim)}
+.d .body{display:none;padding:0 12px 12px 40px}
+.d.open .body{display:block}
+.d.open{border-color:#2c3e61}
+.task{margin:0 0 10px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.msg{margin:10px 0 0;font-size:15px}
+.msg.ok{color:var(--ok)}.msg.no{color:var(--warn)}
+.hint{margin:10px 0 0;color:var(--dim);font-size:15px}
+.ans{margin:10px 0 0;background:#060a14;border:1px solid var(--line);border-radius:8px;padding:10px}
+.ans pre{margin:0 0 8px;white-space:pre-wrap;word-break:break-all;font-size:14px;color:#bfe3ff}
+.ans button{min-height:38px;padding:6px 10px;font-size:14px}
+.note{color:var(--dim);font-size:14px;margin:20px 4px 0}
+#wipe.arm{border-color:var(--warn);color:var(--warn)}
+@media (max-width:900px){
+  body{grid-template-rows:auto auto minmax(0,1fr)}
+  .tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line)}
+  .tabs button{border:0;border-radius:0;background:transparent;color:var(--dim);border-bottom:3px solid transparent}
+  .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--blue)}
+  main{grid-template-columns:minmax(0,1fr)}
+  #drills{border-right:0}
+  main[data-tab=drills] #term,main[data-tab=term] #drills{display:none}
+  header .links a.course{display:none}
+}
+@media (prefers-reduced-motion:reduce){.meter .bar i{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#2496ed" d="M3 15h23c1.6 0 3-.6 3.6-1.6.7.4 1.1 1 1.2 1.6-.9.6-2 .8-3 .6C25.9 22 21 26 13 26 6.7 26 3.4 22.3 3 15z"/><g fill="#2496ed"><rect x="6" y="11" width="3" height="3"/><rect x="10" y="11" width="3" height="3"/><rect x="14" y="11" width="3" height="3"/><rect x="18" y="11" width="3" height="3"/><rect x="10" y="7" width="3" height="3"/><rect x="14" y="7" width="3" height="3"/><rect x="14" y="3" width="3" height="3"/></g></svg>Docker gym</h1>
+  <div class="meter"><div class="bar"><i id="fill"></i></div><b id="count">0 of 0</b></div>
+  <div class="links"><button id="wipe" type="button">Clean slate</button><a class="course" href="/">DevOps Path</a><a href="/term/?arg=docker" target="_blank" rel="noopener">Full-screen terminal</a></div>
+</header>
+<div class="tabs" role="tablist"><button id="tab-drills" role="tab" aria-selected="true" type="button">Drills</button><button id="tab-term" role="tab" aria-selected="false" type="button">Terminal</button></div>
+<main id="main" data-tab="drills">
+  <section id="drills" aria-label="Drills"><p class="note">Loading drills...</p></section>
+  <section id="term" aria-label="Terminal"><iframe id="frame" title="Docker terminal" src="/term/?arg=docker&amp;embed=1"></iframe></section>
+</main>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const KEY = "docker-gym-done";
+let drills = [], done = new Set(), open = null;
+try { done = new Set(JSON.parse(localStorage.getItem(KEY) || "[]")); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...done])); } catch (e) {} };
+
+function draw() {
+  let sec = "", html = "";
+  for (const d of drills) {
+    if (d.sec !== sec) { sec = d.sec; html += `<h2>${esc(sec)}</h2>`; }
+    html += `<div class="d${done.has(d.id) ? " done" : ""}${open === d.id ? " open" : ""}" id="d-${d.id}">
+      <button class="t" type="button" data-open="${d.id}" aria-expanded="${open === d.id}"><span class="dot"></span><span>${esc(d.title)}</span></button>
+      <div class="body"><p class="task">${esc(d.task)}</p>
+        <div class="row"><button class="go" type="button" data-check="${d.id}">Check</button><button type="button" data-hint="${d.id}">Hint</button><button type="button" data-ans="${d.id}">Show answer</button></div>
+        <div id="out-${d.id}"></div></div></div>`;
+  }
+  html += `<p class="note">Everything here runs on a real Docker engine that belongs to the practice labs, not your other apps, so break things freely. Clean slate removes only what the drills made (names starting gym-).</p>`;
+  $("#drills").innerHTML = html;
+  const n = drills.filter(d => done.has(d.id)).length;
+  $("#count").textContent = `${n} of ${drills.length}`;
+  $("#fill").style.width = (drills.length ? n / drills.length * 100 : 0) + "%";
+}
+const firstOpen = () => (drills.find(d => !done.has(d.id)) || drills[0] || {}).id;
+function out(id, html) { const o = $("#out-" + id); if (o) o.innerHTML = html; }
+function tab(t) {
+  $("#main").dataset.tab = t;
+  $("#tab-drills").setAttribute("aria-selected", t === "drills"); $("#tab-term").setAttribute("aria-selected", t === "term");
+}
+function type(text) {  // put a command in the terminal without pressing Enter, so you still run it yourself
+  $("#frame").contentWindow.postMessage({send: text, enter: false}, location.origin);
+  tab("term");
+}
+async function check(id, btn) {
+  btn.disabled = true; btn.textContent = "Checking...";
+  try {
+    const r = await fetch("/api/gym-check", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({id})}).then(r => r.json());
+    if (r.ok) {
+      done.add(id); save();
+      const i = drills.findIndex(d => d.id === id), next = drills.slice(i + 1).find(d => !done.has(d.id));
+      open = next ? next.id : null; draw();
+      if (next) { out(next.id, `<p class="msg ok">Nice, “${esc(drills[i].title)}” is done. Next one:</p>`); $("#d-" + next.id).scrollIntoView({block: "nearest", behavior: "smooth"}); }
+      else out(id, `<p class="msg ok">That was the last one. You've done the whole gym.</p>`);
+      return;
+    }
+    out(id, `<p class="msg no">${esc(r.msg || "Not yet.")}</p>`);
+  } catch (e) { out(id, `<p class="msg no">Couldn't reach the checker. Is the page still logged in? Reload and try again.</p>`); }
+  btn.disabled = false; btn.textContent = "Check";
+}
+$("#drills").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.open) { open = open === b.dataset.open ? null : b.dataset.open; draw(); return; }
+  if (b.dataset.check) return check(b.dataset.check, b);
+  const id = b.dataset.hint || b.dataset.ans, d = drills.find(x => x.id === id); if (!d) return;
+  if (b.dataset.hint) out(id, `<p class="hint">${esc(d.hint)}</p>`);
+  if (b.dataset.ans) out(id, `<div class="ans"><pre>${esc(d.answer)}</pre><div class="row"><button type="button" data-type="${id}">Put it in the terminal</button><button type="button" data-copy="${id}">Copy</button></div></div>`);
+});
+$("#drills").addEventListener("click", e => {
+  const b = e.target.closest("button[data-type],button[data-copy]"); if (!b) return;
+  const d = drills.find(x => x.id === (b.dataset.type || b.dataset.copy));
+  if (b.dataset.type) type(d.answer);
+  else navigator.clipboard.writeText(d.answer).then(() => b.textContent = "Copied").catch(() => b.textContent = "Couldn't copy");
+});
+$("#tab-drills").onclick = () => tab("drills");
+$("#tab-term").onclick = () => tab("term");
+let armed = 0;
+$("#wipe").onclick = async () => {
+  const w = $("#wipe");
+  if (!armed) { armed = setTimeout(() => { armed = 0; w.classList.remove("arm"); w.textContent = "Clean slate"; }, 4000); w.classList.add("arm"); w.textContent = "Tap again to wipe gym-* and start over"; return; }
+  clearTimeout(armed); armed = 0; w.disabled = true; w.textContent = "Cleaning...";
+  try { await fetch("/api/gym-reset", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"}); } catch (e) {}
+  done.clear(); save(); open = firstOpen(); draw();
+  w.disabled = false; w.classList.remove("arm"); w.textContent = "Clean slate";
+};
+fetch("/api/gym").then(r => r.json()).then(d => { drills = d.drills; open = firstOpen(); draw(); })
+  .catch(() => $("#drills").innerHTML = `<p class="note">Couldn't load the drills. Reload the page.</p>`);
+}
+</script>
+</body>
+</html>

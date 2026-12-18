@@ -16,6 +16,7 @@ anything sent by the browser. They run as the terminal's own user with the lab's
 so they can't do anything you couldn't do in that lab's terminal.
 """
 import glob, hashlib, json, os, random, subprocess, threading, time
+import gym  # Docker gym drills (course/gym.py), page static/docker.html
 from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
@@ -1603,7 +1604,8 @@ ACTIONS = {"read": act_read, "walk": act_walk, "open": act_open, "check": act_ch
            "challenge-giveup": act_challenge_giveup, "challenge-debrief": act_challenge_debrief,
            "boss-start": act_boss_start, "boss-submit": act_boss_submit, "resource": act_resource,
            "reps-answer": act_reps_answer, "reps-settings": act_reps_settings,
-           "sprint": act_sprint, "sprint-settings": act_sprint_settings}
+           "sprint": act_sprint, "sprint-settings": act_sprint_settings,
+           "gym-check": lambda b: gym.check(b, run_in_lab, lab_env), "gym-reset": lambda b: gym.reset(b, run_in_lab)}
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json"}
 
@@ -1650,6 +1652,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, {"items": reps_batch(p, n, q.get("module", [""])[0] or None, skip)})
             if path == "/api/state":
                 return self.send(200, state())
+            if path == "/api/gym":
+                return self.send(200, {"drills": gym.public()})
             if path.startswith("/api/live/"):
                 key, n = unquote(path[len("/api/live/"):]).rsplit("/", 1)
                 return self.send(200, live(key, int(n)))
@@ -1657,7 +1661,7 @@ class Handler(BaseHTTPRequestHandler):
                 with LOCK:
                     p = load_progress()
                 return self.send(200, {"questions": review_set(p, "practice" in path)})
-            name = "index.html" if path in ("/", "") else path.lstrip("/")
+            name = "index.html" if path in ("/", "") else "docker.html" if path.rstrip("/") in ("/docker", "/gym") else path.lstrip("/")
             full = os.path.normpath(os.path.join(HERE, "static", name))
             if not full.startswith(os.path.join(HERE, "static")) or not os.path.isfile(full):
                 full = os.path.join(HERE, "static", "index.html")     # the page does its own routing
