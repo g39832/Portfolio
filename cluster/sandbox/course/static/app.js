@@ -207,6 +207,19 @@
     return null;
   };
 
+  /* Hands-on labs (the gyms, /gym/<lab>): a few words, the command, then your turn, beside a real
+     terminal. Progress lives in this browser (same keys the gym page uses). */
+  const gymDone = (g) => { try { return (JSON.parse(localStorage.getItem(g.key) || "{}").done || []).length; } catch (e) { return 0; } };
+  const gymCards = (small) => `<div class="gymgrid${small ? " small" : ""}">${(COURSE.gyms || []).map((g) => { const n = Math.min(gymDone(g), g.steps);
+    return `<a class="card gym" href="/gym/${g.lab}"><b>${esc(g.title)}</b>${small ? "" : `<small class="muted">${esc(g.blurb)}</small>`}
+      <span class="bar"><i style="width:${Math.round((100 * n) / g.steps)}%"></i></span><small class="muted">${n ? `${n}/${g.steps} steps` : `${g.steps} steps · start`}</small></a>`; }).join("")}</div>`;
+  const labsPage = () => {
+    setNav("labs"); lessonPage(false);
+    view.innerHTML = `<p class="eyebrow">Learn by doing</p><h1 class="page-title">Hands-on labs</h1>
+      <p class="sub">Most of the screen is a real terminal. A small panel teaches one step at a time: a few words, the exact command, then your turn. It moves on by itself when you've done it. Start with Linux if you're new.</p>
+      ${gymCards(false)}`;
+  };
+
   const home = () => {
     setNav("home"); lessonPage(false);
     const st = S.stats, nx = nextLesson();
@@ -216,6 +229,8 @@
       <p class="eyebrow">Your DevOps course</p>
       <h1 class="page-title">${st.lessons_done ? "Welcome back." : "Let's start."}</h1>
       <p class="sub">Each lesson starts from zero with a step-by-step walk-through: read one small idea, run a command in the terminal, see what it printed, keep going. Then a quiz and hands-on tasks, each checked for you.</p>
+      ${(COURSE.gyms || []).length ? `<h2 style="margin:18px 0 8px">Hands-on labs <a href="#/labs" style="font-size:15px;font-weight:500">see all →</a></h2>
+        <p class="muted" style="margin:0 0 10px">Learn by doing, beside a real terminal. Pick one and follow the steps.</p>${gymCards(true)}` : ""}
       ${nx ? `<a class="continue" href="#/l/${nx.key}" style="text-decoration:none;color:inherit">
         <span class="eyebrow">${isDone(nx.key) ? "Review" : lessonState(nx.key).read ? "Continue" : "Up next"} · Module ${nx.mi + 1}: ${esc(nx.m.title)}</span>
         <h2>${esc(nx.l.title)}</h2>
@@ -796,6 +811,7 @@
       else if (h.startsWith("boss/")) window.Play.bossPage(decodeURIComponent(h.slice(5)));
       else if (h === "event" && COURSE.event) eventPage();
       else if (h.startsWith("event/") && COURSE.event) eventPage(decodeURIComponent(h.slice(6)));
+      else if (h === "labs") labsPage();
       else if (h === "roadmap") roadmapPage();
       else if (h.startsWith("roadmap/")) roadmapPage(decodeURIComponent(h.slice(8)));
       else if (h === "videos") videosPage();

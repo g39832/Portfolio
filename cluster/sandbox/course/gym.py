@@ -208,6 +208,21 @@ STEPS = {(lab, f"{t['id']}/{s['id']}"): s for lab, g in GYMS.items() for t in g[
 SET_UP = set()
 
 
+BLURB = {"linux": "Move around, files, grep, pipes, permissions", "bash": "Variables, scripts, if, loops",
+         "git": "Commits, branches, undo", "docker": "Run, ports, volumes, networks, Compose",
+         "containers": "Dockerfiles, layers, non-root", "net": "IPs, DNS, curl, ports, HTTPS",
+         "k8s": "Pods, deployments, services, YAML", "security": "Hashes, SSH keys, secrets",
+         "backups": "restic, restores, databases", "ci": "YAML, JSON, workflows, tests", "iac": "Ansible and OpenTofu"}
+ORDER = ["linux", "bash", "git", "net", "docker", "containers", "k8s", "ci", "iac", "security", "backups"]
+
+
+def summary():
+    """For the course pages: each lab's gym, its size, and the browser key its progress is kept under."""
+    return [{"lab": l, "title": GYMS[l]["title"].replace(" gym", ""), "blurb": BLURB.get(l, ""),
+             "steps": sum(len(t["steps"]) for t in GYMS[l]["topics"]),
+             "key": "docker-gym-v2" if l == "docker" else "gym-" + l} for l in ORDER if l in GYMS]
+
+
 def lab_of(body):
     lab = body.get("lab") or "docker"
     if lab not in GYMS:

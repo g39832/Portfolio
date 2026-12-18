@@ -290,3 +290,12 @@ details.notes > summary { cursor: pointer; font-weight: 620; font-size: 18px; le
 .quest.done { border-color: rgba(62, 207, 142, .35); }
 .quest .prose p:last-child { margin-bottom: 0; }
 .quest .qout { font-size: 13px; color: var(--ink-2); background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r); padding: 10px; }
+
+/* Hands-on labs (gyms) grid: home, #/labs */
+.gymgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-bottom: 18px; }
+.gymgrid.small { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.gymgrid .gym { display: grid; gap: 6px; padding: 14px; text-decoration: none; color: inherit; min-height: 44px; }
+.gymgrid .gym b { font-size: 16px; }
+.gymgrid .gym .bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .08); overflow: hidden; display: block; }
+.gymgrid .gym .bar i { display: block; height: 100%; background: var(--accent, #5e8bff); }
+.gymgrid .gym:hover { border-color: rgba(94, 139, 255, .45); }

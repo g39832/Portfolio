@@ -1634,7 +1634,7 @@ class Handler(BaseHTTPRequestHandler):
                                        "roadmap": ROADMAP, "challenges": public_challenges(), "resources": RESOURCES,
                                        "ranks": RANKS, "hint_penalty": HINT_PENALTY, "ch_xp": CH_XP,
                                        "boss_pools": {m: len(boss_pool(m)) for m in BOSS_TASK},
-                                       "event": public_event()})
+                                       "event": public_event(), "gyms": gym.summary()})
             if path == "/api/feed":
                 q = parse_qs(urlparse(self.path).query)
                 with LOCK:
