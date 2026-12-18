@@ -728,10 +728,26 @@ def repair_all():
 VOICE_URL = os.environ.get("VOICE_URL", "http://voice.library.svc.cluster.local:8880")
 # Several voice servers may be listed, comma-separated, fastest first: the first one that answers is used.
 VOICE_URLS = [u.strip().rstrip("/") for u in VOICE_URL.split(",") if u.strip()]
-VOICES = [("af_heart", "Heart (US, warm)"), ("af_bella", "Bella (US)"), ("af_nicole", "Nicole (US, soft)"),
-          ("am_michael", "Michael (US)"), ("am_fenrir", "Fenrir (US, deep)"), ("am_puck", "Puck (US, lively)"),
-          ("bf_emma", "Emma (British)"), ("bf_isabella", "Isabella (British)"), ("bm_george", "George (British)"),
-          ("bm_fable", "Fable (British, storyteller)"), ("bm_lewis", "Lewis (British, deep)")]
+# (id, name, group). All tested on kokoro-fastapi v0.2.4. Grouped in the reader's voice list.
+VOICES = [
+    ("af_heart", "Heart (warm)", "American women"), ("af_bella", "Bella", "American women"),
+    ("af_nicole", "Nicole (soft)", "American women"), ("af_sarah", "Sarah", "American women"),
+    ("af_nova", "Nova", "American women"), ("af_sky", "Sky", "American women"),
+    ("af_aoede", "Aoede", "American women"), ("af_kore", "Kore", "American women"),
+    ("af_jessica", "Jessica", "American women"), ("af_river", "River", "American women"),
+    ("af_alloy", "Alloy", "American women"),
+    ("am_michael", "Michael", "American men"), ("am_fenrir", "Fenrir (deep)", "American men"),
+    ("am_puck", "Puck (lively)", "American men"), ("am_onyx", "Onyx (deep)", "American men"),
+    ("am_adam", "Adam", "American men"), ("am_eric", "Eric", "American men"),
+    ("am_liam", "Liam", "American men"), ("am_echo", "Echo", "American men"),
+    ("bf_emma", "Emma", "British women"), ("bf_isabella", "Isabella", "British women"),
+    ("bf_alice", "Alice", "British women"), ("bf_lily", "Lily", "British women"),
+    ("bm_fable", "Fable (storyteller)", "British men"), ("bm_george", "George", "British men"),
+    ("bm_lewis", "Lewis (deep)", "British men"), ("bm_daniel", "Daniel", "British men"),
+]
+VOICE_IDS = {v[0] for v in VOICES}
+# names the voice server uses that differ from ours (this Kokoro version only has Isabella as "v0")
+VOICE_REAL = {"bf_isabella": "bf_v0isabella"}
 TTS_DIR = os.path.join(BOOKS, ".tts")
 tts_gate = threading.Semaphore(2)      # the mini PC's CPU makes the audio; two at a time keeps it quick
 tts_locks, voice_state = {}, {}  # voice_state: url -> {"ok", "at"}
@@ -809,7 +825,7 @@ def tts_file(voice, text):
         lk = tts_locks.setdefault(key, threading.Lock())
     with lk, tts_gate:
         if not os.path.exists(path):
-            body = json.dumps({"model": "kokoro", "input": text, "voice": voice, "response_format": "mp3", "speed": 1.0}).encode()
+            body = json.dumps({"model": "kokoro", "input": text, "voice": VOICE_REAL.get(voice, voice), "response_format": "mp3", "speed": 1.0}).encode()
             data, err = None, None
             for u in voice_alive() or VOICE_URLS:  # fastest first; if it has just gone away, the next one
                 try:
@@ -2153,7 +2169,7 @@ def more_like(bid, n=12):
     return out
 
 
-def read_next(bid, n=4):
+def read_next(bid, n=8):
     b = rows("SELECT * FROM books WHERE id=?", (bid,))
     if not b:
         return []
@@ -2305,11 +2321,11 @@ class H(BaseHTTPRequestHandler):
             if m:
                 return self.send(200, more_like(int(m.group(1))))
             if p == "/api/voices":
-                return self.send(200, {"ok": voice_up(), "voices": [{"id": v, "name": n} for v, n in VOICES]})
+                return self.send(200, {"ok": voice_up(), "voices": [{"id": v, "name": n, "group": g} for v, n, g in VOICES]})
             if p == "/api/tts":
                 voice = (qs.get("v") or ["af_heart"])[0]
                 text = re.sub(r"\s+", " ", (qs.get("t") or [""])[0]).strip()[:700]
-                if voice not in dict(VOICES) or not text:
+                if voice not in VOICE_IDS or not text:
                     return self.send(400, {"error": "pick a voice and some text"})
                 try:
                     tts_busy[0] += 1
@@ -2448,7 +2464,7 @@ class H(BaseHTTPRequestHandler):
             d = self.body()
             if p == "/api/tts/prepare":
                 voice = d.get("v") or "af_heart"
-                if voice not in dict(VOICES) or not isinstance(d.get("texts"), list):
+                if voice not in VOICE_IDS or not isinstance(d.get("texts"), list):
                     return self.send(400, {"error": "pick a voice and some text"})
                 return self.send(200, {"queued": tts_prepare(voice, d["texts"][:800])})
             if p == "/api/topics":

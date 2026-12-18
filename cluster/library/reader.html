@@ -21,7 +21,19 @@
   .top .title { flex:1; font:600 15px Georgia, serif; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 6px; }
   .ib { background:none; border:0; color:var(--fg); font:inherit; font-size:14px; padding:7px 9px; border-radius:8px; cursor:pointer; white-space:nowrap; display:inline-flex; align-items:center; gap:5px; min-height:40px; min-width:40px; justify-content:center; }
   .ib svg { width:20px; height:20px; }
-  .aa { position:fixed; top:calc(52px + env(safe-area-inset-top)); right:8px; z-index:9; background:var(--bar); border:1px solid var(--line); border-radius:12px; padding:10px; display:none; box-shadow:0 8px 24px rgba(0,0,0,.2); width:230px; }
+  .aa { position:fixed; top:calc(52px + env(safe-area-inset-top)); right:8px; z-index:9; background:var(--bar); border:1px solid var(--line); border-radius:12px; padding:10px; display:none; box-shadow:0 8px 24px rgba(0,0,0,.2); width:286px; max-height:calc(100vh - 70px - env(safe-area-inset-top)); overflow-y:auto; }
+  .aa .sec { font-size:11.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--soft); margin:2px 0 6px; }
+  .aa .sec + .row { margin-top:0; } .aa .row + .sec { margin-top:14px; }
+  .aa .lab { font-size:13px; color:var(--soft); width:62px; flex:none; }
+  .aa .seg { flex:1; display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .aa .seg button { flex:1; background:none; border:0; color:var(--fg); font:inherit; font-size:13px; padding:8px 0; cursor:pointer; }
+  .aa .seg button + button { border-left:1px solid var(--line); }
+  .aa .seg button.on { background:var(--accent); color:#fff; } body.dark .aa .seg button.on { color:#1d1b18; }
+  .aa input[type=range] { flex:1; accent-color:var(--accent); min-width:0; }
+  .aa .val { font-size:13px; font-weight:600; width:44px; text-align:right; flex:none; }
+  .aa .hear { flex:none; background:none; border:1px solid var(--line); color:var(--fg); font:inherit; font-size:13px; padding:7px 10px; border-radius:8px; cursor:pointer; }
+  .aa.pdf .eponly { display:none; }
+  body.mg-narrow #view { inset:0 16px; } body.mg-wide #view { inset:0 calc(44px + 8vw); }
   .aa.open { display:block; }
   .aa .row { display:flex; align-items:center; justify-content:space-between; gap:6px; }
   .aa .row + .row { margin-top:8px; }
@@ -123,7 +135,7 @@
   .car .next.show { display:block; }
   @media (orientation:landscape) and (max-height:500px) { .car .line { font-size:20px; } .car .big button { height:90px; } .car .small button { height:58px; } }
   .player .pi { flex:1; min-width:0; display:flex; flex-direction:column; padding:0 6px; line-height:1.25; }
-  .player .pi b { font-size:13px; } .player .pi span { font-size:12px; color:var(--soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .player .pi b { font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .player .pi span { font-size:12px; color:var(--soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .endsheet { position:fixed; left:0; right:0; bottom:0; z-index:9; background:var(--bg); border-top:1px solid var(--line); border-radius:18px 18px 0 0; box-shadow:0 -10px 30px rgba(0,0,0,.25);
               padding:18px 18px calc(18px + env(safe-area-inset-bottom)); transform:translateY(105%); transition:transform .25s; max-width:620px; margin:0 auto; }
   .endsheet.open { transform:none; }
@@ -134,6 +146,9 @@
   .nx b { display:block; font:600 15px Georgia, serif; } .nx span { font-size:12.5px; color:var(--soft); }
   @media (max-width:600px) {
     #view { inset:0 6px; } .edge { width:18%; opacity:0; } .hide-s { display:none; }
+    .player { gap:0; left:4px; right:4px; } .player button { width:36px; } .player .pi { padding:0 4px; }
+    .player .rate { padding:0 7px; font-size:13px; }
+    body.mg-narrow #view { inset:0 0; } body.mg-wide #view { inset:0 22px; }
     .ib span { display:none; } .ib { padding:7px; }
     .drawer { width:100vw; border-left:0; }
     .toc a { padding:11px 0; }
@@ -153,9 +168,15 @@
   <button class="ib" onclick="toggleAa()" title="Text size and theme" aria-label="Text size and theme"><b style="font:600 17px Georgia,serif">Aa</b></button>
 </div>
 <div class="aa" id="aa">
+  <div class="sec">Page</div>
   <div class="row"><button class="ib big" onclick="font(-1)" aria-label="Smaller text">A&minus;</button><span id="fs">100%</span><button class="ib big" onclick="font(1)" aria-label="Bigger text">A+</button></div>
   <div class="row th"><button data-t="white" onclick="setTheme('white')">Light</button><button data-t="sepia" onclick="setTheme('sepia')">Sepia</button><button data-t="dark" onclick="setTheme('dark')">Dark</button></div>
-  <div class="row vrow"><label for="vsel">Voice</label><select id="vsel" onchange="setVoice(this.value)"></select></div>
+  <div class="row eponly"><span class="lab">Font</span><div class="seg" data-p="ff"><button data-v="book">Book</button><button data-v="clean">Clean</button><button data-v="easy">Easy read</button></div></div>
+  <div class="row eponly"><span class="lab">Spacing</span><div class="seg" data-p="lh"><button data-v="1.4">Snug</button><button data-v="1.6">Normal</button><button data-v="1.95">Roomy</button></div></div>
+  <div class="row eponly"><span class="lab">Margins</span><div class="seg" data-p="mg"><button data-v="narrow">Narrow</button><button data-v="normal">Normal</button><button data-v="wide">Wide</button></div></div>
+  <div class="sec">Read aloud</div>
+  <div class="row vrow"><select id="vsel" onchange="setVoice(this.value)" aria-label="Voice"></select><button class="hear" onclick="hearVoice()">Hear it</button></div>
+  <div class="row"><span class="lab">Speed</span><input type="range" id="rsl" min="0.6" max="2.5" step="0.05" oninput="setRate(+this.value)" aria-label="Reading speed"><span class="val" id="rval"></span></div>
 </div>
 <div class="player" id="player">
   <button id="tb" onclick="ttsSkip(-1)" aria-label="Back a paragraph"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 6v12l-8-6zM20 6v12l-8-6z"/></svg></button>
@@ -287,11 +308,34 @@ let B, NOTES = [], R, EB, PDF, cur = {loc:"", pct:0, chapter:""}, saveT, drawerK
 // first time in the reader, match the app: dark app -> dark pages
 const appDark = (() => { const t = localStorage.getItem("bs-theme") || "auto";
   return t === "dark" || (t === "auto" && matchMedia("(prefers-color-scheme: dark)").matches); })();
-let prefs = JSON.parse(localStorage.getItem("bs-prefs") || '{"font":100,"theme":"sepia"}');
+let prefs = Object.assign({font:100, theme:"sepia", ff:"book", lh:"1.6", mg:"normal"}, JSON.parse(localStorage.getItem("bs-prefs") || "{}"));
 // dark follows the app's setting; prefs.theme remembers which light page (white or sepia) you like
 if (appDark) prefs.theme = "dark"; else if (prefs.theme === "dark") prefs.theme = prefs.light || "sepia";
 const THEMES = ["sepia", "white", "dark"];
-function applyTheme() { document.body.className = prefs.theme === "sepia" ? "" : prefs.theme; localStorage.setItem("bs-prefs", JSON.stringify(prefs)); }
+function applyTheme() {
+  document.body.classList.remove("white", "dark", "mg-narrow", "mg-wide");
+  if (prefs.theme !== "sepia") document.body.classList.add(prefs.theme);
+  if (prefs.mg !== "normal") document.body.classList.add("mg-" + prefs.mg);
+  localStorage.setItem("bs-prefs", JSON.stringify(prefs));
+}
+// Font and line spacing inside the book's pages (EPUB only; a PDF page keeps its own layout).
+const FONTS = {clean: 'system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif', easy: 'Verdana, "Trebuchet MS", Tahoma, sans-serif'};
+function lookCss() {
+  const t = "html body, html body p, html body div, html body li, html body span, html body blockquote, html body td, html body dd";
+  return (prefs.ff !== "book" ? `${t} { font-family: ${FONTS[prefs.ff]} !important; }` : "") +
+    (prefs.ff === "easy" ? `${t} { letter-spacing: .02em !important; word-spacing: .08em !important; }` : "") +
+    `html body p, html body li, html body blockquote, html body dd, html body div { line-height: ${prefs.lh} !important; }`;
+}
+function lookInto(doc) {
+  let st = doc.getElementById("bs-look");
+  if (!st) { st = doc.createElement("style"); st.id = "bs-look"; (doc.head || doc.documentElement).appendChild(st); }
+  st.textContent = lookCss();
+}
+function setPref(k, v) {
+  prefs[k] = v; applyTheme(); markAa();
+  if (R) { R.getContents().forEach(c => lookInto(c.document)); const at = cur.loc; setTimeout(() => { try { R.resize(); if (at) R.display(at); } catch (e) {} }, 60); }
+}
+document.addEventListener("click", e => { const b = e.target.closest(".aa .seg button"); if (b) setPref(b.parentNode.dataset.p, b.dataset.v); });
 applyTheme();
 
 function saveProgress() {
@@ -308,6 +352,7 @@ async function start() {
   document.title = B.title + " - Book Scout";
   $("#title").textContent = B.title;
   NOTES = B.notes_list || [];
+  cur.pct = B.pct || 0;  // until the book's page count is worked out, keep the saved % (never save 0 by accident)
   await freshCopy();
   if (B.fmt === "epub") await openEpub(); else await openPdf();
   $("#msg").style.display = "none";
@@ -325,6 +370,7 @@ async function openEpub() {
   R.themes.register("dark", {body:{background:"#1d1b18", color:"#e6dfd3"}, "a":{color:"#8fb0d8"}});
   R.themes.default({"::selection":{background:"rgba(53,80,112,.3)"}, p:{"line-height":"1.6"}, img:{"max-width":"100%"}});
   R.themes.select(prefs.theme); R.themes.fontSize(prefs.font + "%");
+  R.hooks.content.register(c => lookInto(c.document));
   const go = qs.get("go") || B.loc || undefined;
   await R.display(go && go.startsWith("epubcfi") ? go : undefined).catch(() => R.display());
   NOTES.filter(n => n.kind === "highlight" && n.loc).forEach(markEpub);
@@ -351,7 +397,7 @@ async function openEpub() {
   R.on("touchstart", e => sx = e.changedTouches[0].screenX);
   R.on("touchend", e => { if (sx === null) return; const dx = e.changedTouches[0].screenX - sx; sx = null; if (Math.abs(dx) > 60) dx < 0 ? next() : prev(); });
   $("#slider").onchange = e => EB.locations.length() && R.display(EB.locations.cfiFromPercentage(e.target.value / 100));
-  EB.locations.generate(1200).then(() => { if (cur.loc) { cur.pct = Math.round(EB.locations.percentageFromCfi(cur.loc) * 1000) / 10; $("#pct").textContent = cur.pct + "%"; $("#slider").value = cur.pct; } });
+  EB.locations.generate(1200).then(() => { if (cur.loc) { cur.pct = Math.round(EB.locations.percentageFromCfi(cur.loc) * 1000) / 10; $("#pct").textContent = cur.pct + "%"; $("#slider").value = cur.pct; saveProgress(); } });
 }
 function chapterOf(href) {
   let best = "";
@@ -502,7 +548,7 @@ function upcoming(n) {  // the next few pieces of text, so the server can make t
   }
   return out.filter(t => !/Project Gutenberg|\*\*\* ?(START|END) OF/i.test(t));
 }
-const RATES = [0.8, 1, 1.2, 1.4, 1.6, 1.8, 2];
+const RATES = [0.8, 1, 1.2, 1.4, 1.6, 1.8, 2, 2.5];
 const BLOCK = "p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,dt,dd,figcaption";
 function allVoices() { return "speechSynthesis" in window ? speechSynthesis.getVoices() : []; }
 function pickVoice() {
@@ -513,14 +559,30 @@ function pickVoice() {
 function fillVoices() {
   const sel = $("#vsel"); if (!sel) return;
   const vs = allVoices().filter(v => /^en/i.test(v.lang)), cur = pickVoice();
-  const nat = NAT.voices.length ? `<optgroup label="Natural voices${NAT.ok ? "" : " (offline right now)"}">` + NAT.voices.map(v =>
-      `<option value="k:${esc(v.id)}" ${TTS.voice === "k:" + v.id ? "selected" : ""}>${esc(v.name)}</option>`).join("") + `</optgroup>` : "";
+  const groups = [...new Set(NAT.voices.map(v => v.group || "Natural voices"))];
+  const nat = groups.map(g => `<optgroup label="${esc(g)}${NAT.ok ? "" : " (offline right now)"}">` + NAT.voices.filter(v => (v.group || "Natural voices") === g).map(v =>
+      `<option value="k:${esc(v.id)}" ${TTS.voice === "k:" + v.id ? "selected" : ""}>${esc(v.name)}</option>`).join("") + `</optgroup>`).join("");
   const dev = `<optgroup label="Phone voices (work offline)">` + (vs.length ? vs.map(v => `<option value="${esc(v.name)}" ${!TTS.voice.startsWith("k:") && cur && v.name === cur.name ? "selected" : ""}>${esc(v.name.replace(/^(Microsoft|Google|Apple) /, ""))} (${esc(v.lang)})</option>`).join("")
       : `<option value="">Phone default voice</option>`) + `</optgroup>`;
   sel.innerHTML = nat + dev;
 }
 if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = fillVoices;
 function setVoice(name) { TTS.voice = name; localStorage.setItem("bs-voice", name); if (TTS.playing) ttsRestartChunk(); }
+// A short sample of the chosen voice, at the chosen speed (while reading aloud you hear it already).
+const SAMPLE = "The lamp flickered, and somewhere below, a door opened that should have stayed closed.";
+let sampleAudio;
+function hearVoice() {
+  if (TTS.playing) { toast("That's the voice reading now"); return; }
+  if (sampleAudio) sampleAudio.pause();
+  if (TTS.voice.startsWith("k:") && NAT.ok && navigator.onLine) {
+    sampleAudio = new Audio(`/api/tts?v=${encodeURIComponent(TTS.voice.slice(2))}&t=${encodeURIComponent(SAMPLE)}`);
+    sampleAudio.playbackRate = TTS.rate; sampleAudio.preservesPitch = true;
+    sampleAudio.play().catch(() => toast("Couldn't play the sample"));
+  } else if ("speechSynthesis" in window) {
+    speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(SAMPLE); u.rate = TTS.rate;
+    const v = pickVoice(); if (v) { u.voice = v; u.lang = v.lang; } speechSynthesis.speak(u);
+  }
+}
 function natStop() { if (NAT.audio) { NAT.audio.dataset.gen = -1; NAT.audio.pause(); } }
 /* ---------------------------------------------------------------- making text read well aloud */
 // Words a voice gets wrong, spelled the way they sound.
@@ -779,11 +841,14 @@ function ttsPause() {
 }
 function ttsToggle() { TTS.playing ? ttsPause() : ttsPlay(false); }
 function ttsRestartChunk() { TTS.gen++; natStop(); if ("speechSynthesis" in window) speechSynthesis.cancel(); TTS.chunks = sentences(blockText()); TTS.ci = 0; setTimeout(ttsSpeak, 60); }
-function ttsRate() {
-  TTS.rate = RATES[(RATES.indexOf(TTS.rate) + 1) % RATES.length] || 1; localStorage.setItem("bs-rate", TTS.rate);
-  drawPlayer();
+const rateTxt = r => (Math.round(r * 100) / 100) + "×";
+function ttsRate() { setRate(RATES.find(r => r > TTS.rate + 0.01) || RATES[0]); }
+function setRate(r) {
+  TTS.rate = Math.round(Math.min(2.5, Math.max(0.6, r)) * 100) / 100; localStorage.setItem("bs-rate", TTS.rate);
+  drawPlayer(); if ($("#rval")) { $("#rval").textContent = rateTxt(TTS.rate); if (+$("#rsl").value !== TTS.rate) $("#rsl").value = TTS.rate; }
+  clearTimeout(setRate.t);
   if (natural() && NAT.audio) { NAT.audio.playbackRate = TTS.rate; return; }  // the natural voice just speeds up, no restart
-  if (TTS.playing) ttsRestartChunk();
+  if (TTS.playing) setRate.t = setTimeout(ttsRestartChunk, 350);  // the phone's voice restarts the sentence, so wait until the slider stops
 }
 function ttsStop() {
   TTS.on = false; TTS.playing = false; TTS.gen++; TTS.chunks = [];
@@ -810,7 +875,7 @@ function carDraw() {
   $("#carplay").innerHTML = (TTS.playing ? '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>Pause'
                                          : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Play');
   $("#carch").textContent = (cur.chapter || "") + (TTS.playing ? "" : " · paused");
-  $("#carrate").innerHTML = `<b style="font-size:26px">${TTS.rate}×</b>Speed`;
+  $("#carrate").innerHTML = `<b style="font-size:26px">${rateTxt(TTS.rate)}</b>Speed`;
   $("#carline").textContent = TTS.on ? (TTS.chunks[TTS.ci] || "") : "Tap Play to start reading";
   $("#carsleep").querySelector("span").textContent = typeof SLEEP.mode === "number" ? Math.max(1, Math.ceil((SLEEP.until - Date.now()) / 60000)) + " min"
                                                      : SLEEP.mode === "chapter" ? "Chapter end" : "Sleep";
@@ -883,7 +948,7 @@ function drawPlayer() {
   $("#tp").innerHTML = TTS.playing ? '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>'
                                    : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
   $("#tp").setAttribute("aria-label", TTS.playing ? "Pause" : "Play");
-  $("#tr").textContent = TTS.rate + "×";
+  $("#tr").textContent = rateTxt(TTS.rate);
   $("#tw").textContent = TTS.playing ? (cur.chapter || "Reading aloud") : "Paused";
   if ("mediaSession" in navigator) try { navigator.mediaSession.playbackState = TTS.playing ? "playing" : "paused"; } catch (e) {}
   carDraw();
@@ -960,7 +1025,11 @@ function font(d) {
 function theme() { setTheme(THEMES[(THEMES.indexOf(prefs.theme) + 1) % 3]); }
 function setTheme(t) { prefs.theme = t; if (t !== "dark") prefs.light = t;
   localStorage.setItem("bs-theme", t === "dark" ? "dark" : (matchMedia("(prefers-color-scheme: dark)").matches ? "light" : "auto")); applyTheme(); if (R) R.themes.select(t); markAa(); }
-function markAa() { $("#fs").textContent = prefs.font + "%"; document.querySelectorAll(".aa .th button").forEach(b => b.classList.toggle("on", b.dataset.t === prefs.theme)); }
+function markAa() {
+  $("#fs").textContent = prefs.font + "%"; document.querySelectorAll(".aa .th button").forEach(b => b.classList.toggle("on", b.dataset.t === prefs.theme));
+  document.querySelectorAll(".aa .seg").forEach(g => g.querySelectorAll("button").forEach(b => b.classList.toggle("on", String(prefs[g.dataset.p]) === b.dataset.v)));
+  $("#aa").classList.toggle("pdf", !!PDF); $("#rsl").value = TTS.rate; $("#rval").textContent = rateTxt(TTS.rate);
+}
 function toggleAa() { markAa(); $("#aa").classList.toggle("open"); }
 document.addEventListener("click", e => { if (!e.target.closest("#aa, [onclick='toggleAa()']")) $("#aa").classList.remove("open"); });
 

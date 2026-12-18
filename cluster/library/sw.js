@@ -4,7 +4,7 @@
 //   bs-books  the book files you saved for offline (and their covers)
 // Book files are only stored when the page asks (Save on this phone, or opening a book with
 // "keep books I open" on). Online, everything else still comes fresh from the server first.
-const VERSION = "bs-shell-v5";
+const VERSION = "bs-shell-v6";
 // Ids 86-98 were given to new books on 2026-12-17 after older books with the same ids were deleted.
 // Drop anything this phone kept for the old books, and always re-check those covers with the server.
 const REUSED = new Set([86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98]);
@@ -14,7 +14,10 @@ const SHELL = ["/", "/read", "/manifest.json", "/app-icon.png", "/app-icon-192.p
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSION).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => null)))).then(() => self.skipWaiting()));
 });
-async function purgeReused() {
+async function purgeReused() {  // once per phone: later updates must not delete books saved since
+  // a phone that already ran v3-v5 (they purged on every update) has done it
+  const done = (await caches.keys()).some(k => /^bs-shell-v[345]$|^bs-purged-20261217$/.test(k));
+  if (done) return caches.open("bs-purged-20261217");
   for (const name of ["bs-books", "bs-api"]) {
     const c = await caches.open(name);
     for (const r of await c.keys()) {
@@ -22,10 +25,11 @@ async function purgeReused() {
       if (m && REUSED.has(+m[1])) await c.delete(r);
     }
   }
+  await caches.open("bs-purged-20261217");
 }
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("bs-shell-") && k !== VERSION).map(k => caches.delete(k))))
-    .then(purgeReused)
+  e.waitUntil(purgeReused()
+    .then(() => caches.keys()).then(ks => Promise.all(ks.filter(k => k.startsWith("bs-shell-") && k !== VERSION).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 

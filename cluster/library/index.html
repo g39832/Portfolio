@@ -541,8 +541,12 @@ async function upNext() {
   const box = $("#upnext"); if (!box || !navigator.onLine) return;
   const done = BOOKS.filter(b => b.last_read && b.file).sort((a, b) => (b.finished - a.finished) || (b.last_read - a.last_read))[0];
   if (!done) return;
-  const nx = await api(`/api/books/${done.id}/next`);
-  if (!Array.isArray(nx) || !nx.length) return;
+  // skip books already showing under "Continue reading" just below
+  const shown = new Set(BOOKS.filter(b => b.pct > 0 && !b.finished && b.file).sort((a,b) => (b.last_read||0) - (a.last_read||0)).slice(0, 4).map(b => b.id));
+  let nx = await api(`/api/books/${done.id}/next`);
+  if (!Array.isArray(nx)) return;
+  nx = nx.filter(b => !shown.has(b.id));
+  if (!nx.length) return;
   box.innerHTML = `<div class="shelf-head"><h2>Up next</h2><span class="n">after ${esc(done.title)}</span></div><div class="upnext">${nx.slice(0, 3).map(b =>
     `<a href="#" onclick="event.preventDefault();bookInfo(${b.id})"><img src="/cover/${b.id}" alt=""><div><b>${esc(b.title)}</b><span>${esc(b.why)}</span></div></a>`).join("")}</div>`;
 }
