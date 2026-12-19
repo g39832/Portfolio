@@ -808,6 +808,7 @@ class Audiobooks:
         self.keep = set()      # (bid, voice) someone other than the owner is listening to: never dropped
         self.asked = {}        # (bid, voice) -> when someone pressed Listen on it: those stay first in line
         self.now = None        # what's being made right now
+        self.last_ready = time.time()  # when a chapter was last finished (the watchdog checks it)
         self.speed = 6.0       # characters made per second (measured, used for "ready in about ...")
 
     # -- script
@@ -1091,6 +1092,7 @@ class Audiobooks:
         with self.lock:
             self.now = None
         print(f"audiobook: #{bid} chapter {i + 1}/{len(sc['chapters'])} ready ({dur / 60:.1f} min, {voice})", flush=True)
+        self.last_ready = time.time()
 
     def _unmade(self, f):
         """Is the chapter someone is listening to still not made? (then it goes before anything else)"""

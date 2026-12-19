@@ -2634,6 +2634,45 @@ def notify(new_by_topic, found_requests, saved):
         log(f"Discord message failed: {e}")
 
 
+def say_discord(text):
+    if not HOOK:
+        return
+    try:
+        urllib.request.urlopen(urllib.request.Request(HOOK, data=json.dumps({"content": text[:1900]}).encode(), headers={
+            "Content-Type": "application/json", "User-Agent": UA}), timeout=20)
+    except Exception as e:
+        log(f"Discord message failed: {e}")
+
+
+def watchdog():
+    """Keeps the audiobook maker and the downloads going: a stopped one is started again, and if no
+    chapter has been finished for 2 hours while there's work and the voice is up, the owner hears about it."""
+    keep = {"audiobook maker": AB.run, "audiobook library": AB.library_loop, "downloads": dl_worker}
+    warned = 0
+    while True:
+        time.sleep(600)
+        try:
+            for name, fn in keep.items():
+                t = THREADS.get(name)
+                if t is None or not t.is_alive():
+                    print(f"watchdog: {name} had stopped, started it again", flush=True)
+                    say_discord(f"Book Scout: the {name} had stopped; it was started again.")
+                    start_thread(name, fn)
+            with AB.lock:
+                work = bool(AB.jobs)
+            stuck = work and voice_up() and time.time() - AB.last_ready > 2 * 3600
+            if stuck and time.time() - warned > 6 * 3600:
+                warned = time.time()
+                now = AB.now and f"#{AB.now[0]} chapter {AB.now[2] + 1}"
+                print(f"watchdog: no audiobook chapter finished for {(time.time() - AB.last_ready) / 3600:.1f} h (making {now})", flush=True)
+                say_discord(f"Book Scout: no audiobook chapter has been finished for 2 hours (working on {now or 'nothing'}). "
+                            f"The voice server may need a restart: sudo k3s kubectl -n library rollout restart deploy/voice")
+            elif not stuck:
+                warned = 0
+        except Exception:
+            traceback.print_exc()
+
+
 def scheduler():
     while True:
         try:
@@ -3847,6 +3886,7 @@ if __name__ == "__main__":
     start_thread("audiobook maker", AB.run)
     start_thread("audiobook library", AB.library_loop)
     start_thread("downloads", dl_worker)
+    start_thread("watchdog", watchdog)
     with db() as c:
         code = accounts.setup_code(c)
     if code:
