@@ -919,7 +919,8 @@ VOICE_IDS = {v[0] for v in VOICES}
 # names the voice server uses that differ from ours (this Kokoro version only has Isabella as "v0")
 VOICE_REAL = {"bf_isabella": "bf_v0isabella"}
 TTS_DIR = os.path.join(BOOKS, ".tts")
-tts_gate = threading.Semaphore(2)      # the mini PC's CPU makes the audio; two at a time keeps it quick
+# sentences at the voice servers at once: two per voice server (AUDIO_WORKERS, 4 with two servers)
+tts_gate = threading.Semaphore(max(1, int(os.environ.get("AUDIO_WORKERS", "2") or 2)))
 tts_locks, voice_state = {}, {}  # voice_state: url -> {"ok", "at"}
 
 

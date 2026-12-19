@@ -45,6 +45,7 @@ spec:
             - {name: TZ, value: America/Chicago}
             - {name: PUBLIC_URL, value: "https://raspberrypi.tail359496.ts.net"}
             - {name: VOICE_URL, value: "http://voice.library.svc.cluster.local:8880"}
+            - {name: AUDIO_WORKERS, value: "4"}   # sentences in flight while making audiobooks (2 per voice server)
             - {name: SCAN_DAY, value: "6"}       # 0 = Monday ... 6 = Sunday
             - {name: SCAN_HOUR, value: "8"}
             - {name: MAX_MB, value: "150"}
@@ -91,7 +92,7 @@ metadata:
   name: voice
   namespace: library
 spec:
-  replicas: 1
+  replicas: 2   # two voice servers side by side: the audiobook maker feeds both (about twice as fast)
   selector:
     matchLabels: {app: voice}
   template:
@@ -106,6 +107,7 @@ spec:
             - {name: http, containerPort: 8880}
           env:
             - {name: ONNX_NUM_THREADS, value: "6"}
+            - {name: OMP_NUM_THREADS, value: "3"}   # 3 threads each: two servers use 6 of the mini PC's 8
             # memory freed after each sentence was kept by the program instead of given back, so it grew
             # ~100 MB a minute until it was killed (27 times in 5 h on 2026-12-18). Big blocks now come straight
             # from the system and go back to it when freed, and fewer memory pools are kept.
@@ -120,7 +122,7 @@ spec:
             failureThreshold: 6
           resources:
             requests: {cpu: 100m, memory: 1Gi}
-            limits: {cpu: "6", memory: 6Gi}   # 3Gi got it OOM-killed mid-chapter (2026-12-17); still leaves room for Minecraft
+            limits: {cpu: "3500m", memory: 6Gi}   # 3Gi got it OOM-killed mid-chapter (2026-12-17); still leaves room for Minecraft
 ---
 apiVersion: v1
 kind: Service

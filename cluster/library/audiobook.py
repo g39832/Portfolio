@@ -1037,8 +1037,8 @@ class Audiobooks:
         t0, made = time.time(), 0
         with self.lock:
             self.now = (bid, voice, i, 0, len(segs))
-        # two at a time: Kokoro makes one while the next is being sent
-        with ThreadPoolExecutor(2) as ex:
+        # several at a time (AUDIO_WORKERS, default 2): each voice server makes one while the next is sent
+        with ThreadPoolExecutor(max(1, int(os.environ.get("AUDIO_WORKERS", "2") or 2))) as ex:
             futs = {}
             for j in order:
                 futs[j] = ex.submit(self._make, voice, segs[j]["t"])
