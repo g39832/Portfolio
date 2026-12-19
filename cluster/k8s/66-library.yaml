@@ -44,8 +44,9 @@ spec:
             - {name: BOOKS, value: /books}
             - {name: TZ, value: America/Chicago}
             - {name: PUBLIC_URL, value: "https://raspberrypi.tail359496.ts.net"}
-            - {name: VOICE_URL, value: "http://voice.library.svc.cluster.local:8880"}
-            - {name: AUDIO_WORKERS, value: "4"}   # sentences in flight while making audiobooks (2 per voice server)
+            # Grayson's laptop GPU (Docker voice-gpu, Tailscale) first, ~25x faster; the mini PC voice takes over when it is off
+            - {name: VOICE_URL, value: "http://100.112.51.35:8880,http://voice.library.svc.cluster.local:8880"}
+            - {name: AUDIO_WORKERS, value: "8"}   # sentences in flight while making audiobooks (GPU takes most; CPU fallback)
             - {name: SCAN_DAY, value: "6"}       # 0 = Monday ... 6 = Sunday
             - {name: SCAN_HOUR, value: "8"}
             - {name: MAX_MB, value: "150"}
