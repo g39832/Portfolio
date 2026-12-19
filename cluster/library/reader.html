@@ -148,7 +148,12 @@
   .full .fmeta b { font-size:15px; color:#9aa3ad; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .full .fmeta span { font:700 21px/1.25 Georgia, serif; }
   .full .fmeta small { color:#9aa3ad; font-size:13.5px; }
-  .full .fline { flex:1; min-height:70px; display:flex; align-items:center; font:19px/1.5 Georgia, serif; color:#cfd5db; overflow:hidden; }
+  .full .fline { flex:1; min-height:70px; display:flex; flex-direction:column; position:relative; font:19px/1.5 Georgia, serif; color:#cfd5db; overflow-y:auto; scrollbar-width:none; }
+  .full .fline::-webkit-scrollbar { display:none; }
+  .full .fline .fin { margin:auto 0; }
+  .full .fline .cw { color:#7d8690; transition:color .15s; border-radius:4px; }
+  .full .fline .cw.said { color:#d9dee3; }
+  .full .fline .cw.now { color:#fff; background:rgba(143,183,232,.3); box-shadow:0 0 0 2px rgba(143,183,232,.3); }
   .full .bar { width:100%; height:30px; --fill:#8fb7e8; --rail:#2c323a; }
   .full .ft { display:flex; justify-content:space-between; gap:8px; font-size:13px; color:#9aa3ad; font-variant-numeric:tabular-nums; margin-top:-2px; }
   .full .ft span:nth-child(2) { text-align:center; flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -591,6 +596,8 @@ function pdfSel() {
    moves over to the file the moment it exists. With no natural voice (offline, server down) the
    phone's own voice reads the same sentences.
    Position = chapter + seconds into it, saved on this phone and on the server. */
+// the audiobook saved on this phone (see keepAudio)
+const AB_KEEP = "bs-abkeep-" + ID, KEEP = {busy: false, n: 0, of: 0, have: null, urls: new Set()};
 const TTS = {on:false, playing:false, waiting:false, gen:0, st:null, ch:-1, chap:null, mode:"", seg:0, off:0, starts:[], dur:0,
   exact:false, clipDur:{}, pendingT:null, browsing:false, shown:"", last:null, driving:0, lock:null, fileErr:0, saved:0, local:false,
   rate:+(localStorage.getItem("bs-rate") || 1), voice:localStorage.getItem("bs-voice") || "k:af_heart"};
@@ -643,6 +650,7 @@ async function getStatus(force) {
     const st = await (await fetch(`/api/audiobook/${ID}?v=${vid()}`)).json();
     if (st.error || !st.chapters || !st.chapters.length) throw new Error(st.error || "no chapters");
     TTS.st = st; TTS.local = false;
+    if (OFF && KEEP.have === null) await keepCount();
   } catch (e) {
     if (!TTS.st || TTS.st.voice !== vid()) { TTS.st = localStatus(); TTS.local = true; }
   }
@@ -764,7 +772,8 @@ async function playAt(i, t, play = TTS.playing, seg) {
   TTS.seg = segAt(t);
   if (!TTS.local && natural()) focusBuilder();
   // a finished chapter is a file on the server: it plays even while the voice server is busy or down
-  if (TTS.voice.startsWith("k:") && navigator.onLine && TTS.chap.url) { TTS.mode = "file"; loadFile(t, play, gen); }
+  // (or saved on this phone with "Save the whole audiobook": then it plays with no connection too)
+  if (TTS.voice.startsWith("k:") && TTS.chap.url && (navigator.onLine || KEEP.urls.has(TTS.chap.url))) { TTS.mode = "file"; loadFile(t, play, gen); }
   else if (natural()) { TTS.mode = "clips"; TTS.off = Math.max(0, t - TTS.starts[TTS.seg]); if (play) playClip(gen); else TTS.waiting = false; }
   else { TTS.mode = "phone"; TTS.off = 0; if (!("speechSynthesis" in window)) { toast("This browser can't read aloud"); TTS.playing = false; }
          else if (play) speakSeg(gen); TTS.waiting = false; }
@@ -775,7 +784,9 @@ function loadFile(t, play, gen, again) {
   const a = natAudio(), url = TTS.chap.url;
   a.dataset.gen = gen; a.dataset.seg = -1;
   if (NAT.cur !== url || again) {
-    TTS.pendingT = t; NAT.switching = true; a.src = url; NAT.cur = url; NAT.switching = false;
+    // a chapter saved on this phone plays from there (sw.js answers only URLs marked saved=1)
+    const src = KEEP.urls.has(url) ? url + "&saved=1" : url;
+    TTS.pendingT = t; NAT.switching = true; a.src = src; NAT.cur = url; NAT.switching = false;
     a.addEventListener("loadedmetadata", () => { if (a.dataset.gen != gen) return; try { a.currentTime = t; } catch (e) {} TTS.pendingT = null; tick(); }, {once: true});
     a.load();
   } else { try { a.currentTime = t; } catch (e) {} }
@@ -933,6 +944,57 @@ function focusBuilder(force) {
   fetch(`/api/audiobook/${ID}/prepare`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({v: vid(), ch: TTS.ch, seg: TTS.seg})})
     .then(r => r.json()).then(st => { if (st && st.chapters && st.voice === vid()) { TTS.st = Object.assign(TTS.st || {}, st); drawChapters(); draw(); } }).catch(() => {});
 }
+/* ---- the whole audiobook on this phone, for trips with no signal. The chapter files go in the
+   "bs-audio" store (sw.js plays them from there); their sentence lists are kept by sw.js in bs-api.
+   Chapters made later are added by themselves while the book is open (bs-abkeep-<id>). */
+const mb = b => b > 1e9 ? (b / 1e9).toFixed(1) + " GB" : Math.max(1, Math.round(b / 1e6)) + " MB";
+function keepLine() {
+  const st = TTS.st;
+  if (!OFF || !st || TTS.local || !TTS.voice.startsWith("k:") || !st.chapters.some(c => c.url)) return "";
+  const ready = st.chapters.filter(c => c.url), bytes = ready.reduce((a, c) => a + (c.dur || 0) * 16000, 0);
+  if (KEEP.busy) return `Saving on this phone: ${KEEP.n} of ${KEEP.of} chapters...`;
+  if (KEEP.have === null) { keepCount(); return ""; }
+  if (localStorage.getItem(AB_KEEP)) return `<span class="ok">●</span> On this phone: ${KEEP.have} of ${st.total} chapters` +
+    (ready.length < st.total ? " (the rest are added as they're made)" : "") + ` · <a href="#" onclick="event.preventDefault();dropAudio()">Remove</a>`;
+  return `<a href="#" onclick="event.preventDefault();keepAudio(true)">Save the ${ready.length < st.total ? ready.length + " finished chapters" : "whole audiobook"} on this phone</a> (about ${mb(bytes)})`;
+}
+async function keepCount() {
+  try { const c = await caches.open("bs-audio"), keys = (await c.keys()).map(r => new URL(r.url));
+    const mine = keys.filter(u => u.pathname.startsWith(`/audiobook/${ID}/`));
+    KEEP.urls = new Set(mine.map(u => u.pathname + u.search));
+    KEEP.have = mine.filter(u => u.pathname.startsWith(`/audiobook/${ID}/${vid()}/`)).length; } catch (e) { KEEP.have = 0; }
+  const el = $("#abkeep"); if (el) el.innerHTML = keepLine();
+}
+async function keepAudio(asked) {
+  const st = TTS.st; if (KEEP.busy || !st || !navigator.onLine) return;
+  if (asked) { localStorage.setItem(AB_KEEP, "1"); try { await navigator.storage.persist(); } catch (e) {} }
+  const c = await caches.open("bs-audio"), todo = [];
+  for (let i = 0; i < st.chapters.length; i++) { const ch = st.chapters[i]; if (ch.url && !(await c.match(ch.url))) todo.push(i); }
+  if (!todo.length) { if (asked) toast("Already on this phone"); return keepCount(); }
+  KEEP.busy = true; KEEP.n = 0; KEEP.of = todo.length;
+  const draw2 = () => { const el = $("#abkeep"); if (el) el.innerHTML = keepLine(); };
+  draw2();
+  try {
+    for (const i of todo) {
+      if (!localStorage.getItem(AB_KEEP)) break;
+      const ch = st.chapters[i];
+      await fetch(`/api/audiobook/${ID}/${i}?v=${vid()}`);  // sw.js keeps its sentence list for offline
+      const r = await fetch(ch.url);
+      if (!r.ok) throw new Error("chapter " + (i + 1));
+      await c.put(ch.url, r);
+      KEEP.n++; draw2();
+    }
+    if (asked) toast("Saved on this phone");
+  } catch (e) { toast(/quota/i.test(e.name + e.message) ? "This phone is out of space for the audiobook" : "Saving stopped; it carries on next time"); }
+  KEEP.busy = false; keepCount();
+}
+async function dropAudio() {
+  localStorage.removeItem(AB_KEEP);
+  const c = await caches.open("bs-audio");
+  for (const r of await c.keys()) if (new URL(r.url).pathname.startsWith(`/audiobook/${ID}/`)) await c.delete(r);
+  toast("Removed from this phone"); keepCount();
+}
+setInterval(() => { if (OFF && TTS.st && !TTS.local && navigator.onLine && localStorage.getItem(AB_KEEP)) keepAudio(false); }, 60000);
 // While a chapter is still being made: look every 15 s, switch to its file as soon as it exists.
 setInterval(async () => {
   if (!TTS.on || TTS.local || !navigator.onLine) return;
@@ -1227,15 +1289,45 @@ function makeLine() {
   return st.making ? `<span class="mk">●</span> Making the audiobook: ${st.ready} of ${st.total} chapters ready${eta}`
                    : `${st.ready} of ${st.total} chapters ready · <a href="#" onclick="event.preventDefault();focusBuilder(true)">Make the rest now</a>`;
 }
+/* ---- captions: the words of the paragraph light up as the voice reads them. Each word's time is
+   worked out from where the paragraph starts and ends in the chapter file, shared out by the words'
+   length (with a little extra for the pause after a comma or full stop). */
+const CAP = {key: "", spans: [], ends: [], i: -1};
 function drawLine() {
-  const x = TTS.chap && TTS.chap.segs[TTS.seg];
-  $("#fullline").textContent = x ? x[0] : "";
+  const x = TTS.chap && TTS.chap.segs[TTS.seg], box = $("#fullline");
+  const key = x ? `${TTS.ch}:${TTS.seg}:${x[0].length}` : "";
+  if (key === CAP.key) return capTick(true);
+  CAP.key = key; CAP.i = -1; CAP.spans = [];
+  if (!x) { box.textContent = ""; return; }
+  box.innerHTML = '<span class="fin">' + x[0].split(/(\s+)/).map(p => !p.trim() ? esc(p) : `<span class="cw">${esc(p)}</span>`).join("") + "</span>";
+  CAP.spans = [...box.querySelectorAll(".cw")];
+  const w = CAP.spans.map(e => { const t = e.textContent;
+    return t.length + 1 + (/[.!?]["'\u2019\u201d)\]]*$/.test(t) ? 6 : /[,;:]["'\u2019\u201d)\]]*$/.test(t) ? 3 : /[\u2014\u2013]$/.test(t) ? 2 : 0); });
+  const tot = w.reduce((a, b) => a + b, 0) || 1; let acc = 0;
+  CAP.ends = w.map(v => (acc += v) / tot);  // where each word ends, as a share of the paragraph
+  box.scrollTop = 0; capTick(true);
 }
+function capTick(force) {
+  if (!CAP.spans.length || !TTS.chap || !$("#full").classList.contains("open")) return;
+  const j = TTS.seg, st = TTS.starts[j]; if (st == null || !TTS.chap.segs[j]) return;
+  const end = (TTS.starts[j + 1] ?? TTS.dur) - (GAPS[TTS.chap.segs[j][5]] || 0);
+  const f = Math.min(1, Math.max(0, (pos() - st - 0.1) / Math.max(0.3, end - st - 0.25)));
+  let i = CAP.ends.findIndex(e => e > f); if (i < 0) i = CAP.spans.length - 1;
+  if (!TTS.playing && pos() <= st + 0.05) i = 0;
+  if (i === CAP.i && !force) return;
+  const lo = Math.min(i, CAP.i < 0 ? 0 : CAP.i), hi = CAP.i < 0 || force ? CAP.spans.length - 1 : Math.max(i, CAP.i);
+  for (let k = force ? 0 : lo; k <= hi; k++) CAP.spans[k].className = k < i ? "cw said" : k === i ? "cw now" : "cw";
+  CAP.i = i;
+  const box = $("#fullline"), e = CAP.spans[i];
+  const want = e.offsetTop - box.clientHeight / 2 + e.offsetHeight / 2;
+  if (box.scrollHeight > box.clientHeight && Math.abs(box.scrollTop - want) > box.clientHeight / 4) box.scrollTo({top: Math.max(0, want), behavior: "smooth"});
+}
+(function capLoop() { if (TTS.playing && document.visibilityState === "visible") capTick(); requestAnimationFrame(capLoop); })();
 function drawBrowse() { $("#backchip").classList.toggle("open", TTS.on && TTS.browsing); }
 function drawChapters() {
   const box = $("#chlist"); if (!box || !box.closest(".sheet.open")) return;
   const st = TTS.st; if (!st) return;
-  $("#chhead").innerHTML = `<h3>Chapters</h3><p>${makeLine()}</p>`;
+  $("#chhead").innerHTML = `<h3>Chapters</h3><p>${makeLine()}</p><p id="abkeep">${keepLine()}</p>`;
   box.innerHTML = st.chapters.map((c, i) => `<button class="${i === TTS.ch ? "cur" : ""}" onclick="pickChapter(${i})">
     <span class="cn">${i + 1}</span><span class="t">${esc(c.title)}</span>
     <span class="d">${c.dur ? fmt(c.dur) : "~" + fmtLong(c.est)}${c.dur || TTS.local ? "" : `<i>${st.now && st.now.ch === i ? "making now" : "not made yet"}</i>`}</span></button>`).join("");

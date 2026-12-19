@@ -808,6 +808,9 @@ class Audiobooks:
         self.keep = set()      # (bid, voice) someone other than the owner is listening to: never dropped
         self.asked = {}        # (bid, voice) -> when someone pressed Listen on it: those stay first in line
         self.now = None        # what's being made right now
+        self.now_slow = None   # what the helper (the slower voice servers) is making right now
+        self.building = set()  # (bid, voice, chapter) being made by either maker
+        self.slow_ok = lambda: False  # set by app.py: may the helper work now?
         self.last_ready = time.time()  # when a chapter was last finished (the watchdog checks it)
         self.speed = 6.0       # characters made per second (measured, used for "ready in about ...")
 
@@ -887,6 +890,7 @@ class Audiobooks:
             queued = any(j[0] == bid and j[1] == voice for j in self.jobs)
             now = self.now if self.now and self.now[0] == bid and self.now[1] == voice else None
         return {"bid": bid, "voice": voice, "chapters": chs, "ready": ready, "total": len(chs), "dur": round(total, 1),
+                "pinned": bid in self.pins(),
                 "making": queued, "now": now and {"ch": now[2], "done": now[3], "of": now[4]},
                 "eta": round(left_chars / max(self.speed, 0.5)) if queued else None, "voice_up": self.voice_up()}
 
@@ -932,6 +936,20 @@ class Audiobooks:
             self.library()
         self.wake.set()
 
+    def pins(self):
+        return [int(b) for b in (self.get("audiobook_pins", []) or [])]
+
+    def pin(self, bid, on=True):
+        """The owner keeps a book first in line (in the library voice) until its audiobook is finished."""
+        pins = [b for b in self.pins() if b != bid] + ([bid] if on else [])
+        self.set("audiobook_pins", pins)
+        if on:
+            with self.lock:
+                j = (bid, self.get("audiobook_voice", "af_heart"))
+                if j not in self.jobs:
+                    self.jobs.append(j)
+        self.library()
+
     # The whole library, made ahead: every book becomes a finished audiobook in the background, so
     # nothing is ever made while you listen. Books you're reading first, then stories, then the long
     # technical books. The line is re-sorted every 10 minutes, so a book you start reading moves up.
@@ -949,10 +967,13 @@ class Audiobooks:
             # Keep the line in today's order, not the order it had when it was first made: a book someone
             # started reading since then moves up. Books someone pressed Listen on in the last 12 hours
             # stay first (latest first); then the library order (books being read, stories, technical).
+            # Pinned books (the owner's "keep first in line") go before all of that, until they're finished.
             rank = {b: i for i, b in enumerate(order)}
+            pins = {b: i for i, b in enumerate(self.pins())}
             now = time.time()
-            self.jobs.sort(key=lambda j: (0, -self.asked[j]) if now - self.asked.get(j, 0) < 12 * 3600
-                           else (1, rank.get(j[0], len(rank))))
+            self.jobs.sort(key=lambda j: (0, pins[j[0]], 0) if j[0] in pins and j[1] == voice
+                           else (1, -self.asked[j], 0) if now - self.asked.get(j, 0) < 12 * 3600
+                           else (2, rank.get(j[0], len(rank)), 0))
             self.set("audiobook_jobs", [list(x) for x in self.jobs])
         if add:
             print(f"audiobook: {len(add)} book(s) added to the line to make in {voice}", flush=True)
@@ -973,11 +994,13 @@ class Audiobooks:
             self.scripts.pop(bid, None)
 
     # -- making the audio
-    def _next(self):
+    def _next(self, slow=False):
         """(bid, voice, chapter, first sentence) to make next: the chapter being listened to, the ones
-        after it, then the rest of the book."""
+        after it, then the rest of the book. The helper (slow) works on the same book from its last
+        chapter backwards, so the two meet in the middle and the book is finished sooner; it leaves the
+        last two unmade chapters to the fast maker."""
         with self.lock:
-            jobs = list(self.jobs); focus = self.focus
+            jobs = list(self.jobs); focus = self.focus; busy = set(self.building)
         if focus:
             jobs.sort(key=lambda j: (j[0], j[1]) != (focus[0], focus[1]))
         for bid, voice in jobs:
@@ -987,9 +1010,15 @@ class Audiobooks:
             n = len(sc["chapters"])
             here, seg = (focus[2], focus[3]) if focus and focus[:2] == (bid, voice) else (0, 0)
             order = list(range(here, n)) + list(range(0, min(here, n)))
-            for i in order:
-                if not self.chapter_times(bid, voice, i, sc["chapters"][i]):
-                    return bid, voice, i, seg if i == here else 0
+            unmade = [i for i in order if not self.chapter_times(bid, voice, i, sc["chapters"][i])]
+            free = [i for i in unmade if (bid, voice, i) not in busy]
+            if slow:
+                return (bid, voice, free[-1], 0) if len(free) > 2 else None
+            if free:
+                i = free[0]
+                return bid, voice, i, seg if i == here else 0
+            if unmade:  # the rest of this book is being made by the helper: on to the next book
+                continue
             self._done(bid, voice)
             print(f"audiobook: #{bid} ready in {voice}", flush=True)
         return None
@@ -998,6 +1027,8 @@ class Audiobooks:
         with self.lock:
             self.jobs = [x for x in self.jobs if x != (bid, voice)]
             self.set("audiobook_jobs", [list(x) for x in self.jobs])
+            if bid in self.pins() and voice == self.get("audiobook_voice", "af_heart"):
+                self.set("audiobook_pins", [b for b in self.pins() if b != bid])
 
     def run(self):
         while True:
@@ -1015,12 +1046,30 @@ class Audiobooks:
                 print(f"audiobook: chapter {job[2]} of #{job[0]} failed, trying again soon: {e}", flush=True)
                 time.sleep(20)
 
-    def _make(self, voice, text):
+    def run_slow(self):
+        """The helper: while the fast voice server and a slower one are both up, the slower one makes
+        chapters too (from the end of the book being made), instead of sitting idle."""
+        while True:
+            job = None
+            try:
+                if self.slow_ok():
+                    job = self._next(slow=True)
+            except Exception:
+                traceback.print_exc()
+            if not job:
+                time.sleep(30); continue
+            try:
+                self.build(*job, lane="slow")
+            except Exception as e:
+                print(f"audiobook helper: chapter {job[2]} of #{job[0]} failed, trying again soon: {e}", flush=True)
+                time.sleep(30)
+
+    def _make(self, voice, text, lane=None):
         for attempt in range(4):
             while self.busy():  # someone is waiting for a sentence right now: they go first
                 time.sleep(0.2)
             try:
-                return self.tts_file(voice, text)
+                return self.tts_file(voice, text, lane) if lane else self.tts_file(voice, text)
             except Exception:
                 if attempt == 3:
                     raise
@@ -1028,37 +1077,59 @@ class Audiobooks:
                 while not self.voice_up():
                     time.sleep(10)
 
-    def build(self, bid, voice, i, start_seg=0):
+    def build(self, bid, voice, i, start_seg=0, lane=None):
+        key = (bid, voice, i)
+        with self.lock:
+            if key in self.building:
+                return
+            self.building.add(key)
+        try:
+            self._build(bid, voice, i, start_seg, lane)
+        finally:
+            with self.lock:
+                self.building.discard(key)
+                if lane == "slow":
+                    self.now_slow = None
+                else:
+                    self.now = None
+
+    def _build(self, bid, voice, i, start_seg=0, lane=None):
         sc = self.script(bid)
         c = sc["chapters"][i]
         segs = c["segs"]
         order = list(range(min(start_seg, len(segs)), len(segs))) + list(range(0, min(start_seg, len(segs))))
         paths = [None] * len(segs)
         t0, made = time.time(), 0
-        with self.lock:
-            self.now = (bid, voice, i, 0, len(segs))
-        # several at a time (AUDIO_WORKERS, default 2): each voice server makes one while the next is sent
-        with ThreadPoolExecutor(max(1, int(os.environ.get("AUDIO_WORKERS", "2") or 2))) as ex:
+        slow = lane == "slow"
+        def mark(k):
+            with self.lock:
+                if slow:
+                    self.now_slow = (bid, voice, i, k, len(segs))
+                else:
+                    self.now = (bid, voice, i, k, len(segs))
+        mark(0)
+        # several at a time (AUDIO_WORKERS, default 2; SLOW_WORKERS for the helper): each voice server
+        # makes one while the next is sent
+        workers = os.environ.get("SLOW_WORKERS", "2") if slow else os.environ.get("AUDIO_WORKERS", "2")
+        with ThreadPoolExecutor(max(1, int(workers or 2))) as ex:
             futs = {}
             for j in order:
-                futs[j] = ex.submit(self._make, voice, segs[j]["t"])
+                futs[j] = ex.submit(self._make, voice, segs[j]["t"], lane)
             for n, j in enumerate(order):
                 paths[j] = futs[j].result()
                 made += len(segs[j]["t"])
-                with self.lock:
-                    self.now = (bid, voice, i, n + 1, len(segs))
+                mark(n + 1)
                 # the listener moved on to another chapter or book: make that one first
                 with self.lock:
                     f = self.focus
-                if f and (f[0], f[1], f[2]) != (bid, voice, i) and n < len(order) - 1 and n % 4 == 3 and self._unmade(f):
+                if not slow and f and (f[0], f[1], f[2]) != (bid, voice, i) and n < len(order) - 1 and n % 4 == 3 and self._unmade(f):
                     for k in order[n + 1:]:
                         futs[k].cancel()
                     if not all(paths[k] for k in range(len(segs))):
                         self._account(made, t0)
-                        with self.lock:
-                            self.now = None
                         return
-        self._account(made, t0)
+        if not slow:
+            self._account(made, t0)
         mp3, js = self._paths(bid, voice, i, c)
         os.makedirs(os.path.dirname(mp3), exist_ok=True)
         starts, samples, sr, head = [], 0, 24000, None
@@ -1089,9 +1160,8 @@ class Audiobooks:
                     os.remove(os.path.join(folder, name))
                 except OSError:
                     pass
-        with self.lock:
-            self.now = None
-        print(f"audiobook: #{bid} chapter {i + 1}/{len(sc['chapters'])} ready ({dur / 60:.1f} min, {voice})", flush=True)
+        print(f"audiobook: #{bid} chapter {i + 1}/{len(sc['chapters'])} ready ({dur / 60:.1f} min, {voice}"
+              f"{', helper' if slow else ''})", flush=True)
         self.last_ready = time.time()
 
     def _unmade(self, f):

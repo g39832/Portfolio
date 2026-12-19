@@ -896,8 +896,14 @@ def make_book_views():
 
 # ---- natural read-aloud voice: Kokoro (open source, runs on the mini PC; see k8s/66-library.yaml)
 VOICE_URL = os.environ.get("VOICE_URL", "http://voice.library.svc.cluster.local:8880")
-# Several voice servers may be listed, comma-separated, fastest first: the first one that answers is used.
-VOICE_URLS = [u.strip().rstrip("/") for u in VOICE_URL.split(",") if u.strip()]
+# Several voice servers may be listed, comma-separated, fastest first, each with how many sentences it
+# takes at once: "http://gpu:8880|6,http://voice:8880|2". A sentence goes to the first one with room.
+VOICE_URLS, VOICE_SLOTS = [], {}
+for _part in VOICE_URL.split(","):
+    _u, _, _n = _part.strip().partition("|")
+    if _u.strip():
+        VOICE_URLS.append(_u.strip().rstrip("/"))
+        VOICE_SLOTS[VOICE_URLS[-1]] = max(1, int(_n or 2))
 # (id, name, group). All tested on kokoro-fastapi v0.2.4. Grouped in the reader's voice list.
 VOICES = [
     ("af_heart", "Heart (warm)", "American women"), ("af_bella", "Bella", "American women"),
@@ -919,9 +925,46 @@ VOICE_IDS = {v[0] for v in VOICES}
 # names the voice server uses that differ from ours (this Kokoro version only has Isabella as "v0")
 VOICE_REAL = {"bf_isabella": "bf_v0isabella"}
 TTS_DIR = os.path.join(BOOKS, ".tts")
-# sentences at the voice servers at once: two per voice server (AUDIO_WORKERS, 4 with two servers)
-tts_gate = threading.Semaphore(max(1, int(os.environ.get("AUDIO_WORKERS", "2") or 2)))
 tts_locks, voice_state = {}, {}  # voice_state: url -> {"ok", "at"}
+voice_cv, voice_busy = threading.Condition(), {}  # sentences each voice server is making right now
+# The first server is the fast one (the GPU). When it's gone for 5 minutes the owner hears about it on
+# Discord (audio then comes from the slower ones), and again when it's back.
+fast_watch = {"down_since": None, "told": False}
+
+
+def _watch_fast(now):
+    if len(VOICE_URLS) < 2:
+        return
+    ok = voice_state[VOICE_URLS[0]]["ok"]
+    if not ok:
+        fast_watch["down_since"] = fast_watch["down_since"] or now
+        if not fast_watch["told"] and now - fast_watch["down_since"] > 300:
+            fast_watch["told"] = True
+            threading.Thread(target=say_discord, daemon=True, args=(
+                "Book Scout: the fast GPU voice isn't answering, so audiobooks are being made on the mini PC "
+                "(about 10 times slower). Wake the laptop or start Docker Desktop on it to speed it back up.",)).start()
+    else:
+        if fast_watch["told"]:
+            threading.Thread(target=say_discord, daemon=True,
+                             args=("Book Scout: the fast GPU voice is back; audiobooks are fast again.",)).start()
+        fast_watch["down_since"], fast_watch["told"] = None, False
+
+
+def _take_voice(urls):
+    """Wait for room on one of these voice servers (first in the list first) and hold a place on it."""
+    with voice_cv:
+        while True:
+            for u in urls:
+                if voice_busy.get(u, 0) < VOICE_SLOTS.get(u, 2):
+                    voice_busy[u] = voice_busy.get(u, 0) + 1
+                    return u
+            voice_cv.wait(1)
+
+
+def _give_voice(u):
+    with voice_cv:
+        voice_busy[u] -= 1
+        voice_cv.notify_all()
 
 
 def voice_alive():
@@ -936,7 +979,15 @@ def voice_alive():
             except Exception:
                 st["ok"] = False
             st["at"] = now
+    _watch_fast(now)
     return [u for u in VOICE_URLS if voice_state[u]["ok"]]
+
+
+def slow_lane_ok():
+    """A second audiobook maker uses the slower voice servers, but only while the fast one is up
+    (without it the main maker is using them already)."""
+    alive = voice_alive()
+    return len(VOICE_URLS) > 1 and VOICE_URLS[0] in alive and len(alive) > 1
 
 
 def voice_up():
@@ -986,27 +1037,35 @@ def tts_prep_worker():
                 time.sleep(5)
 
 
-def tts_file(voice, text):
-    """MP3 of `text` in `voice`, made once and kept (the same sentence never has to be made twice)."""
+def tts_file(voice, text, lane=None):
+    """MP3 of `text` in `voice`, made once and kept (the same sentence never has to be made twice).
+    lane "slow": only the slower voice servers (the second audiobook maker), never the fast one."""
     key = hashlib.sha1(f"{voice}\n{text}".encode()).hexdigest()
     path = os.path.join(TTS_DIR, key[:2], key + ".mp3")
     if os.path.exists(path):
         return path
     with lock:
         lk = tts_locks.setdefault(key, threading.Lock())
-    with lk, tts_gate:
+    with lk:
         if not os.path.exists(path):
             body = json.dumps({"model": "kokoro", "input": text, "voice": VOICE_REAL.get(voice, voice), "response_format": "mp3", "speed": 1.0}).encode()
             data, err = None, None
-            for u in voice_alive() or VOICE_URLS:  # fastest first; if it has just gone away, the next one
+            pool = voice_alive() or VOICE_URLS
+            if lane == "slow":
+                pool = [u for u in pool if u != VOICE_URLS[0]] or pool
+            tried = set()
+            while data is None and len(tried) < len(pool):  # fastest with room first; if it fails, another one
+                u = _take_voice([x for x in pool if x not in tried])
+                tried.add(u)
                 try:
                     req = urllib.request.Request(u + "/v1/audio/speech", body, {"Content-Type": "application/json"})
                     data = urllib.request.urlopen(req, timeout=120).read()
-                    break
                 except Exception as e:
                     err = e
                     voice_state.setdefault(u, {})["ok"] = False
                     voice_state[u]["at"] = time.time()
+                finally:
+                    _give_voice(u)
             if data is None:
                 raise err or OSError("no voice server answered")
             os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -1026,6 +1085,7 @@ def _book_row(bid):
 import audiobook
 AB = audiobook.Audiobooks(BOOKS, setting, set_setting, _book_row, tts_file, voice_up, lambda: tts_busy[0] > 0,
                           lambda: _pypdf())
+AB.slow_ok = slow_lane_ok
 
 
 def _audiobook_order():
@@ -2648,7 +2708,8 @@ def say_discord(text):
 def watchdog():
     """Keeps the audiobook maker and the downloads going: a stopped one is started again, and if no
     chapter has been finished for 2 hours while there's work and the voice is up, the owner hears about it."""
-    keep = {"audiobook maker": AB.run, "audiobook library": AB.library_loop, "downloads": dl_worker}
+    keep = {"audiobook maker": AB.run, "audiobook helper": AB.run_slow, "audiobook library": AB.library_loop,
+            "downloads": dl_worker}
     warned = 0
     while True:
         time.sleep(600)
@@ -3236,6 +3297,12 @@ class H(BaseHTTPRequestHandler):
                 b = self.book(ab_now[0])
                 made["now"] = {"book": b["title"] if b else ab_now[0], "voice": ab_now[1], "chapter": ab_now[2] + 1,
                                "done": ab_now[3], "of": ab_now[4]}
+            if AB.now_slow:
+                b = self.book(AB.now_slow[0])
+                made["helper"] = {"book": b["title"] if b else AB.now_slow[0], "chapter": AB.now_slow[2] + 1,
+                                  "done": AB.now_slow[3], "of": AB.now_slow[4]}
+            made["pins"] = [{"id": bid, "title": (self.book(bid) or {}).get("title", f"#{bid}")} for bid in AB.pins()]
+            made["fast"] = {"url": VOICE_URLS[0], "up": voice_state.get(VOICE_URLS[0], {}).get("ok", False)} if len(VOICE_URLS) > 1 else None
             made["next"] = []
             for bid, v in list(AB.jobs)[:8]:
                 b = self.book(bid)
@@ -3617,6 +3684,15 @@ class H(BaseHTTPRequestHandler):
                 if voice not in VOICE_IDS or not isinstance(d.get("texts"), list):
                     return self.send(400, {"error": "pick a voice and some text"})
                 return self.send(200, {"queued": tts_prepare(voice, d["texts"][:800])})
+            m = re.match(r"^/api/audiobook/(\d+)/pin$", p)
+            if m:  # the owner keeps a book first in line until its audiobook is finished
+                if self.need_admin():
+                    return
+                bid = int(m.group(1))
+                if not self.book(bid):
+                    return self.send(404, {"error": "no such book"})
+                AB.pin(bid, bool(d.get("on", True)))
+                return self.send(200, AB.status(bid, setting("audiobook_voice", "af_heart")))
             m = re.match(r"^/api/audiobook/(\d+)/prepare$", p)
             if m:  # make the whole book in this voice, starting with the chapter being listened to
                 voice = d.get("v") or "af_heart"
@@ -3885,6 +3961,7 @@ if __name__ == "__main__":
     start_thread("repairs", lambda: (repair_all(), speed_up_pdfs()))
     start_thread("voice clips", tts_prep_worker)
     start_thread("audiobook maker", AB.run)
+    start_thread("audiobook helper", AB.run_slow)
     start_thread("audiobook library", AB.library_loop)
     start_thread("downloads", dl_worker)
     start_thread("watchdog", watchdog)

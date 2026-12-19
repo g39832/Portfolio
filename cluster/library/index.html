@@ -674,7 +674,8 @@ async function audiobookLine(id, st) {
     : `About ${abTime(st.dur)} · ${st.total} chapter${st.total === 1 ? "" : "s"} · ${st.ready ? st.ready + " ready" : "not made yet"}`;
   $("#dab").innerHTML = `<div class="lbl-sm">Audiobook</div><p style="margin:0 0 8px;font-size:14px">${line}</p>
     <div class="actions" style="margin:0 0 14px"><a class="btn" href="/read?id=${id}&car=1">Listen</a>${done || st.making ? "" :
-      `<button class="btn ghost" onclick="this.disabled=true;api('/api/audiobook/${id}/prepare',{v:abVoice()}).then(r => audiobookLine(${id}, r))">Make the whole audiobook now</button>`}</div>`;
+      `<button class="btn ghost" onclick="this.disabled=true;api('/api/audiobook/${id}/prepare',{v:abVoice()}).then(r => audiobookLine(${id}, r))">Make the whole audiobook now</button>`}${!ADMIN || done ? "" :
+      `<button class="btn ghost" title="Stays first until the whole audiobook is made" onclick="this.disabled=true;api('/api/audiobook/${id}/pin',{on:${!st.pinned}}).then(r => { toast(${st.pinned} ? 'No longer kept first' : 'Kept first in line until it is finished'); audiobookLine(${id}, r); })">${st.pinned ? "Kept first ✓ · Undo" : "Keep first in line"}</button>`}</div>`;
 }
 async function bookInfo(id) {
   const [b, shelves] = await Promise.all([api("/api/books/"+id), api("/api/shelves"), savedIds()]);
@@ -925,7 +926,10 @@ async function admin(m, fresh) {
      ${o.invites.length ? `<div class="lst">${o.invites.map(i => `<div class="it"><div class="grow"><div class="t">Invite${i.name ? " for " + esc(i.name) : ""}</div><div class="s">Unused · works until ${when(i.expires)}</div></div><button class="btn quiet sm" onclick="copyInvite('${i.code}')">Copy link</button><button class="btn quiet sm" onclick="api('/api/admin/invite/delete',{code:'${i.code}'}).then(()=>admin($('#main')))">Cancel</button></div>`).join("")}</div>` : ""}
      <div class="shelf-head"><h2>Audiobook making</h2></div>
      <div class="card"><dl class="kv"><dt>Voice server</dt><dd>${a.voice_up ? "Running" : `<span class="err">Not answering</span>`}</dd>
+       ${a.fast ? `<dt>Fast GPU voice</dt><dd>${a.fast.up ? "On (laptop)" : `<span class="err">Off</span> · using the mini PC (slower)`}</dd>` : ""}
        <dt>Making now</dt><dd>${a.now ? `${esc(a.now.book)}, chapter ${a.now.chapter} (${a.now.done} of ${a.now.of} sentences) in ${esc(a.now.voice)}` : "Nothing (waiting)"}</dd>
+       ${a.helper ? `<dt>Helper (mini PC)</dt><dd>${esc(a.helper.book)}, chapter ${a.helper.chapter} (${a.helper.done} of ${a.helper.of})</dd>` : ""}
+       ${a.pins && a.pins.length ? `<dt>Kept first</dt><dd>${a.pins.map(x => `${esc(x.title)} <button class="btn quiet sm" onclick="api('/api/audiobook/${x.id}/pin',{on:false}).then(()=>admin($('#main')))">Undo</button>`).join(" ")}</dd>` : ""}
        <dt>Books in line</dt><dd>${a.line}</dd><dt>Library voice</dt><dd>${esc(a.voice)}</dd></dl>
        ${a.next.length ? `<div class="muted" style="font-size:13px;margin-top:10px">Next: ${a.next.map(x => esc(x.title) + (x.voice !== a.voice ? ` (${esc(x.voice)})` : "")).join(" · ")}</div>` : ""}</div>
      <div class="shelf-head"><h2>Downloads</h2><span class="n">${Object.entries(o.downloads).map(([k, n]) => `${n} ${k}`).join(" · ") || "none yet"}</span></div>
