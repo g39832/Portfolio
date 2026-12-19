@@ -4,7 +4,7 @@
 //   bs-books  the book files you saved for offline (and their covers)
 // Book files are only stored when the page asks (Save on this phone, or opening a book with
 // "keep books I open" on). Online, everything else still comes fresh from the server first.
-const VERSION = "bs-shell-v10";
+const VERSION = "bs-shell-v11";
 // Ids 86-98 were given to new books on 2026-12-17 after older books with the same ids were deleted.
 // Drop anything this phone kept for the old books, and always re-check those covers with the server.
 const REUSED = new Set([86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98]);
@@ -72,7 +72,7 @@ self.addEventListener("fetch", e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== location.origin) return;
   const p = url.pathname;
-  if (/^\/(file|download)\/\d+$/.test(p)) {
+  if (/^\/(file|download|bookview)\/\d+$/.test(p)) {
     e.respondWith(fromSavedBook(req).then(r => r || fetch(req)));
   } else if (/^\/cover\/\d+$/.test(p)) {
     const fresh = REUSED.has(+p.split("/")[2]) ? new Request(req, {cache: "reload"}) : req;  // skip the browser's old copy

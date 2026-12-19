@@ -873,6 +873,26 @@ def speed_up_pdfs():
             json.dump(seen, open(seen_path, "w"))
     finally:
         _pdf_fast_lock.release()
+    make_book_views()
+
+
+def book_view(b):
+    """The book-view EPUB of a PDF book (made the first time it's needed), or None."""
+    if b.get("fmt") != "pdf" or not b.get("file"):
+        return None
+    try:
+        return audiobook.bookview(BOOKS, b["id"], os.path.join(BOOKS, b["file"]), b.get("title"), b.get("author"), _pypdf())
+    except Exception as e:
+        print(f"book view: #{b['id']} could not be made ({e})", flush=True)
+        return None
+
+
+def make_book_views():
+    """Every PDF gets its book view made ahead, so opening one never waits for it (books being read first)."""
+    order = {bid: i for i, bid in enumerate(_audiobook_order())}
+    for b in sorted(rows("SELECT id, title, author, file, fmt FROM books WHERE fmt='pdf' AND file!=''"),
+                    key=lambda b: order.get(b["id"], 1e9)):
+        book_view(dict(b))
 
 # ---- natural read-aloud voice: Kokoro (open source, runs on the mini PC; see k8s/66-library.yaml)
 VOICE_URL = os.environ.get("VOICE_URL", "http://voice.library.svc.cluster.local:8880")
@@ -3455,6 +3475,11 @@ class H(BaseHTTPRequestHandler):
                 if not b:
                     return self.send(404, {"error": "no such book"})
                 b["notes_list"] = rows("SELECT * FROM notes WHERE book_id=? AND user_id=? ORDER BY created", (b["id"], uid))
+                if b["fmt"] == "pdf":
+                    try:
+                        b["bv"] = os.path.getsize(audiobook.bookview_paths(BOOKS, b["id"])[0])
+                    except OSError:
+                        b["bv"] = 0
                 b["shelf_ids"] = [r["collection_id"] for r in rows("SELECT cb.collection_id FROM collection_books cb JOIN collections c "
                                                                   "ON c.id=cb.collection_id WHERE cb.book_id=? AND c.user_id=?", (b["id"], uid))]
                 return self.send(200, b)
@@ -3472,6 +3497,13 @@ class H(BaseHTTPRequestHandler):
                 ctype = "application/epub+zip" if b["fmt"] == "epub" else "application/pdf"
                 name = safe_name(f"{b['title']}") + "." + b["fmt"] if m.group(1) == "download" else None
                 return self.send_file(path, ctype, name)
+            m = re.match(r"^/bookview/(\d+)$", p)
+            if m:  # a PDF as a book: its text as an EPUB, in the reader's own style
+                b = self.book(int(m.group(1)))
+                bv = book_view(dict(b)) if b else None
+                if not bv:
+                    return self.send(404, {"error": "This PDF can't be shown as a book"})
+                return self.send_file(bv, "application/epub+zip")
             m = re.match(r"^/cover/(\d+)$", p)
             if m:
                 b = self.book(int(m.group(1)))
@@ -3667,6 +3699,9 @@ class H(BaseHTTPRequestHandler):
                 if act == "delete":
                     AB.forget(bid)
                     __import__("shutil").rmtree(os.path.join(AB.dir, str(bid)), ignore_errors=True)
+                    for f in audiobook.bookview_paths(BOOKS, bid):
+                        if os.path.exists(f):
+                            os.remove(f)
                     for f in ([os.path.join(BOOKS, b["file"])] if b["file"] else []) + \
                              ([os.path.join(COVERS, b["cover"])] if b["cover"] else []):
                         try:

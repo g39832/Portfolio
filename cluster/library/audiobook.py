@@ -35,7 +35,7 @@ VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "met
 PG_IDS = {"pg-header", "pg-footer", "pg-machine-header", "pg-start-separator", "pg-end-separator"}
 UNREADABLE = re.compile(r"Project Gutenberg|\*\*\* ?(START|END) OF|gutenberg\.org|Release date:|Credits:|Language: English", re.I)
 THE_END = re.compile(r"\*\*\* ?END OF (THE|THIS) PROJECT GUTENBERG", re.I)
-CONTENTS = re.compile(r"^\s*(table of )?contents\s*$|^\s*list of (illustrations|figures|tables)\s*$", re.I)
+CONTENTS = re.compile(r"^\s*(table of )?contents(\s*\([^)]*\))?\s*$|^\s*list of (illustrations|figures|tables)\s*$", re.I)
 
 SAY = {"Cthulhu": "Kuh-THOO-loo", "R'lyeh": "Rlyeh", "Nyarlathotep": "Nyar-LATH-oh-tep", "Yog-Sothoth": "Yog SOTH-oth",
        "Azathoth": "AZ-uh-thoth", "Shub-Niggurath": "Shub NIG-ur-ath", "Necronomicon": "Neck-roh-NOM-ih-con",
@@ -536,6 +536,211 @@ def pdf_script(path, pypdf):
     return tidy(chapters)
 
 
+
+# ------------------------------------------------------------------ PDFs as real books
+# A PDF is printed pages. To read it like the EPUB books (your font, size, theme, turning pages), its text
+# is made into a plain EPUB ("book view"): one file per chapter (from the PDF's contents list), whole
+# paragraphs, no running headers or page numbers. Every printed page keeps an invisible marker
+# (<span id="page-N">) so the reader can switch between book view and the original pages at the same place.
+# The audiobook of a PDF is read from this EPUB, so the voice follows along in book view too; each sentence
+# also knows its printed page ("pg") for following along on the original pages.
+BOOKVIEW_V = 1
+LIGATURES = {"\ufb00": "ff", "\ufb01": "fi", "\ufb02": "fl", "\ufb03": "ffi", "\ufb04": "ffl", "\ufb05": "st", "\ufb06": "st"}
+_bv_locks = {}
+_bv_lock = threading.Lock()
+
+
+def _norm_line(t):
+    return re.sub(r"\d+", "#", re.sub(r"\s+", " ", t)).strip().lower()
+
+
+def pdf_book(path, pypdf):
+    """(title, chapters): chapters = [{"title", "paras": [{"pg", "t", "h"}]}] from a PDF's text."""
+    r = pypdf.PdfReader(path)
+    n = len(r.pages)
+    pages = []
+    for i in range(n):
+        try:
+            t = r.pages[i].extract_text() or ""
+        except Exception:
+            t = ""
+        for a, b in LIGATURES.items():
+            t = t.replace(a, b)
+        t = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffd]", "", t)
+        pages.append([l.rstrip() for l in t.split("\n")])
+    # running headers and footers: the same first/last lines (numbers aside) on many pages
+    seen = {}
+    for ls in pages:
+        body = [l for l in ls if l.strip()]
+        for l in set(body[:2] + body[-2:]):
+            k = _norm_line(l)
+            if k:
+                seen[k] = seen.get(k, 0) + 1
+    common = {k for k, v in seen.items() if v >= max(4, n * 0.01)}  # a chapter's running header counts too
+    def junk(l, edge):
+        s = l.strip()
+        if not s:
+            return True
+        if edge and (_norm_line(s) in common or re.fullmatch(r"[\divxlcIVXLC]{1,6}|page \d+( of \d+)?", s, re.I)):
+            return True
+        return False
+    # chapters from the contents list (top level), else every 10 pages
+    def level(items):
+        out = {}
+        for o in items or []:
+            if not isinstance(o, list) and hasattr(o, "title"):
+                try:
+                    out.setdefault(r.get_destination_page_number(o) + 1, re.sub(r"\s+", " ", str(o.title)).strip())
+                except Exception:
+                    pass
+        return out
+    starts = {}
+    try:
+        outline = r.outline or []
+        starts = level(outline)
+        if starts and n / len(starts) > 30:   # parts only: use the chapters inside them too
+            for o in outline:
+                if isinstance(o, list):
+                    for pg, t in level(o).items():
+                        starts.setdefault(pg, t)
+    except Exception:
+        pass
+    if len(starts) < 2:
+        starts = {p: f"Pages {p} to {min(n, p + 9)}" for p in range(1, n + 1, 10)}
+    starts.setdefault(1, "Opening")
+    chapters, cur, para = [], None, None
+    def close():
+        nonlocal para
+        if para and para["t"].strip():
+            para["t"] = re.sub(r"\s+", " ", para["t"]).strip()
+            cur["paras"].append(para)
+        para = None
+    for pg in range(1, n + 1):
+        if pg in starts:
+            close()
+            cur = {"title": starts[pg], "paras": []}; chapters.append(cur)
+        ls = pages[pg - 1]
+        idx = [i for i, l in enumerate(ls) if l.strip()]
+        edge = set(idx[:2] + idx[-2:])
+        ls = [l for i, l in enumerate(ls) if not junk(l, i in edge)]
+        lens = sorted(len(l.strip()) for l in ls if len(l.strip()) > 20)
+        full = lens[len(lens) * 3 // 4] if lens else 70          # a full line on this page
+        marked = False
+        for j, l in enumerate(ls):
+            s = l.strip()
+            bullet = re.match(r"^([•◦▪●\-–—*]|\(?\d{1,2}[.)]|\(?[a-z][.)])\s", s)
+            leader = re.search(r"(\s*\.){4,}\s*\S*$", s)        # a contents line: "1.2 Sets . . . . 41"
+            if leader:
+                s = s[:leader.start()].rstrip()
+            heading = (not leader and len(s) < max(full * 0.85, 30) and j + 1 < len(ls) and not re.search(r"[.,;:=]$", s)
+                       and re.match(r"^(\d+(\.\d+)*\.?\s+[A-Z][A-Za-z]|Chapter \d+\b|CHAPTER \d+\b|Part [IVX\d]+\b)", s))
+            if para is None or bullet or heading or leader or para.get("h") or para.get("end"):
+                close()
+                para = {"pg": pg, "t": "", "h": 1 if heading and len(s) < 90 else 0, "marks": []}
+            if not marked:
+                para["marks"].append((len(para["t"]), pg)); marked = True
+            if para["t"].endswith("-") and re.match(r"[a-z]", s):
+                para["t"] = para["t"][:-1] + s
+            else:
+                para["t"] += (" " if para["t"] else "") + s
+            # a short line that ends a sentence ends the paragraph
+            para["end"] = bool(leader) or (bool(re.search(r"[.!?:\"”’)\]]$", s)) and len(s) < full * 0.85)
+        if not marked and cur is not None:  # a page with no text (a picture): still a place to go to
+            close()
+            cur["paras"].append({"pg": pg, "t": "", "h": 0, "marks": [(0, pg)], "empty": True})
+    close()
+    title = ""
+    try:
+        title = str((r.metadata or {}).get("/Title") or "").strip()
+    except Exception:
+        pass
+    return title, [c for c in chapters if c["paras"]]
+
+
+def _x(t):
+    return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+def bookview_paths(books_dir, bid):
+    base = os.path.join(books_dir, ".bookview", str(bid))
+    return base + ".epub", base + ".json"
+
+
+def bookview(books_dir, bid, pdf_path, title, author, pypdf):
+    """The book-view EPUB for a PDF (made once, again when the PDF changes). Returns its path, or None."""
+    epub, meta = bookview_paths(books_dir, bid)
+    try:
+        st = os.stat(pdf_path)
+    except OSError:
+        return None
+    stamp = f"{BOOKVIEW_V}-{st.st_size}-{int(st.st_mtime)}"
+    try:
+        if json.load(open(meta)).get("stamp") == stamp and os.path.exists(epub):
+            return epub
+    except Exception:
+        pass
+    with _bv_lock:
+        lock = _bv_locks.setdefault(bid, threading.Lock())
+    with lock:
+        try:
+            if json.load(open(meta)).get("stamp") == stamp and os.path.exists(epub):
+                return epub
+        except Exception:
+            pass
+        t0 = time.time()
+        _, chapters = pdf_book(pdf_path, pypdf)
+        if not chapters:
+            return None
+        files, pages = [], {}
+        for ci, c in enumerate(chapters):
+            first = c["paras"][0]["pg"]
+            name = f"c{ci + 1:03d}-p{first:04d}.xhtml"
+            out, b = [f"<h2>{_x(c['title'])}</h2>"], 1   # the heading is block 0
+            pages[ci] = [first]
+            for para in c["paras"]:
+                t, marks = para["t"], para["marks"]
+                html_, last = [], 0
+                for at, pg in marks:
+                    html_.append(_x(t[last:at])); html_.append(f'<span id="page-{pg}"></span>'); last = at
+                html_.append(_x(t[last:]))
+                if para.get("empty") or len(t.strip()) <= 1:  # just the marker: not a paragraph (as leaf_blocks counts)
+                    out.append("".join(html_)); continue
+                tag = "h3" if para["h"] else "p"
+                out.append(f"<{tag}>{''.join(html_)}</{tag}>")
+                pages[ci].append(para["pg"]); b += 1
+            files.append((name, c["title"], "\n".join(out)))
+        os.makedirs(os.path.dirname(epub), exist_ok=True)
+        tmp = epub + ".part"
+        with zipfile.ZipFile(tmp, "w") as z:
+            z.writestr(zipfile.ZipInfo("mimetype"), "application/epub+zip")
+            z.writestr("META-INF/container.xml", '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>', zipfile.ZIP_DEFLATED)
+            items = "".join(f'<item id="c{i}" href="{f}" media-type="application/xhtml+xml"/>' for i, (f, _, _) in enumerate(files))
+            spine = "".join(f'<itemref idref="c{i}"/>' for i in range(len(files)))
+            z.writestr("OEBPS/content.opf", f'<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">bookscout-pdf-{bid}</dc:identifier><dc:title>{_x(title or "")}</dc:title><dc:creator>{_x(author or "")}</dc:creator><dc:language>en</dc:language></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>{items}</manifest><spine>{spine}</spine></package>', zipfile.ZIP_DEFLATED)
+            nav = "".join(f'<li><a href="{f}">{_x(t)}</a></li>' for f, t, _ in files)
+            z.writestr("OEBPS/nav.xhtml", f'<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Contents</title></head><body><nav epub:type="toc"><ol>{nav}</ol></nav></body></html>', zipfile.ZIP_DEFLATED)
+            for f, t, body in files:
+                z.writestr("OEBPS/" + f, f'<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>{_x(t)}</title></head><body>{body}</body></html>', zipfile.ZIP_DEFLATED)
+        os.replace(tmp, epub)
+        json.dump({"stamp": stamp, "pages": pages}, open(meta, "w"))
+        print(f"book view: #{bid} made from its PDF ({len(files)} chapters) in {time.time() - t0:.1f}s", flush=True)
+        return epub
+
+
+def pdf_audio_script(epub, meta):
+    """A PDF's audiobook, read from its book view; each sentence also knows its printed page."""
+    chapters = epub_script(epub)
+    try:
+        pages = {int(k): v for k, v in json.load(open(meta))["pages"].items()}
+    except Exception:
+        pages = {}
+    for c in chapters:
+        for x in c["segs"]:
+            pp = pages.get(x["s"], [])
+            x["pg"] = pp[x["b"]] if x["b"] < len(pp) else (pp[-1] if pp else 1)
+        c["p0"] = c["segs"][0]["pg"] if c["segs"] else 1
+    return chapters
+
 # ------------------------------------------------------------------ MP3 frames
 _BR = {1: [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320],
        2: [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160]}
@@ -615,7 +820,7 @@ class Audiobooks:
             st = os.stat(path)
         except OSError:
             return None
-        stamp = f"{SCRIPT_V}-{st.st_size}-{int(st.st_mtime)}"
+        stamp = f"{SCRIPT_V}-{st.st_size}-{int(st.st_mtime)}" + (f"-bv{BOOKVIEW_V}" if b["fmt"] == "pdf" else "")
         with self.lock:
             hit = self.scripts.get(bid)
             if hit and hit[0] == stamp:
@@ -630,7 +835,11 @@ class Audiobooks:
             pass
         if sc is None:
             t0 = time.time()
-            chapters = epub_script(path) if b["fmt"] == "epub" else pdf_script(path, self.pypdf()) if b["fmt"] == "pdf" else []
+            if b["fmt"] == "pdf":
+                bv = bookview(self.books, bid, path, b.get("title"), b.get("author"), self.pypdf())
+                chapters = pdf_audio_script(bv, bookview_paths(self.books, bid)[1]) if bv else pdf_script(path, self.pypdf())
+            else:
+                chapters = epub_script(path) if b["fmt"] == "epub" else []
             for c in chapters:
                 c["h"] = hashlib.sha1((json.dumps(GAP, sort_keys=True) + "\n".join(x["t"] + "|" + x["g"] for x in c["segs"])).encode()).hexdigest()[:10]
                 c["chars"] = sum(len(x["t"]) for x in c["segs"])
@@ -670,7 +879,7 @@ class Audiobooks:
                 ready += 1; total += t["dur"]
             else:
                 left_chars += c["chars"]; total += _est(c["chars"])
-            chs.append({"title": c["title"], "s0": c["s0"], "est": round(_est(c["chars"]), 1),
+            chs.append({"title": c["title"], "s0": c["s0"], "p0": c.get("p0"), "est": round(_est(c["chars"]), 1),
                         "dur": t["dur"] if t else None, "n": len(c["segs"]),
                         "url": f"/audiobook/{bid}/{voice}/{i}.mp3?h={c['h']}" if t else None})
         with self.lock:
@@ -689,7 +898,8 @@ class Audiobooks:
         starts = t["starts"] if t else None
         return {"i": i, "title": c["title"], "dur": t["dur"] if t else None, "est": round(_est(c["chars"]), 1),
                 "url": f"/audiobook/{bid}/{voice}/{i}.mp3?h={c['h']}" if t else None,
-                "segs": [[x["t"], x["s"], x["b"], x["k"], starts[j] if starts else None, x["g"]] for j, x in enumerate(c["segs"])]}
+                "segs": [[x["t"], x["s"], x["b"], x["k"], starts[j] if starts else None, x["g"], x.get("pg")]
+                         for j, x in enumerate(c["segs"])]}
 
     def file(self, bid, voice, i):
         sc = self.script(bid)

@@ -207,6 +207,7 @@
 <div class="top">
   <button class="ib" onclick="location.href='/'" title="Back to your books" aria-label="Back to your books"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg><span>Books</span></button>
   <div class="title" id="title"></div>
+  <button class="ib" id="viewbtn" style="display:none" onclick="switchView()" title="Show the original pages" aria-label="Show the original pages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4"/></svg><span id="viewlbl">Pages</span></button>
   <button class="ib" onclick="drawer('search')" title="Search this book" aria-label="Search this book"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search</span></button>
   <button class="ib" onclick="drawer('toc')" title="Contents" aria-label="Contents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Contents</span></button>
   <button class="ib" onclick="drawer('notes')" title="Highlights and notes" aria-label="Highlights and notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h4"/></svg><span>Notes</span></button>
@@ -345,18 +346,53 @@ if (OFF && navigator.serviceWorker.controller) {
 // A book saved on this phone that changed on the server since (Book Scout repaired it): drop the old copy
 // before opening, so the fixed one is read now and saved again afterwards.
 async function freshCopy() {
-  if (!OFF || !navigator.onLine || !B.size) return;
+  const f = bookFile(), size = BOOKVIEW ? B.bv : B.size;
+  if (!OFF || !navigator.onLine || !size) return;
   try {
-    const c = await caches.open("bs-books"), hit = await c.match("/file/" + ID);
+    const c = await caches.open("bs-books"), hit = await c.match(f);
     const len = hit && +hit.headers.get("Content-Length");
-    if (hit && len && len !== B.size) { await c.delete("/file/" + ID); await c.add("/file/" + ID); }
+    if (hit && len && len !== size) { await c.delete(f); await c.add(f); }
   } catch (e) {}
+}
+// PDFs open as a book (their text in the reader's own style) unless you chose the original pages for this one
+let BOOKVIEW = false;
+const VIEWKEY = "bs-pdfview-" + ID;
+const bookFile = () => BOOKVIEW ? "/bookview/" + ID : "/file/" + ID;
+function pageHref(n) {  // the book-view chapter holding printed page n, at that page
+  let href = null;
+  EB.spine.spineItems.forEach(it => { const m = /-p(\d+)\.xhtml$/.exec(it.href); if (m && +m[1] <= n) href = it.href; });
+  return href ? href + "#page-" + n : undefined;
+}
+function printedPage() {  // the printed page the book-view page you're looking at starts on
+  const info = epubInfo(); if (!info) return 1;
+  let n = null, e = null; const L = R.currentLocation();
+  try { n = info.c.range(L.start.cfi).startContainer; } catch (x) {}
+  try { e = info.c.range(L.end.cfi).startContainer; } catch (x) {}
+  const sec = EB.spine.get(info.idx), m = sec && /-p(\d+)\.xhtml$/.exec(sec.href);
+  let pg = m ? +m[1] : 1;
+  const after = (a, b) => a === b || (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);  // b at or after a
+  for (const mk of info.c.document.querySelectorAll('span[id^="page-"]')) {
+    if (!n || after(mk, n)) { pg = +mk.id.slice(5); continue; }   // a page that began before this screen
+    if (e && after(mk, e)) pg = +mk.id.slice(5);                   // a new page begins on this screen: that one
+    break;
+  }
+  return pg;
+}
+// a PDF's audio made from its printed pages (before book view): its places are page numbers
+const pageAudio = () => B.fmt === "pdf" && TTS.st && !TTS.st.local && TTS.st.chapters.length && !TTS.st.chapters.some(c => c.p0);
+function switchView(go) {  // book view <-> original pages, at the same place
+  const toPages = BOOKVIEW;
+  if (go == null) go = toPages ? String(printedPage()) : String(pageNo);
+  localStorage.setItem(VIEWKEY, toPages ? "pages" : "book");
+  if (TTS.on) savePos(true);
+  const u = new URL(location.href); u.searchParams.set("go", go); u.searchParams.delete("find");
+  location.replace(u.toString());
 }
 async function keepOnPhone() {
   if (!OFF || !navigator.onLine || localStorage.getItem("bs-keep-open") === "0" || (B.size || 0) > 80e6) return;
   try {
     const c = await caches.open("bs-books");
-    if (!(await c.match("/file/" + ID))) { await c.add("/file/" + ID); if (!qs.get("find")) toast("Saved on this phone for offline reading"); }
+    if (!(await c.match(bookFile()))) { await c.add(bookFile()); if (!qs.get("find")) toast("Saved on this phone for offline reading"); }
     c.add("/cover/" + ID).catch(() => {});
     const a = await caches.open("bs-api"); a.put("/api/books/" + ID, await fetch("/api/books/" + ID));
   } catch (e) {}
@@ -411,8 +447,24 @@ async function start() {
   $("#title").textContent = B.title;
   NOTES = B.notes_list || [];
   cur.pct = B.pct || 0;  // until the book's page count is worked out, keep the saved % (never save 0 by accident)
+  if (B.fmt === "pdf") {
+    BOOKVIEW = localStorage.getItem(VIEWKEY) !== "pages";
+    $("#viewbtn").style.display = "";
+    if (BOOKVIEW && !B.bv) $("#msg").textContent = "Turning this PDF into a book (only the first time, up to a minute)...";
+  }
   await freshCopy();
-  if (B.fmt === "epub") await openEpub(); else await openPdf();
+  if (B.fmt === "epub") await openEpub("/file/" + ID);
+  else if (BOOKVIEW) {
+    try { await openEpub(bookFile()); }
+    catch (e) {  // couldn't be made into a book: the original pages
+      try { R && R.destroy(); } catch (x) {} R = null; EB = null; $("#view").replaceChildren();
+      BOOKVIEW = false; await openPdf();
+    }
+  } else await openPdf();
+  // a place given in the address (switching views) is used once: reopening later goes to your latest place
+  if (qs.get("go") && !qs.get("find")) { const u = new URL(location.href); u.searchParams.delete("go"); history.replaceState(history.state, "", u.toString()); }
+  if (B.fmt === "pdf") { const t = BOOKVIEW ? "Show the original pages" : "Show as a book";
+    $("#viewlbl").textContent = BOOKVIEW ? "Pages" : "Book"; $("#viewbtn").title = t; $("#viewbtn").setAttribute("aria-label", t); }
   $("#msg").style.display = "none";
   fillVoices();
   if (qs.get("find")) findPassage(qs.get("find"));
@@ -422,8 +474,8 @@ async function start() {
 }
 
 /* ---------------------------------------------------------------- EPUB */
-async function openEpub() {
-  EB = ePub("/file/" + ID, {openAs:"epub"});
+async function openEpub(url) {
+  EB = ePub(url, {openAs:"epub"});
   R = EB.renderTo("view", {width:"100%", height:"100%", flow:"paginated", spread:"auto", allowScriptedContent:false});
   R.themes.register("sepia", {body:{background:"#f6f1e7", color:"#2b2620"}, "a":{color:"#355070"}});
   R.themes.register("white", {body:{background:"#fff", color:"#222"}});
@@ -432,10 +484,15 @@ async function openEpub() {
   R.themes.select(prefs.theme); R.themes.fontSize(prefs.font + "%");
   R.hooks.content.register(c => lookInto(c.document));
   const go = qs.get("go") || B.loc || undefined;
-  await R.display(go && go.startsWith("epubcfi") ? go : undefined).catch(() => R.display());
+  if (BOOKVIEW && go && /^\d+$/.test(go)) {  // a printed page number: its chapter first (epub.js stalls on a #place as its very first page)
+    await EB.ready; const h = pageHref(+go) || "";
+    await R.display(h.split("#")[0] || undefined).catch(() => R.display());
+    if (h.includes("#")) await R.display(h).catch(() => {});
+  }
+  else await R.display(go && go.startsWith("epubcfi") ? go : undefined).catch(() => R.display());
   // epub.js can land one page early when the saved page began partway through a line: step on if the place is past this page
   try { const L = R.currentLocation(); if (go && go.startsWith("epubcfi") && L && L.end && new ePub.CFI().compare(go, L.end.cfi) > 0) await R.next(); } catch (e) {}
-  NOTES.filter(n => n.kind === "highlight" && n.loc).forEach(markEpub);
+  NOTES.filter(n => n.kind === "highlight" && n.loc && n.loc.startsWith("epubcfi")).forEach(markEpub);  // (page-number ones belong to a PDF's pages)
   R.on("relocated", loc => {
     cur.loc = loc.start.cfi;
     if (EB.locations.length()) cur.pct = Math.round(EB.locations.percentageFromCfi(cur.loc) * 1000) / 10;
@@ -478,7 +535,8 @@ async function openPdf() {
   // (the phone copy for offline reading is saved separately, after the first page is up)
   PDF = await pdfjsLib.getDocument({url:"/file/" + ID, rangeChunkSize:262144, disableAutoFetch:true, disableStream:true}).promise;
   $("#view").style.display = "none"; $("#pdfwrap").style.display = "block";
-  const g = parseInt(qs.get("go") || B.loc || "1", 10);
+  let g = parseInt(qs.get("go") || B.loc || "1", 10);
+  if (isNaN(g) && B.pct) g = Math.max(1, Math.round(B.pct / 100 * PDF.numPages));  // last read as a book: about the same place
   pageNo = Math.min(Math.max(1, isNaN(g) ? 1 : g), PDF.numPages);
   $("#slider").max = PDF.numPages; $("#slider").min = 1; $("#slider").step = 1;
   $("#slider").onchange = e => showPage(parseInt(e.target.value, 10));
@@ -849,15 +907,19 @@ function savedSpot() {
 }
 async function pageSpot() {  // the chapter and sentence where the page you're looking at starts
   let s, b;
-  if (R) { const info = epubInfo(); if (!info) return {ch: 0, seg: 0}; s = info.idx; b = startIndex(info); } else { s = pageNo; b = 0; }
+  const byPage = !R || (BOOKVIEW && pageAudio());
+  if (byPage) { s = R ? printedPage() : pageNo; b = 0; }
+  else { const info = epubInfo(); if (!info) return {ch: 0, seg: 0}; s = info.idx; b = startIndex(info); }
   const ch = TTS.st.chapters;
-  let i = 0; ch.forEach((c, k) => { if (c.s0 < s) i = k; });
+  // on a PDF's original pages, places are printed pages (p0, and each sentence's 7th field)
+  const S0 = c => !byPage ? c.s0 : (c.p0 || c.s0), SS = x => !byPage ? x[1] : (x[6] || x[1]), SB = x => !byPage ? x[2] : 0;
+  let i = 0; ch.forEach((c, k) => { if (S0(c) < s) i = k; });
   let best = {ch: i, seg: 0};
-  for (let k = i; k < ch.length && k < i + 6 && ch[k].s0 <= s; k++) {
+  for (let k = i; k < ch.length && k < i + 6 && S0(ch[k]) <= s; k++) {
     const c = await getChapter(k); if (!c || !c.segs.length) continue;
     const first = c.segs[0];
-    if (k > i && (first[1] > s || (first[1] === s && first[2] > b))) break;
-    const j = c.segs.findIndex(x => x[1] > s || (x[1] === s && x[2] >= b));
+    if (k > i && (SS(first) > s || (SS(first) === s && SB(first) > b))) break;
+    const j = c.segs.findIndex(x => SS(x) > s || (SS(x) === s && SB(x) >= b));
     if (j >= 0) best = {ch: k, seg: j};
     else best = {ch: Math.min(k + 1, ch.length - 1), seg: 0};
   }
@@ -924,7 +986,11 @@ async function follow() {
   if (TTS.browsing) return;
   const s = x[1], b = x[2], k = x[3], key = s + ":" + b;
   if (key === TTS.shown) return; TTS.shown = key;
-  if (!R) { if (PDF && pageNo !== s && s >= 1 && s <= PDF.numPages) { TTS.driving = Date.now(); await showPage(s); } return; }
+  if (!R) { const pg = x[6] || s; if (PDF && pageNo !== pg && pg >= 1 && pg <= PDF.numPages) { TTS.driving = Date.now(); await showPage(pg); } return; }
+  if (BOOKVIEW && pageAudio()) {  // audio made from the printed pages: keep its page in view
+    if (printedPage() !== s) { TTS.driving = Date.now(); const h = pageHref(s); if (h) await R.display(h).catch(() => {}); }
+    return;
+  }
   let c = R.getContents().find(q => q.sectionIndex === s);
   if (!c) {
     const sec = EB.spine.get(s); if (!sec) return;
@@ -1463,7 +1529,10 @@ async function bookmark() {
   NOTES.push({id:r.id, kind:"bookmark", loc:cur.loc, text:"", note:"", chapter:cur.chapter || (cur.pct + "%"), color:"blue", created:Date.now()/1000});
   toast("Bookmarked");
 }
-function jump(loc) { moved(R ? R.display(loc) : showPage(parseInt(loc, 10))); if (innerWidth < 700) $("#drawer").classList.remove("open"); }
+function jump(loc) {
+  if (!R && PDF && String(loc).startsWith("epubcfi")) return switchView(loc);  // a note made in book view
+  if (R && BOOKVIEW && /^\d+$/.test(loc)) loc = pageHref(+loc);                 // a note made on the pages
+  moved(R ? R.display(loc) : showPage(parseInt(loc, 10))); if (innerWidth < 700) $("#drawer").classList.remove("open"); }
 function drawer(kind, keepOpen) {
   const d = $("#drawer");
   if (!keepOpen && d.classList.contains("open") && drawerKind === kind) { d.classList.remove("open"); return; }
