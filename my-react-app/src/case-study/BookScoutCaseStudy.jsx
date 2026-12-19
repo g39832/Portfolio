@@ -3,12 +3,12 @@ import Reveal from '../Reveal'
 
 const facts = [
   { value: '88', label: 'free, legal books' },
-  { value: '~20×', label: 'real time, audio on a GPU' },
+  { value: 'Offline', label: 'reading and listening' },
   { value: '85 s → 11 s', label: 'slowest PDF to first page' },
   { value: '0', label: 'pages open to the internet' },
 ]
 
-const stack = ['Python', 'SQLite', 'JavaScript', 'Service Worker', 'IndexedDB', 'epub.js', 'pdf.js', 'Kokoro TTS', 'NVIDIA GPU', 'Docker', 'k3s (Kubernetes)', 'pikepdf', 'pypdf', 'restic', 'Backblaze B2', 'Tailscale']
+const stack = ['Python', 'SQLite', 'JavaScript', 'Service Worker', 'IndexedDB', 'epub.js', 'pdf.js', 'Kokoro TTS', 'Docker', 'k3s (Kubernetes)', 'pikepdf', 'pypdf', 'restic', 'Backblaze B2', 'Tailscale']
 
 const problems = [
   {
@@ -23,13 +23,8 @@ const problems = [
   },
   {
     title: 'Every book is an audiobook',
-    body: 'The phone’s built-in voice sounded robotic, so I run Kokoro, an open-source neural voice, on my own hardware. A background worker splits each book into chapters and paragraphs, has each one read with natural pauses between them, and joins the clips into one MP3 per chapter with exact start times. The player keeps your place to the second, works on the lock screen and in the car, and has speed, sleep timer and chapter controls.',
+    body: 'The phone’s built-in voice sounded robotic, so I run Kokoro, an open-source neural voice, on my own server. A background worker splits each book into chapters and paragraphs, has each one read with natural pauses between them, and joins the clips into one MP3 per chapter with exact start times. The player keeps your place to the second, works on the lock screen and in the car, and has speed, sleep timer and chapter controls.',
     tag: 'Text to speech',
-  },
-  {
-    title: 'Borrowing a gaming GPU',
-    body: 'On the mini PC’s CPU the voice made about 1.9 minutes of audio per minute, so a long book took half a day. My laptop has an NVIDIA RTX 3050, so I run the voice server in Docker on it with GPU access. The app tries each voice server in order: the laptop first, and the cluster’s own voice if the laptop is off or asleep. Audiobooks now come out at about 20 times real time, and nothing breaks when the laptop goes away.',
-    tag: 'GPU offload · failover',
   },
   {
     title: 'Accounts for the household',
@@ -38,19 +33,10 @@ const problems = [
   },
 ]
 
-const lessons = [
-  ['The voice server that ran out of memory every ten minutes', 'Kubernetes kept killing the voice pod for using too much memory. The model wasn’t growing: glibc was keeping freed memory for itself, about 100 MB a minute. Two environment variables (MALLOC_ARENA_MAX and a lower trim threshold) kept it flat at about 1.3 GB, with no change in speed.'],
-  ['“Voice is down” while it was busy working', 'The readiness check gave the voice server one second to answer, but while it read a long paragraph it took several seconds. Kubernetes marked it unready, and the app gave up on it. A longer timeout and a few more allowed failures fixed it.'],
-  ['A PDF that took 85 seconds to open', 'pdf.js checks the last page before showing the first, and some LaTeX PDFs scatter their pages through the whole file, so a phone downloaded about 20 MB first. The server now repacks each PDF with pikepdf and checks that the page count, outline and text still match the original. The slowest one dropped to about 11 seconds on a slow connection.'],
-  ['The Wi-Fi was the bottleneck', 'Both machines were on 2.4 GHz Wi-Fi at well under 1 MB/s between them. Moving the mini PC to 5 GHz roughly tripled it.'],
-  ['A phone that opened the wrong book', 'SQLite reuses a deleted row’s id, and phones had cached the old book under that id. Book ids are now never reused, and the service worker clears the stale ones.'],
-  ['Filling a disk with a 20 GB image', 'While setting up the GPU voice, pulling a large image filled my laptop’s drive and crashed Docker. I freed space from package caches, restarted it, and used an image that was already on disk. Now I check free space before pulling anything big.'],
-]
-
 const AudioDiagram = () => (
   <svg className="cs-diagram" viewBox="0 0 760 300" role="img" aria-labelledby="bs-diagram-title">
     <title id="bs-diagram-title">
-      Phones and computers reach Book Scout over a private network. Book Scout runs in the k3s cluster with its books on an SSD. A background worker sends paragraphs to the GPU voice on the laptop first, and to the cluster voice if the laptop is off. Finished chapters are saved as MP3s, and the books are backed up every night to Backblaze B2.
+      Phones and computers reach Book Scout over a private network. Book Scout runs in the k3s cluster with its books on an SSD. A background worker sends paragraphs to the voice server. Finished chapters are saved as MP3s, and the books are backed up every night to Backblaze B2.
     </title>
     <defs>
       <marker id="bs-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -60,7 +46,7 @@ const AudioDiagram = () => (
 
     <g className="cs-diagram-group">
       <rect x="200" y="8" width="320" height="270" rx="18" />
-      <text x="212" y="272">k3s cluster · mini PC</text>
+      <text x="212" y="272">k3s cluster</text>
     </g>
 
     <g className="cs-diagram-node">
@@ -74,14 +60,9 @@ const AudioDiagram = () => (
       <text x="360" y="80" className="cs-diagram-sub">Python + SQLite</text>
     </g>
     <g className="cs-diagram-node">
-      <rect x="230" y="130" width="120" height="62" rx="14" />
-      <text x="290" y="157">Audio</text>
-      <text x="290" y="176" className="cs-diagram-sub">worker</text>
-    </g>
-    <g className="cs-diagram-node">
-      <rect x="370" y="130" width="120" height="62" rx="14" />
-      <text x="430" y="157">CPU voice</text>
-      <text x="430" y="176" className="cs-diagram-sub">fallback</text>
+      <rect x="230" y="130" width="260" height="62" rx="14" />
+      <text x="360" y="157">Audiobook maker</text>
+      <text x="360" y="176" className="cs-diagram-sub">chapters, in listening order</text>
     </g>
     <g className="cs-diagram-node">
       <rect x="230" y="208" width="260" height="44" rx="14" />
@@ -89,8 +70,8 @@ const AudioDiagram = () => (
     </g>
     <g className="cs-diagram-node cs-diagram-main">
       <rect x="570" y="40" width="180" height="76" rx="14" />
-      <text x="660" y="72">Laptop GPU</text>
-      <text x="660" y="92" className="cs-diagram-sub">RTX 3050 · ~20×</text>
+      <text x="660" y="72">Kokoro voice</text>
+      <text x="660" y="92" className="cs-diagram-sub">open-source neural TTS</text>
     </g>
     <g className="cs-diagram-node">
       <rect x="570" y="190" width="180" height="62" rx="14" />
@@ -100,14 +81,13 @@ const AudioDiagram = () => (
 
     <g className="cs-diagram-edge" markerEnd="url(#bs-arrow)">
       <path d="M170 125C200 110 205 70 226 66" />
-      <path d="M290 100V126" />
-      <path d="M330 130C350 112 500 114 566 90" />
-      <path d="M350 172H366" />
-      <path d="M290 192V204" />
+      <path d="M360 100V126" />
+      <path d="M490 150C530 150 540 100 566 90" />
+      <path d="M360 192V204" />
       <path d="M490 230H566" />
     </g>
     <text x="178" y="98" className="cs-diagram-label">private</text>
-    <text x="500" y="110" className="cs-diagram-label">first</text>
+    <text x="520" y="132" className="cs-diagram-label">text</text>
     <text x="500" y="222" className="cs-diagram-label">backup</text>
   </svg>
 )
@@ -124,10 +104,10 @@ function BookScoutCaseStudy() {
           I wanted one place to read and listen to the free books I’m learning from: open textbooks on Linux,
           networking and Kubernetes, plus Creative Commons science fiction. Book Scout finds them, keeps a copy of each
           on my own server, lets me read them offline on my phone, and turns every one into an audiobook with a
-          natural voice, made on my own hardware.
+          natural voice, made on my own server.
         </p>
         <div className="cs-actions">
-          <a className="btn btn-primary" href="#gpu">How the GPU fits in</a>
+          <a className="btn btn-primary" href="#gpu">How it fits together</a>
           <a className="btn btn-outline" href="https://github.com/g39832/Portfolio/tree/main/cluster/library" target="_blank" rel="noreferrer">
             Browse the code
           </a>
@@ -186,8 +166,8 @@ function BookScoutCaseStudy() {
           <p>
             Book Scout is a small Python server with SQLite and plain JavaScript pages, running in my homelab’s k3s
             cluster. The audio worker turns books into chapters in the background, in the order I’m most likely to
-            listen to them: books I’ve started first, then stories, then long technical books. It sends paragraphs to
-            the fastest voice server that answers, which is the GPU in my laptop when it’s on.
+            listen to them: books I’ve started first, then stories, then long technical books. Each paragraph goes to
+            an open-source neural voice, and the finished clips are joined into one file per chapter.
           </p>
           <AudioDiagram />
         </Reveal>
@@ -217,28 +197,12 @@ function BookScoutCaseStudy() {
         </figure>
       </Reveal>
 
-      <section className="cs-section" aria-labelledby="broke">
-        <Reveal>
-          <h2 id="broke">Things that broke, and what they taught me</h2>
-          <dl className="cs-lessons">
-            {lessons.map(([what, why]) => (
-              <div key={what}>
-                <dt>{what}</dt>
-                <dd>{why}</dd>
-              </div>
-            ))}
-          </dl>
-        </Reveal>
-      </section>
-
       <section className="cs-section" aria-labelledby="result">
         <Reveal>
           <h2 id="result">The result</h2>
           <p>
             Nearly ninety free books on the subjects I’m studying, all stored at home, readable offline, and each
-            one turning into a full audiobook. A 600-page technical book that used to take half a day to voice now takes
-            about an hour, and if the laptop is off the cluster quietly carries on by itself. Everything is backed up
-            off-site every night.
+            one turning into a full audiobook. Everything is backed up off-site every night.
           </p>
           <ul className="project-tags cs-stack" aria-label="Tech stack">
             {stack.map((item) => (

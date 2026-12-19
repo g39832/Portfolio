@@ -11,10 +11,8 @@ import { projects, miniProjects } from './projects'
 const navLinks = [
   { href: '#hero', label: 'Home' },
   { href: '#about', label: 'About' },
-  { href: '#achievements', label: 'Achievements' },
   { href: '#projects', label: 'Projects' },
   { href: '#mini-projects', label: 'Mini Projects' },
-  { href: '#hardware', label: 'Hardware' },
   { href: '#skills', label: 'Skills' },
   { href: '#working-on', label: 'Working On' },
   { href: '#blog', label: 'Blog' },
@@ -100,28 +98,6 @@ const pillars = [
     title: 'Learn',
     copy: 'A CIT student at SKYCTC diving into embedded systems, robotics, and Linux.',
   },
-]
-
-const hardware = [
-  {
-    title: 'Self-hosted web server',
-    copy: 'This site runs on my own three-node Kubernetes cluster (a mini PC and two Raspberry Pis), deployed by Argo CD and reached through a Cloudflare Tunnel with no open ports.',
-  },
-  {
-    title: 'Home network',
-    copy: 'Three Pi-hole DNS servers on three machines with tested failover, Tailscale for remote access, and nothing exposed to the internet but the tunnel.',
-  },
-  {
-    title: 'Repair bench',
-    copy: 'Diagnosing and repairing laptops, desktops and components as an IT technician at Dispo Tech.',
-  },
-]
-
-const achievements = [
-  { value: '1,400+', label: 'Items tracked every day in Dispodex' },
-  { value: '190+', label: 'Automated tests keeping it reliable' },
-  { value: 'STLP', label: 'Engineer & Ambassador' },
-  { value: 'CIT', label: 'Computer & Information Technology student at SKYCTC' },
 ]
 
 // Shown instead of a GitHub link when a project's code is in a private repository.
@@ -493,24 +469,6 @@ function App() {
             </div>
           </section>
 
-          <section id="achievements" className="achievements">
-            <div className="container">
-              <Reveal>
-                <h2>Achievements</h2>
-              </Reveal>
-              <div className="achievements-grid">
-                {achievements.map((item, index) => (
-                  <Reveal key={item.label} delay={index * 70}>
-                    <div className="achievement-card">
-                      <span className="achievement-number">{item.value}</span>
-                      <span className="achievement-label">{item.label}</span>
-                    </div>
-                  </Reveal>
-                ))}
-              </div>
-            </div>
-          </section>
-
           <section id="projects" className="projects">
             <div className="container">
               <Reveal>
@@ -741,42 +699,6 @@ function App() {
                   </button>
                 </div>
               </Reveal>
-            </div>
-          </section>
-
-          <section id="hardware" className="hardware">
-            <div className="container">
-              <Reveal>
-                <h2>Hardware</h2>
-              </Reveal>
-              <Reveal delay={80}>
-                <p className="section-copy">I build with my hands as well as with code.</p>
-              </Reveal>
-              <div className="hardware-layout">
-                <Reveal variant="left">
-                  <figure className="hardware-photo">
-                    <img
-                      src="/pi-handheld.jpg"
-                      alt="A handheld Raspberry Pi computer in a black 3D-printed case, with a touchscreen showing this portfolio above a small wireless keyboard"
-                      loading="lazy"
-                      decoding="async"
-                      width="1400"
-                      height="1193"
-                    />
-                    <figcaption>My Raspberry Pi handheld: a touchscreen and mini keyboard in a 3D-printed case, showing this site.</figcaption>
-                  </figure>
-                </Reveal>
-                <div className="hardware-list">
-                  {hardware.map((item, index) => (
-                    <Reveal key={item.title} variant="right" delay={index * 90}>
-                      <div className="hardware-item">
-                        <h3>{item.title}</h3>
-                        <p>{item.copy}</p>
-                      </div>
-                    </Reveal>
-                  ))}
-                </div>
-              </div>
             </div>
           </section>
 

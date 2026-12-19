@@ -67,20 +67,20 @@ export const projects = [
     id: 'bookscout',
     title: 'Book Scout — Private Library + Audiobooks',
     featured: false,
-    stat: '88 free books · offline on phones · audiobooks ~20× real time on a GPU',
+    stat: '88 free books · offline on phones · every book an audiobook',
     screenshot: '/BookScout.jpg',
     alt: "Book Scout's home page: books being read, books being listened to, and recently opened covers",
-    tags: ['Python', 'SQLite', 'JavaScript', 'PWA', 'Kokoro TTS', 'NVIDIA GPU', 'Docker', 'Kubernetes (k3s)'],
+    tags: ['Python', 'SQLite', 'JavaScript', 'PWA', 'Kokoro TTS', 'Docker', 'Kubernetes (k3s)'],
     summary:
-      'A self-hosted library of free, legally shared books that I read offline on my phone. Every book also becomes a full audiobook in a natural neural voice, made on my own hardware.',
+      'A self-hosted library of free, legally shared books that I read offline on my phone. Every book also becomes a full audiobook in a natural neural voice, made on my own server.',
     writeup:
       'Book Scout searches trusted free sources each week (open textbooks, Project Gutenberg, Standard Ebooks, authors\' Creative Commons releases) for the topics I study, and keeps a copy of every book on my server. The reader is mobile-first and works offline, with notes, highlights and progress synced per person. A background worker turns each book into chapter MP3s with Kokoro, an open-source voice, and the player works on the lock screen and in the car.',
     problem:
       'Free books were scattered across websites with links that broke, my place never followed me between devices, nothing worked offline, and phone read-aloud sounded robotic.',
     solution:
-      'A small Python + SQLite server in my k3s cluster, an offline-first web app (service worker + IndexedDB), PDF repacking with pikepdf for fast phone loading, and an audiobook pipeline that sends work to my laptop\'s RTX 3050 first and falls back to the cluster\'s CPU voice when the laptop is off.',
+      'A small Python + SQLite server in my k3s cluster, an offline-first web app (service worker + IndexedDB), PDF repacking with pikepdf for fast phone loading, and a background audiobook pipeline that makes every book ahead of time in the order I\'m likely to listen.',
     impact:
-      'Audiobooks went from about 1.9× to about 20× real time, the slowest PDF went from 85 s to 11 s to open on a slow connection, and the voice server stopped crashing once I traced its memory growth to glibc and tuned it.',
+      'The slowest PDF went from 85 s to 11 s to open on a slow connection, every book plays as an audiobook with your place saved to the second, and the whole library works offline on a phone.',
     gallery: [
       { src: '/BookScout.jpg', alt: "Book Scout's home page", caption: 'Home: what I\'m reading and listening to.' },
       { src: '/BookScout-player.jpg', alt: 'The audiobook player on a phone', caption: 'The audiobook player on a phone.', fit: 'contain' },
