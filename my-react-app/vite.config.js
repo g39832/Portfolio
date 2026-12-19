@@ -23,6 +23,7 @@ export default defineConfig({
         main: resolve(import.meta.dirname, 'index.html'),
         dispodex: resolve(import.meta.dirname, 'case-studies/dispodex/index.html'),
         homelab: resolve(import.meta.dirname, 'case-studies/homelab/index.html'),
+        bookscout: resolve(import.meta.dirname, 'case-studies/bookscout/index.html'),
         status: resolve(import.meta.dirname, 'status/index.html'),
         hire: resolve(import.meta.dirname, 'hire/index.html'),
       },
