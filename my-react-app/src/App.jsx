@@ -9,12 +9,9 @@ import { ChevronIcon, MoonIcon, PauseIcon, PlayIcon, SunIcon } from './icons'
 import { projects, miniProjects } from './projects'
 
 const navLinks = [
-  { href: '#hero', label: 'Home' },
   { href: '#about', label: 'About' },
   { href: '#projects', label: 'Projects' },
-  { href: '#mini-projects', label: 'Mini Projects' },
   { href: '#skills', label: 'Skills' },
-  { href: '#working-on', label: 'Working On' },
   { href: '#blog', label: 'Blog' },
   { href: '#contact', label: 'Contact' },
   { href: '/hire/', label: 'Hiring?' },
@@ -43,24 +40,6 @@ const workingOn = [
   {
     icon: (
       <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H5.17L4 17.17V4h16v12z"/>
-      </svg>
-    ),
-    label: 'Arduino & Robotics Projects',
-    note: 'Designing an obstacle-avoiding rover',
-  },
-  {
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <path d="M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z"/>
-      </svg>
-    ),
-    label: 'Embedded Systems',
-    note: 'Learning C and microcontroller fundamentals',
-  },
-  {
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
         <path d="M20 15.31L23.31 12 20 8.69V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69zM12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6 6 2.69 6 6-2.69 6-6 6z"/>
       </svg>
     ),
@@ -77,8 +56,8 @@ const pillars = [
         <path d="M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z"/>
       </svg>
     ),
-    title: 'Fix',
-    copy: 'Hands-on diagnostics and repair of laptops, desktops and Linux machines for real customers.',
+    title: 'Troubleshoot',
+    copy: '3.5 years of IT support: tracking down faults in Windows, Linux and networks for real customers.',
   },
   {
     icon: (
@@ -87,7 +66,7 @@ const pillars = [
       </svg>
     ),
     title: 'Build',
-    copy: 'Full-stack apps shipped to real businesses — from schema to interface.',
+    copy: 'Full-stack apps for real businesses, from the database schema to the interface, with automated tests.',
   },
   {
     icon: (
@@ -95,8 +74,8 @@ const pillars = [
         <path d="M15 9H9v6h6V9zm-2 4h-2v-2h2v2zm8-7v2h-2v2h2v2h-2v2h2v2h-2v2h2v2h-6c-1.1 0-2-.9-2-2v-2h-2v2c0 1.1-.9 2-2 2H5c-1.1 0-2-.9-2-2v-2h2v-2H3v-2h2v-2H3V9h2V7H3V5c0-1.1.9-2 2-2h6c1.1 0 2 .9 2 2v2h2V5c0-1.1.9-2 2-2h6v2z"/>
       </svg>
     ),
-    title: 'Learn',
-    copy: 'A CIT student at SKYCTC diving into embedded systems, robotics, and Linux.',
+    title: 'Run',
+    copy: 'Docker, Kubernetes, CI/CD, monitoring and tested backups, on a cluster I operate myself.',
   },
 ]
 
@@ -390,19 +369,19 @@ function App() {
               </Reveal>
               <Reveal delay={180}>
                 <p className="hero-copy">
-                  Tech repair professional, CIT student at SKYCTC, and self-driven developer with a passion
-                  for building things — from fixing hardware to shipping software.
+                  I build software that businesses run on every day, then deploy and run it myself on
+                  Kubernetes. CIT student at SKYCTC with 3.5 years of hands-on IT experience.
                 </p>
               </Reveal>
               <Reveal delay={250}>
                 <div className="hero-stats">
                   <div className="hero-stat">
-                    <strong>500+</strong>
-                    <span>Devices Repaired</span>
+                    <strong>1,400+</strong>
+                    <span>Items Tracked Daily</span>
                   </div>
                   <div className="hero-stat">
-                    <strong>3.5 yrs</strong>
-                    <span>IT Experience</span>
+                    <strong>800+</strong>
+                    <span>Automated Tests</span>
                   </div>
                   <div className="hero-stat">
                     <strong>5</strong>
@@ -426,6 +405,12 @@ function App() {
                   </a>
                 </div>
               </Reveal>
+              <Reveal delay={360}>
+                <p className="hero-open">
+                  Open to junior developer, DevOps and IT roles · Bowling Green, KY ·{' '}
+                  <a href="mailto:Grayson123007@gmail.com?subject=Opportunity%20for%20Grayson">Email me</a>
+                </p>
+              </Reveal>
               <Reveal delay={400}>
                 <LabStrip />
               </Reveal>
@@ -442,17 +427,12 @@ function App() {
               </Reveal>
               <Reveal delay={80}>
                 <p className="section-copy">
-                  I&apos;m a Computer &amp; Information Technology (CIT) student at SKYCTC with a passion for building systems from the hardware up.
+                  I&apos;m a Computer &amp; Information Technology student at SKYCTC who builds software for real users. Dispodex, my inventory system, runs a computer refurbishing shop every day, and Bluegrass CRM is live in production for contractors.
                 </p>
               </Reveal>
               <Reveal delay={160}>
                 <p className="section-copy">
-                  I have 3.5 years of IT experience repairing and troubleshooting computers, Linux systems, and hardware. I&apos;ve repaired more than 500 devices, built internal business software, run my own three-node Kubernetes homelab with GitOps, monitoring and off-site backups, and enjoy working on embedded systems, robotics, full-stack development, and hardware projects.
-                </p>
-              </Reveal>
-              <Reveal delay={240}>
-                <p className="section-copy">
-                  My goal is to become a skilled engineer capable of building both software and hardware systems.
+                  I work with the people who use what I build, ship changes quickly, and look after it in production: tests, monitoring, backups and fixes. Everything I host runs on my own three-node Kubernetes cluster, deployed with GitOps. 3.5 years of IT troubleshooting taught me to track a problem down to its cause, not just patch it.
                 </p>
               </Reveal>
               <div className="pillars-grid">
@@ -713,51 +693,43 @@ function App() {
               <div className="skills-categories">
                 <Reveal delay={0}>
                   <div className="skill-category">
-                    <h3>Software Development</h3>
+                    <h3>Languages &amp; Frameworks</h3>
                     <ul className="skills-list">
                       <li>Python <span className="cert-badge">Certified</span></li>
                       <li>Django</li>
+                      <li>JavaScript</li>
+                      <li>React</li>
+                      <li>Node.js</li>
                       <li>PHP</li>
                       <li>HTML / CSS <span className="cert-badge">Certified</span></li>
-                      <li>JavaScript</li>
-                      <li>Node.js</li>
-                      <li>React</li>
-                      <li>Databases</li>
-                      <li>Git / GitHub</li>
                     </ul>
                   </div>
                 </Reveal>
                 <Reveal delay={100}>
                   <div className="skill-category">
-                    <h3>Systems &amp; IT</h3>
+                    <h3>Data &amp; Delivery</h3>
                     <ul className="skills-list">
-                      <li>Linux</li>
-                      <li>Windows</li>
-                      <li>Hardware Repair</li>
-                      <li>Diagnostics</li>
-                      <li>Technical Support</li>
-                      <li>DevOps</li>
-                      <li>Kubernetes (k3s)</li>
-                      <li>Docker</li>
+                      <li>PostgreSQL / SQLite</li>
+                      <li>Automated testing (pytest, Vitest)</li>
+                      <li>Git / GitHub</li>
                       <li>CI/CD (GitHub Actions)</li>
-                      <li>GitOps (Argo CD)</li>
-                      <li>Prometheus / Grafana / Loki</li>
-                      <li>Ansible</li>
-                      <li>Backups &amp; Restore (restic)</li>
-                      <li>Cloudflare</li>
-                      <li>Tailscale</li>
-                      <li>Networking</li>
+                      <li>Docker</li>
+                      <li>REST APIs (Square, eBay)</li>
                     </ul>
                   </div>
                 </Reveal>
                 <Reveal delay={200}>
                   <div className="skill-category">
-                    <h3>Hardware &amp; Engineering</h3>
+                    <h3>Infrastructure &amp; Ops</h3>
                     <ul className="skills-list">
-                      <li>Raspberry Pi</li>
-                      <li>Embedded Systems</li>
-                      <li>Computer Hardware</li>
-                      <li>C</li>
+                      <li>Linux / Windows</li>
+                      <li>Kubernetes (k3s)</li>
+                      <li>GitOps (Argo CD)</li>
+                      <li>Prometheus / Grafana / Loki</li>
+                      <li>Ansible</li>
+                      <li>Backups &amp; Restore (restic)</li>
+                      <li>Cloudflare / Tailscale / Networking</li>
+                      <li>Troubleshooting &amp; Support</li>
                     </ul>
                   </div>
                 </Reveal>
@@ -798,9 +770,20 @@ function App() {
                 <h2>Contact</h2>
               </Reveal>
               <Reveal delay={80}>
-                <p className="section-copy">Want to connect or collaborate? Find me on the platforms below.</p>
+                <p className="section-copy">Hiring, or want to work together? Email is the fastest way to reach me.</p>
               </Reveal>
               <div className="contact-links">
+                <Reveal delay={0}>
+                  <a
+                    href="mailto:Grayson123007@gmail.com?subject=Opportunity%20for%20Grayson"
+                    className="contact-link"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/>
+                    </svg>
+                    Email
+                  </a>
+                </Reveal>
                 <Reveal delay={0}>
                   <a
                     href="https://github.com/g39832"
@@ -825,30 +808,6 @@ function App() {
                       <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
                     </svg>
                     LinkedIn
-                  </a>
-                </Reveal>
-                <Reveal delay={120}>
-                  <a
-                    href="https://www.instagram.com/grayson16692/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="contact-link"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                      <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/>
-                    </svg>
-                    Instagram
-                  </a>
-                </Reveal>
-                <Reveal delay={180}>
-                  <a
-                    href="mailto:Grayson123007@gmail.com"
-                    className="contact-link"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                      <path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/>
-                    </svg>
-                    Email
                   </a>
                 </Reveal>
                 <Reveal delay={240}>
