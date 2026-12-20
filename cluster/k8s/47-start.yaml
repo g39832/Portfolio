@@ -70,6 +70,7 @@ spec:
     metadata:
       labels: {app: start}
     spec:
+      nodeSelector: {kubernetes.io/hostname: minipc}   # on the mini PC's fast Wi-Fi, not a Pi's (2026-12-20)
       containers:
         - name: nginx
           image: nginxinc/nginx-unprivileged:1.28-alpine
