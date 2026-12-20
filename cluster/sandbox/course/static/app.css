@@ -299,3 +299,40 @@ details.notes > summary { cursor: pointer; font-weight: 620; font-size: 18px; le
 .gymgrid .gym .bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .08); overflow: hidden; display: block; }
 .gymgrid .gym .bar i { display: block; height: 100%; background: var(--accent, #5e8bff); }
 .gymgrid .gym:hover { border-color: rgba(94, 139, 255, .45); }
+
+/* ---------- section tabs under the top bar ---------- */
+.subnav { max-width: 920px; margin: 0 auto; padding: 14px max(16px, env(safe-area-inset-left)) 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.subnav::-webkit-scrollbar { display: none; }
+.subnav a { flex: none; display: inline-flex; align-items: center; min-height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); color: var(--ink-3); text-decoration: none; font-size: 14px; font-weight: 500; }
+.subnav a:hover { color: var(--ink); border-color: var(--line-2); }
+.subnav a[aria-current="page"] { color: var(--ink); border-color: var(--accent); background: rgba(94, 139, 255, .1); }
+body.lesson-page .subnav { display: none; }
+.subnav:not([hidden]) + main { padding-top: 8px; }
+
+/* ---------- home: today tiles, the path, the tucked-away extras ---------- */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 12px; }
+.tile { display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: inherit; padding: 14px 16px; }
+.tile small { font-size: 13.5px; line-height: 1.45; }
+.stages { display: flex; flex-direction: column; gap: 8px; }
+.stage-row { display: grid; grid-template-columns: 34px 1fr auto; gap: 12px; align-items: center; text-decoration: none; color: inherit; padding: 12px 16px; }
+.stage-row .tnum, .stage .tnum { font: 600 14px/1 var(--mono); color: var(--ink-3); }
+.stage-row.done .tnum { color: var(--ok); }
+.stage-row .tbody { display: flex; flex-direction: column; gap: 4px; }
+.stage-row small { font-size: 13px; }
+.stage-row .pct { font: 500 13px var(--mono); color: var(--ink-3); }
+details.more { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 6px; }
+details.more > summary { cursor: pointer; color: var(--ink-2); font-weight: 550; min-height: 44px; display: flex; align-items: center; }
+details.more > h2:first-of-type { margin-top: 14px; }
+
+/* ---------- topics grouped by step ---------- */
+.stage { margin-top: 34px; }
+.stage-head { margin-bottom: 12px; }
+.stage-head h2 { margin: 2px 0 4px; }
+.stage-head p { margin: 0 0 4px; }
+.stage-labs { font-size: 14px; color: var(--ink-3); }
+
+/* ---------- labs page ---------- */
+.featured { display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: inherit; border-color: rgba(94, 139, 255, .4); margin-bottom: 8px; }
+.featured b { font-size: 19px; letter-spacing: -.01em; }
+.featured .bar { margin-top: 6px; }
+.stage-row .bar { margin-top: 6px; }

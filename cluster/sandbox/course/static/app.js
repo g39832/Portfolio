@@ -161,7 +161,23 @@
   }
 
   // ---------- pages ----------
-  const setNav = (name) => document.querySelectorAll(".top nav a").forEach((a) => a.dataset.nav === name ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  /* Five sections in the top bar; each page belongs to one, and the section's pages sit in a row of
+     small tabs under the bar (hidden on lessons and the full-screen Feed). */
+  const SECTIONS = {
+    home: [],
+    learn: [["topics", "Topics", "#/topics"], ["videos", "Watch-alongs", "#/videos"]],
+    practice: [["labs", "Hands-on labs", "#/labs"], ["challenges", "Break/fix incidents", "#/challenges"]],
+    review: [["review", "Quiz review", "#/review"], ["reps", "Easy reps", "#/reps"], ["feed", "Feed", "#/feed"]],
+    plan: [["roadmap", "Roadmap", "#/roadmap"], ["event", "Event", "#/event"]],
+  };
+  const setNav = (name) => {
+    const sec = Object.keys(SECTIONS).find((k) => k === name || SECTIONS[k].some((x) => x[0] === name)) || "home";
+    document.querySelectorAll(".top nav a").forEach((a) => a.dataset.nav === sec ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+    const sub = document.getElementById("subnav");
+    const items = SECTIONS[sec].filter((x) => x[0] !== "event" || (COURSE && COURSE.event));
+    sub.hidden = items.length < 2 || name === "feed";
+    sub.innerHTML = items.map(([k, label, href]) => `<a href="${href}" ${k === name ? 'aria-current="page"' : ""}>${esc(k === "event" && COURSE.event ? COURSE.event.title : label)}</a>`).join("");
+  };
   const lessonPage = (on) => {
     document.body.classList.toggle("lesson-page", on);
     document.body.classList.toggle("with-term", on && !termHidden);
@@ -215,8 +231,13 @@
       <span class="bar"><i style="width:${Math.round((100 * n) / g.steps)}%"></i></span><small class="muted">${n ? `${n}/${g.steps} steps` : `${g.steps} steps · start`}</small></a>`; }).join("")}</div>`;
   const labsPage = () => {
     setNav("labs"); lessonPage(false);
-    view.innerHTML = `<p class="eyebrow">Learn by doing</p><h1 class="page-title">Hands-on labs</h1>
-      <p class="sub">Most of the screen is a real terminal. A small panel teaches one step at a time: a few words, the exact command, then your turn. It moves on by itself when you've done it. Start with Linux if you're new.</p>
+    const d = (COURSE.gyms || []).find((g) => g.lab === "docker"), dn = d ? Math.min(gymDone(d), d.steps) : 0;
+    view.innerHTML = `<p class="eyebrow">Practice</p><h1 class="page-title">Hands-on labs</h1>
+      <p class="sub">A real terminal fills most of the screen. A small panel walks you through one step at a time: a few words, the exact command, then your turn. It moves on by itself when you've done it.</p>
+      ${d ? `<a class="card featured" href="/gym/docker"><span class="eyebrow">Featured</span><b>Docker gym: ship one real app</b>
+        <small class="muted">Take a small Python API from your laptop to a registry, the way a dev team does it: dev tools without installs, a Dockerfile, safe and fast builds, config from the environment, Compose with Redis, debugging, a production image, CI tests, then push and deploy.</small>
+        <span class="bar"><i style="width:${Math.round((100 * dn) / d.steps)}%"></i></span><small class="muted">${dn ? `${dn}/${d.steps} steps` : `${d.steps} steps · start`}</small></a>` : ""}
+      <h2>Every lab, in path order</h2>
       ${gymCards(false)}`;
   };
 
@@ -225,51 +246,39 @@
     const st = S.stats, nx = nextLesson();
     const recent = S.progress.events.slice().reverse().filter((e) => e.kind !== "try" && e.kind !== "chstart").slice(0, 8);
     const modsDone = S.progress.modules_done || {};
+    const gyms = COURSE.gyms || [];
+    const gym = gyms.find((g) => g.lab === "docker") || gyms[0];
+    const ev = COURSE.event ? sprintInfo() : null, evOn = ev && !(ev.today > ev.ev.end && ev.n === ev.total);
+    const tile = (href, title, line) => `<a class="card tile" href="${href}"><b>${title}</b><small class="muted">${line}</small></a>`;
     view.innerHTML = `
-      <p class="eyebrow">Your DevOps course</p>
+      <p class="eyebrow">DevOps Path</p>
       <h1 class="page-title">${st.lessons_done ? "Welcome back." : "Let's start."}</h1>
-      <p class="sub">Each lesson starts from zero with a step-by-step walk-through: read one small idea, run a command in the terminal, see what it printed, keep going. Then a quiz and hands-on tasks, each checked for you.</p>
-      ${(COURSE.gyms || []).length ? `<h2 style="margin:18px 0 8px">Hands-on labs <a href="#/labs" style="font-size:15px;font-weight:500">see all →</a></h2>
-        <p class="muted" style="margin:0 0 10px">Learn by doing, beside a real terminal. Pick one and follow the steps.</p>${gymCards(true)}` : ""}
+      <p class="sub">How software gets built, shipped and kept running: write code, package it in a container, test it in a pipeline, run it on a cluster, and watch it in production. Read a little, then do it for real in a terminal.</p>
       ${nx ? `<a class="continue" href="#/l/${nx.key}" style="text-decoration:none;color:inherit">
-        <span class="eyebrow">${isDone(nx.key) ? "Review" : lessonState(nx.key).read ? "Continue" : "Up next"} · Module ${nx.mi + 1}: ${esc(nx.m.title)}</span>
+        <span class="eyebrow">${isDone(nx.key) ? "Review" : lessonState(nx.key).read ? "Continue" : "Up next"} · ${esc(nx.m.title)}</span>
         <h2>${esc(nx.l.title)}</h2>
         <span class="muted">${nx.l.minutes || 15} min · ${nx.l.tasks.length} task${nx.l.tasks.length === 1 ? "" : "s"} · ${nx.l.quiz.length} questions</span>
         <span class="btn">${lessonState(nx.key).read ? "Pick up where you left off" : "Start lesson"} →</span></a>`
-        : `<div class="continue"><h2>You finished the whole course. 🎉</h2><span class="muted">Keep your streak going in Review, or head to the capstone projects again.</span></div>`}
-      ${(() => { if (!COURSE.event) return ""; const x = sprintInfo(); if (x.today > x.ev.end && x.n === x.total) return "";
-        return `<a class="card row feedcard" href="#/event" style="margin-bottom:10px;border-color:rgba(94,139,255,.35)">
-        <span style="flex:1"><b>${esc(x.ev.title)}${x.next ? `: ${x.next.day <= x.today ? "today" : niceDay(x.next.day)}, ${esc(x.next.title)}` : ""}</b><br><small class="muted">${x.n}/${x.total} quests · ${niceDay(x.ev.start)} – ${niceDay(x.ev.end)}${x.due.length > 1 ? ` · ${x.due.length} waiting` : ""}</small></span><span>→</span></a>`; })()}
-      ${(() => { const c = currentStage(); return (COURSE.roadmap || []).length ? `<a class="card row feedcard" href="#/roadmap" style="margin-bottom:10px">
-        <span style="flex:1"><b>Your roadmap${c ? `: stage ${c.i + 1} of ${COURSE.roadmap.length}, ${esc(c.st.title)}` : ""}</b><br><small class="muted">${c ? `${esc(c.st.goal)} · ${c.info.pct}% of this stage` : "Every stage is done."} · ${st.milestones_done}/${st.milestones_total} homelab projects</small></span><span>→</span></a>` : ""; })()}
-      <a class="card row feedcard" href="#/reps" style="margin-bottom:10px">
-        <span style="flex:1"><b>Easy reps</b><br><small class="muted">One-tap questions for when music or a podcast is on. ${st.reps_today}/${st.reps_goal} today · ${st.reps_understood}/${st.reps_total} understood</small></span><span>→</span></a>
-      <a class="card row feedcard" href="#/feed">
-        <span style="flex:1"><b>Scroll the Feed</b><br><small class="muted">Short cards and quick questions, made for your phone. No terminal needed. ${st.feed_learned}/${st.feed_total} learned${st.feed_due ? ` · ${st.feed_due} back for review` : ""}</small></span><span>→</span></a>
-      <a class="card row feedcard" href="#/challenges" style="margin-top:10px">
-        <span style="flex:1"><b>Break/fix incidents</b><br><small class="muted">${(() => { const run = (COURSE.challenges || []).find((c) => ((S.progress.challenges || {})[c.id] || {}).started);
-          return run ? `Running now: ${esc(run.title)}. The clock is ticking.` : `Real breakages in your labs, against the clock. ${st.challenges_solved}/${st.challenges_total} fixed · ${st.golds} under par`; })()}</small></span><span>→</span></a>
-      ${(() => { const nv = nextVideo(); return COURSE.videos && COURSE.videos.length ? `<a class="card row feedcard" href="#/${nv ? "v/" + nv.id : "videos"}" style="margin-top:10px">
-        <span style="flex:1"><b>Watch-alongs</b><br><small class="muted">${nv ? `Next: ${esc(nv.title)} (${vidMinutes(nv)} min)` : "Every video on your plan is done."} · ${st.videos_done}/${st.videos_total} done</small></span><span>→</span></a>` : ""; })()}
+        : `<div class="continue"><h2>You finished the whole course.</h2><span class="muted">Keep your streak going in Review, or redo the capstone.</span></div>`}
+      <div class="tiles">
+        ${gym ? (() => { const n = Math.min(gymDone(gym), gym.steps); return tile(`/gym/${gym.lab}`, gym.lab === "docker" ? "Docker gym: ship an app" : esc(gym.title) + " lab",
+          `${esc(gym.blurb)} · ${n ? `${n}/${gym.steps} steps` : `${gym.steps} steps`}`); })() : ""}
+        ${evOn ? tile("#/event", esc(ev.ev.title), `${ev.n}/${ev.total} quests${ev.next ? ` · next: ${esc(ev.next.title)}` : ""}`) : ""}
+        ${st.review_due ? tile("#/review", `${st.review_due} question${st.review_due === 1 ? "" : "s"} to review`, "The ones you missed come back until they stick.")
+          : tile("#/reps", "Easy reps", `One-tap questions · ${st.reps_today}/${st.reps_goal} today`)}
+      </div>
+      <h2>The path <a class="h2link fine" href="#/topics">all topics →</a></h2>
+      ${window.Play.stagesList()}
       <div class="stats">
         <div class="card stat"><div class="n">Level ${st.level}</div><div class="l">${st.level_xp} / ${st.level_need} XP to the next · ${st.xp} total</div><div class="bar"><i style="width:${Math.round((100 * st.level_xp) / st.level_need)}%"></i></div></div>
         <div class="card stat"><div class="n">${st.streak} day${st.streak === 1 ? "" : "s"}</div><div class="l">streak · best ${st.best_streak}</div></div>
         <div class="card stat"><div class="n">${st.lessons_done}<span class="muted" style="font-size:16px"> / ${st.lessons_total}</span></div><div class="l">lessons done</div><div class="bar ok"><i style="width:${Math.round((100 * st.lessons_done) / st.lessons_total)}%"></i></div></div>
-        <div class="card stat"><div class="n">${st.tasks_done}<span class="muted" style="font-size:16px"> / ${st.tasks_total}</span></div><div class="l">hands-on tasks passed</div><div class="bar ok"><i style="width:${Math.round((100 * st.tasks_done) / st.tasks_total)}%"></i></div></div>
       </div>
-      ${st.review_due ? `<a class="card row" href="#/review" style="margin-top:10px;text-decoration:none;color:inherit"><span class="pill">${st.review_due}</span><span style="flex:1">question${st.review_due === 1 ? "" : "s"} to review: the ones you missed come back until they stick.</span><span>→</span></a>` : ""}
+      <details class="more"><summary>Rank, badges, activity and settings</summary>
       <h2>Rank</h2>
       ${window.Play.rankCard()}
       <h2>Activity</h2>
       <div class="card">${heatmap(st.days)}</div>
-      <h2>Topics <a class="h2link fine" href="#/topics">all →</a></h2>
-      <div class="mods">${COURSE.modules.map((m, i) => {
-        const p = modPct(m), open = isOpen(`${m.id}/${m.lessons[0].id}`);
-        return `<a class="card mod ${p.d === p.n ? "done" : ""} ${open ? "" : "locked"}" href="#/t/${m.id}">
-          <span class="num">${p.d === p.n ? "✓" : open ? i + 1 : "🔒"}</span>
-          <span><b>${esc(m.title)}</b><small>${p.d}/${p.n} lessons · ${esc(m.summary || "")}</small><div class="bar ok"><i style="width:${p.pct}%"></i></div></span>
-          <span class="pct">${p.pct}%</span></a>`;
-      }).join("")}</div>
       <h2>Badges</h2>
       <div class="badges">${COURSE.modules.map((m) => { const bt = (st.bosses[m.id] || {}).beaten;
         return `<a href="#/boss/${m.id}" class="badge ${bt ? "gold" : modsDone[m.id] ? "on" : ""}" title="${bt ? "Boss beaten" : modsDone[m.id] ? "Lessons done; beat the boss for gold" : "Finish the lessons, beat the boss for gold"}">${bt || modsDone[m.id] ? "★" : "☆"} ${esc(m.badge || m.title)}</a>`; }).join("")}
@@ -279,7 +288,8 @@
       ${recent.length ? `<ul class="feed">${recent.map((e) => { const d = describe(e); return d ? `<li><span>${esc(d)}</span>${e.xp ? `<span class="xp">+${e.xp}</span>` : ""}<span class="muted">${ago(e.t)}</span></li>` : ""; }).join("")}</ul>` : `<p class="muted">Nothing yet. Your first lesson is waiting above.</p>`}
       <h2>Settings</h2>
       <label class="switch"><input type="checkbox" id="unlockall" ${S.progress.unlock_all ? "checked" : ""}> Open every lesson so you can jump to any topic (turn off to go in order)</label>
-      <p class="muted" style="font-size:14px">Your progress is saved on the Pi (in the labs' volume), so it's the same on your phone and PC. Missions you already passed with <code>learn</code> in a terminal count here too.</p>`;
+      <p class="muted" style="font-size:14px">Your progress is saved on the server (in the labs' volume), so it's the same on your phone and PC.</p>
+      </details>`;
     $("#unlockall").addEventListener("change", async (e) => { await api("settings", { unlock_all: e.target.checked }); await refresh(); toast(e.target.checked ? "Every lesson is open" : "Lessons open one at a time"); });
   };
 
@@ -305,7 +315,7 @@
     const pm = /^(> \*\*In plain words[^\n]*(?:\n>[^\n]*)*)\n*/.exec(l.teach || ""), plainMd = pm ? pm[1] : "", teachMd = pm ? l.teach.slice(pm[0].length) : l.teach;
     const hasWalk = !!(l.walk && l.walk.length), read = hasWalk ? (s.walk || 0) >= l.walk.length : !!s.read, quizPassed = !!(s.quiz && s.quiz.passed), tasksDone = l.tasks.filter((t) => s.tasks && s.tasks[t.id]).length;
     view.innerHTML = `
-      <div class="crumbs"><a href="#/topics">Topics</a><span>/</span><a href="#/t/${m.id}">${mi + 1}. ${esc(m.title)}</a><span>/</span><span>Lesson ${li + 1} of ${m.lessons.length}</span></div>
+      <div class="crumbs"><a href="#/topics">Topics</a><span>/</span><a href="#/t/${m.id}">${esc(m.title)}</a><span>/</span><span>Lesson ${li + 1} of ${m.lessons.length}</span></div>
       <h1 class="page-title">${esc(l.title)}</h1>
       <div class="row muted" style="font-size:14px">${l.minutes || 15} min · terminal: ${esc(LAB_NAMES[m.lab] || m.lab)}
         <button type="button" class="btn ghost small open-term">Show terminal</button></div>
@@ -498,7 +508,7 @@
     const all = allLessons(), idx = all.findIndex((y) => y.key === key), nx = all[idx + 1];
     const modDone = !!(S.progress.modules_done || {})[all[idx].m.id];
     box.innerHTML = `<div class="done-banner"><h2>${modDone && (!nx || nx.m.id !== all[idx].m.id) ? `Module done: ${esc(all[idx].m.badge || all[idx].m.title)} ★` : "Lesson complete ✓"}</h2>
-      <p class="muted" style="margin:0 0 12px">${nx ? `Next up: <b>${esc(nx.l.title)}</b>${nx.m.id !== all[idx].m.id ? ` (starts Module ${nx.mi + 1}: ${esc(nx.m.title)})` : ""}` : "That was the last lesson in the course."}</p>
+      <p class="muted" style="margin:0 0 12px">${nx ? `Next up: <b>${esc(nx.l.title)}</b>${nx.m.id !== all[idx].m.id ? ` (starts ${esc(nx.m.title)})` : ""}` : "That was the last lesson in the course."}</p>
       ${nx ? `<a class="btn ok-btn" href="#/l/${nx.key}">Next lesson →</a>` : `<a class="btn" href="#/">Back home</a>`}</div>`;
   };
 

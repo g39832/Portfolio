@@ -40,6 +40,9 @@ code,pre,.cmd{font-family:"Geist Mono",ui-monospace,monospace}
 .say{margin:0}
 .say code{background:#1a2640;padding:1px 5px;border-radius:4px;font-size:14px}
 .cmd{background:#060a14;border:1px solid #2a3b5e;border-radius:8px;padding:12px;font-size:15px;color:#bfe3ff;white-space:pre-wrap;word-break:break-word}
+.goal{margin:0;font-size:14px;color:var(--dim);border-left:3px solid var(--blue);padding:2px 0 2px 10px}
+.tag{margin:0;padding:8px 12px 0;font-size:13px;color:var(--dim)}
+.filehead{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--dim);margin-bottom:-6px}
 .file{background:#060a14;border:1px dashed #2a3b5e;border-radius:8px;padding:10px 12px;font-size:14px;margin:0;white-space:pre;overflow-x:auto;color:#d6e4f5}
 .row{display:flex;flex-wrap:wrap;gap:8px}
 .status{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--dim)}
@@ -69,6 +72,7 @@ code,pre,.cmd{font-family:"Geist Mono",ui-monospace,monospace}
     <h1><svg id="whale" viewBox="0 0 32 32" aria-hidden="true"><path fill="#2496ed" d="M3 15h23c1.6 0 3-.6 3.6-1.6.7.4 1.1 1 1.2 1.6-.9.6-2 .8-3 .6C25.9 22 21 26 13 26 6.7 26 3.4 22.3 3 15z"/><g fill="#2496ed"><rect x="6" y="11" width="3" height="3"/><rect x="10" y="11" width="3" height="3"/><rect x="14" y="11" width="3" height="3"/><rect x="18" y="11" width="3" height="3"/><rect x="10" y="7" width="3" height="3"/><rect x="14" y="7" width="3" height="3"/><rect x="14" y="3" width="3" height="3"/></g></svg><span id="gtitle">Practice gym</span></h1>
     <select id="labsel" aria-label="Switch lab"></select>
   </div>
+  <p class="tag" id="tagline" hidden></p>
   <nav id="topics" aria-label="Topics"></nav>
   <section class="step" id="step" aria-live="polite"><p class="say">Loading...</p></section>
   <div class="foot"><button id="wipe" class="small" type="button">Clean slate</button><span>Your work goes in ~/gym. Break things freely. <a href="/#/labs">All labs</a> · <a id="full" target="_blank" rel="noopener">Full-screen terminal</a></span></div>
@@ -80,7 +84,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const md = s => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/(^|\s)\*([^*]+)\*/g, "$1<em>$2</em>");
 const LAB = (location.pathname.match(/^\/gym\/([\w-]+)/) || [])[1] || "docker";
-const KEY = LAB === "docker" ? "docker-gym-v2" : "gym-" + LAB;
+const KEY = LAB === "docker" ? "docker-gym-v3" : "gym-" + LAB;
 $("#frame").src = `/term/?arg=${encodeURIComponent(LAB)}&embed=1`; $("#full").href = `/term/?arg=${encodeURIComponent(LAB)}`;
 if (LAB !== "docker") $("#whale").style.display = "none";
 let topics = [], st = {done: [], at: ""}, since = {}, poll = 0, showAns = false, showHint = false, busy = false;
@@ -105,16 +109,22 @@ function draw(status) {
   const turn = s.kind === "try";
   $("#step").innerHTML = `
     <div class="where"><span>Step ${i + 1} of ${t.steps.length}</span><span class="dots">${t.steps.map((x, j) => `<i class="${done.has(key(t, x)) ? "d" : ""} ${j === i ? "c" : ""}"></i>`).join("")}</span></div>
+    ${i === 0 && t.goal ? `<p class="goal">${md(t.goal)}</p>` : ""}
     <div class="kind ${turn ? "try" : ""}">${turn ? "Your turn" : "Type this"}</div>
     <p class="say">${md(s.say.replace(/^\*\*Your turn:\*\*\s*/, ""))}</p>
     ${turn && !showAns ? "" : `<div class="cmd">${esc(s.cmd)}</div>`}
-    ${s.file ? `<pre class="file">${esc(s.file)}</pre>` : ""}
+    ${s.file ? `<div class="filehead"><span>What goes in the file</span><button type="button" class="small" id="copyfile">Copy file</button></div><pre class="file">${esc(s.file)}</pre>` : ""}
     <div class="row">${turn && !showAns ? `${s.hint ? `<button type="button" id="hint">Hint</button>` : ""}<button type="button" id="ans">Show answer</button>`
       : `<button type="button" id="put" class="go">Put it in the terminal</button>`}</div>
     ${showHint && s.hint ? `<p class="hint">${esc(s.hint)}</p>` : ""}
     <div class="status ${isDone ? "ok" : ""}">${isDone ? (status || "Done") : `<span class="p"></span>Waiting for you to run it in the terminal...`}</div>
     <div class="nav"><button type="button" class="small" id="prev" ${i === 0 && t === topics[0] ? "disabled" : ""}>Back</button><button type="button" class="small" id="next">${isDone ? "Next" : "Skip"}</button></div>`;
   drawTopics();
+}
+function copy(text) {
+  if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).catch(() => {}); return; }
+  const t = document.createElement("textarea"); t.value = text; t.style.position = "fixed"; t.style.opacity = "0";
+  document.body.appendChild(t); t.select(); try { document.execCommand("copy"); } catch (e) {} t.remove();
 }
 function go(k) {
   st.at = k; showAns = false; showHint = false; save(); draw();
@@ -138,6 +148,7 @@ $("#step").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   const {s} = cur();
   if (b.id === "put") $("#frame").contentWindow.postMessage({send: s.cmd.split("\n")[0], enter: false}, location.origin);
+  if (b.id === "copyfile") { copy(s.file); b.textContent = "Copied: paste in nano with Ctrl+V"; }
   if (b.id === "hint") { showHint = true; draw(); }
   if (b.id === "ans") { showAns = true; draw(); }
   if (b.id === "prev") move(-1);
@@ -160,6 +171,7 @@ $("#wipe").onclick = async () => {
 };
 fetch("/api/gym?lab=" + encodeURIComponent(LAB)).then(r => r.json()).then(d => {
   topics = d.topics; document.title = d.title; $("#gtitle").textContent = d.title;
+  if (d.tagline) { $("#tagline").textContent = d.tagline; $("#tagline").hidden = false; }
   $("#labsel").innerHTML = Object.entries(d.labs).map(([k, t]) => `<option value="${esc(k)}" ${k === LAB ? "selected" : ""}>${esc(t.replace(/ gym$/, ""))}</option>`).join("");
   go(cur().k); setInterval(tick, 2500); })
   .catch(() => $("#step").innerHTML = `<p class="say">Couldn't load the gym. Reload the page.</p>`);

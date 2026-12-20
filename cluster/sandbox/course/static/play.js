@@ -28,19 +28,52 @@
     return `<code>${D.esc(h)}</code>${looksLikeCmd(cmd) ? `<button type="button" class="run" data-run="${D.esc(cmd)}" data-noenter="1" title="Type it into the terminal without pressing Enter">Type ▸</button>` : ""}`; };
 
   // A row of every topic, so jumping between them is one tap from anywhere in a hub.
-  const topicStrip = (cur) => `<nav class="tstrip" aria-label="Topics">${C().modules.map((m, i) => {
+  const topicStrip = (cur) => `<nav class="tstrip" aria-label="Topics">${ordered().map((m, i) => {
     const b = boss(m.id), all = lessonsOf(m), d = all.filter((x) => done(x.key)).length;
     return `<a href="#/t/${m.id}" class="${m.id === cur ? "on" : ""} ${b.beaten ? "beaten" : ""}" ${m.id === cur ? 'aria-current="page"' : ""}>
       <span class="ti">${b.beaten ? "★" : i + 1}</span>${D.esc(m.title.replace(/^Capstone: .*/, "Capstone"))}<small>${d}/${all.length}</small></a>`; }).join("")}</nav>`;
 
+  /* The path code takes to production. Topics are grouped by the step they belong to, and each step
+     names the hands-on labs that go with it. A topic not listed here lands in "More". */
+  const STAGES = [
+    { title: "Foundations", say: "The computer, the shell and the network that everything else runs on.", mods: ["start", "devops", "linux", "bash", "net"], labs: ["linux", "bash", "net"] },
+    { title: "Code", say: "Work on code with other people: commits, branches, pull requests.", mods: ["git"], labs: ["git"] },
+    { title: "Build", say: "Package the app into an image that runs the same on every machine.", mods: ["docker", "containers"], labs: ["docker", "containers"] },
+    { title: "Test & ship", say: "Pipelines that test every change and ship it safely, with secrets kept secret.", mods: ["ci", "security"], labs: ["ci", "security"] },
+    { title: "Run", say: "Run it on clusters and in the cloud, with the setup written as code.", mods: ["k8s", "cloud", "iac"], labs: ["k8s", "iac"] },
+    { title: "Keep it running", say: "Watch it, get alerted, recover from failure, and learn from it.", mods: ["observe", "sre", "backups"], labs: ["backups"] },
+    { title: "Capstone", say: "All of it, on your real cluster.", mods: ["capstone"], labs: [] },
+  ];
+  const stages = () => {
+    const known = new Set(STAGES.flatMap((s) => s.mods));
+    const extra = C().modules.filter((m) => !known.has(m.id)).map((m) => m.id);
+    return STAGES.concat(extra.length ? [{ title: "More", say: "", mods: extra, labs: [] }] : [])
+      .map((s) => ({ ...s, ms: s.mods.map(mod).filter(Boolean) })).filter((s) => s.ms.length);
+  };
+  const ordered = () => stages().flatMap((s) => s.ms);   // topics numbered along the path
+  const labLinks = (labs) => {
+    const gyms = C().gyms || [];
+    const l = labs.map((id) => gyms.find((g) => g.lab === id)).filter(Boolean);
+    return l.length ? `<span class="stage-labs">Practice: ${l.map((g) => `<a href="/gym/${g.lab}">${D.esc(g.title)} lab</a>`).join(" · ")}</span>` : "";
+  };
+  // Home: one row per step of the path, with progress, linking to the next unfinished topic.
+  const stagesList = () => `<div class="stages">${stages().map((s, i) => {
+    const all = s.ms.flatMap(lessonsOf), d = all.filter((x) => done(x.key)).length;
+    const next = s.ms.find((m) => lessonsOf(m).some((x) => !done(x.key))) || s.ms[0];
+    return `<a class="card stage-row ${all.length && d === all.length ? "done" : ""}" href="#/t/${next.id}">
+      <span class="tnum">${all.length && d === all.length ? "✓" : i + 1}</span>
+      <span class="tbody"><b>${D.esc(s.title)}</b><small class="muted">${s.ms.map((m) => D.esc(m.title)).join(" · ")}</small>
+        <div class="bar ok"><i style="width:${all.length ? Math.round((100 * d) / all.length) : 0}%"></i></div></span>
+      <span class="pct">${d}/${all.length}</span></a>`; }).join("")}</div>`;
+
   // ---------- #/topics ----------
   const topics = () => {
     stop(); D.setNav("topics"); D.lessonPage(false);
-    const st = S().stats;
-    D.view.innerHTML = `<p class="eyebrow">Pick any topic</p><h1 class="page-title">Topics</h1>
-      <p class="sub">Every topic is open, so start wherever you're curious. Each one has its lessons, Feed cards, videos, break/fix incidents, a boss level and free resources from outside the course.</p>
-      ${rankCard(st)}
-      <div class="topics">${C().modules.map((m, i) => {
+    D.view.innerHTML = `<p class="eyebrow">Learn</p><h1 class="page-title">Topics</h1>
+      <p class="sub">In the order code travels: from your terminal, into git, into a container, through a pipeline, onto a cluster, and into production where it has to keep running. Every topic is open, so start wherever you like.</p>
+      ${stages().map((s, si) => `<section class="stage">
+        <div class="stage-head"><span class="eyebrow">Step ${si + 1}</span><h2>${D.esc(s.title)}</h2>${s.say ? `<p class="muted">${D.esc(s.say)}</p>` : ""}${labLinks(s.labs)}</div>
+      <div class="topics">${s.ms.map((m) => { const i = ordered().indexOf(m);
         const all = lessonsOf(m), d = all.filter((x) => done(x.key)).length, b = boss(m.id), f = feedOf(m.id);
         const chs = challengesOf(m.id), md = chs.filter((c) => medalOf(c.id)).length;
         return `<a class="card topic ${b.beaten ? "beaten" : ""}" href="#/t/${m.id}">
@@ -49,7 +82,7 @@
             <span class="tmeta"><span>${d}/${all.length} lessons</span><span>${f.learned}/${f.total} cards</span><span>${md}/${chs.length} incidents</span>
             <span class="${b.beaten ? "ok" : ""}">${b.beaten ? "Boss beaten" : b.quiz || b.task ? "Boss half done" : "Boss waiting"}</span></span>
             <div class="bar ok"><i style="width:${all.length ? Math.round((100 * d) / all.length) : 0}%"></i></div></span></a>`;
-      }).join("")}</div>`;
+      }).join("")}</div></section>`).join("")}`;
   };
 
   const rankCard = (st) => {
@@ -71,9 +104,9 @@
     const vids = (C().videos || []).filter((v) => v.practice.some((k) => k.startsWith(mid + "/")));
     const res = (C().resources || {})[mid] || [], rd = S().progress.resources || {};
     const stage = (C().roadmap || []).findIndex((s) => s.modules.includes(mid));
-    const prev = C().modules[mi - 1], nxt = C().modules[mi + 1];
+    const ord = ordered(), oi = ord.indexOf(m), prev = ord[oi - 1], nxt = ord[oi + 1];
     D.view.innerHTML = `${topicStrip(mid)}
-      <p class="eyebrow">Topic ${mi + 1} of ${C().modules.length}${stage >= 0 ? ` · <a href="#/roadmap/${C().roadmap[stage].id}">Roadmap stage ${stage + 1}</a>` : ""}</p>
+      <p class="eyebrow">Topic ${oi + 1} of ${ord.length}${stage >= 0 ? ` · <a href="#/roadmap/${C().roadmap[stage].id}">Roadmap stage ${stage + 1}</a>` : ""}</p>
       <h1 class="page-title">${D.esc(m.title)}</h1><p class="sub">${D.esc(m.summary || "")}</p>
       <div class="hubstats">
         <a href="#hub-learn"><b>${d}/${all.length}</b><small>lessons</small></a>
@@ -312,5 +345,5 @@
       el.textContent = mmss(left); el.parentElement.classList.toggle("over", left < 30); if (left <= 0) submit(); }, 500);
   };
 
-  window.Play = { mount: (d) => { D = d; }, topics, hub, board, challenge, bossPage, stop, rankCard: () => rankCard(S().stats), topicStrip };
+  window.Play = { mount: (d) => { D = d; }, topics, hub, board, challenge, bossPage, stop, rankCard: () => rankCard(S().stats), topicStrip, stagesList };
 })();
