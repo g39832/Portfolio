@@ -10,6 +10,8 @@ lessons:
     teach: |
       > **In plain words:** CI/CD is a robot that checks every change and ships the good ones. Each push is built and tested the same way, automatically, so mistakes are caught in minutes instead of by users.
 
+      **Do it on a real app:** in the CI/CD gym you build the pipeline for **notes**, the app from the Docker gym: [Pipeline as a script](/gym/ci#script) and [Push runs the pipeline](/gym/ci#server).
+
       ### Learning objectives
       By the end of this chapter you can:
       - explain continuous integration, continuous delivery and continuous deployment
@@ -124,6 +126,8 @@ lessons:
     teach: |
       > **In plain words:** YAML and JSON are two ways of writing the same structured data: lists and named values. Almost every DevOps tool is configured in YAML, and `jq`/`yq` let you query and edit it from the terminal.
 
+      **Do it on a real app:** in the CI/CD gym you build the pipeline for **notes**, the app from the Docker gym: [GitHub Actions](/gym/ci#actions): read and fix real workflow YAML with yq and actionlint.
+
       Almost every DevOps tool is set up with YAML (Kubernetes, Actions, Compose, Ansible) or speaks JSON (APIs, `kubectl -o json`). Read them fluently, and edit them with tools instead of by hand.
 
       ### YAML in one minute
@@ -195,6 +199,8 @@ lessons:
     minutes: 30
     teach: |
       > **In plain words:** GitHub Actions is the CI robot built into GitHub. A workflow file says when to run (on push, on a pull request), on what machine, and which steps to do in order.
+
+      **Do it on a real app:** in the CI/CD gym you build the pipeline for **notes**, the app from the Docker gym: [GitHub Actions](/gym/ci#actions): write the notes app's workflow and lint it.
 
       **Continuous integration** means every push is built and tested automatically, so problems show up in minutes, not at release time. **Continuous delivery** means every good build *could* be deployed. **Continuous deployment** means it *is*.
 
@@ -275,6 +281,8 @@ lessons:
     minutes: 35
     teach: |
       > **In plain words:** Tests are small programs that check your program. Most should be quick checks of one piece; a few should test the whole thing end to end. If any fail, the pipeline stops before anything ships.
+
+      **Do it on a real app:** in the CI/CD gym you build the pipeline for **notes**, the app from the Docker gym: [Tests: the first gate](/gym/ci#tests) and [Linters](/gym/ci#lint).
 
       ### Learning objectives
       By the end of this chapter you can:
@@ -407,6 +415,8 @@ lessons:
     minutes: 30
     teach: |
       > **In plain words:** Your own pipeline: you push to GitHub, Actions builds images for both kinds of CPU and stores them in GHCR, and Argo CD makes the cluster match what's in Git. Each step is a gate that can stop a broken change.
+
+      **Do it on a real app:** in the CI/CD gym you build the pipeline for **notes**, the app from the Docker gym: [Push runs the pipeline](/gym/ci#server) and [Build once, promote](/gym/ci#promote).
 
       ![Your real pipeline, from git push to pods on the Pis.](img/real-pipeline.svg)
 

@@ -42,7 +42,7 @@
     .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
     .replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>")
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
-    .replace(/\[([^\]]+)\]\((\/[\w\/-]*)\)/g, '<a href="$2">$1</a>');   // a page of this site, like [Docker gym](/docker)
+    .replace(/\[([^\]]+)\]\((\/[\w\/-]*(?:#[\w-]+)?)\)/g, '<a href="$2">$1</a>');   // a page of this site, like [Docker gym](/docker)
 
   /* A small Markdown: paragraphs, ### headings, - and 1. lists, > tips, ``` code, | tables | and
      ![caption](img/x.svg) figures. Lines in a
@@ -312,7 +312,8 @@
     api("open", { lesson: key }).catch(() => {});
     const s = lessonState(key), all = allLessons(), idx = all.findIndex((y) => y.key === key), nextL = all[idx + 1];
     // The "In plain words" box opens the lesson, above the walk-through; the chapter keeps the rest.
-    const pm = /^(> \*\*In plain words[^\n]*(?:\n>[^\n]*)*)\n*/.exec(l.teach || ""), plainMd = pm ? pm[1] : "", teachMd = pm ? l.teach.slice(pm[0].length) : l.teach;
+    const pm = /^(> \*\*In plain words[^\n]*(?:\n>[^\n]*)*)\n*(\*\*Do it on a real app:\*\*[^\n]*\n*)?/.exec(l.teach || "");
+    const plainMd = pm ? pm[1] + (pm[2] ? "\n\n" + pm[2].trim() : "") : "", teachMd = pm ? l.teach.slice(pm[0].length) : l.teach;
     const hasWalk = !!(l.walk && l.walk.length), read = hasWalk ? (s.walk || 0) >= l.walk.length : !!s.read, quizPassed = !!(s.quiz && s.quiz.passed), tasksDone = l.tasks.filter((t) => s.tasks && s.tasks[t.id]).length;
     view.innerHTML = `
       <div class="crumbs"><a href="#/topics">Topics</a><span>/</span><a href="#/t/${m.id}">${esc(m.title)}</a><span>/</span><span>Lesson ${li + 1} of ${m.lessons.length}</span></div>

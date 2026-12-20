@@ -173,6 +173,8 @@ fetch("/api/gym?lab=" + encodeURIComponent(LAB)).then(r => r.json()).then(d => {
   topics = d.topics; document.title = d.title; $("#gtitle").textContent = d.title;
   if (d.tagline) { $("#tagline").textContent = d.tagline; $("#tagline").hidden = false; }
   $("#labsel").innerHTML = Object.entries(d.labs).map(([k, t]) => `<option value="${esc(k)}" ${k === LAB ? "selected" : ""}>${esc(t.replace(/ gym$/, ""))}</option>`).join("");
+  const want = topics.find(t => t.id === location.hash.slice(1));     // /gym/ci#server opens that topic
+  if (want) st.at = key(want, want.steps.find(s => !done.has(key(want, s))) || want.steps[0]);
   go(cur().k); setInterval(tick, 2500); })
   .catch(() => $("#step").innerHTML = `<p class="say">Couldn't load the gym. Reload the page.</p>`);
 }

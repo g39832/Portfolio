@@ -21,6 +21,8 @@ def T(id, title, steps):
     return {"id": id, "title": title, "steps": steps}
 
 
+import notes_app  # the app the Docker and CI/CD gyms share
+
 GYMS = {}
 
 # ======================================================================= Linux
@@ -426,45 +428,218 @@ for n in 1 2 3; do [ -f gym-files/notes/day$n.txt ] || echo "notes from day $n" 
 ]}
 
 # ======================================================================= CI/CD
-GYMS["ci"] = {"title": "CI/CD gym", "setup": "mkdir -p gym", "clean": "rm -rf gym", "topics": [
-  T("yaml", "YAML", [
-    S("cd", "show", "Go to your gym folder.", "cd ~/gym", typed=X(r"cd\s+(~/)?gym/?\s*$")),
-    S("file", "show", "**YAML** is how most DevOps config is written: `name: value`, and indents (2 spaces) for things inside things. `-` starts a list item. Make this file:",
-      "nano pet.yaml", sh="yq '.name' gym/pet.yaml 2>/dev/null | grep -qv null", file="name: Rex\nage: 3\ntoys:\n  - ball\n  - rope"),
-    S("name", "show", "`yq` reads YAML. `.name` picks one value.", "yq '.name' pet.yaml", typed=X(r"yq\b.*\.name")),
-    S("toy", "show", "`[0]` is the first item of a list (counting starts at 0).", "yq '.toys[0]' pet.yaml", typed=X(r"yq\b.*\.toys\[")),
-    S("age", "try", "**Your turn:** print the age.", "yq '.age' pet.yaml", typed=X(r"yq\b.*\.age")),
+# ======================================================================= CI/CD
+# The CI/CD gym builds a real pipeline for "notes", the same app the Docker gym ships
+# (notes_app.py): tests, linters, a pipeline script, a git remote that runs it on every push and
+# refuses red pushes, a GitHub Actions workflow, then build-once-promote through a registry.
+CI_DOCKERFILE = """FROM python:3.13-slim AS build
+RUN python -m venv /venv
+COPY requirements.txt .
+RUN /venv/bin/pip install --no-cache-dir -r requirements.txt
+
+FROM build AS test
+WORKDIR /app
+COPY . .
+RUN /venv/bin/python -m unittest -v
+
+FROM python:3.13-slim
+WORKDIR /app
+COPY --from=build /venv /venv
+COPY . .
+USER 1000
+EXPOSE 8000
+CMD ["/venv/bin/python", "app.py"]
+"""
+CI_DEPLOY = """#!/bin/bash
+# Runs one build of notes. Usage: bash ci/deploy.sh <tag>
+TAG=$1
+echo "deploying ci-notes:$TAG"
+docker run -d --name cigym-notes -p 8120:8000 ci-notes:$TAG
+"""
+CI_PIPELINE = """#!/bin/bash
+# The notes pipeline: lint, test, build. -e stops it at the first failure.
+set -euo pipefail
+SHA=${SHA:-$(git rev-parse --short HEAD)}
+echo "== 1/3 lint"
+hadolint Dockerfile
+shellcheck ci/*.sh
+echo "== 2/3 test"
+python3 -m unittest -q
+echo "== 3/3 build"
+docker build -q -t "ci-notes:$SHA" .
+echo "== green: ci-notes:$SHA\""""
+CI_HOOK = """#!/bin/bash
+# pre-receive: runs before the remote accepts a push. Here it runs the pipeline on the pushed
+# commit, and a red pipeline rejects the push (like a required check on GitHub).
+while read -r old new ref; do
+  [ "$ref" = refs/heads/main ] || continue
+  dir=$(mktemp -d)
+  git archive "$new" | tar -x -C "$dir"
+  echo "---- CI: running the pipeline for ${new:0:7}"
+  if (cd "$dir" && SHA=${new:0:7} bash ci/pipeline.sh); then
+    echo "---- CI: GREEN, push accepted"; rm -rf "$dir"
+  else
+    echo "---- CI: RED, push rejected"; rm -rf "$dir"; exit 1
+  fi
+done
+"""
+CI_WORKFLOW = """name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - run: python -m unittest -v
+      - run: docker run --rm -i hadolint/hadolint < Dockerfile
+  image:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          docker build -t "ghcr.io/${{ github.repository }}:${{ github.sha }}" .
+          docker push "ghcr.io/${{ github.repository }}:${{ github.sha }}\""""
+CI_BROKEN = """name: deploy
+on: push
+jobs:
+  deploy:
+    needs: tests
+    steps:
+      - run: echo deploying
+"""
+_CI_SETUP = notes_app.make({"Dockerfile": CI_DOCKERFILE, ".dockerignore": ".env\n.git\n__pycache__/\n", "ci/deploy.sh": CI_DEPLOY}) + \
+    "mkdir -p gym-files\n" + \
+    f"[ -f gym-files/pre-receive ] || cat > gym-files/pre-receive <<'GYMEOF'\n{CI_HOOK}GYMEOF\n" + \
+    f"[ -f gym-files/broken.yml ] || cat > gym-files/broken.yml <<'GYMEOF'\n{CI_BROKEN}GYMEOF\ntrue\n"
+_CI_SETUP = _CI_SETUP.replace("\ntrue\nmkdir -p gym-files", "\nmkdir -p gym-files").replace("[ -f gym/notes-app/app.py ] && exit 0", "if [ ! -f gym/notes-app/app.py ]; then (", 1)
+_CI_SETUP = _CI_SETUP.replace("git add -A && git commit -qm 'notes: first version'", "git add -A && git commit -qm 'notes: first version'); fi", 1)
+NA = "gym/notes-app"
+GREEN = f"(cd {NA} && SHA=x bash ci/pipeline.sh >/dev/null 2>&1)"
+TESTS_OK = f"(cd {NA} && python3 -m unittest -q >/dev/null 2>&1)"
+PUSHED = f"[ \"$(git -C gym/origin.git rev-parse main 2>/dev/null)\" = \"$(git -C {NA} rev-parse HEAD)\" ]"
+DK = r"(?:^|[;&|(]\s*)docker\s+"
+REG_TAGS = "curl -fs -m 5 localhost:5001/v2/notes/tags/list"
+
+GYMS["ci"] = {"title": "CI/CD gym", "tagline": "Build a real pipeline for the notes app: tests, linters, a CI server that blocks red pushes, GitHub Actions, then build once and promote.",
+  "setup": _CI_SETUP,
+  "clean": "docker rm -f $(docker ps -aq --filter name=^cigym-) >/dev/null 2>&1; "
+           "imgs=\"$(docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^(ci-notes|localhost:5001/notes):')\"; [ -n \"$imgs\" ] && docker rmi -f $imgs >/dev/null 2>&1; "
+           "rm -rf gym gym-files; true",
+  "topics": [
+  T("tests", "Tests: the first gate", [
+    S("meet", "show", "This is **notes**, the app from the Docker gym, as a git repo. This gym builds the pipeline that checks every change to it. Look at the files and the history.",
+      "cd ~/gym/notes-app && ls -a && git log --oneline", typed=X(r"git\s+log\b")),
+    S("run", "show", "CI's first job: run the tests. `OK` means every test passed.", "python3 -m unittest -v", typed=X(r"python3?\s+-m\s+unittest\b")),
+    S("break", "try", "**Your turn:** break the app. In app.py change `\"app\": \"notes\"` to `\"app\": \"oops\"`, then run the tests. You should see **FAILED**.",
+      "sed -i 's/\"app\": \"notes\"/\"app\": \"oops\"/' app.py\npython3 -m unittest -v", typed=X(r"python3?\s+-m\s+unittest\b"), sh="! " + TESTS_OK,
+      hint="nano app.py (or the sed in the answer), then the test command from the last step."),
+    S("code", "show", "Every command ends with an **exit code**: 0 = success, anything else = failure. Pipelines only look at this number.", "echo $?", typed=X(r"echo\s+\$\?")),
+    S("fix", "try", "**Your turn:** put `\"notes\"` back and run the tests until they pass.", "sed -i 's/\"app\": \"oops\"/\"app\": \"notes\"/' app.py\npython3 -m unittest -v",
+      typed=X(r"python3?\s+-m\s+unittest\b"), sh=TESTS_OK, hint="Undo your change, then run the tests again."),
   ]),
-  T("json", "JSON", [
-    S("file", "show", "**JSON** is the same idea with braces and quotes. APIs talk in it.", "echo '{\"name\":\"Rex\",\"age\":3}' > ~/gym/pet.json", sh="jq -e .name gym/pet.json >/dev/null 2>&1"),
-    S("pretty", "show", "`jq .` prints it neatly.", "jq . ~/gym/pet.json", typed=X(r"jq\s+'?\.'?\s")),
-    S("pick", "show", "Pick one value, like with yq.", "jq '.name' ~/gym/pet.json", typed=X(r"jq\b.*\.name")),
-    S("age", "try", "**Your turn:** print the age from the JSON file.", "jq '.age' ~/gym/pet.json", typed=X(r"jq\b.*\.age")),
-    S("convert", "show", "yq can turn YAML into JSON.", "yq -o json ~/gym/pet.yaml", typed=X(r"yq\b.*-o\s*json")),
+  T("lint", "Linters", [
+    S("hadolint", "show", "A **linter** reads code and flags mistakes without running it. `hadolint` checks Dockerfiles. It finds one problem here.",
+      "hadolint Dockerfile", typed=X(r"hadolint\b")),
+    S("fixdf", "try", "**Your turn:** fix it. In the first stage, add `WORKDIR /build` on the line after `FROM ... AS build`. Run hadolint until it prints nothing.",
+      "nano Dockerfile\nhadolint Dockerfile", sh=f"hadolint {NA}/Dockerfile >/dev/null 2>&1", hint="The warning says COPY goes to a relative folder without a WORKDIR set."),
+    S("shellcheck", "show", "`shellcheck` does the same for shell scripts. This deploy script has a classic bug: an unquoted variable.",
+      "shellcheck ci/deploy.sh", typed=X(r"shellcheck\b")),
+    S("fixsh", "try", "**Your turn:** put the variable in quotes, `ci-notes:\"$TAG\"`, and run shellcheck until it's quiet.",
+      "sed -i 's/ci-notes:\\$TAG$/ci-notes:\"$TAG\"/' ci/deploy.sh\nshellcheck ci/deploy.sh", sh=f"shellcheck {NA}/ci/deploy.sh >/dev/null 2>&1",
+      hint="Only the last line needs it: ci-notes:\"$TAG\""),
+    S("commit", "show", "Commit the fixes. Small, clean commits are what CI checks best.", "git add -A && git commit -m 'Fix lint warnings'",
+      sh=f"[ \"$(git -C {NA} rev-list --count HEAD)\" -ge 2 ] && [ -z \"$(git -C {NA} status --porcelain)\" ]"),
   ]),
-  T("workflow", "A GitHub Actions workflow", [
-    S("file", "show", "A **workflow** tells GitHub what to run on every push. `runs-on` picks the computer, `steps` are the commands. Make it in ~/gym:",
-      "nano hello.yml", sh="grep -q 'runs-on' gym/hello.yml",
-      file="name: Hello\non: push\njobs:\n  say-hi:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"hello from CI\""),
-    S("lint", "show", "`actionlint` checks a workflow for mistakes. No output means none.", "actionlint hello.yml", typed=X(r"actionlint\b"), sh="actionlint gym/hello.yml"),
-    S("step", "try", "**Your turn:** add a second step, `- run: date`, under the first one (same indent), and lint it again.", "nano hello.yml\nactionlint hello.yml",
-      sh="grep -q 'run: date' gym/hello.yml && actionlint gym/hello.yml", hint="Line it up exactly under the first - run:"),
+  T("script", "Pipeline as a script", [
+    S("file", "show", "Underneath, every pipeline is commands that must all succeed, in order: quick checks first, slow ones last. Make `ci/pipeline.sh`:",
+      "nano ci/pipeline.sh", sh=f"grep -q 'set -e' {NA}/ci/pipeline.sh && grep -q unittest {NA}/ci/pipeline.sh", file=CI_PIPELINE),
+    S("run", "show", "Run it. Three stages, then an image tagged with the commit.", "bash ci/pipeline.sh",
+      sh=f"docker image inspect ci-notes:$(git -C {NA} rev-parse --short HEAD) >/dev/null 2>&1"),
+    S("red", "try", "**Your turn:** see the line stop. Delete the `WORKDIR /build` line from the Dockerfile and run the pipeline. It fails at **lint**, and the slow build never starts.",
+      "sed -i '/^WORKDIR \\/build$/d' Dockerfile\nbash ci/pipeline.sh", typed=X(r"bash\s+ci/pipeline\.sh"), sh="! " + GREEN,
+      hint="nano Dockerfile, remove that one line, save, run the pipeline."),
+    S("green", "try", "**Your turn:** put the line back and run the pipeline until it ends with **green**.",
+      "sed -i 's/^\\(FROM python:3.13-slim AS build\\)$/\\1\\nWORKDIR \\/build/' Dockerfile\nbash ci/pipeline.sh", sh=GREEN,
+      hint="Add WORKDIR /build back under the first FROM line."),
+    S("commit", "show", "The pipeline lives in the repo, next to the code it checks.", "git add -A && git commit -m 'Add CI pipeline'",
+      sh=f"git -C {NA} ls-files --error-unmatch ci/pipeline.sh >/dev/null 2>&1 && [ -z \"$(git -C {NA} status --porcelain)\" ]"),
   ]),
-  T("fix", "Fixing a broken workflow", [
-    S("make", "show", "Here's a workflow with a mistake in it.", "printf 'on: push\\njobs:\\n  test:\\n    steps:\\n      - run: echo hi\\n' > ~/gym/broken.yml", sh="test -f gym/broken.yml"),
-    S("see", "show", "actionlint says what's wrong and on which line.", "actionlint ~/gym/broken.yml", typed=X(r"actionlint\b.*broken")),
-    S("repair", "try", "**Your turn:** fix it: add `runs-on: ubuntu-latest` under `test:` (4 spaces in, like `steps:`). Lint until it's quiet.", "nano ~/gym/broken.yml\nactionlint ~/gym/broken.yml",
-      sh="actionlint gym/broken.yml", hint="It goes on its own line between test: and steps:"),
+  T("server", "Push runs the pipeline", [
+    S("remote", "show", "Make a **remote**: a repo that only receives pushes, like your repo on GitHub.", "git init -q --bare -b main ~/gym/origin.git",
+      sh="test -f gym/origin.git/HEAD"),
+    S("hook", "show", "A **hook** is a script git runs at a set moment. This one runs your pipeline on every push to main, and rejects the push if it's red. Read it:",
+      "cat ~/gym-files/pre-receive", typed=X(r"(cat|less|nano)\b.*pre-receive")),
+    S("install", "show", "Install it on the remote.", "cp ~/gym-files/pre-receive ~/gym/origin.git/hooks/ && chmod +x ~/gym/origin.git/hooks/pre-receive",
+      sh="test -x gym/origin.git/hooks/pre-receive"),
+    S("add", "show", "Point your repo at the remote, named `origin` (the usual name).", "git remote add origin ~/gym/origin.git",
+      sh=f"git -C {NA} remote get-url origin >/dev/null 2>&1"),
+    S("push", "show", "Push. Watch the lines starting `remote:`: that's your pipeline running on the server.", "git push -u origin main", sh=PUSHED),
+    S("red", "try", "**Your turn:** break a test again (`\"app\": \"oops\"`), commit, and push. The server should say **RED, push rejected**.",
+      "sed -i 's/\"app\": \"notes\"/\"app\": \"oops\"/' app.py\ngit commit -am 'oops'\ngit push",
+      typed=X(r"git\s+push\b"), sh="! " + PUSHED + " && ! " + TESTS_OK, hint="Edit app.py, git commit -am 'message', git push."),
+    S("green", "try", "**Your turn:** fix it in a new commit and push again until it's accepted. This is how protected branches keep main always working.",
+      "sed -i 's/\"app\": \"oops\"/\"app\": \"notes\"/' app.py\ngit commit -am 'Fix the app name'\ngit push", sh=PUSHED + " && " + TESTS_OK,
+      hint="Undo the change, commit it, push."),
   ]),
-  T("tests", "Tests", [
-    S("file", "show", "CI's main job is running **tests**: code that checks your code. Make this test in ~/gym:",
-      "nano test_math.py", sh="grep -q unittest gym/test_math.py",
-      file="import unittest\n\nclass TestMath(unittest.TestCase):\n    def test_add(self):\n        self.assertEqual(1 + 1, 2)"),
-    S("run", "show", "Run it. `OK` means it passed.", "cd ~/gym && python3 -m unittest test_math.py", typed=X(r"python3?\s+-m\s+unittest\b")),
-    S("fail", "try", "**Your turn:** change the 2 to 3 and run it again to see a FAIL. Then change it back so it passes.", "nano test_math.py\npython3 -m unittest test_math.py",
-      typed=X(r"python3?\s+-m\s+unittest\b"), sh="cd gym && python3 -m unittest test_math.py >/dev/null 2>&1"),
+  T("actions", "GitHub Actions", [
+    S("file", "show", "On GitHub the pipeline is a **workflow** file. Two jobs: `test` runs on every push and pull request; `image` builds and pushes to ghcr.io, only on main and only if test passed (`needs`). Make it:",
+      "mkdir -p .github/workflows && nano .github/workflows/ci.yml", sh=f"yq -e '.jobs.image.needs' {NA}/.github/workflows/ci.yml >/dev/null 2>&1", file=CI_WORKFLOW),
+    S("lint", "show", "`actionlint` checks workflows. No output means no problems.", "actionlint .github/workflows/ci.yml",
+      typed=X(r"actionlint\b"), sh=f"cd {NA} && actionlint .github/workflows/ci.yml"),
+    S("jobs", "show", "Workflows are YAML, so `yq` can read them. List the jobs:", "yq '.jobs | keys' .github/workflows/ci.yml", typed=X(r"yq\b.*\.jobs")),
+    S("needs", "try", "**Your turn:** print what the `image` job needs, with yq.", "yq '.jobs.image.needs' .github/workflows/ci.yml",
+      typed=X(r"yq\b.*\.jobs\.image\.needs"), hint="Follow the path: .jobs, then .image, then .needs"),
+    S("broken", "show", "Someone wrote a deploy workflow. Copy it in and lint it: two mistakes.",
+      "cp ~/gym-files/broken.yml .github/workflows/deploy.yml && actionlint .github/workflows/deploy.yml", typed=X(r"actionlint\b.*deploy\.yml")),
+    S("repair", "try", "**Your turn:** fix deploy.yml. `needs:` can only name a job in the **same file**, and there's no `tests` job here, so delete that line. Then add `runs-on: ubuntu-latest` in its place (4 spaces in, like `steps:`). Lint until quiet.",
+      "nano .github/workflows/deploy.yml\nactionlint .github/workflows/deploy.yml", sh=f"cd {NA} && actionlint .github/workflows/deploy.yml",
+      hint="Swap the line `needs: tests` for `runs-on: ubuntu-latest`, same indent."),
+    S("commit", "show", "Commit and push: your server runs the pipeline once more.", "git add -A && git commit -m 'Add GitHub Actions workflows' && git push",
+      sh=PUSHED + f" && git -C {NA} ls-files --error-unmatch .github/workflows/ci.yml >/dev/null 2>&1"),
+  ]),
+  T("promote", "Build once, promote", [
+    S("registry", "show", "A registry for this lab, on port 5001.", "docker run -d --name cigym-registry -p 5001:5000 registry:2",
+      sh="[ \"$(docker inspect -f '{{.State.Running}}' cigym-registry 2>/dev/null)\" = true ]"),
+    S("push", "show", "Push the image your server built for the commit on main, tagged with that commit.",
+      "SHA=$(git rev-parse --short HEAD)\ndocker tag ci-notes:$SHA localhost:5001/notes:$SHA && docker push localhost:5001/notes:$SHA",
+      sh=f"{REG_TAGS} | grep -q \"$(git -C {NA} rev-parse --short HEAD)\""),
+    S("staging", "show", "**Promote** to staging: no rebuild, just a new tag on the very same image. What you tested is exactly what you ship.",
+      "docker tag localhost:5001/notes:$SHA localhost:5001/notes:staging && docker push localhost:5001/notes:staging", sh=f"{REG_TAGS} | grep -q staging"),
+    S("prod", "try", "**Your turn:** promote the same image to `prod`.", "docker tag localhost:5001/notes:$SHA localhost:5001/notes:prod && docker push localhost:5001/notes:prod",
+      sh=f"{REG_TAGS} | grep -q prod", hint="Same as staging, with prod. (If $SHA is empty, set it again: SHA=$(git rev-parse --short HEAD))"),
+    S("same", "show", "Prove it: staging and prod have the **same digest** (the image's fingerprint).",
+      "docker buildx imagetools inspect localhost:5001/notes:staging | grep Digest\ndocker buildx imagetools inspect localhost:5001/notes:prod | grep Digest",
+      typed=DK + r"buildx\s+imagetools\s+inspect\b"),
+    S("clean", "try", "**Your turn:** stop the registry: `docker rm -f cigym-registry`.", "docker rm -f cigym-registry",
+      sh="! docker inspect cigym-registry >/dev/null 2>&1", hint="docker rm -f and the name."),
   ]),
 ]}
+
+for _t, _g in zip(GYMS["ci"]["topics"], [
+        "Tests are the gate every change must pass. A pipeline only reads one thing: the exit code.",
+        "Linters catch mistakes in seconds, before anything runs. They go first in a pipeline.",
+        "A pipeline is commands that must all succeed, fastest first. One red step stops the line.",
+        "Your own CI server: a git remote that runs the pipeline on every push and refuses red ones.",
+        "The same pipeline as a GitHub Actions workflow, checked with actionlint before it ever runs.",
+        "Build one image, test it, then move that exact image to staging and prod. Never rebuild for prod."]):
+    _t["goal"] = _g
 
 # ======================================================================= Ansible & OpenTofu
 GYMS["iac"] = {"title": "Ansible & OpenTofu gym", "setup": "", "clean": "rm -rf gym", "topics": [
