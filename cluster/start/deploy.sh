@@ -17,4 +17,4 @@ kubectl apply -f "$here/../k8s/47-start.yaml"
 kubectl -n start rollout restart deployment start
 kubectl -n start rollout status deployment start --timeout=180s
 kubectl -n homepage rollout status deployment homepage --timeout=180s
-echo "Start page is up: http://100.120.223.33:30300   (classic Homepage: http://100.120.223.33:30301)"
+echo "Start page is up: http://100.65.25.77:30300   (classic Homepage: http://100.65.25.77:30301)"

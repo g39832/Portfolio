@@ -1,6 +1,6 @@
 # Homepage: the app list + live checks behind the start page, and the "classic" dashboard.
-#   Start page (47-start.yaml): http://100.120.223.33:30300   uses this one's data
-#   Classic Homepage:           http://100.120.223.33:30301
+#   Start page (47-start.yaml): http://100.65.25.77:30300   (mini PC: links no longer go through the Pi 5's slow Wi-Fi, 2026-12-20)   uses this one's data
+#   Classic Homepage:           http://100.65.25.77:30301
 # To add or change a tile (shows on both): edit services.yaml below, then
 #   kubectl apply -f 45-homepage.yaml && kubectl -n homepage rollout restart deployment homepage
 # Logos come from https://github.com/homarr-labs/dashboard-icons (just the name, e.g. jellyfin.png),
@@ -66,32 +66,32 @@ data:
     - Learning:
         - Study Room:
             icon: mdi-fishbowl
-            href: http://100.120.223.33:30420
+            href: http://100.65.25.77:30420
             description: Pomodoro timer with a fish tank you design
             siteMonitor: http://studyroom.studyroom.svc.cluster.local
         - Project Binder:
             icon: mdi-book-open-page-variant
-            href: http://100.120.223.33:30430
+            href: http://100.65.25.77:30430
             description: Every GitHub project explained, tab by tab
             siteMonitor: http://binder.binder.svc.cluster.local
         # The course sits behind the Practice labs login, so there is no siteMonitor (it would read 401 as down).
         - DevOps Path:
             icon: mdi-school
-            href: http://100.120.223.33:30410/
+            href: http://100.65.25.77:30410/
             description: The course - lessons, quizzes, labs and your progress
         - DevOps Links:
             icon: mdi-bookshelf
-            href: http://100.120.223.33:30402
+            href: http://100.65.25.77:30402
             description: Old link guide + Pomodoro timer
             siteMonitor: http://study.study.svc.cluster.local
         - Network Labs:
             icon: mdi-lan
-            href: http://100.120.223.33:30403
+            href: http://100.65.25.77:30403
             description: Router labs on the Pi 5, step by step
             siteMonitor: http://labs.labs.svc.cluster.local
         - IT-Tools:
             icon: it-tools.png
-            href: http://100.120.223.33:30481
+            href: http://100.65.25.77:30481
             description: Subnet calculator, hashes, JWT, QR and more
             siteMonitor: http://it-tools.it-tools.svc.cluster.local
     - Media:
@@ -136,7 +136,7 @@ data:
             description: The mini PC itself - CPU, disks, services, logs, terminal, Files
         - Portainer:
             icon: portainer.png
-            href: http://100.120.223.33:30777
+            href: http://100.65.25.77:30777
             description: Manage the cluster (apps, logs, restarts)
             siteMonitor: http://portainer.portainer.svc.cluster.local:9000
         - Forgejo:
@@ -146,17 +146,17 @@ data:
             siteMonitor: http://forgejo.forgejo.svc.cluster.local:3000/api/healthz
         - Argo CD:
             icon: argo-cd.png
-            href: http://100.120.223.33:30800
+            href: http://100.65.25.77:30800
             description: GitOps - the cluster follows GitHub (cluster/k8s)
             siteMonitor: http://argocd-server.argocd.svc.cluster.local/healthz
         - Pi-hole:
             icon: pi-hole.png
-            href: http://100.120.223.33:30880/admin
+            href: http://100.65.25.77:30880/admin
             description: Ad blocking (main, on the Pi 4)
             siteMonitor: http://pihole-web.pihole.svc.cluster.local/admin/
         - Pi-hole backup:
             icon: pi-hole.png
-            href: http://100.120.223.33:30881/admin
+            href: http://100.65.25.77:30881/admin
             description: Second Pi-hole (Pi 5), used if the Pi 4 is down
             siteMonitor: http://pihole-2-web.pihole.svc.cluster.local/admin/
         - Pi-hole mini PC:
@@ -171,9 +171,9 @@ data:
     - Monitoring:
         - Uptime Kuma:
             icon: uptime-kuma.png
-            href: http://100.120.223.33:3001
+            href: http://100.65.25.77:3001
             description: Is everything up? (Pi 5, so it keeps watching when the mini PC is down)
-            siteMonitor: http://192.168.1.35:3001
+            siteMonitor: http://192.168.1.39:3001
         - Speedtest:
             icon: speedtest-tracker.png
             href: http://100.65.25.77:30450
@@ -186,12 +186,12 @@ data:
             siteMonitor: http://ntfy.ntfy.svc.cluster.local/v1/health
         - Grafana:
             icon: grafana.png
-            href: http://100.120.223.33:30030
+            href: http://100.65.25.77:30030
             description: Homelab dashboard, logs, alerts
             siteMonitor: http://monitoring-grafana.monitoring.svc.cluster.local/api/health
         - Prometheus:
             icon: prometheus.png
-            href: http://100.120.223.33:30090
+            href: http://100.65.25.77:30090
             description: Metrics collector (both Pis)
             siteMonitor: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/-/healthy
   widgets.yaml: |
@@ -344,7 +344,7 @@ spec:
               valueFrom:
                 secretKeyRef: {name: homepage-ledger-dm, key: url, optional: true}
             - name: HOMEPAGE_ALLOWED_HOSTS
-              value: "192.168.1.35:30301,192.168.1.36:30301,100.120.223.33:30301,raspberrypi.local:30301,pi2.local:30301,localhost:30301,localhost:30300"
+              value: "100.65.25.77:30301,192.168.1.39:30301,100.65.25.77:30300,192.168.1.35:30301,192.168.1.36:30301,100.120.223.33:30301,raspberrypi.local:30301,pi2.local:30301,localhost:30301,localhost:30300"
           ports:
             - containerPort: 3000
           volumeMounts:
