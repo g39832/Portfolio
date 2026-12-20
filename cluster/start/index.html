@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="en">
 <head>
+<script>/* opened through a Pi (slow Wi-Fi)? go to the same page on the mini PC */
+{const m={"100.120.223.33":"100.65.25.77","192.168.1.35":"192.168.1.39","192.168.1.36":"192.168.1.39"}[location.hostname];if(m)location.replace(location.href.replace(location.hostname,m));}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Grayson's Homelab</title>
@@ -703,11 +705,13 @@ a.lab small { color: var(--ink-3); font-size: 12.5px; line-height: 1.4; }
     ["pi", "Real Pi (SSH)", "Log in to the Pi 5 or Pi 4", "pi"],
   ];
   const LAB_NAME = Object.fromEntries(LABS.map((l) => [l[0], l[1]]));
-  const labUrl = (lab, cmd) => `${location.protocol}//${location.hostname}:30410/term/?arg=${lab}` + (cmd ? `&cmd=${encodeURIComponent(cmd)}` : "");
-  $("#course-link").href = `${location.protocol}//${location.hostname}:30410/`;
+  // the course always opens on the mini PC (fast Wi-Fi); through a Pi it timed out (2026-12-20)
+  const COURSE = `http://${location.hostname.startsWith("192.168.") ? "192.168.1.39" : "100.65.25.77"}:30410`;
+  const labUrl = (lab, cmd) => `${COURSE}/term/?arg=${lab}` + (cmd ? `&cmd=${encodeURIComponent(cmd)}` : "");
+  $("#course-link").href = `${COURSE}/`;
   $("#lab-grid").replaceChildren(...LABS.map(([id, name, desc, mark]) =>
     // Each tile opens that lab's step-by-step gym (lesson panel + terminal); the Real Pi lab is just an SSH login.
-    el("a", { class: "lab", href: id === "pi" ? labUrl(id) : `${location.protocol}//${location.hostname}:30410/gym/${id}`, target: "practice" },
+    el("a", { class: "lab", href: id === "pi" ? labUrl(id) : `${COURSE}/gym/${id}`, target: "practice" },
       el("div", { class: "icon" }, el("span", { text: mark })), el("b", { text: name }), el("small", { text: desc }))));
   const copyText = async (text) => {
     try { await navigator.clipboard.writeText(text); return true; } catch {
