@@ -46,7 +46,7 @@ spec:
             - {name: PUBLIC_URL, value: "https://raspberrypi.tail359496.ts.net"}
             # Grayson's laptop GPU (Docker voice-gpu, Tailscale) first, ~25x faster; the mini PC voice takes over when it is off
             # "|n" = sentences that server takes at once
-            - {name: VOICE_URL, value: "http://100.112.51.35:8880|6,http://voice.library.svc.cluster.local:8880|2"}
+            - {name: VOICE_URL, value: "http://voice.library.svc.cluster.local:8880|2"}   # laptop GPU voice turned off 2026-12-20 (it slowed the laptop)
             - {name: AUDIO_WORKERS, value: "6"}   # sentences in flight for the main audiobook maker (the GPU while it's on)
             - {name: SLOW_WORKERS, value: "2"}    # the helper: the mini PC voice makes chapters from the end of the book too
             - {name: SCAN_DAY, value: "6"}       # 0 = Monday ... 6 = Sunday
@@ -109,8 +109,8 @@ spec:
           ports:
             - {name: http, containerPort: 8880}
           env:
-            - {name: ONNX_NUM_THREADS, value: "6"}
-            - {name: OMP_NUM_THREADS, value: "3"}   # 3 threads each: two servers use 6 of the mini PC's 8
+            - {name: ONNX_NUM_THREADS, value: "2"}
+            - {name: OMP_NUM_THREADS, value: "2"}   # 2 threads each: two servers use 4 of the mini PC's 8, the rest stay free
             # memory freed after each sentence was kept by the program instead of given back, so it grew
             # ~100 MB a minute until it was killed (27 times in 5 h on 2026-12-18). Big blocks now come straight
             # from the system and go back to it when freed, and fewer memory pools are kept.
@@ -125,7 +125,7 @@ spec:
             failureThreshold: 6
           resources:
             requests: {cpu: 100m, memory: 1Gi}
-            limits: {cpu: "3500m", memory: 6Gi}   # 3Gi got it OOM-killed mid-chapter (2026-12-17); still leaves room for Minecraft
+            limits: {cpu: "2", memory: 6Gi}   # 3Gi got it OOM-killed mid-chapter (2026-12-17); still leaves room for Minecraft
 ---
 apiVersion: v1
 kind: Service
