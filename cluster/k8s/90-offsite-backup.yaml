@@ -16,7 +16,7 @@ metadata:
   name: offsite-backup
   namespace: ledger
 spec:
-  schedule: "30 4 * * *"
+  schedule: "0 6 * * *"   # after 4:50: B2's free daily download allowance is back by then (4:30 failed 2026-12-18..20)
   timeZone: America/Chicago
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 3600      # if the Pi was off at 4:30, still run within the hour
@@ -80,7 +80,7 @@ metadata:
   name: offsite-backup
   namespace: graysoncodes
 spec:
-  schedule: "40 4 * * *"
+  schedule: "5 6 * * *"   # after 4:50, see ledger above
   timeZone: America/Chicago
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 3600

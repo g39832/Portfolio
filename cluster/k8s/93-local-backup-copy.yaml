@@ -41,7 +41,9 @@ data:
         restic -r "$to" init --from-repo "$from" --copy-chunker-params || { failed="$failed $name"; continue; }
       fi
       restic -r "$to" unlock >/dev/null 2>&1
-      restic -r "$to" copy --from-repo "$from" || { failed="$failed $name"; continue; }
+      # only the newest snapshot: copying them all brought back, every day, the old ones the local
+      # clean-up below had just removed, and used up B2's free daily downloads (2026-12-20)
+      restic -r "$to" copy --from-repo "$from" latest || { failed="$failed $name"; continue; }
       restic -r "$to" forget --keep-daily 7 --keep-weekly 4 --keep-monthly 12 --prune >/dev/null \
         || { failed="$failed $name"; continue; }
       restic -r "$to" check >/dev/null || { failed="$failed $name"; continue; }
