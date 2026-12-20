@@ -82,6 +82,34 @@
   .fabmenu button:active, .fabmenu button:hover { background:rgba(127,127,127,.12); }
   .fabmenu svg { width:22px; height:22px; color:var(--accent); flex:none; }
   .fabmenu b { display:block; font-size:15px; } .fabmenu small { color:var(--soft); font-size:12.5px; }
+  /* mark-up toolbar + the layer drawings live on */
+  .ink { position:fixed; inset:0; width:100vw; height:100vh; z-index:5; pointer-events:none; touch-action:none; }
+  body.marking .ink { cursor:crosshair; }
+  body.marking .edge { pointer-events:none; }
+  .mubar { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(46px + env(safe-area-inset-bottom)); z-index:8; display:none; flex-direction:column; gap:6px;
+           background:var(--bar); border:1px solid var(--line); border-radius:18px; padding:8px; box-shadow:0 12px 32px rgba(0,0,0,.3); width:min(460px, calc(100vw - 16px)); }
+  .mubar.open { display:flex; }
+  body.listening .mubar { bottom:calc(140px + env(safe-area-inset-bottom)); }
+  .murow { display:flex; gap:6px; align-items:center; justify-content:center; flex-wrap:wrap; min-height:40px; }
+  .murow button { display:flex; flex-direction:column; align-items:center; gap:1px; min-width:52px; min-height:44px; padding:4px 6px; border:1px solid transparent; border-radius:12px; background:none; color:var(--fg); font:inherit; font-size:11.5px; cursor:pointer; }
+  .murow button svg { width:22px; height:22px; }
+  .murow button[aria-pressed="true"] { border-color:var(--accent); background:rgba(127,127,127,.14); color:var(--accent); }
+  .murow button:disabled { opacity:.35; cursor:default; }
+  .murow .mudone { margin-left:auto; flex-direction:row; background:var(--accent); color:#fff; font-size:14px; font-weight:700; padding:0 16px; }
+  body.dark .murow .mudone { color:#1d1b18; }
+  .murow.small button { flex-direction:row; gap:6px; font-size:13px; min-width:44px; }
+  .murow.small button svg { width:18px; height:18px; }
+  .murow.small > button:first-child, .murow.small > button:last-child { font-size:26px; line-height:1; }
+  .murow .mudot { min-width:0; width:34px; height:34px; padding:0; border-radius:50%; border:2px solid transparent; }
+  .murow .mudot[aria-pressed="true"] { border-color:var(--fg); box-shadow:0 0 0 2px var(--bar) inset; }
+  .murow .musize { min-width:38px; } .musize i { display:block; border-radius:50%; background:var(--fg); }
+  .musep { width:1px; height:24px; background:var(--line); margin:0 4px; }
+  .muhint { font-size:13px; color:var(--soft); }
+  .murow .mudot[data-c="black"] { box-shadow:0 0 0 1px var(--soft) inset; }
+  @media (max-width:430px) {
+    .mubar { padding:6px; gap:4px; } .murow { gap:4px; min-height:34px; }
+    .murow button { min-width:46px; } .murow .mudot { width:28px; height:28px; } .murow .musize { min-width:30px; } .musep { margin:0 1px; }
+  }
   .tapbar { position:fixed; top:calc(56px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); z-index:7; display:none; align-items:center; gap:10px;
             background:var(--fg); color:var(--bg); border-radius:22px; padding:6px 6px 6px 16px; font-size:14px; box-shadow:0 6px 18px rgba(0,0,0,.25); white-space:nowrap; }
   .tapbar.open { display:flex; }
@@ -275,13 +303,23 @@
   <button onclick="setSleep('chapter')">End of this chapter</button><button onclick="setSleep('')" class="off">Turn off</button>
 </div>
 <div class="endsheet" id="endsheet"></div>
-<button class="fab" id="fab" onclick="toggleFab()" aria-label="Highlight, note or bookmark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>
-<div class="fabmenu" id="fabmenu">
-  <button onclick="toggleFab(false); tapMode(true)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><span><b>Highlight a paragraph</b><small>Tap any paragraph to highlight it</small></span></button>
-  <button onclick="toggleFab(false); pageNote()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h4"/></svg><span><b>Write a note on this page</b><small>No need to select anything</small></span></button>
-  <button onclick="toggleFab(false); bookmark()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v16l-6-4-6 4z"/></svg><span><b>Bookmark this page</b><small>Find it again under Notes</small></span></button>
+<button class="fab" id="fab" onclick="markup(true)" aria-label="Mark up: highlight and draw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d='M4 20h4L19 9l-4-4L4 16z'/><path d='M13.5 6.5l4 4'/></svg></button>
+<div class="mubar" id="mubar" role="toolbar" aria-label="Mark up">
+  <div class="murow">
+    <button data-tool="hl" aria-label="Highlighter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d='M9 11l-5 5v4h4l5-5'/><path d='M9 11l4-4 6 6-4 4z'/></svg><span>Highlight</span></button>
+    <button data-tool="pen" aria-label="Pen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d='M4 20h4L19 9l-4-4L4 16z'/></svg><span>Pen</span></button>
+    <button data-tool="erase" aria-label="Eraser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d='M16 4l5 5-9 9H7l-4-4z'/><path d='M7 18h14'/></svg><span>Eraser</span></button>
+    <button id="muundo" onclick="undo()" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d='M9 14L4 9l5-5'/><path d='M4 9h10a6 6 0 010 12h-3'/></svg><span>Undo</span></button>
+    <button class="mudone" onclick="markup(false)">Done</button>
+  </div>
+  <div class="murow" id="mucolors"></div>
+  <div class="murow small">
+    <button onclick="prev()" aria-label="Previous page">&lsaquo;</button>
+    <button onclick="pageNote()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d='M5 4h10l4 4v12H5z'/><path d='M9 12h6M9 16h4'/></svg><span>Page note</span></button>
+    <button onclick="bookmark()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d='M6 4h12v16l-6-4-6 4z'/></svg><span>Bookmark</span></button>
+    <button onclick="next()" aria-label="Next page">&rsaquo;</button>
+  </div>
 </div>
-<div class="tapbar" id="tapbar"><span>Tap a paragraph to highlight it</span><button onclick="tapMode(false)">Done</button></div>
 <div id="stage">
   <div class="edge l" onclick="prev()">&lsaquo;</div>
   <div id="view"></div>
@@ -289,6 +327,7 @@
   <div class="edge r" onclick="next()">&rsaquo;</div>
 </div>
 <div class="bottom"><span id="where"></span><input type="range" id="slider" min="0" max="100" step="0.1" value="0"><span id="pct">0%</span></div>
+<svg id="ink" class="ink" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
 <div class="drawer" id="drawer"></div>
 <div class="pop" id="pop"></div>
 <div id="msg">Opening the book...</div>
@@ -498,6 +537,7 @@ async function openEpub(url) {
   // epub.js can land one page early when the saved page began partway through a line: step on if the place is past this page
   try { const L = R.currentLocation(); if (go && go.startsWith("epubcfi") && L && L.end && new ePub.CFI().compare(go, L.end.cfi) > 0) await R.next(); } catch (e) {}
   NOTES.filter(n => n.kind === "highlight" && n.loc && n.loc.startsWith("epubcfi")).forEach(markEpub);  // (page-number ones belong to a PDF's pages)
+  R.on("relocated", () => setTimeout(drawInk, 30)); R.on("rendered", () => setTimeout(drawInk, 60));
   R.on("relocated", loc => {
     cur.loc = loc.start.cfi;
     if (EB.locations.length()) cur.pct = Math.round(EB.locations.percentageFromCfi(cur.loc) * 1000) / 10;
@@ -572,14 +612,14 @@ async function showPage(n) {
   markPdf();
   cur.loc = String(pageNo); cur.pct = Math.round(pageNo / PDF.numPages * 1000) / 10; cur.chapter = "Page " + pageNo;
   $("#where").textContent = `Page ${pageNo} of ${PDF.numPages}`; $("#pct").textContent = cur.pct + "%"; $("#slider").value = pageNo;
-  saveProgress();
+  saveProgress(); drawInk();
   if (pageNo === PDF.numPages) showEnd();
 }
 function markPdf() {
   const spans = [...document.querySelectorAll(".textLayer span")];
   NOTES.filter(n => n.kind === "highlight" && n.loc === String(pageNo)).forEach(n => {
     const t = n.text.replace(/\s+/g, " ");
-    spans.forEach(s => { const st = s.textContent.replace(/\s+/g, " ").trim(); if (st.length > 2 && t.includes(st)) { s.classList.add("hl"); s.style.background = COLORS[n.color] || COLORS.yellow; s.style.opacity = ".5"; s.onclick = () => editNote(n); } });
+    spans.forEach(s => { const st = s.textContent.replace(/\s+/g, " ").trim(); if (st.length > 2 && t.includes(st)) { s.classList.add("hl"); s.style.background = COLORS[n.color] || COLORS.yellow; s.style.opacity = ".5"; s.dataset.nid = n.id; s.onclick = () => editNote(n); } });
   });
 }
 function pdfSel() {
@@ -1554,11 +1594,10 @@ function showPop(sel, clear) {
   function hide() { p.style.display = "none"; clear && clear(); unflash(); }
 }
 /* ---------------------------------------------------------------- pen menu, tap-to-highlight, page notes */
-function toggleFab(force) { $("#fabmenu").classList.toggle("open", force); }
-document.addEventListener("click", e => { if (!e.target.closest("#fab, #fabmenu")) toggleFab(false); });
+function toggleFab() {}   // (the old pen menu; the pen button now opens the mark-up toolbar)
 let TAP = false, flashed = null;
 function tapMode(on) {
-  TAP = on; $("#tapbar").classList.toggle("open", on); $("#fab").style.display = on ? "none" : "";
+  TAP = on;
   if (on && PDF) toast("Tap a line of text");
 }
 function unflash() { if (flashed) { flashed.style.outline = ""; flashed.style.background = ""; flashed = null; } }
@@ -1646,19 +1685,286 @@ function drawer(kind, keepOpen) {
   } else {
     const list = [...NOTES].sort((a, b) => (a.created || 0) - (b.created || 0));
     d.innerHTML = `<h3>Highlights, notes & bookmarks</h3><p><button class="b g" onclick="pageNote()">+ Note on this page</button></p>` + (list.length ? list.map(n => `<div class="n" style="border-color:${BORDER[n.color] || BORDER.yellow}" ${n.loc ? `onclick="jump('${esc(n.loc)}')"` : ""}>
-       <div class="kind">${n.kind === "bookmark" ? "Bookmark" : n.kind === "note" ? (n.loc ? "Page note" : "Book note") : "Highlight"}</div>${n.text ? `<q>${esc(n.text.length > 280 ? n.text.slice(0, 280) + "..." : n.text)}</q>` : ""}${n.note ? `<div>${esc(n.note)}</div>` : ""}
-       <div class="m"><span>${esc(n.chapter || "")}</span><span><a href="#" onclick="event.stopPropagation();event.preventDefault();editNoteById(${n.id})">${n.kind === "bookmark" ? "remove" : "edit"}</a></span></div></div>`).join("")
-       : `<p>Tap the pen button to highlight a paragraph, write a note on this page or bookmark it. You can also select text. Your place is saved automatically.</p>`);
+       <div class="kind">${n.kind === "bookmark" ? "Bookmark" : n.kind === "ink" ? "Drawing" : n.kind === "note" ? (n.loc ? "Page note" : "Book note") : "Highlight"}</div>${n.text ? `<q>${esc(n.text.length > 280 ? n.text.slice(0, 280) + "..." : n.text)}</q>` : ""}${n.note && n.kind !== "ink" ? `<div>${esc(n.note)}</div>` : ""}
+       <div class="m"><span>${esc(n.chapter || "")}</span><span><a href="#" onclick="event.stopPropagation();event.preventDefault();editNoteById(${n.id})">${n.kind === "bookmark" || n.kind === "ink" ? "remove" : "edit"}</a></span></div></div>`).join("")
+       : `<p>Tap the pen button to mark up the page: drag the highlighter over any text, draw with the pen, or add a page note or bookmark. You can also select text. Your place is saved automatically.</p>`);
   }
 }
 function editNoteById(id) {
   const n = NOTES.find(x => x.id === id);
   if (n.kind === "bookmark") { api(`/api/books/${ID}/notes`, {delete:id}).then(() => { NOTES = NOTES.filter(x => x.id !== id); drawer("notes", true); }); return; }
+  if (n.kind === "ink") { removeNote(id); return; }
   editNote(n);
 }
 async function pdfDest(dest) {
   try { let d = JSON.parse(dest); if (typeof d === "string") d = await PDF.getDestination(d); const idx = await PDF.getPageIndex(d[0]); showPage(idx + 1); } catch (e) { toast("Can't jump there"); }
 }
+/* ---------------------------------------------------------------- mark up: highlighter, pen, eraser
+   The pen button opens a toolbar. Highlighter: drag across text and it's highlighted, snapped to whole
+   words, no questions asked, as many as you like. Pen: draw anywhere on the page. Eraser: touch a
+   highlight or a drawing to remove it. Undo takes back the last change.
+   Drawings are saved as notes of kind "ink" (the stroke as JSON in note). In a book (EPUB, or a PDF's
+   book view) each stroke is pinned to the letter under where it started, so it moves with the text
+   when the font or page size changes. On PDF pages it's pinned to the page, in page-size units.
+   With a stylus (Apple Pencil, S Pen) the stylus draws and a finger still swipes pages and scrolls. */
+const INK = {yellow:"#f6c344", green:"#5aa469", blue:"#3d7dd8", pink:"#e86a92", red:"#d64545", black:"#1d1b18"};
+const MU = {on:false, tool:"hl", color:"yellow", size:3, undo:[], pts:null, ptr:null, penSeen:false, touches:new Map(), preview:null, erased:new Set()};
+const SVGNS = "http://www.w3.org/2000/svg";
+const ink = () => $("#ink");
+
+function markup(on) {
+  MU.on = on; document.body.classList.toggle("marking", on);
+  $("#mubar").classList.toggle("open", on); $("#fab").style.display = on ? "none" : "";
+  ink().style.pointerEvents = on ? "auto" : "none";
+  if (on) { try { R && R.getContents().forEach(c => c.window.getSelection().removeAllRanges()); } catch (e) {} drawBar(); }
+  drawInk();
+}
+function drawBar() {
+  const b = $("#mubar");
+  b.querySelectorAll("[data-tool]").forEach(x => x.setAttribute("aria-pressed", x.dataset.tool === MU.tool));
+  const cols = MU.tool === "pen" ? Object.keys(INK) : ["yellow", "green", "blue", "pink"];
+  if (!cols.includes(MU.color)) MU.color = cols[0];
+  $("#mucolors").innerHTML = MU.tool === "erase" ? `<span class="muhint">Touch a highlight or drawing to remove it</span>` :
+    cols.map(c => `<button class="mudot" data-c="${c}" aria-label="${c}" aria-pressed="${c === MU.color}" style="background:${MU.tool === "pen" ? INK[c] : COLORS[c]}"></button>`).join("") +
+    (MU.tool === "pen" ? `<span class="musep"></span>` + [2, 3, 6].map(s => `<button class="musize" data-s="${s}" aria-label="Line ${s}" aria-pressed="${s === MU.size}"><i style="width:${s * 2 + 2}px;height:${s * 2 + 2}px"></i></button>`).join("") : "");
+  $("#muundo").disabled = !MU.undo.length;
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest("#mubar [data-tool]"); if (t) { MU.tool = t.dataset.tool; drawBar(); }
+  const c = e.target.closest("#mubar .mudot"); if (c) { MU.color = c.dataset.c; drawBar(); }
+  const s = e.target.closest("#mubar .musize"); if (s) { MU.size = +s.dataset.s; drawBar(); }
+});
+
+/* ---- where things are on screen */
+function frames() {   // the book's pages that are loaded right now, with where their iframe sits on screen
+  if (!R) return [];
+  return R.getContents().map(c => { const f = c.document.defaultView.frameElement; return f ? {c, r:f.getBoundingClientRect()} : null; }).filter(Boolean);
+}
+function frameAt(x, y) { return frames().find(f => x >= f.r.left && x <= f.r.right && y >= f.r.top && y <= f.r.bottom); }
+function caretAt(doc, x, y) {
+  if (doc.caretRangeFromPoint) return doc.caretRangeFromPoint(x, y);
+  const p = doc.caretPositionFromPoint && doc.caretPositionFromPoint(x, y);
+  if (!p) return null; const r = doc.createRange(); r.setStart(p.offsetNode, p.offset); return r;
+}
+function clipBox() {  // drawings only show inside the page area
+  const el = PDF && !R ? $("#pdfwrap") : $("#view"), r = el.getBoundingClientRect();
+  return r;
+}
+function sameSection(c, loc) { try { return new ePub.CFI(loc).spinePos === c.sectionIndex; } catch (e) { return false; } }
+function rangeOf(f, loc) { try { if (!sameSection(f.c, loc)) return null; const r = f.c.range(loc); return r && r.getClientRects().length ? r : null; } catch (e) { return null; } }
+
+/* ---- drawing what's saved */
+function drawInk() {
+  const svg = ink(); if (!svg) return;
+  const box = clipBox();
+  svg.style.clipPath = `inset(${box.top}px ${innerWidth - box.right}px ${innerHeight - box.bottom}px ${box.left}px)`;
+  const parts = [];
+  for (const n of NOTES) {
+    if (n.kind !== "ink" || MU.erased.has(n.id)) continue;
+    const at = inkOrigin(n); if (!at) continue;
+    let s; try { s = JSON.parse(n.note); } catch (e) { continue; }
+    const k = at.k || 1, d = s.p.map((p, i) => (i ? "L" : "M") + (at.x + p[0] * k).toFixed(1) + " " + (at.y + p[1] * k).toFixed(1)).join("");
+    const col = s.n === "black" && document.body.classList.contains("dark") ? "#efe8dc" : (s.c || INK.black);   // black ink reads as light on a dark page
+    parts.push(`<path d="${d}${s.p.length === 1 ? "l0.1 0" : ""}" stroke="${esc(col)}" stroke-width="${(s.w || 3) * k}" fill="none" stroke-linecap="round" stroke-linejoin="round" data-id="${n.id}"/>`);
+  }
+  if (MU.preview) parts.push(MU.preview);
+  svg.innerHTML = parts.join("");
+}
+function inkOrigin(n) {   // the screen point a stroke's numbers are measured from, or null if it's not on this page
+  let s; try { s = JSON.parse(n.note); } catch (e) { return null; }
+  if (/^\d+$/.test(n.loc)) {                    // on a PDF page: page-size units
+    if (!PDF || R || +n.loc !== pageNo) return null;
+    const pg = document.querySelector("#pdfwrap .page"); if (!pg) return null;
+    const r = pg.getBoundingClientRect(); return {x:r.left, y:r.top, k:r.width / 1000};
+  }
+  for (const f of frames()) {
+    const rg = rangeOf(f, n.loc); if (!rg) continue;
+    const a = rg.getClientRects()[0];
+    return {x:f.r.left + a.left + (s.ax || 0), y:f.r.top + a.top + (s.ay || 0), k:1};
+  }
+  return null;
+}
+
+/* ---- touching the page */
+function wantsDraw(e) {
+  if (e.pointerType === "pen") MU.penSeen = true;
+  return !(MU.penSeen && e.pointerType === "touch");   // with a stylus, fingers turn pages and scroll instead
+}
+function onDown(e) {
+  if (!MU.on) return;
+  MU.touches.set(e.pointerId, {x:e.clientX, y:e.clientY, x0:e.clientX, y0:e.clientY});
+  if (MU.touches.size > 1 || !wantsDraw(e)) { cancelStroke(); return; }
+  e.preventDefault(); ink().setPointerCapture(e.pointerId);
+  MU.ptr = e.pointerId; MU.pts = [[e.clientX, e.clientY]];
+  if (MU.tool === "erase") eraseAt(e.clientX, e.clientY);
+  else if (MU.tool === "hl") hlPreview();
+  else penPreview();
+}
+function onMove(e) {
+  if (!MU.on) return;
+  const t = MU.touches.get(e.pointerId);
+  if (t && (MU.touches.size > 1 || (MU.ptr !== e.pointerId && !wantsDraw(e)))) {   // two fingers (or a finger beside a stylus): scroll a PDF page
+    const w = $("#pdfwrap"); if (PDF && !R && w) w.scrollTop -= (e.clientY - t.y) / (MU.touches.size > 1 ? MU.touches.size : 1);
+    t.x = e.clientX; t.y = e.clientY; if (PDF && !R) drawInk(); return;
+  }
+  if (MU.ptr !== e.pointerId || !MU.pts) return;
+  const ev = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+  for (const c of ev.length ? ev : [e]) {
+    const l = MU.pts[MU.pts.length - 1];
+    if (Math.hypot(c.clientX - l[0], c.clientY - l[1]) >= 1.5) MU.pts.push([c.clientX, c.clientY]);
+  }
+  if (MU.tool === "erase") eraseAt(e.clientX, e.clientY);
+  else if (MU.tool === "hl") hlPreview();
+  else penPreview();
+}
+async function onUp(e) {
+  const t = MU.touches.get(e.pointerId); MU.touches.delete(e.pointerId);
+  if (t && MU.ptr !== e.pointerId && !wantsDraw(e) && MU.touches.size === 0) {   // finger swipe beside a stylus: turn the page
+    const dx = e.clientX - t.x0; if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(e.clientY - t.y0)) dx < 0 ? next() : prev();
+    return;
+  }
+  if (MU.ptr !== e.pointerId || !MU.pts) return;
+  const pts = MU.pts; MU.pts = null; MU.ptr = null;
+  if (MU.tool === "hl") await saveHighlight(pts);
+  else if (MU.tool === "pen") await saveStroke(pts);
+  MU.preview = null; drawInk();
+}
+function cancelStroke() { MU.pts = null; MU.ptr = null; MU.preview = null; drawInk(); }
+
+/* ---- pen */
+function penPreview() {
+  const d = MU.pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join("");
+  MU.preview = `<path d="${d}${MU.pts.length === 1 ? "l0.1 0" : ""}" stroke="${MU.color === "black" && document.body.classList.contains("dark") ? "#efe8dc" : INK[MU.color]}" stroke-width="${MU.size}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+  drawInk();
+}
+async function saveStroke(pts) {
+  let loc, ox, oy, k = 1, extra = {};
+  if (PDF && !R) {
+    const pg = document.querySelector("#pdfwrap .page"); if (!pg) return;
+    const r = pg.getBoundingClientRect(); loc = String(pageNo); ox = r.left; oy = r.top; k = r.width / 1000;
+  } else {
+    const a = anchorFor(pts); if (!a) { toast("Draw on the page"); return; }
+    loc = a.loc; ox = a.x; oy = a.y; extra = {ax:0, ay:0};
+  }
+  const s = Object.assign({c:INK[MU.color], n:MU.color, w:+(MU.size / k).toFixed(2), p:pts.map(p => [+((p[0] - ox) / k).toFixed(1), +((p[1] - oy) / k).toFixed(1)])}, extra);
+  const n = await saveNote({kind:"ink", loc, text:"", chapter:cur.chapter || (PDF ? "Page " + pageNo : ""), color:"blue", note:JSON.stringify(s)});
+  if (n) { MU.undo.push({add:n}); drawBar(); }
+}
+function anchorFor(pts) {   // the letter under the stroke (or the nearest one to it): the stroke is pinned there
+  for (const p of [pts[0], ...pts.slice(1)]) {
+    const f = frameAt(p[0], p[1]); if (!f) continue;
+    const r = caretAt(f.c.document, p[0] - f.r.left, p[1] - f.r.top);
+    if (!r || r.startContainer.nodeType !== 3 || !r.startContainer.textContent.trim()) continue;
+    const node = r.startContainer, o = Math.min(r.startOffset, node.length - 1); if (o < 0) continue;
+    const one = f.c.document.createRange(); one.setStart(node, o); one.setEnd(node, o + 1);
+    const rc = one.getClientRects()[0]; if (!rc) continue;
+    let loc; try { loc = f.c.cfiFromRange(one); } catch (e) { continue; }
+    return {loc, x:f.r.left + rc.left, y:f.r.top + rc.top};
+  }
+  const f = frames().find(f => f.r.right > clipBox().left);   // a blank part of the page: pin it to the page's first words
+  try { const L = R.currentLocation(), r = rangeOf(f, L.start.cfi); if (r) { const rc = r.getClientRects()[0]; return {loc:L.start.cfi, x:f.r.left + rc.left, y:f.r.top + rc.top}; } } catch (e) {}
+  return null;
+}
+
+/* ---- highlighter */
+function hlRange() {   // the text between where the finger went down and where it is now, snapped to whole words
+  const a = MU.pts[0], b = MU.pts[MU.pts.length - 1];
+  if (PDF && !R) {
+    const span = p => document.elementsFromPoint(p[0], p[1]).find(x => x.matches && x.matches(".textLayer span"));
+    let s = span(a), t = span(b);
+    if (!s || !t) { const all = [...document.querySelectorAll(".textLayer span")]; const near = p => all.reduce((m, x) => { const r = x.getBoundingClientRect(), d = Math.hypot(Math.max(r.left - p[0], 0, p[0] - r.right), Math.max(r.top - p[1], 0, p[1] - r.bottom)); return d < m.d ? {x, d} : m; }, {x:null, d:40}).x; s = s || near(a); t = t || near(b); }
+    if (!s || !t) return null;
+    const all = [...s.parentElement.querySelectorAll("span")]; let i = all.indexOf(s), j = all.indexOf(t); if (i > j) [i, j] = [j, i];
+    const spans = all.slice(i, j + 1).filter(x => x.textContent.trim());
+    return {spans, text:spans.map(x => x.textContent).join(" ").replace(/\s+/g, " ").trim()};
+  }
+  const f = frameAt(a[0], a[1]) || frameAt(b[0], b[1]); if (!f) return null;
+  const doc = f.c.document, ra = caretAt(doc, a[0] - f.r.left, a[1] - f.r.top), rb = caretAt(doc, b[0] - f.r.left, b[1] - f.r.top);
+  if (!ra || !rb) return null;
+  const r = doc.createRange();
+  if (ra.compareBoundaryPoints(Range.START_TO_START, rb) <= 0) { r.setStart(ra.startContainer, ra.startOffset); r.setEnd(rb.startContainer, rb.startOffset); }
+  else { r.setStart(rb.startContainer, rb.startOffset); r.setEnd(ra.startContainer, ra.startOffset); }
+  const word = /[\w\u00C0-\u024F'’-]/;
+  if (r.startContainer.nodeType === 3) { let o = r.startOffset; const t = r.startContainer.textContent; while (o > 0 && word.test(t[o - 1])) o--; r.setStart(r.startContainer, o); }
+  if (r.endContainer.nodeType === 3) { let o = r.endOffset; const t = r.endContainer.textContent; while (o < t.length && word.test(t[o])) o++; r.setEnd(r.endContainer, o); }
+  const text = r.toString().replace(/\s+/g, " ").trim();
+  return text ? {f, r, text} : null;
+}
+function hlPreview() {
+  const h = hlRange(); MU.hl = h;
+  if (!h) { MU.preview = null; drawInk(); return; }
+  const rects = h.spans ? h.spans.map(x => x.getBoundingClientRect()) : [...h.r.getClientRects()].map(q => ({left:q.left + h.f.r.left, top:q.top + h.f.r.top, width:q.width, height:q.height}));
+  MU.preview = rects.filter(q => q.width > 0).map(q => `<rect x="${q.left}" y="${q.top}" width="${q.width}" height="${q.height}" fill="${COLORS[MU.color]}" opacity=".45"/>`).join("");
+  drawInk();
+}
+async function saveHighlight(pts) {
+  const h = MU.hl; MU.hl = null; if (!h || !h.text) return;
+  if (h.text.length < 2 && pts.length < 3) return;   // a stray tap
+  let loc;
+  if (h.spans) loc = String(pageNo);
+  else { try { loc = h.f.c.cfiFromRange(h.r); } catch (e) { toast("Couldn't highlight there"); return; } }
+  const n = await saveNote({kind:"highlight", loc, text:h.text, chapter:cur.chapter || ("Page " + pageNo), color:MU.color, note:""});
+  if (!n) return;
+  if (R) markEpub(n); else markPdf();
+  MU.undo.push({add:n}); drawBar();
+}
+
+/* ---- eraser */
+function eraseAt(x, y) {
+  for (const p of ink().querySelectorAll("path[data-id]")) {   // drawings: near any point of the line
+    const id = +p.dataset.id, len = p.getTotalLength(), w = parseFloat(p.getAttribute("stroke-width")) / 2 + 12;
+    for (let d = 0; d <= len; d += 6) { const q = p.getPointAtLength(d); if (Math.hypot(q.x - x, q.y - y) < w) { removeNote(id); break; } }
+  }
+  if (PDF && !R) {
+    for (const s of document.querySelectorAll(".textLayer span.hl")) { const q = s.getBoundingClientRect(); if (s.dataset.nid && x >= q.left - 6 && x <= q.right + 6 && y >= q.top - 8 && y <= q.bottom + 8) { removeNote(+s.dataset.nid); break; } }
+    return;
+  }
+  for (const n of NOTES) {
+    if (n.kind !== "highlight" || !n.loc.startsWith("epubcfi")) continue;
+    for (const f of frames()) {
+      const r = rangeOf(f, n.loc); if (!r) continue;
+      if ([...r.getClientRects()].some(q => q.width > 1 && x >= f.r.left + q.left - 6 && x <= f.r.left + q.right + 6 && y >= f.r.top + q.top - 8 && y <= f.r.top + q.bottom + 8)) { removeNote(n.id); break; }
+    }
+  }
+}
+async function removeNote(id, fromUndo) {
+  const n = NOTES.find(x => x.id === id); if (!n || MU.erased.has(id)) return;
+  MU.erased.add(id);
+  await api(`/api/books/${ID}/notes`, {delete:id});
+  NOTES = NOTES.filter(x => x.id !== id); MU.erased.delete(id);
+  if (n.kind === "highlight") { if (R) { try { R.annotations.remove(n.loc, "highlight"); } catch (e) {} } else showPage(pageNo); }
+  if (!fromUndo) { MU.undo.push({del:n}); drawBar(); }
+  drawInk();
+  if (drawerKind === "notes") drawer("notes", true);
+}
+
+/* ---- saving and undo */
+async function saveNote(x) {
+  try {
+    const r = await api(`/api/books/${ID}/notes`, x);
+    const n = Object.assign({id:r.id, created:Date.now() / 1000}, x);
+    NOTES.push(n);
+    if (drawerKind === "notes") drawer("notes", true);
+    return n;
+  } catch (e) { toast("Couldn't save that"); return null; }
+}
+async function undo() {
+  const u = MU.undo.pop(); if (!u) return; drawBar();
+  if (u.add) { await removeNote(u.add.id, true); return; }
+  const o = u.del, n = await saveNote({kind:o.kind, loc:o.loc, text:o.text, chapter:o.chapter, color:o.color, note:o.note});
+  if (n && n.kind === "highlight") { if (R) markEpub(n); else markPdf(); }
+  drawInk();
+}
+
+/* ---- keep drawings in place */
+(function () {
+  const svg = ink();
+  svg.addEventListener("pointerdown", onDown); svg.addEventListener("pointermove", onMove);
+  svg.addEventListener("pointerup", onUp); svg.addEventListener("pointercancel", e => { MU.touches.delete(e.pointerId); if (MU.ptr === e.pointerId) cancelStroke(); });
+  addEventListener("resize", () => setTimeout(drawInk, 120));
+  $("#pdfwrap").addEventListener("scroll", () => drawInk(), {passive:true});
+})();
+
 start().catch(e => { $("#msg").textContent = "Couldn't open this book: " + e; });
 </script>
 </body>

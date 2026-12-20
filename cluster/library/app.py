@@ -3830,7 +3830,7 @@ class H(BaseHTTPRequestHandler):
                 bid = int(m.group(1))
                 if bid and not self.book(bid):
                     return self.send(404, {"error": "no such book"})
-                color = d.get("color") if d.get("color") in ("yellow", "green", "blue", "pink") else "yellow"
+                color = d.get("color") if d.get("color") in ("yellow", "green", "blue", "pink", "red", "black") else "yellow"
                 with db() as c:  # only ever your own notes
                     if d.get("delete"):
                         c.execute("DELETE FROM notes WHERE id=? AND book_id=? AND user_id=?", (d["delete"], bid, uid))
@@ -3839,10 +3839,10 @@ class H(BaseHTTPRequestHandler):
                         n = c.execute("UPDATE notes SET note=?, color=? WHERE id=? AND book_id=? AND user_id=?",
                                       (str(d.get("note") or "")[:20000], color, d["id"], bid, uid)).rowcount
                         return self.send(200, {"ok": True, "id": d["id"]}) if n else self.send(404, {"error": "no such note"})
-                    kind = d.get("kind") if d.get("kind") in ("highlight", "note", "bookmark") else "highlight"
+                    kind = d.get("kind") if d.get("kind") in ("highlight", "note", "bookmark", "ink") else "highlight"  # ink = a pen drawing (JSON in note)
                     nid = c.execute("INSERT INTO notes(book_id,kind,loc,text,note,color,chapter,created,user_id) VALUES(?,?,?,?,?,?,?,?,?)",
-                                    (bid, kind, str(d.get("loc") or "")[:400], str(d.get("text") or "")[:20000],
-                                     str(d.get("note") or "")[:20000], color, str(d.get("chapter") or "")[:200],
+                                    (bid, kind, str(d.get("loc") or "")[:2000], str(d.get("text") or "")[:100000],
+                                     str(d.get("note") or "")[:400000 if kind == "ink" else 20000], color, str(d.get("chapter") or "")[:200],
                                      time.time(), uid)).lastrowid
                 return self.send(200, {"ok": True, "id": nid})
             if p == "/api/shelves":

@@ -680,7 +680,7 @@ async function audiobookLine(id, st) {
 async function bookInfo(id) {
   const [b, shelves] = await Promise.all([api("/api/books/"+id), api("/api/shelves"), savedIds()]);
   if (b.offline) { toast("You're offline and this book isn't saved on this phone", 3500); return; }
-  const hl = b.notes_list.filter(n => n.kind !== "bookmark").length;
+  const hl = b.notes_list.filter(n => n.kind !== "bookmark" && n.kind !== "ink").length;
   const gl = !b.genre || GENRES.includes(b.genre) ? GENRES : [b.genre, ...GENRES];
   $("#dlg").innerHTML = `<button class="dlg-close" onclick="dlg.close()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg>Library</button><div class="dlg"><img class="cover" src="/cover/${b.id}" alt="">
     <div><h2>${esc(b.title)}</h2><div class="by">${esc(b.author || "Author not listed")}</div>
@@ -1004,7 +1004,7 @@ const COLOR = {yellow:"#e3b866", green:"#7fae7a", blue:"#6c9bd2", pink:"#de8f99"
 async function notes(m) {
   [NOTES, BOOKS] = await Promise.all([api("/api/notes"), BOOKS.length ? BOOKS : api("/api/books")]);
   if (!Array.isArray(NOTES)) NOTES = []; if (!Array.isArray(BOOKS)) BOOKS = [];
-  const n = NOTES.filter(x => x.kind !== "bookmark").length;
+  const n = NOTES.filter(x => x.kind !== "bookmark" && x.kind !== "ink").length;
   m.innerHTML = head("Notes", n ? `${n} highlight${n === 1 ? "" : "s"} and notes` : "",
       `<button class="btn" onclick="newNoteForm()">New note</button>${n ? `<button class="btn ghost" onclick="exportNotes()">Export as Markdown</button>` : ""}`) +
     `<div id="nform"></div>` +
@@ -1016,7 +1016,7 @@ async function notes(m) {
 async function bookNotes(id, list) {
   const box = $("#bnotes"); if (!box) return;
   if (!list) { const b = await api("/api/books/" + id); list = b.notes_list || []; }
-  const mine = list.filter(n => n.kind !== "bookmark").sort((a, b) => b.created - a.created);
+  const mine = list.filter(n => n.kind !== "bookmark" && n.kind !== "ink").sort((a, b) => b.created - a.created);
   mine.forEach(n => { n.book_id = id; if (!NOTES.find(x => x.id === n.id)) NOTES.push(n); else Object.assign(NOTES.find(x => x.id === n.id), n); });
   box.innerHTML = `<div class="lbl-sm">Your notes${mine.length ? ` · ${mine.length}` : ""}</div>
     <div class="form-row" style="margin-bottom:10px"><textarea class="field" id="bnote" rows="2" placeholder="Add a note about this book" style="flex:1;min-width:0"></textarea><button class="btn ghost sm" onclick="addBookNote(${id})">Save</button></div>
@@ -1042,7 +1042,7 @@ async function saveNewNote() {
 }
 function drawNotes() {
   const q = ($("#nq").value || "").toLowerCase();
-  const list = NOTES.filter(n => n.kind !== "bookmark" && (!q || [n.text, n.note, n.book_title, n.chapter].join(" ").toLowerCase().includes(q)));
+  const list = NOTES.filter(n => n.kind !== "bookmark" && n.kind !== "ink" && (!q || [n.text, n.note, n.book_title, n.chapter].join(" ").toLowerCase().includes(q)));
   const by = new Map(); list.forEach(n => { if (!by.has(n.book_id)) by.set(n.book_id, []); by.get(n.book_id).push(n); });
   const order = [...by].sort((a, b) => (b[0] === 0) - (a[0] === 0));  // general notes first
   $("#nl").innerHTML = order.map(([id, l]) => `<div class="group-h"><h2>${id ? `<a href="#" onclick="event.preventDefault();bookInfo(${id})" style="color:inherit">${esc(l[0].book_title)}</a>` : "General notes"}</h2><span class="muted">${l.length}</span></div>` + l.map(noteCard).join("")).join("")
@@ -1070,7 +1070,7 @@ async function delNoteCard(id) {
 }
 function drawNotesOr(id) { if ($("#nl")) drawNotes(); else { const b = $("#bnotes"); if (b) b.dataset.book && bookNotes(+b.dataset.book); } }
 function exportNotes() {
-  const by = new Map(); NOTES.filter(n => n.kind !== "bookmark").forEach(n => { if (!by.has(n.book_title)) by.set(n.book_title, []); by.get(n.book_title).push(n); });
+  const by = new Map(); NOTES.filter(n => n.kind !== "bookmark" && n.kind !== "ink").forEach(n => { if (!by.has(n.book_title)) by.set(n.book_title, []); by.get(n.book_title).push(n); });
   let md = `# Book Scout notes\n\nExported ${new Date().toLocaleString()}\n`;
   for (const [t, l] of by) { md += `\n## ${t}\n`; l.forEach(n => { md += `\n**${KIND(n)}**${n.chapter ? ` · *${n.chapter}*` : ""}\n\n`; md += `${n.text ? `> ${n.text.replace(/\n/g, "\n> ")}\n` : ""}${n.note ? `\n${n.note}\n` : ""}`; }); }
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([md], {type:"text/markdown"})); a.download = "book-scout-notes.md"; a.click();
