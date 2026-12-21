@@ -12,7 +12,7 @@ metadata:
   name: minecraft-watch
   namespace: minecraft
 spec:
-  replicas: 1
+  replicas: 0                         # OFF since 2026-12-20 until the next server is picked
   strategy: {type: Recreate}          # one writer for the SQLite file
   selector:
     matchLabels: {app: minecraft-watch}

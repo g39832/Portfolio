@@ -11,7 +11,7 @@ metadata:
   name: playit
   namespace: minecraft
 spec:
-  replicas: 1
+  replicas: 0                         # OFF since 2026-12-20 until the next server is picked
   selector:
     matchLabels: {app: playit}
   template:

@@ -9,6 +9,8 @@
 #
 # Console:  kubectl -n minecraft exec -it deploy/minecraft -- rcon-cli          (then: list, op <name>, ...)
 # Whitelist: kubectl -n minecraft exec deploy/minecraft -- rcon-cli whitelist add <name>
+# OFF since 2026-12-20: files archived on the mini PC in /mnt/ssd2/backups/minecraft-the-trail/.
+#
 # World backup to B2 nightly 5:50am (offsite-backup CronJob below).
 apiVersion: v1
 kind: Namespace
@@ -21,7 +23,7 @@ metadata:
   name: minecraft
   namespace: minecraft
 spec:
-  replicas: 1
+  replicas: 0                         # OFF since 2026-12-20 until the next server is picked
   strategy: {type: Recreate}          # never two servers on one world
   selector:
     matchLabels: {app: minecraft}
@@ -104,6 +106,7 @@ metadata:
   name: offsite-backup
   namespace: minecraft
 spec:
+  suspend: true                       # server is off (2026-12-20)
   schedule: "50 5 * * *"
   timeZone: America/Chicago
   concurrencyPolicy: Forbid
