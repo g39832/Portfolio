@@ -52,6 +52,19 @@ aside { position:sticky; top:24px; align-self:start; display:grid; gap:24px; }
 .mini b { display:block; font:600 20px/1.1 var(--sans); }
 .mini span { font-size:12px; color:var(--ink-3); }
 .mini.alert b { color:var(--bad); }
+.quick { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:4px 12px 8px; font-size:13px; }
+.quick summary { cursor:pointer; list-style:none; padding:8px 0 6px; font-weight:600; font-size:13px; display:flex; justify-content:space-between; }
+.quick summary::-webkit-details-marker { display:none; }
+.quick summary::after { content:"+"; font-family:var(--mono); color:var(--ink-3); font-weight:400; }
+.quick[open] summary::after { content:"−"; }
+.qrow { display:grid; grid-template-columns:68px minmax(0,1fr) auto; gap:8px; align-items:center; padding:5px 0; border-top:1px solid var(--line); }
+.qrow span { color:var(--ink-3); font-size:12px; }
+.qrow a { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-decoration:none; }
+.qrow a:hover { text-decoration:underline; }
+.qhead { font-size:11.5px; color:var(--ink-3); text-transform:uppercase; letter-spacing:.05em; padding:10px 0 2px; }
+.qb { all:unset; cursor:pointer; font-size:12px; padding:3px 8px; border:1px solid var(--line); border-radius:6px; color:var(--ink-2); text-align:center; }
+.qb:hover { background:var(--hover); color:var(--ink); }
+.qb.ok { color:var(--ok); border-color:var(--ok); }
 .side-nav { display:grid; gap:2px; }
 .side-nav button { all:unset; cursor:pointer; display:flex; justify-content:space-between; align-items:center; padding:8px 10px; border-radius:8px; color:var(--ink-2); font-size:14px; }
 .side-nav button:hover { background:var(--hover); color:var(--ink); }
@@ -202,6 +215,16 @@ ol li { margin:4px 0; }
     <button data-t="answers">Answer bank</button>
     <button data-t="profile">Profile text</button>
   </nav>
+  <details class="quick" id="quick" open>
+    <summary>Links &amp; resumes</summary>
+    <div class="qrow"><span>Portfolio</span><a href="https://graysoncodes.org" target="_blank" rel="noopener">graysoncodes.org</a><button class="qb" data-q="https://graysoncodes.org">Copy</button></div>
+    <div class="qrow"><span>LinkedIn</span><a href="https://www.linkedin.com/in/grayson-cox-4828b3345" target="_blank" rel="noopener">grayson-cox</a><button class="qb" data-q="https://www.linkedin.com/in/grayson-cox-4828b3345">Copy</button></div>
+    <div class="qrow"><span>GitHub</span><a href="https://github.com/g39832" target="_blank" rel="noopener">g39832</a><button class="qb" data-q="https://github.com/g39832">Copy</button></div>
+    <div class="qhead">Resumes (PDF)</div>
+    <div class="qrow"><span>Developer</span><a href="/dl/dev">Download</a><button class="qb" data-q="https://graysoncodes.org/resume.pdf">Copy link</button></div>
+    <div class="qrow"><span>DevOps</span><a href="/dl/devops">Download</a><button class="qb" data-q="https://graysoncodes.org/resume-devops.pdf">Copy link</button></div>
+    <div class="qrow"><span>IT Support</span><a href="/dl/it">Download</a><button class="qb" data-q="https://graysoncodes.org/resume-it.pdf">Copy link</button></div>
+  </details>
   <p class="muted tips">Tip: open this on your phone with Tailscale on. Everything saves to the mini PC, so phone and laptop stay in sync.</p>
 </aside>
 
@@ -425,8 +448,19 @@ async function api(path, body) {
   if (!state.answers) state.answers = START_ANSWERS.map(x=>({...x}));
   renderAll();
 }
+// Job Kit is plain http over Tailscale, where navigator.clipboard doesn't exist: fall back to a hidden textarea.
+function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+  const t = document.createElement("textarea");
+  t.value = text; t.setAttribute("readonly", ""); t.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+  document.body.appendChild(t); t.select(); t.setSelectionRange(0, text.length);
+  const ok = document.execCommand("copy"); t.remove();
+  return ok ? Promise.resolve() : Promise.reject(new Error("copy blocked"));
+}
 function copy(text, btn) {
-  navigator.clipboard.writeText(text).then(() => { const o = btn.textContent; btn.textContent = "Copied"; setTimeout(()=>btn.textContent=o, 1200); });
+  const o = btn.textContent;
+  copyText(text).then(() => { btn.textContent = "Copied"; setTimeout(()=>btn.textContent=o, 1200); },
+                      () => { btn.textContent = "Press and hold to copy"; setTimeout(()=>btn.textContent=o, 2000); });
 }
 function highlight(t) { return esc(t).replace(/\[[^\]]+\]/g, m => `<span class="fill">${m}</span>`); }
 
@@ -668,6 +702,11 @@ $("#findNow").onclick = async e => {
   }
   e.target.textContent = "Check now"; e.target.disabled = false;
 };
+document.querySelectorAll(".qb").forEach(b => b.onclick = () => {
+  const done = () => { b.textContent = "Copied"; b.classList.add("ok"); setTimeout(() => { b.textContent = b.dataset.q.endsWith(".pdf") ? "Copy link" : "Copy"; b.classList.remove("ok"); }, 1200); };
+  copyText(b.dataset.q).then(done);
+});
+if (matchMedia("(max-width:820px)").matches) $("#quick").open = false;
 function renderAll() { renderReady(); renderFinds(); renderTracker(); renderAnswers(); }
 api("/api/state").catch(e => { $("#rlist").innerHTML = `<div class="card">Can't reach the Job Kit server (${esc(e.message)}). Is Tailscale on?</div>`; });
 </script>

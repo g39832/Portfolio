@@ -5,6 +5,7 @@
     POST /api/apps         save one application (new if it has no id)
     POST /api/apps/delete  {"id": ...}
     POST /api/answers      replace the whole answer list
+    GET  /dl/dev|devops|it   the resume PDF from graysoncodes.org as a real download (good file name)
     POST /api/finds/refresh  run the job finder now (finder.py; it also runs every 6 hours)
     POST /api/finds/dismiss  {"id": ...}  hide a found job for good
     POST /api/finds/take     {"id": ..., "app": {...}}  turn a found job into a Ready-to-apply card
@@ -12,7 +13,7 @@
 Everything lives in one JSON file (DATA, default /data/jobkit.json), written atomically.
 Only reachable on the home network / Tailscale (NodePort), never through the public tunnel.
 """
-import json, os, threading, time, uuid
+import json, os, threading, time, urllib.request, uuid
 import finder
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -59,6 +60,19 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, f.read(), "text/html; charset=utf-8")
         if self.path == "/healthz":
             return self.send(200, {"ok": True})
+        if self.path.startswith("/dl/") and self.path[4:] in RESUME_PDF:
+            url, name = RESUME_PDF[self.path[4:]]
+            try:
+                req = urllib.request.Request(url + "?t=" + str(int(time.time())), headers={"User-Agent": "jobkit"})
+                pdf = urllib.request.urlopen(req, timeout=20).read()
+            except Exception as e:
+                return self.send(502, {"error": f"couldn't get the resume: {e}"})
+            self.send_response(200)
+            self.send_header("Content-Type", "application/pdf")
+            self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+            self.send_header("Content-Length", str(len(pdf)))
+            self.end_headers()
+            return self.wfile.write(pdf)
         if self.path == "/api/state":
             with LOCK:
                 return self.send(200, load())
@@ -102,6 +116,12 @@ class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+
+RESUME_PDF = {
+    "dev": ("https://graysoncodes.org/resume.pdf", "Grayson Cox Resume - Developer.pdf"),
+    "devops": ("https://graysoncodes.org/resume-devops.pdf", "Grayson Cox Resume - DevOps.pdf"),
+    "it": ("https://graysoncodes.org/resume-it.pdf", "Grayson Cox Resume - IT Support.pdf"),
+}
 
 RUNNING = threading.Lock()
 
