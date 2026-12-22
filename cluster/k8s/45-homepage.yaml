@@ -28,6 +28,10 @@ data:
     useEqualHeights: true
     target: _blank
     layout:
+      Career:
+        style: row
+        columns: 3
+        icon: mdi-briefcase
       Code:
         style: row
         columns: 3
@@ -57,6 +61,12 @@ data:
         columns: 4
         icon: mdi-chart-line
   services.yaml: |
+    - Career:
+        - Job Kit:
+            icon: mdi-briefcase-search
+            href: http://100.65.25.77:30470
+            description: Tailor a posting, track applications, answers, Handshake profile
+            siteMonitor: http://jobkit.jobkit.svc.cluster.local/healthz
     - Code:
         - VS Code:
             icon: vscode.png
@@ -326,7 +336,7 @@ spec:
       annotations:
         # Homepage doesn't notice ConfigMap changes (subPath mounts). Add 1 to this number in the
         # same commit as a config change, and Argo CD restarts Homepage with the new config.
-        homelab/config-version: "15"
+        homelab/config-version: "16"
     spec:
       serviceAccountName: homepage
       automountServiceAccountToken: true
