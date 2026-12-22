@@ -93,6 +93,9 @@ textarea { min-height:90px; resize:vertical; }
 .btn:hover, button.g:hover { background:var(--hover); }
 .btn.primary, button.b { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
 .btn.primary:hover, button.b:hover { filter:brightness(1.08); background:var(--accent); }
+.btn.no { color:var(--ink-2); }
+.prow { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 0; border-top:1px solid var(--line); font-size:14px; }
+#passed summary { cursor:pointer; color:var(--ink-2); font-size:14px; }
 .btn.done { color:var(--ok); border-color:color-mix(in srgb, var(--ok) 40%, var(--line)); }
 .out { white-space:pre-wrap; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:12px 14px; font-size:14px; line-height:1.6; }
 .fill { background:var(--fill); border-radius:3px; padding:0 2px; }
@@ -233,6 +236,7 @@ ol li { margin:4px 0; }
   </div>
   <div class="filters" id="filters"></div>
   <div id="rlist"></div>
+  <details id="passed" class="card" hidden style="padding:12px 16px;margin-top:12px"><summary>Jobs you passed on (<span id="passedN">0</span>)</summary><div id="plist"></div></details>
 </section>
 
 <section id="finds">
@@ -435,7 +439,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const today = () => new Date().toISOString().slice(0,10);
 const addDays = (d,n) => { const x = new Date(d+"T12:00:00"); x.setDate(x.getDate()+n); return x.toISOString().slice(0,10); };
-const STATUSES = ["Saved","Applied","Followed up","Interview","Offer","Rejected","No reply"];
+const STATUSES = ["Saved","Applied","Followed up","Interview","Offer","Rejected","No reply","Not interested"];
 let state = {apps:[], answers:null};
 
 async function api(path, body) {
@@ -529,7 +533,7 @@ function renderTracker() {
   const thisWeek = apps.filter(a => a.applied && a.applied > weekAgo).length;
   const interviews = apps.filter(a => ["Interview","Offer"].includes(a.status)).length;
   const due = apps.filter(a => { const f = followUp(a); return f && f <= today(); }).length;
-  const tracked = apps.filter(a => a.status !== "Saved");
+  const tracked = apps.filter(a => a.status !== "Saved" && a.status !== "Not interested");
   const ready = apps.filter(a => a.status === "Saved" && a.letter).length;
   $("#stats").innerHTML = `<div><b class="num">${thisWeek}</b>applied, last 7 days</div><div><b class="num">${apps.filter(a=>a.applied).length}</b>applied total</div><div><b class="num">${interviews}</b>interviews / offers</div><div><b class="num ${due?'due':''}">${due}</b>follow-ups due</div>`;
   $("#goalBig").innerHTML = `${thisWeek}<small> / 10</small>`;
@@ -631,6 +635,7 @@ function renderReady() {
       <button class="btn" data-c="letter">Copy cover letter</button>
       <button class="btn" data-c="why">Copy short answer</button>
       <span class="spacer"></span>
+      <button class="btn no" data-no>Not for me</button>
       <button class="btn done" data-applied>I applied</button>
     </div>
     ${a.steps ? `<details><summary>How to apply, step by step</summary><ol class="steps" style="margin:0 18px 14px;padding-left:20px;font-size:14px;color:var(--ink-2)">${a.steps.map(s=>`<li>${esc(s)}</li>`).join("")}</ol></details>` : ""}
@@ -645,6 +650,19 @@ function renderReady() {
       if (b.textContent === "I applied") { b.textContent = "Tap again to confirm"; return; }
       api("/api/apps", {...a, status:"Applied", applied:today()});
     };
+    el.querySelector("[data-no]").onclick = e => {
+      const b = e.currentTarget;
+      if (b.textContent === "Not for me") { b.textContent = "Tap again to remove"; return; }
+      api("/api/apps", {...a, status:"Not interested", notes: a.notes || ("Passed " + today())});
+    };
+  });
+  const passed = state.apps.filter(a => a.status === "Not interested");
+  $("#passed").hidden = !passed.length;
+  $("#passedN").textContent = passed.length;
+  $("#plist").innerHTML = passed.map(a => `<div class="prow" data-id="${esc(a.id)}"><span><b>${esc(a.company)}</b> · ${esc(a.role)}</span><button class="btn" data-back>Put back</button></div>`).join("");
+  document.querySelectorAll("#plist [data-back]").forEach(b => b.onclick = () => {
+    const a = state.apps.find(x => x.id === b.closest(".prow").dataset.id);
+    api("/api/apps", {...a, status:"Saved", notes: (a.notes||"").replace(/^Passed \S+$/, "")});
   });
 }
 function renderFinds() {
