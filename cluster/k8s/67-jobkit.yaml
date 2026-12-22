@@ -152,13 +152,31 @@ data:
       .ans .q { font-weight:600; display:flex; justify-content:space-between; gap:8px; align-items:center; }
       .fill { background:#fff4d6; }
       ol li { margin:4px 0; }
+      .job h2 { margin-bottom:2px; }
+      .job .meta { color:var(--soft); font-size:14px; margin-bottom:8px; }
+      .job .acts { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0; }
+      .job .acts a, .job .acts button { font-size:15px; padding:9px 13px; text-decoration:none; }
+      .job details { margin-top:8px; }
+      .job summary { cursor:pointer; color:var(--blue); padding:6px 0; }
+      .flag { background:#fff4d6; border:1px solid #f0d58a; border-radius:4px; padding:6px 9px; font-size:14px; margin:6px 0; }
+      .steps { font-size:14px; margin:6px 0 0 18px; padding:0; }
+      .tablewrap { overflow-x:auto; }
+      @media (max-width:700px) {
+        header { padding:10px 12px; gap:6px; }
+        nav { display:flex; flex-wrap:wrap; }
+        nav button { padding:6px 7px; font-size:14px; }
+        #goal { margin-left:0; width:100%; }
+        main { padding:10px; }
+        .card { padding:12px; }
+      }
     </style>
     </head>
     <body>
     <header>
       <b>Job Kit</b>
       <nav>
-        <button data-t="tailor" class="on">1 · Tailor</button>
+        <button data-t="ready" class="on">Ready to apply</button>
+        <button data-t="tailor">1 · Tailor</button>
         <button data-t="tracker">2 · Tracker</button>
         <button data-t="answers">3 · Answers</button>
         <button data-t="profile">4 · Handshake profile</button>
@@ -168,7 +186,15 @@ data:
     <main>
 
     <!-- ============ TAILOR ============ -->
-    <section id="tailor" class="on">
+    <section id="ready" class="on">
+      <div class="card">
+        <h2>Jobs ready for you to apply to</h2>
+        <p class="muted">Each card has everything for one application. On your phone: tap <b>Open job</b> (opens in the Handshake app or the company's site), then come back here and tap <b>Copy</b> for the cover letter or short answer and paste it in. These jobs are also under <b>Jobs → Saved</b> in the Handshake app. When you've sent one, tap <b>I applied</b> and it moves to the Tracker with a follow-up date.</p>
+      </div>
+      <div id="rlist"></div>
+    </section>
+
+    <section id="tailor">
       <div class="card">
         <h2>Paste a job posting</h2>
         <div class="row">
@@ -218,7 +244,7 @@ data:
           <div><label>&nbsp;</label><button class="b" id="tadd">Add</button></div>
         </div>
       </div>
-      <div class="card">
+      <div class="card tablewrap">
         <table>
           <thead><tr><th>Company</th><th>Job</th><th>Resume</th><th>Applied</th><th>Follow up</th><th>Status</th><th>Notes</th><th></th></tr></thead>
           <tbody id="rows"></tbody>
@@ -487,7 +513,35 @@ data:
     $("#plist").innerHTML = PROFILE.map((p,i) => `<div class="card"><h2>${esc(p.t)} <button class="g" data-p="${i}">Copy</button></h2><div class="out">${esc(p.a)}</div></div>`).join("");
     document.querySelectorAll("[data-p]").forEach(b => b.onclick = () => copy(PROFILE[+b.dataset.p].a, b));
 
-    function renderAll() { renderTracker(); renderAnswers(); }
+    const RESUME_NAME = {dev:"Grayson Cox Resume - Developer", devops:"Grayson Cox Resume - DevOps", it:"Grayson Cox Resume - IT Support"};
+    function renderReady() {
+      const jobs = state.apps.filter(a => a.status === "Saved" && a.letter).sort((a,b)=>(a.rank||99)-(b.rank||99));
+      $("#rlist").innerHTML = jobs.map(a => `<div class="card job" data-id="${a.id}">
+        <h2>${esc(a.role)}</h2>
+        <div class="meta">${esc(a.company)} · ${esc(a.where||"")} · ${esc(a.pay||"")}</div>
+        ${a.flag ? `<div class="flag">${esc(a.flag)}</div>` : ""}
+        <div><b>Resume:</b> ${esc(RESUME_NAME[a.resume]||a.resume)} <a href="${RESUMES[a.resume]?.file}" target="_blank">(PDF)</a></div>
+        <div><b>How to apply:</b> ${esc(a.how||"")}</div>
+        ${a.steps ? `<ol class="steps">${a.steps.map(s=>`<li>${esc(s)}</li>`).join("")}</ol>` : ""}
+        <div class="acts">
+          <a class="b" href="${esc(a.link)}" target="_blank" style="background:var(--blue);color:#fff;border-radius:4px">Open job</a>
+          <button class="g" data-c="letter">Copy cover letter</button>
+          <button class="g" data-c="why">Copy short answer</button>
+          <button class="g" data-applied>I applied</button>
+        </div>
+        <details><summary>Read the cover letter</summary><div class="out">${highlight(a.letter)}</div></details>
+        <details><summary>Read the short answer</summary><div class="out">${highlight(a.why)}</div></details>
+      </div>`).join("") || '<div class="card muted">Nothing waiting. Tailor a posting in tab 1, or ask Claude to prepare more.</div>';
+      document.querySelectorAll("#rlist .job").forEach(el => {
+        const a = state.apps.find(x=>x.id===el.dataset.id);
+        el.querySelectorAll("[data-c]").forEach(b => b.onclick = () => copy(a[b.dataset.c], b));
+        el.querySelector("[data-applied]").onclick = e => {
+          if (e.target.textContent === "I applied") { e.target.textContent = "Tap again to confirm"; return; }
+          api("/api/apps", {...a, status:"Applied", applied:today()});
+        };
+      });
+    }
+    function renderAll() { renderReady(); renderTracker(); renderAnswers(); }
     api("/api/state").catch(e => { $("#goal").textContent = "Can't reach the server: " + e.message; });
     </script>
     </body>
@@ -517,7 +571,7 @@ spec:
   template:
     metadata:
       labels: {app: jobkit}
-      annotations: {jobkit/code: "12e9e3649a45"}   # changes when the code does, so pods restart
+      annotations: {jobkit/code: "14553af0b451"}   # changes when the code does, so pods restart
     spec:
       nodeSelector: {kubernetes.io/hostname: minipc}
       securityContext: {runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000, runAsNonRoot: true}
