@@ -5,11 +5,15 @@
     POST /api/apps         save one application (new if it has no id)
     POST /api/apps/delete  {"id": ...}
     POST /api/answers      replace the whole answer list
+    POST /api/finds/refresh  run the job finder now (finder.py; it also runs every 6 hours)
+    POST /api/finds/dismiss  {"id": ...}  hide a found job for good
+    POST /api/finds/take     {"id": ..., "app": {...}}  turn a found job into a Ready-to-apply card
 
 Everything lives in one JSON file (DATA, default /data/jobkit.json), written atomically.
 Only reachable on the home network / Tailscale (NodePort), never through the public tunnel.
 """
 import json, os, threading, time, uuid
+import finder
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -75,6 +79,17 @@ class H(BaseHTTPRequestHandler):
                 state["apps"] = [a for a in state["apps"] if a.get("id") != data["id"]] + [data]
             elif self.path == "/api/apps/delete":
                 state["apps"] = [a for a in state["apps"] if a.get("id") != data.get("id")]
+            elif self.path == "/api/finds/refresh":
+                if not RUNNING.locked():
+                    threading.Thread(target=refresh, daemon=True).start()
+                return self.send(200, {"started": True})
+            elif self.path in ("/api/finds/dismiss", "/api/finds/take"):
+                fid = data.get("id")
+                state["finds"] = [f for f in state.get("finds", []) if f.get("id") != fid]
+                state["seen"] = (state.get("seen", []) + [fid])[-5000:]
+                if self.path == "/api/finds/take" and isinstance(data.get("app"), dict):
+                    app = dict(data["app"], id=fid, updated=time.strftime("%Y-%m-%d"))
+                    state["apps"] = [a for a in state["apps"] if a.get("id") != fid] + [app]
             elif self.path == "/api/answers":
                 if not isinstance(data, list):
                     return self.send(400, {"error": "bad answers"})
@@ -88,6 +103,26 @@ class H(BaseHTTPRequestHandler):
         pass
 
 
+RUNNING = threading.Lock()
+
+
+def refresh():
+    with RUNNING:
+        finder.run(load, save, LOCK, finder.ntfy)
+
+
+def every_6_hours():
+    time.sleep(20)
+    while True:
+        try:
+            refresh()
+        except Exception as e:
+            print("finder failed:", e, flush=True)
+        time.sleep(finder.EVERY_HOURS * 3600)
+
+
 if __name__ == "__main__":
     os.makedirs(os.path.dirname(DATA), exist_ok=True)
+    if os.environ.get("FINDER", "on") != "off":
+        threading.Thread(target=every_6_hours, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "8080"))), H).serve_forever()
