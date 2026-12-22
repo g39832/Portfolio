@@ -534,7 +534,8 @@ function renderTracker() {
   $("#stats").innerHTML = `<div><b class="num">${thisWeek}</b>applied, last 7 days</div><div><b class="num">${apps.filter(a=>a.applied).length}</b>applied total</div><div><b class="num">${interviews}</b>interviews / offers</div><div><b class="num ${due?'due':''}">${due}</b>follow-ups due</div>`;
   $("#goalBig").innerHTML = `${thisWeek}<small> / 10</small>`;
   $("#goalBar").style.width = Math.min(100, thisWeek*10) + "%";
-  $("#mReady").textContent = ready; $("#nReady").textContent = ready || "";
+  const readyJobs = apps.filter(a => a.status === "Saved" && a.letter && !/\bintern(ship)?\b|co-?op|apprentice|summer/i.test(a.role + " " + (a.pay||""))).length;
+  $("#mReady").textContent = readyJobs; $("#nReady").textContent = readyJobs || "";
   $("#mDue").textContent = due; $("#mDueBox").classList.toggle("alert", due > 0);
   $("#nTrack").textContent = tracked.length || "";
   $("#rows").innerHTML = tracked.map(a => {
@@ -599,12 +600,14 @@ const LOGO_COLORS = ["#3352cc","#1d8a4b","#b0447a","#c2620a","#6b4fd8","#0e7c86"
 let filter = "all";
 function logoFor(name) { let h = 0; for (const c of name) h = (h*31 + c.charCodeAt(0)) >>> 0; return LOGO_COLORS[h % LOGO_COLORS.length]; }
 function renderReady() {
-  const all = state.apps.filter(a => a.status === "Saved" && a.letter).sort((a,b)=>(a.rank||99)-(b.rank||99));
-  const counts = {all: all.length}; all.forEach(a => counts[a.resume] = (counts[a.resume]||0) + 1);
-  $("#filters").innerHTML = ["all","it","devops","dev"].filter(k => k==="all" || counts[k]).map(k =>
-    `<button data-f="${k}" class="${filter===k?"on":""}">${k==="all"?"All":TRACK_NAME[k]}<span class="count">${counts[k]||0}</span></button>`).join("");
+  const saved = state.apps.filter(a => a.status === "Saved" && a.letter).sort((a,b)=>(a.rank||99)-(b.rank||99));
+  const isIntern = a => /\bintern(ship)?\b|co-?op|apprentice|summer/i.test(a.role + " " + (a.pay||""));
+  const all = saved.filter(a => !isIntern(a)), interns = saved.filter(isIntern);
+  const counts = {all: all.length, intern: interns.length}; all.forEach(a => counts[a.resume] = (counts[a.resume]||0) + 1);
+  $("#filters").innerHTML = ["all","dev","devops","it","intern"].filter(k => k==="all" || counts[k]).map(k =>
+    `<button data-f="${k}" class="${filter===k?"on":""}">${k==="all"?"All jobs":k==="intern"?"Internships":TRACK_NAME[k]}<span class="count">${counts[k]||0}</span></button>`).join("");
   $("#filters").querySelectorAll("button").forEach(b => b.onclick = () => { filter = b.dataset.f; renderReady(); });
-  const jobs = all.filter(a => filter === "all" || a.resume === filter);
+  const jobs = filter === "intern" ? interns : all.filter(a => filter === "all" || a.resume === filter);
   $("#rlist").innerHTML = jobs.map(a => `<div class="card job" data-id="${a.id}">
     <div class="top">
       <div class="logo" style="background:${logoFor(a.company)}">${esc(a.company.trim()[0])}</div>

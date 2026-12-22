@@ -204,6 +204,8 @@ data:
     JUNK_TEXT = re.compile(r"telegram|whatsapp|signal app|pay (for|a fee)|training fee|buy (your own )?equipment|"
                            r"check (to|for) (buy|purchase)|unpaid|ibadan|lagos|nigeria|resume (building|writing) services", re.I)
     PER_COMPANY = 3
+    # Grayson wants real jobs, not internships (2026-12-22).
+    NOT_A_JOB = re.compile(r"\bintern(ship)?s?\b|co-?op\b|apprentice|trainee|fellowship|\bstudent\b|externship|unpaid", re.I)
     YEARS = re.compile(r"(\d{1,2})\s*\+?\s*(?:-|–|to)?\s*(\d{1,2})?\s*\+?\s*years", re.I)
 
     # Grayson's real skills (same idea as HAVE in index.html) and their weights for the match score.
@@ -233,6 +235,8 @@ data:
             return ""
         if not lo and not hi:
             return ""
+        if max(lo, hi) > 400_000:   # usually another currency (INR, ...): don't show a wrong number
+            return ""
         if (hi or lo) < 500:
             return f"${lo}-{hi}/hr" if lo and hi else f"${lo or hi}/hr"
         k = lambda n: f"{round(n / 1000)}K"
@@ -255,21 +259,22 @@ data:
     def himalayas():
         out = []
         for q in HIMALAYAS_QUERIES:
-            u = "https://himalayas.app/jobs/api/search?" + urllib.parse.urlencode(
-                {"q": q, "seniority": "Entry-level", "country": "US"})
-            try:
-                data = get(u)
-            except Exception as e:
-                print("himalayas", q, e)
-                continue
-            for j in data.get("jobs", []):
-                out.append(dict(id="hm-" + re.sub(r"\W+", "", str(j.get("guid") or j.get("applicationLink")))[-40:],
-                                source="Himalayas", company=j.get("companyName", ""), role=j.get("title", ""),
-                                where="Remote (" + ", ".join((j.get("locationRestrictions") or ["anywhere"])[:3]) + ")",
-                                pay=pay(j.get("minSalary"), j.get("maxSalary")), link=j.get("applicationLink") or "",
-                                posted=time.strftime("%Y-%m-%d", time.gmtime(int(j.get("pubDate") or 0))),
-                                desc=text_of(j.get("description") or j.get("excerpt")), type=j.get("employmentType", "")))
-            time.sleep(2)
+            for level in ("Entry-level", "Mid-level"):
+                u = "https://himalayas.app/jobs/api/search?" + urllib.parse.urlencode(
+                    {"q": q, "seniority": level, "country": "US"})
+                try:
+                    data = get(u)
+                except Exception as e:
+                    print("himalayas", q, e)
+                    continue
+                for j in data.get("jobs", []):
+                    out.append(dict(id="hm-" + re.sub(r"\W+", "", str(j.get("guid") or j.get("applicationLink")))[-40:],
+                                    source="Himalayas", company=j.get("companyName", ""), role=j.get("title", ""),
+                                    where="Remote (" + ", ".join((j.get("locationRestrictions") or ["anywhere"])[:3]) + ")",
+                                    pay=pay(j.get("minSalary"), j.get("maxSalary")), link=j.get("applicationLink") or "",
+                                    posted=time.strftime("%Y-%m-%d", time.gmtime(int(j.get("pubDate") or 0))),
+                                    desc=text_of(j.get("description") or j.get("excerpt")), type=j.get("employmentType", "")))
+                time.sleep(2)
         return out
 
 
@@ -312,6 +317,8 @@ data:
         """Returns (keep, score, skills, flag) for one job."""
         role, d = j["role"], j["desc"]
         if not TITLE_OK.search(role) or TITLE_BAD.search(role):
+            return False, 0, [], ""
+        if NOT_A_JOB.search(role) or NOT_A_JOB.search(j.get("type") or ""):
             return False, 0, [], ""
         if JUNK_CO.search(j["company"]) or JUNK_TEXT.search(role + " " + d):
             return False, 0, [], ""
@@ -370,7 +377,9 @@ data:
             have_keys |= {(a.get("company", "").lower().strip(), re.sub(r"\W+", "", a.get("role", "").lower())) for a in state.get("apps", [])}
             new = [p for k, p in picked.items() if p["id"] not in have and k not in have_keys]
             cutoff = time.strftime("%Y-%m-%d", time.gmtime(time.time() - KEEP_DAYS * 86400))
-            finds[:] = [f for f in finds if f.get("status") == "New" and f.get("found", "") >= cutoff] + new
+            old = [f for f in finds if f.get("status") == "New" and f.get("found", "") >= cutoff
+                   and not NOT_A_JOB.search(f.get("role", "") + " " + (f.get("type") or ""))]
+            finds[:] = old + new
             state["finder"] = {"last_run": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), "checked": len(jobs),
                                "kept": len(picked), "new": len(new), "errors": errors}
             save(state)
@@ -927,7 +936,8 @@ data:
       $("#stats").innerHTML = `<div><b class="num">${thisWeek}</b>applied, last 7 days</div><div><b class="num">${apps.filter(a=>a.applied).length}</b>applied total</div><div><b class="num">${interviews}</b>interviews / offers</div><div><b class="num ${due?'due':''}">${due}</b>follow-ups due</div>`;
       $("#goalBig").innerHTML = `${thisWeek}<small> / 10</small>`;
       $("#goalBar").style.width = Math.min(100, thisWeek*10) + "%";
-      $("#mReady").textContent = ready; $("#nReady").textContent = ready || "";
+      const readyJobs = apps.filter(a => a.status === "Saved" && a.letter && !/\bintern(ship)?\b|co-?op|apprentice|summer/i.test(a.role + " " + (a.pay||""))).length;
+      $("#mReady").textContent = readyJobs; $("#nReady").textContent = readyJobs || "";
       $("#mDue").textContent = due; $("#mDueBox").classList.toggle("alert", due > 0);
       $("#nTrack").textContent = tracked.length || "";
       $("#rows").innerHTML = tracked.map(a => {
@@ -992,12 +1002,14 @@ data:
     let filter = "all";
     function logoFor(name) { let h = 0; for (const c of name) h = (h*31 + c.charCodeAt(0)) >>> 0; return LOGO_COLORS[h % LOGO_COLORS.length]; }
     function renderReady() {
-      const all = state.apps.filter(a => a.status === "Saved" && a.letter).sort((a,b)=>(a.rank||99)-(b.rank||99));
-      const counts = {all: all.length}; all.forEach(a => counts[a.resume] = (counts[a.resume]||0) + 1);
-      $("#filters").innerHTML = ["all","it","devops","dev"].filter(k => k==="all" || counts[k]).map(k =>
-        `<button data-f="${k}" class="${filter===k?"on":""}">${k==="all"?"All":TRACK_NAME[k]}<span class="count">${counts[k]||0}</span></button>`).join("");
+      const saved = state.apps.filter(a => a.status === "Saved" && a.letter).sort((a,b)=>(a.rank||99)-(b.rank||99));
+      const isIntern = a => /\bintern(ship)?\b|co-?op|apprentice|summer/i.test(a.role + " " + (a.pay||""));
+      const all = saved.filter(a => !isIntern(a)), interns = saved.filter(isIntern);
+      const counts = {all: all.length, intern: interns.length}; all.forEach(a => counts[a.resume] = (counts[a.resume]||0) + 1);
+      $("#filters").innerHTML = ["all","dev","devops","it","intern"].filter(k => k==="all" || counts[k]).map(k =>
+        `<button data-f="${k}" class="${filter===k?"on":""}">${k==="all"?"All jobs":k==="intern"?"Internships":TRACK_NAME[k]}<span class="count">${counts[k]||0}</span></button>`).join("");
       $("#filters").querySelectorAll("button").forEach(b => b.onclick = () => { filter = b.dataset.f; renderReady(); });
-      const jobs = all.filter(a => filter === "all" || a.resume === filter);
+      const jobs = filter === "intern" ? interns : all.filter(a => filter === "all" || a.resume === filter);
       $("#rlist").innerHTML = jobs.map(a => `<div class="card job" data-id="${a.id}">
         <div class="top">
           <div class="logo" style="background:${logoFor(a.company)}">${esc(a.company.trim()[0])}</div>
@@ -1138,7 +1150,7 @@ spec:
   template:
     metadata:
       labels: {app: jobkit}
-      annotations: {jobkit/code: "9d986e7c2103"}   # changes when the code does, so pods restart
+      annotations: {jobkit/code: "f69679207289"}   # changes when the code does, so pods restart
     spec:
       nodeSelector: {kubernetes.io/hostname: minipc}
       securityContext: {runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000, runAsNonRoot: true}

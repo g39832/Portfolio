@@ -37,6 +37,8 @@ JUNK_CO = re.compile(r"resume|internship ?hub|knows what employer|career (coach|
 JUNK_TEXT = re.compile(r"telegram|whatsapp|signal app|pay (for|a fee)|training fee|buy (your own )?equipment|"
                        r"check (to|for) (buy|purchase)|unpaid|ibadan|lagos|nigeria|resume (building|writing) services", re.I)
 PER_COMPANY = 3
+# Grayson wants real jobs, not internships (2026-12-22).
+NOT_A_JOB = re.compile(r"\bintern(ship)?s?\b|co-?op\b|apprentice|trainee|fellowship|\bstudent\b|externship|unpaid", re.I)
 YEARS = re.compile(r"(\d{1,2})\s*\+?\s*(?:-|–|to)?\s*(\d{1,2})?\s*\+?\s*years", re.I)
 
 # Grayson's real skills (same idea as HAVE in index.html) and their weights for the match score.
@@ -66,6 +68,8 @@ def pay(lo, hi, period=""):
         return ""
     if not lo and not hi:
         return ""
+    if max(lo, hi) > 400_000:   # usually another currency (INR, ...): don't show a wrong number
+        return ""
     if (hi or lo) < 500:
         return f"${lo}-{hi}/hr" if lo and hi else f"${lo or hi}/hr"
     k = lambda n: f"{round(n / 1000)}K"
@@ -88,21 +92,22 @@ def min_years(t):
 def himalayas():
     out = []
     for q in HIMALAYAS_QUERIES:
-        u = "https://himalayas.app/jobs/api/search?" + urllib.parse.urlencode(
-            {"q": q, "seniority": "Entry-level", "country": "US"})
-        try:
-            data = get(u)
-        except Exception as e:
-            print("himalayas", q, e)
-            continue
-        for j in data.get("jobs", []):
-            out.append(dict(id="hm-" + re.sub(r"\W+", "", str(j.get("guid") or j.get("applicationLink")))[-40:],
-                            source="Himalayas", company=j.get("companyName", ""), role=j.get("title", ""),
-                            where="Remote (" + ", ".join((j.get("locationRestrictions") or ["anywhere"])[:3]) + ")",
-                            pay=pay(j.get("minSalary"), j.get("maxSalary")), link=j.get("applicationLink") or "",
-                            posted=time.strftime("%Y-%m-%d", time.gmtime(int(j.get("pubDate") or 0))),
-                            desc=text_of(j.get("description") or j.get("excerpt")), type=j.get("employmentType", "")))
-        time.sleep(2)
+        for level in ("Entry-level", "Mid-level"):
+            u = "https://himalayas.app/jobs/api/search?" + urllib.parse.urlencode(
+                {"q": q, "seniority": level, "country": "US"})
+            try:
+                data = get(u)
+            except Exception as e:
+                print("himalayas", q, e)
+                continue
+            for j in data.get("jobs", []):
+                out.append(dict(id="hm-" + re.sub(r"\W+", "", str(j.get("guid") or j.get("applicationLink")))[-40:],
+                                source="Himalayas", company=j.get("companyName", ""), role=j.get("title", ""),
+                                where="Remote (" + ", ".join((j.get("locationRestrictions") or ["anywhere"])[:3]) + ")",
+                                pay=pay(j.get("minSalary"), j.get("maxSalary")), link=j.get("applicationLink") or "",
+                                posted=time.strftime("%Y-%m-%d", time.gmtime(int(j.get("pubDate") or 0))),
+                                desc=text_of(j.get("description") or j.get("excerpt")), type=j.get("employmentType", "")))
+            time.sleep(2)
     return out
 
 
@@ -145,6 +150,8 @@ def judge(j):
     """Returns (keep, score, skills, flag) for one job."""
     role, d = j["role"], j["desc"]
     if not TITLE_OK.search(role) or TITLE_BAD.search(role):
+        return False, 0, [], ""
+    if NOT_A_JOB.search(role) or NOT_A_JOB.search(j.get("type") or ""):
         return False, 0, [], ""
     if JUNK_CO.search(j["company"]) or JUNK_TEXT.search(role + " " + d):
         return False, 0, [], ""
@@ -203,7 +210,9 @@ def run(load, save, lock, notify=None):
         have_keys |= {(a.get("company", "").lower().strip(), re.sub(r"\W+", "", a.get("role", "").lower())) for a in state.get("apps", [])}
         new = [p for k, p in picked.items() if p["id"] not in have and k not in have_keys]
         cutoff = time.strftime("%Y-%m-%d", time.gmtime(time.time() - KEEP_DAYS * 86400))
-        finds[:] = [f for f in finds if f.get("status") == "New" and f.get("found", "") >= cutoff] + new
+        old = [f for f in finds if f.get("status") == "New" and f.get("found", "") >= cutoff
+               and not NOT_A_JOB.search(f.get("role", "") + " " + (f.get("type") or ""))]
+        finds[:] = old + new
         state["finder"] = {"last_run": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), "checked": len(jobs),
                            "kept": len(picked), "new": len(new), "errors": errors}
         save(state)
