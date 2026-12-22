@@ -113,173 +113,294 @@ data:
     <html lang="en">
     <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
     <title>Job Kit</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233352cc'/%3E%3Cpath d='M11 11V9.5A1.5 1.5 0 0 1 12.5 8h7A1.5 1.5 0 0 1 21 9.5V11M7 12.5A1.5 1.5 0 0 1 8.5 11h15a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 7 21.5z' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
     <style>
-      :root { --ink:#1d2430; --soft:#5b6778; --line:#d9e0e8; --blue:#1f6fb2; --bg:#f6f7f9; --red:#b3261e; --green:#2e7d32; }
-      * { box-sizing:border-box; }
-      body { margin:0; font:15px/1.45 "Segoe UI", system-ui, sans-serif; color:var(--ink); background:var(--bg); }
-      header { background:#fff; border-bottom:1px solid var(--line); padding:12px 20px; display:flex; gap:24px; align-items:center; flex-wrap:wrap; }
-      header b { font-size:17px; }
-      nav button { background:none; border:0; padding:8px 10px; font:inherit; color:var(--soft); cursor:pointer; border-bottom:2px solid transparent; }
-      nav button.on { color:var(--ink); border-color:var(--blue); }
-      #goal { margin-left:auto; color:var(--soft); font-size:14px; }
-      main { max-width:1100px; margin:0 auto; padding:20px; }
-      section { display:none; } section.on { display:block; }
-      .card { background:#fff; border:1px solid var(--line); border-radius:6px; padding:16px; margin-bottom:16px; }
-      h2 { font-size:16px; margin:0 0 10px; }
-      h3 { font-size:14px; margin:14px 0 6px; color:var(--soft); text-transform:uppercase; letter-spacing:.06em; }
-      label { display:block; font-size:13px; color:var(--soft); margin:8px 0 3px; }
-      input, textarea, select { width:100%; font:inherit; padding:7px 9px; border:1px solid var(--line); border-radius:4px; background:#fff; color:inherit; }
-      textarea { min-height:90px; resize:vertical; }
-      .row { display:flex; gap:12px; flex-wrap:wrap; } .row > * { flex:1; min-width:180px; }
-      button.b { background:var(--blue); color:#fff; border:0; border-radius:4px; padding:7px 13px; font:inherit; cursor:pointer; }
-      button.g { background:#fff; color:var(--ink); border:1px solid var(--line); border-radius:4px; padding:5px 10px; font:inherit; font-size:13px; cursor:pointer; }
-      .out { white-space:pre-wrap; background:var(--bg); border:1px solid var(--line); border-radius:4px; padding:10px 12px; font-size:14px; }
-      .pick { font-size:18px; margin:4px 0 8px; }
-      .chip { display:inline-block; padding:1px 8px; border-radius:10px; font-size:13px; margin:2px 3px 2px 0; border:1px solid var(--line); }
-      .chip.have { background:#e8f3ea; border-color:#b9dcbd; }
-      .chip.miss { background:#fdf0ef; border-color:#f0c3bf; }
-      table { width:100%; border-collapse:collapse; font-size:14px; }
-      th, td { text-align:left; padding:7px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
-      th { color:var(--soft); font-weight:600; font-size:13px; }
-      .due { color:var(--red); font-weight:600; }
-      .muted { color:var(--soft); font-size:13px; }
-      .stats { display:flex; gap:24px; flex-wrap:wrap; margin-bottom:12px; }
-      .stats div b { display:block; font-size:22px; }
-      .ans { border-top:1px solid var(--line); padding:10px 0; }
-      .ans:first-child { border-top:0; }
-      .ans .q { font-weight:600; display:flex; justify-content:space-between; gap:8px; align-items:center; }
-      .fill { background:#fff4d6; }
-      ol li { margin:4px 0; }
-      .job h2 { margin-bottom:2px; }
-      .job .meta { color:var(--soft); font-size:14px; margin-bottom:8px; }
-      .job .acts { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0; }
-      .job .acts a, .job .acts button { font-size:15px; padding:9px 13px; text-decoration:none; }
-      .job details { margin-top:8px; }
-      .job summary { cursor:pointer; color:var(--blue); padding:6px 0; }
-      .flag { background:#fff4d6; border:1px solid #f0d58a; border-radius:4px; padding:6px 9px; font-size:14px; margin:6px 0; }
-      .steps { font-size:14px; margin:6px 0 0 18px; padding:0; }
-      .tablewrap { overflow-x:auto; }
-      @media (max-width:700px) {
-        header { padding:10px 12px; gap:6px; }
-        nav { display:flex; flex-wrap:wrap; }
-        nav button { padding:6px 7px; font-size:14px; }
-        #goal { margin-left:0; width:100%; }
-        main { padding:10px; }
-        .card { padding:12px; }
-      }
+    /* Job Kit. Same look as the homelab start page: Geist, quiet panels, one accent, dark mode.
+       Desktop: sticky sidebar (goal, follow-ups, sections). Phone: one column + bottom tab bar. */
+    :root {
+      --bg:#f6f7f9; --panel:#fff; --ink:#16181d; --ink-2:#4b5261; --ink-3:#7c8495; --line:#e3e6ec; --hover:#eef1f6;
+      --accent:#3352cc; --accent-soft:#e7ecfb; --ok:#1d8a4b; --ok-soft:#e3f4ea; --bad:#c42f4a; --bad-soft:#fbe7eb;
+      --warn:#8a5a00; --warn-soft:#fdf3dc; --fill:#fff1c7; --on-accent:#fff;
+      --sans:"Geist","Segoe UI",system-ui,sans-serif; --mono:"Geist Mono","Cascadia Code",Consolas,monospace; --r:10px;
+    }
+    @media (prefers-color-scheme: dark) { :root {
+      --bg:#0f1115; --panel:#15181e; --ink:#eceef2; --ink-2:#aab1bd; --ink-3:#7e8696; --line:#252a32; --hover:#1b1f27;
+      --accent:#8aa0ff; --accent-soft:#1c2442; --ok:#6fd396; --ok-soft:#15261d; --bad:#ff7d95; --bad-soft:#2c1820;
+      --warn:#f0b04a; --warn-soft:#2a2110; --fill:#3a2f10; --on-accent:#0f1115; color-scheme:dark; } }
+    * { box-sizing:border-box; }
+    html { background:var(--bg); -webkit-text-size-adjust:100%; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:400 15px/1.55 var(--sans); -webkit-font-smoothing:antialiased; }
+    a { color:var(--accent); }
+    button, input, textarea, select { font:inherit; color:inherit; }
+    :focus-visible { outline:2px solid var(--accent); outline-offset:2px; border-radius:6px; }
+    .num { font-family:var(--mono); font-variant-numeric:tabular-nums; }
+
+    .shell { max-width:1180px; margin:0 auto; padding:32px 20px 64px; display:grid; grid-template-columns:240px minmax(0,1fr); gap:44px; }
+    .shell > * { min-width:0; }
+
+    /* sidebar */
+    aside { position:sticky; top:24px; align-self:start; display:grid; gap:24px; }
+    .brand { display:flex; gap:11px; align-items:center; }
+    .brand .mark { width:36px; height:36px; border-radius:10px; background:var(--accent); display:grid; place-items:center; flex:none; }
+    .brand .mark svg { width:20px; height:20px; stroke:var(--on-accent); }
+    .brand h1 { margin:0; font:700 17px/1.2 var(--sans); letter-spacing:-.02em; }
+    .brand p { margin:1px 0 0; font-size:12.5px; color:var(--ink-3); }
+    .goal { padding-bottom:22px; border-bottom:1px solid var(--line); display:grid; gap:8px; }
+    .goal .big { font:600 34px/1 var(--sans); letter-spacing:-.035em; }
+    .goal .big small { font-size:15px; color:var(--ink-3); font-weight:500; letter-spacing:0; }
+    .goal .sub { font-size:13px; color:var(--ink-3); }
+    .meter { height:5px; background:var(--line); border-radius:99px; overflow:hidden; }
+    .meter i { display:block; height:100%; background:var(--accent); border-radius:99px; transition:width .4s ease; }
+    .minis { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .mini { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:10px 12px; }
+    .mini b { display:block; font:600 20px/1.1 var(--sans); }
+    .mini span { font-size:12px; color:var(--ink-3); }
+    .mini.alert b { color:var(--bad); }
+    .side-nav { display:grid; gap:2px; }
+    .side-nav button { all:unset; cursor:pointer; display:flex; justify-content:space-between; align-items:center; padding:8px 10px; border-radius:8px; color:var(--ink-2); font-size:14px; }
+    .side-nav button:hover { background:var(--hover); color:var(--ink); }
+    .side-nav button.on { background:var(--accent-soft); color:var(--accent); font-weight:600; }
+    .side-nav .count { font-family:var(--mono); font-size:12px; color:var(--ink-3); }
+    .side-nav button.on .count { color:var(--accent); }
+
+    /* page */
+    .page-head { margin:0 0 18px; }
+    .page-head h2 { margin:0; font:650 26px/1.2 var(--sans); letter-spacing:-.025em; }
+    .page-head p { margin:6px 0 0; color:var(--ink-2); max-width:62ch; }
+    section { display:none; } section.on { display:block; animation:fade .18s ease; }
+    @keyframes fade { from { opacity:0; transform:translateY(3px); } to { opacity:1; transform:none; } }
+    @media (prefers-reduced-motion: reduce) { section.on { animation:none; } }
+    .card { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:18px; margin-bottom:14px; }
+    h3 { margin:16px 0 8px; font:500 12px var(--sans); color:var(--ink-3); text-transform:uppercase; letter-spacing:.06em; }
+    label { display:block; font-size:13px; color:var(--ink-3); margin:10px 0 4px; }
+    input, textarea, select { width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:8px; background:var(--panel); }
+    input:focus, textarea:focus, select:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+    textarea { min-height:90px; resize:vertical; }
+    .row { display:flex; gap:12px; flex-wrap:wrap; } .row > * { flex:1; min-width:170px; }
+    .btn, button.b, button.g { display:inline-flex; align-items:center; gap:6px; border-radius:8px; padding:8px 14px; font-size:14px; font-weight:500; cursor:pointer; text-decoration:none; border:1px solid var(--line); background:var(--panel); color:var(--ink); }
+    .btn:hover, button.g:hover { background:var(--hover); }
+    .btn.primary, button.b { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+    .btn.primary:hover, button.b:hover { filter:brightness(1.08); background:var(--accent); }
+    .btn.done { color:var(--ok); border-color:color-mix(in srgb, var(--ok) 40%, var(--line)); }
+    .out { white-space:pre-wrap; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:12px 14px; font-size:14px; line-height:1.6; }
+    .fill { background:var(--fill); border-radius:3px; padding:0 2px; }
+    .muted { color:var(--ink-3); font-size:13px; }
+    .pick { font-size:18px; margin:4px 0 8px; }
+    .chip { display:inline-block; padding:2px 9px; border-radius:99px; font-size:12.5px; margin:2px 4px 2px 0; border:1px solid var(--line); }
+    .chip.have { background:var(--ok-soft); border-color:transparent; color:var(--ok); }
+    .chip.miss { background:var(--bad-soft); border-color:transparent; color:var(--bad); }
+
+    /* ready list */
+    .filters { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; }
+    .filters button { all:unset; cursor:pointer; padding:6px 12px; border-radius:99px; border:1px solid var(--line); background:var(--panel); font-size:13.5px; color:var(--ink-2); }
+    .filters button.on { background:var(--ink); border-color:var(--ink); color:var(--bg); }
+    .filters .count { font-family:var(--mono); font-size:12px; opacity:.7; margin-left:4px; }
+    .job { padding:0; overflow:hidden; }
+    .job .top { padding:16px 18px 12px; display:grid; grid-template-columns:40px minmax(0,1fr); gap:14px; }
+    .logo { width:40px; height:40px; border-radius:10px; display:grid; place-items:center; font:600 16px var(--sans); color:#fff; }
+    .job h4 { margin:0; font:600 16px/1.3 var(--sans); letter-spacing:-.01em; }
+    .job .co { color:var(--ink-2); font-size:14px; margin-top:1px; }
+    .tags { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+    .tag { font-size:12px; padding:2px 8px; border-radius:6px; background:var(--hover); color:var(--ink-2); }
+    .tag.track-it { background:#e3f4ea; color:#1d6b3e; } .tag.track-devops { background:#e7ecfb; color:#2c45a8; } .tag.track-dev { background:#f3e8fb; color:#7a35a8; }
+    @media (prefers-color-scheme: dark) { .tag.track-it { background:#15261d; color:#6fd396; } .tag.track-devops { background:#1c2442; color:#8aa0ff; } .tag.track-dev { background:#2a1c36; color:#d3a3f5; } }
+    .flag { margin:0 18px 12px; background:var(--warn-soft); color:var(--warn); border-radius:8px; padding:8px 11px; font-size:13.5px; }
+    .job .body { padding:0 18px 14px; font-size:14px; color:var(--ink-2); }
+    .job .body b { color:var(--ink); font-weight:600; }
+    .steps { margin:8px 0 0; padding-left:20px; } .steps li { margin:3px 0; }
+    .acts { display:flex; gap:8px; flex-wrap:wrap; padding:12px 18px; border-top:1px solid var(--line); background:color-mix(in srgb, var(--bg) 55%, var(--panel)); }
+    .acts .spacer { flex:1; }
+    .job details { border-top:1px solid var(--line); }
+    .job summary { cursor:pointer; padding:11px 18px; font-size:14px; color:var(--ink-2); list-style:none; display:flex; justify-content:space-between; }
+    .job summary::-webkit-details-marker { display:none; }
+    .job summary::after { content:"+"; font-family:var(--mono); color:var(--ink-3); }
+    .job details[open] summary::after { content:"−"; }
+    .job details .out { margin:0 18px 14px; }
+
+    /* tracker */
+    .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:14px; }
+    .stats div { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:12px 14px; font-size:12.5px; color:var(--ink-3); }
+    .stats b { display:block; font:600 24px/1.1 var(--sans); color:var(--ink); margin-bottom:2px; }
+    .stats b.due { color:var(--bad); }
+    table { width:100%; border-collapse:collapse; font-size:14px; }
+    th, td { text-align:left; padding:10px 8px; border-bottom:1px solid var(--line); vertical-align:middle; }
+    th { color:var(--ink-3); font-weight:500; font-size:12px; text-transform:uppercase; letter-spacing:.05em; }
+    tr:last-child td { border-bottom:0; }
+    td input, td select { padding:6px 8px; font-size:13.5px; }
+    .due { color:var(--bad); font-weight:600; }
+    .tablewrap { overflow-x:auto; }
+
+    .addjob summary { cursor:pointer; color:var(--ink-2); font-size:14px; }
+    .addjob[open] summary { margin-bottom:4px; }
+    /* answers + profile */
+    .ans { border-top:1px solid var(--line); padding:14px 0; }
+    .ans:first-child { border-top:0; padding-top:0; }
+    .ans .q { font-weight:600; display:flex; justify-content:space-between; gap:8px; align-items:center; margin-bottom:8px; }
+    .ans .q span:last-child { display:flex; gap:6px; flex:none; }
+    ol li { margin:4px 0; }
+
+    /* phone */
+    .tabbar { display:none; }
+    @media (max-width:820px) {
+      .shell { grid-template-columns:1fr; gap:18px; padding:16px 14px calc(88px + env(safe-area-inset-bottom)); }
+      aside { position:static; gap:14px; }
+      .side-nav, aside .tips { display:none; }
+      .goal { grid-template-columns:auto 1fr; align-items:end; column-gap:12px; }
+      .goal .meter { grid-column:1 / -1; }
+      .minis { grid-template-columns:repeat(2,1fr); }
+      .page-head h2 { font-size:22px; }
+      .card { padding:14px; }
+      .card.job { padding:0; }
+      .job .top { padding:14px 14px 10px; gap:12px; } .flag { margin:0 14px 10px; } .job .body { padding:0 14px 12px; }
+      .acts { padding:10px 14px; } .job summary { padding:11px 14px; } .job details .out { margin:0 14px 12px; }
+      .brand p { display:none; } .minis { display:none; }
+      .goal { border-bottom:0; padding-bottom:0; } .goal .big { font-size:26px; }
+      .stats { grid-template-columns:repeat(2,1fr); }
+      .tabbar { display:grid; grid-template-columns:repeat(5,1fr); position:fixed; left:0; right:0; bottom:0; z-index:5;
+        background:color-mix(in srgb, var(--panel) 92%, transparent); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+        border-top:1px solid var(--line); padding:6px 4px calc(6px + env(safe-area-inset-bottom)); }
+      .tabbar button { all:unset; display:grid; justify-items:center; gap:2px; font-size:11px; color:var(--ink-3); padding:4px 0; cursor:pointer; }
+      .tabbar svg { width:22px; height:22px; }
+      .tabbar button.on { color:var(--accent); font-weight:600; }
+      .acts .btn, .acts button { flex:1 1 auto; justify-content:center; padding:11px 12px; }
+      .acts .spacer { display:none; }
+      /* tracker rows become cards */
+      table thead { display:none; }
+      table, tbody, tr, td { display:block; width:100%; }
+      tr { border-bottom:1px solid var(--line); padding:10px 0; }
+      td { border:0; padding:3px 0; display:grid; grid-template-columns:90px 1fr; gap:8px; align-items:center; }
+      td::before { content:attr(data-l); color:var(--ink-3); font-size:12px; }
+      td.first { font-weight:600; font-size:15px; grid-template-columns:1fr; }
+      td.first::before { display:none; }
+    }
     </style>
     </head>
     <body>
-    <header>
-      <b>Job Kit</b>
-      <nav>
-        <button data-t="ready" class="on">Ready to apply</button>
-        <button data-t="tailor">1 · Tailor</button>
-        <button data-t="tracker">2 · Tracker</button>
-        <button data-t="answers">3 · Answers</button>
-        <button data-t="profile">4 · Handshake profile</button>
-      </nav>
-      <span id="goal"></span>
-    </header>
-    <main>
-
-    <!-- ============ TAILOR ============ -->
-    <section id="ready" class="on">
-      <div class="card">
-        <h2>Jobs ready for you to apply to</h2>
-        <p class="muted">Each card has everything for one application. On your phone: tap <b>Open job</b> (opens in the Handshake app or the company's site), then come back here and tap <b>Copy</b> for the cover letter or short answer and paste it in. These jobs are also under <b>Jobs → Saved</b> in the Handshake app. When you've sent one, tap <b>I applied</b> and it moves to the Tracker with a follow-up date.</p>
+    <div class="shell">
+    <aside>
+      <div class="brand">
+        <div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5.5A1.5 1.5 0 0 1 9.5 4h5A1.5 1.5 0 0 1 16 5.5V7M3 13h18"/></svg></div>
+        <div><h1>Job Kit</h1><p>Grayson's job search</p></div>
       </div>
+      <div class="goal">
+        <div class="big num" id="goalBig">0<small> / 10</small></div>
+        <div class="sub">applied in the last 7 days</div>
+        <div class="meter"><i id="goalBar" style="width:0"></i></div>
+      </div>
+      <div class="minis">
+        <div class="mini"><b class="num" id="mReady">0</b><span>ready to apply</span></div>
+        <div class="mini" id="mDueBox"><b class="num" id="mDue">0</b><span>follow-ups due</span></div>
+      </div>
+      <nav class="side-nav">
+        <button data-t="ready" class="on">Ready to apply <span class="count" id="nReady"></span></button>
+        <button data-t="tracker">Tracker <span class="count" id="nTrack"></span></button>
+        <button data-t="tailor">Tailor a posting</button>
+        <button data-t="answers">Answer bank</button>
+        <button data-t="profile">Profile text</button>
+      </nav>
+      <p class="muted tips">Tip: open this on your phone with Tailscale on. Everything saves to the mini PC, so phone and laptop stay in sync.</p>
+    </aside>
+
+    <main>
+    <section id="ready" class="on">
+      <div class="page-head">
+        <h2>Ready to apply</h2>
+        <p>One card per job. Tap <b>Open job</b>, then come back and <b>Copy</b> the cover letter or short answer and paste it in. When it's sent, tap <b>I applied</b>. These jobs are also under <b>Jobs → Saved</b> in the Handshake app.</p>
+      </div>
+      <div class="filters" id="filters"></div>
       <div id="rlist"></div>
     </section>
 
     <section id="tailor">
+      <div class="page-head"><h2>Tailor a posting</h2><p>Paste any job posting to get the right resume, matching skills, a cover letter and a short answer.</p></div>
       <div class="card">
-        <h2>Paste a job posting</h2>
         <div class="row">
           <div><label>Company</label><input id="co" placeholder="e.g. Fruit of the Loom"></div>
           <div><label>Job title</label><input id="role" placeholder="e.g. IT Support Intern"></div>
           <div><label>Link (optional)</label><input id="link" placeholder="https://app.joinhandshake.com/jobs/..."></div>
         </div>
-        <label>Posting text (copy the whole description from Handshake)</label>
+        <label>Posting text (copy the whole description)</label>
         <textarea id="post" style="min-height:180px"></textarea>
-        <div style="margin-top:10px"><button class="b" id="go">Tailor it</button></div>
+        <div style="margin-top:12px"><button class="b" id="go">Tailor it</button></div>
       </div>
       <div id="result" hidden>
         <div class="card">
-          <h2>Which resume to upload</h2>
+          <h3 style="margin-top:0">Which resume to upload</h3>
           <div class="pick" id="pick"></div>
           <div class="muted" id="scores"></div>
-          <h3>They ask for, and you have (say these words in your answers)</h3>
+          <h3>They ask for, and you have</h3>
           <div id="have"></div>
           <h3>They ask for, not on your resume</h3>
           <div id="miss"></div>
-          <p class="muted">Don't claim these. If one matters, the cover letter line "I haven't used X yet, but I learn tools fast: I taught myself Kubernetes and run it at home" is honest and works.</p>
+          <p class="muted">Don't claim these. If one matters, "I haven't used X yet, but I learn tools fast: I taught myself Kubernetes and run it at home" is honest and works.</p>
         </div>
         <div class="card">
-          <h2>Cover letter <button class="g" data-copy="letter">Copy</button></h2>
-          <div class="out" id="letter"></div>
-          <p class="muted">Yellow = one sentence only you can write (why <i>this</i> company). Edit it after pasting. Takes 30 seconds and it's the part recruiters notice.</p>
+          <div class="ans"><div class="q"><span>Cover letter</span><span><button class="g" data-copy="letter">Copy</button></span></div><div class="out" id="letter"></div></div>
+          <p class="muted">Yellow = one sentence only you can write (why <i>this</i> company).</p>
         </div>
         <div class="card">
-          <h2>Short answer: "Why are you interested in this role?" <button class="g" data-copy="why">Copy</button></h2>
-          <div class="out" id="why"></div>
+          <div class="ans"><div class="q"><span>Short answer: why this role?</span><span><button class="g" data-copy="why">Copy</button></span></div><div class="out" id="why"></div></div>
         </div>
-        <div class="card">
-          <button class="b" id="track">Add to tracker as Applied today</button>
-          <span class="muted" id="tracked"></span>
-        </div>
+        <div class="card"><button class="b" id="track">Add to tracker as applied today</button> <span class="muted" id="tracked"></span></div>
       </div>
     </section>
 
-    <!-- ============ TRACKER ============ -->
     <section id="tracker">
-      <div class="card">
-        <div class="stats" id="stats"></div>
+      <div class="page-head"><h2>Tracker</h2><p>Every application and when to follow up. Seven days after applying with no reply, message the recruiter (the message is in the Answer bank). Red means do it today.</p></div>
+      <div class="stats" id="stats"></div>
+      <details class="card addjob"><summary>+ Add a job you applied to somewhere else</summary>
         <div class="row">
           <div><label>Company</label><input id="tco"></div>
           <div><label>Job title</label><input id="trole"></div>
           <div><label>Status</label><select id="tstat"></select></div>
-          <div><label>&nbsp;</label><button class="b" id="tadd">Add</button></div>
+          <div style="flex:0 0 auto;min-width:0"><label>&nbsp;</label><button class="b" id="tadd">Add</button></div>
         </div>
-      </div>
+      </details>
       <div class="card tablewrap">
         <table>
           <thead><tr><th>Company</th><th>Job</th><th>Resume</th><th>Applied</th><th>Follow up</th><th>Status</th><th>Notes</th><th></th></tr></thead>
           <tbody id="rows"></tbody>
         </table>
-        <p class="muted">Follow-up: 7 days after applying with no reply, message the recruiter on Handshake (one is ready in Answers → "Follow-up message"). Red = do it today.</p>
-        <button class="g" id="export">Download a copy (JSON)</button>
       </div>
+      <button class="g" id="export">Download a copy (JSON)</button>
     </section>
 
-    <!-- ============ ANSWERS ============ -->
     <section id="answers">
+      <div class="page-head"><h2>Answer bank</h2><p>Answers to the questions applications keep asking. Tap any text to edit it; it saves when you tap away. Yellow parts are things only you know.</p></div>
       <div class="card">
-        <h2>Answer bank</h2>
-        <p class="muted">Copy buttons for the questions applications keep asking. Yellow parts are things only you know: fill them in once and they're saved. Click any answer to edit it.</p>
         <div id="alist"></div>
-        <div style="margin-top:10px"><button class="g" id="anew">+ Add a question</button> <button class="g" id="areset">Reset to the starter answers</button></div>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="g" id="anew">+ Add a question</button> <button class="g" id="areset">Reset to the starter answers</button></div>
       </div>
     </section>
 
-    <!-- ============ PROFILE ============ -->
     <section id="profile">
+      <div class="page-head"><h2>Profile text</h2><p>Blocks for your Handshake profile (already filled in on 22 Dec). Use them for LinkedIn or other sites too.</p></div>
       <div class="card">
-        <h2>Why this matters</h2>
-        <p>Handshake employers search student profiles and message people first. A complete profile with projects shows up in more searches, so recruiters come to you. Paste each block below into the matching part of your Handshake profile (Profile → Edit).</p>
-        <ol>
-          <li>Photo: a clear, friendly headshot. Profiles with a photo get more recruiter messages.</li>
-          <li>School: SKYCTC, Computer &amp; Information Technology, set your expected graduation year.</li>
-          <li>Job preferences: turn on "visible to employers", choose Internship + Full-time + Part-time, and the roles below, location Remote (plus Bowling Green).</li>
-          <li>Upload all three resumes in Documents and make them visible, so each application is one click.</li>
-          <li>Fill every block below: Bio, Experience (3), Projects (4), Skills.</li>
+        <ol style="margin:0;padding-left:20px">
+          <li>Photo, About, links, 4 projects, skills, roles: done.</li>
+          <li>Job types Full-time, Part-time, Internship; locations Remote and Bowling Green: done.</li>
+          <li>All three resumes uploaded; the Developer one is visible to employers: done.</li>
         </ol>
       </div>
       <div id="plist"></div>
     </section>
     </main>
+    </div>
+
+    <nav class="tabbar">
+      <button data-t="ready" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5.5A1.5 1.5 0 0 1 9.5 4h5A1.5 1.5 0 0 1 16 5.5V7"/></svg>Apply</button>
+      <button data-t="tracker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Tracker</button>
+      <button data-t="tailor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4l6 6-10 10H4v-6z"/></svg>Tailor</button>
+      <button data-t="answers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Answers</button>
+      <button data-t="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profile</button>
+    </nav>
 
     <script>
     // ---------------- facts (same as resume/build.py; keep true) ----------------
@@ -401,10 +522,12 @@ data:
     }
     function highlight(t) { return esc(t).replace(/\[[^\]]+\]/g, m => `<span class="fill">${m}</span>`); }
 
-    document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
-      document.querySelectorAll("nav button, section").forEach(x => x.classList.remove("on"));
-      b.classList.add("on"); $("#"+b.dataset.t).classList.add("on");
-    });
+    function show(t) {
+      document.querySelectorAll("[data-t], section").forEach(x => x.classList.toggle("on", x.dataset.t === t || x.id === t));
+      history.replaceState(null, "", "#" + t); window.scrollTo({top:0});
+    }
+    document.querySelectorAll("[data-t]").forEach(b => b.onclick = () => show(b.dataset.t));
+    if (location.hash && document.getElementById(location.hash.slice(1))) show(location.hash.slice(1));
 
     // ---------------- tailor ----------------
     let last = null;
@@ -455,18 +578,24 @@ data:
       const thisWeek = apps.filter(a => a.applied && a.applied > weekAgo).length;
       const interviews = apps.filter(a => ["Interview","Offer"].includes(a.status)).length;
       const due = apps.filter(a => { const f = followUp(a); return f && f <= today(); }).length;
-      $("#stats").innerHTML = `<div><b>${thisWeek}</b>applied in the last 7 days (goal 10)</div><div><b>${apps.filter(a=>a.applied).length}</b>applied total</div><div><b>${interviews}</b>interviews / offers</div><div><b class="${due?'due':''}">${due}</b>follow-ups due</div>`;
-      $("#goal").textContent = `${thisWeek}/10 this week` + (due ? ` · ${due} follow-up${due>1?"s":""} due` : "");
-      $("#rows").innerHTML = apps.map(a => {
+      const tracked = apps.filter(a => a.status !== "Saved");
+      const ready = apps.filter(a => a.status === "Saved" && a.letter).length;
+      $("#stats").innerHTML = `<div><b class="num">${thisWeek}</b>applied, last 7 days</div><div><b class="num">${apps.filter(a=>a.applied).length}</b>applied total</div><div><b class="num">${interviews}</b>interviews / offers</div><div><b class="num ${due?'due':''}">${due}</b>follow-ups due</div>`;
+      $("#goalBig").innerHTML = `${thisWeek}<small> / 10</small>`;
+      $("#goalBar").style.width = Math.min(100, thisWeek*10) + "%";
+      $("#mReady").textContent = ready; $("#nReady").textContent = ready || "";
+      $("#mDue").textContent = due; $("#mDueBox").classList.toggle("alert", due > 0);
+      $("#nTrack").textContent = tracked.length || "";
+      $("#rows").innerHTML = tracked.map(a => {
         const f = followUp(a), late = f && f <= today();
         return `<tr data-id="${a.id}">
-          <td>${a.link ? `<a href="${esc(a.link)}" target="_blank">${esc(a.company)}</a>` : esc(a.company)}</td>
-          <td>${esc(a.role)}</td><td>${esc(a.resume)}</td><td>${esc(a.applied)}</td>
-          <td class="${late?'due':''}">${f ? (late ? "Today: " : "") + f : ""}</td>
-          <td><select data-f="status">${STATUSES.map(s=>`<option ${s===a.status?"selected":""}>${s}</option>`).join("")}</select></td>
-          <td><input data-f="notes" value="${esc(a.notes)}" placeholder="recruiter name, next step..."></td>
-          <td><button class="g" data-del>✕</button></td></tr>`;
-      }).join("") || `<tr><td colspan="8" class="muted">Nothing yet. Tailor a posting and press "Add to tracker".</td></tr>`;
+          <td class="first">${a.link ? `<a href="${esc(a.link)}" target="_blank">${esc(a.company)}</a>` : esc(a.company)}</td>
+          <td data-l="Job">${esc(a.role)}</td><td data-l="Resume">${esc(a.resume)}</td><td data-l="Applied" class="num">${esc(a.applied)}</td>
+          <td data-l="Follow up" class="num ${late?'due':''}">${f ? (late ? "Today: " : "") + f : ""}</td>
+          <td data-l="Status"><select data-f="status">${STATUSES.map(s=>`<option ${s===a.status?"selected":""}>${s}</option>`).join("")}</select></td>
+          <td data-l="Notes"><input data-f="notes" value="${esc(a.notes)}" placeholder="recruiter name, next step..."></td>
+          <td data-l=""><button class="g" data-del>✕</button></td></tr>`;
+      }).join("") || `<tr><td colspan="8" class="muted">Nothing sent yet. When you apply to a job on the Ready to apply page, tap "I applied" and it shows up here.</td></tr>`;
       document.querySelectorAll("#rows [data-f]").forEach(el => el.onchange = () => {
         const id = el.closest("tr").dataset.id, a = state.apps.find(x=>x.id===id);
         a[el.dataset.f] = el.value;
@@ -510,39 +639,62 @@ data:
     };
 
     // ---------------- profile ----------------
-    $("#plist").innerHTML = PROFILE.map((p,i) => `<div class="card"><h2>${esc(p.t)} <button class="g" data-p="${i}">Copy</button></h2><div class="out">${esc(p.a)}</div></div>`).join("");
+    $("#plist").innerHTML = PROFILE.map((p,i) => `<div class="card"><div class="ans"><div class="q"><span>${esc(p.t)}</span><span><button class="g" data-p="${i}">Copy</button></span></div><div class="out">${esc(p.a)}</div></div></div>`).join("");
     document.querySelectorAll("[data-p]").forEach(b => b.onclick = () => copy(PROFILE[+b.dataset.p].a, b));
 
     const RESUME_NAME = {dev:"Grayson Cox Resume - Developer", devops:"Grayson Cox Resume - DevOps", it:"Grayson Cox Resume - IT Support"};
+    const TRACK_NAME = {it:"IT support", devops:"DevOps / cloud", dev:"Developer"};
+    const LOGO_COLORS = ["#3352cc","#1d8a4b","#b0447a","#c2620a","#6b4fd8","#0e7c86","#a23b3b","#4a6b2a"];
+    let filter = "all";
+    function logoFor(name) { let h = 0; for (const c of name) h = (h*31 + c.charCodeAt(0)) >>> 0; return LOGO_COLORS[h % LOGO_COLORS.length]; }
     function renderReady() {
-      const jobs = state.apps.filter(a => a.status === "Saved" && a.letter).sort((a,b)=>(a.rank||99)-(b.rank||99));
+      const all = state.apps.filter(a => a.status === "Saved" && a.letter).sort((a,b)=>(a.rank||99)-(b.rank||99));
+      const counts = {all: all.length}; all.forEach(a => counts[a.resume] = (counts[a.resume]||0) + 1);
+      $("#filters").innerHTML = ["all","it","devops","dev"].filter(k => k==="all" || counts[k]).map(k =>
+        `<button data-f="${k}" class="${filter===k?"on":""}">${k==="all"?"All":TRACK_NAME[k]}<span class="count">${counts[k]||0}</span></button>`).join("");
+      $("#filters").querySelectorAll("button").forEach(b => b.onclick = () => { filter = b.dataset.f; renderReady(); });
+      const jobs = all.filter(a => filter === "all" || a.resume === filter);
       $("#rlist").innerHTML = jobs.map(a => `<div class="card job" data-id="${a.id}">
-        <h2>${esc(a.role)}</h2>
-        <div class="meta">${esc(a.company)} · ${esc(a.where||"")} · ${esc(a.pay||"")}</div>
-        ${a.flag ? `<div class="flag">${esc(a.flag)}</div>` : ""}
-        <div><b>Resume:</b> ${esc(RESUME_NAME[a.resume]||a.resume)} <a href="${RESUMES[a.resume]?.file}" target="_blank">(PDF)</a></div>
-        <div><b>How to apply:</b> ${esc(a.how||"")}</div>
-        ${a.steps ? `<ol class="steps">${a.steps.map(s=>`<li>${esc(s)}</li>`).join("")}</ol>` : ""}
-        <div class="acts">
-          <a class="b" href="${esc(a.link)}" target="_blank" style="background:var(--blue);color:#fff;border-radius:4px">Open job</a>
-          <button class="g" data-c="letter">Copy cover letter</button>
-          <button class="g" data-c="why">Copy short answer</button>
-          <button class="g" data-applied>I applied</button>
+        <div class="top">
+          <div class="logo" style="background:${logoFor(a.company)}">${esc(a.company.trim()[0])}</div>
+          <div>
+            <h4>${esc(a.role)}</h4>
+            <div class="co">${esc(a.company)}</div>
+            <div class="tags">
+              <span class="tag track-${a.resume}">${TRACK_NAME[a.resume]||""}</span>
+              ${a.where ? `<span class="tag">${esc(a.where)}</span>` : ""}
+              ${a.pay ? `<span class="tag">${esc(a.pay)}</span>` : ""}
+            </div>
+          </div>
         </div>
-        <details><summary>Read the cover letter</summary><div class="out">${highlight(a.letter)}</div></details>
-        <details><summary>Read the short answer</summary><div class="out">${highlight(a.why)}</div></details>
-      </div>`).join("") || '<div class="card muted">Nothing waiting. Tailor a posting in tab 1, or ask Claude to prepare more.</div>';
+        ${a.flag ? `<div class="flag">${esc(a.flag)}</div>` : ""}
+        <div class="body">
+          <div><b>Resume:</b> ${esc(RESUME_NAME[a.resume]||a.resume)} · <a href="${RESUMES[a.resume]?.file}" target="_blank">PDF</a></div>
+          <div><b>Apply:</b> ${esc(a.how||"")}</div>
+        </div>
+        <div class="acts">
+          <a class="btn primary" href="${esc(a.link)}" target="_blank" rel="noopener">Open job</a>
+          <button class="btn" data-c="letter">Copy cover letter</button>
+          <button class="btn" data-c="why">Copy short answer</button>
+          <span class="spacer"></span>
+          <button class="btn done" data-applied>I applied</button>
+        </div>
+        ${a.steps ? `<details><summary>How to apply, step by step</summary><ol class="steps" style="margin:0 18px 14px;padding-left:20px;font-size:14px;color:var(--ink-2)">${a.steps.map(s=>`<li>${esc(s)}</li>`).join("")}</ol></details>` : ""}
+        <details><summary>Cover letter</summary><div class="out">${highlight(a.letter)}</div></details>
+        <details><summary>Short answer</summary><div class="out">${highlight(a.why)}</div></details>
+      </div>`).join("") || '<div class="card muted">Nothing waiting. Tailor a posting, or ask Claude to prepare more.</div>';
       document.querySelectorAll("#rlist .job").forEach(el => {
         const a = state.apps.find(x=>x.id===el.dataset.id);
         el.querySelectorAll("[data-c]").forEach(b => b.onclick = () => copy(a[b.dataset.c], b));
         el.querySelector("[data-applied]").onclick = e => {
-          if (e.target.textContent === "I applied") { e.target.textContent = "Tap again to confirm"; return; }
+          const b = e.currentTarget;
+          if (b.textContent === "I applied") { b.textContent = "Tap again to confirm"; return; }
           api("/api/apps", {...a, status:"Applied", applied:today()});
         };
       });
     }
     function renderAll() { renderReady(); renderTracker(); renderAnswers(); }
-    api("/api/state").catch(e => { $("#goal").textContent = "Can't reach the server: " + e.message; });
+    api("/api/state").catch(e => { $("#rlist").innerHTML = `<div class="card">Can't reach the Job Kit server (${esc(e.message)}). Is Tailscale on?</div>`; });
     </script>
     </body>
     </html>
@@ -571,7 +723,7 @@ spec:
   template:
     metadata:
       labels: {app: jobkit}
-      annotations: {jobkit/code: "14553af0b451"}   # changes when the code does, so pods restart
+      annotations: {jobkit/code: "4302bd2c5abc"}   # changes when the code does, so pods restart
     spec:
       nodeSelector: {kubernetes.io/hostname: minipc}
       securityContext: {runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000, runAsNonRoot: true}
