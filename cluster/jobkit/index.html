@@ -93,6 +93,8 @@ textarea { min-height:90px; resize:vertical; }
 .btn:hover, button.g:hover { background:var(--hover); }
 .btn.primary, button.b { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
 .btn.primary:hover, button.b:hover { filter:brightness(1.08); background:var(--accent); }
+select.dl { width:auto; padding:8px 10px; font-size:14px; font-weight:500; cursor:pointer; color:var(--ink); }
+.out[contenteditable]:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
 .btn.no { color:var(--ink-2); }
 .prow { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 0; border-top:1px solid var(--line); font-size:14px; }
 #passed summary { cursor:pointer; color:var(--ink-2); font-size:14px; }
@@ -232,11 +234,11 @@ ol li { margin:4px 0; }
 <section id="ready" class="on">
   <div class="page-head">
     <h2>Ready to apply</h2>
-    <p>One card per job. Tap <b>Open job</b>, then come back and <b>Copy</b> the cover letter or short answer and paste it in. When it's sent, tap <b>I applied</b>. These jobs are also under <b>Jobs → Saved</b> in the Handshake app.</p>
+    <p>One card per job. Tap <b>Open job</b>, then come back and <b>Copy</b> the cover letter or short answer and paste it in, or <b>Download letter</b> as PDF, Word, Rich Text or plain text. Tap the letter itself to edit it. When it's sent, tap <b>I applied</b>. These jobs are also under <b>Jobs → Saved</b> in the Handshake app.</p>
   </div>
   <div class="filters" id="filters"></div>
   <div id="rlist"></div>
-  <details id="passed" class="card" hidden style="padding:12px 16px;margin-top:12px"><summary>Jobs you passed on (<span id="passedN">0</span>)</summary><div id="plist"></div></details>
+  <details id="passed" class="card" hidden style="padding:12px 16px;margin-top:12px"><summary>Jobs you passed on (<span id="passedN">0</span>)</summary><div id="passlist"></div></details>
 </section>
 
 <section id="finds">
@@ -273,8 +275,8 @@ ol li { margin:4px 0; }
       <p class="muted">Don't claim these. If one matters, "I haven't used X yet, but I learn tools fast: I taught myself Kubernetes and run it at home" is honest and works.</p>
     </div>
     <div class="card">
-      <div class="ans"><div class="q"><span>Cover letter</span><span><button class="g" data-copy="letter">Copy</button></span></div><div class="out" id="letter"></div></div>
-      <p class="muted">Yellow = one sentence only you can write (why <i>this</i> company).</p>
+      <div class="ans"><div class="q"><span>Cover letter</span><span><button class="g" data-copy="letter">Copy</button> <select class="dl" id="letterDl" aria-label="Download cover letter"></select></span></div><div class="out" id="letter" contenteditable="true"></div></div>
+      <p class="muted">Yellow = one sentence only you can write (why <i>this</i> company). Tap the letter to type it in, then copy or download.</p>
     </div>
     <div class="card">
       <div class="ans"><div class="q"><span>Short answer: why this role?</span><span><button class="g" data-copy="why">Copy</button></span></div><div class="out" id="why"></div></div>
@@ -465,6 +467,25 @@ function copy(text, btn) {
 }
 function highlight(t) { return esc(t).replace(/\[[^\]]+\]/g, m => `<span class="fill">${m}</span>`); }
 
+// Cover letter downloads: the server (letter.py) builds the file from the text on screen.
+const DL_OPTIONS = '<option value="">Download letter…</option><option value="pdf">PDF</option><option value="docx">Word (.docx)</option><option value="rtf">Rich Text (.rtf)</option><option value="txt">Plain text (.txt)</option>';
+function wireDownload(sel, getText, getCompany) {
+  sel.innerHTML = DL_OPTIONS;
+  sel.onchange = () => {
+    const type = sel.value, text = getText();
+    sel.value = "";
+    if (!type) return;
+    // never hand over a finished-looking file that still has a [fill this in] line
+    if (/\[[^\]]+\]/.test(text)) {
+      sel.options[0].textContent = "Fill in the yellow line first";
+      setTimeout(() => sel.options[0].textContent = "Download letter…", 3000);
+      return;
+    }
+    const a = document.createElement("a");
+    a.href = "/dl/letter?" + new URLSearchParams({type, company:getCompany(), text});
+    document.body.appendChild(a); a.click(); a.remove();
+  };
+}
 function show(t) {
   document.querySelectorAll("[data-t], section").forEach(x => x.classList.toggle("on", x.dataset.t === t || x.id === t));
   history.replaceState(null, "", "#" + t); window.scrollTo({top:0});
@@ -508,6 +529,7 @@ $("#go").onclick = () => {
   last = {company:co, role, link:$("#link").value.trim(), resume:pick};
 };
 document.querySelectorAll("[data-copy]").forEach(b => b.onclick = () => copy($("#"+b.dataset.copy).innerText, b));
+wireDownload($("#letterDl"), () => $("#letter").innerText, () => last?.company === "your company" ? "" : last?.company || "");
 $("#track").onclick = async () => {
   if (!last) return;
   await api("/api/apps", {...last, status:"Applied", applied:today(), notes:""});
@@ -633,18 +655,29 @@ function renderReady() {
     <div class="acts">
       <a class="btn primary" href="${esc(a.link)}" target="_blank" rel="noopener">Open job</a>
       <button class="btn" data-c="letter">Copy cover letter</button>
+      <select class="dl" data-dl aria-label="Download cover letter"></select>
       <button class="btn" data-c="why">Copy short answer</button>
       <span class="spacer"></span>
       <button class="btn no" data-no>Not for me</button>
       <button class="btn done" data-applied>I applied</button>
     </div>
     ${a.steps ? `<details><summary>How to apply, step by step</summary><ol class="steps" style="margin:0 18px 14px;padding-left:20px;font-size:14px;color:var(--ink-2)">${a.steps.map(s=>`<li>${esc(s)}</li>`).join("")}</ol></details>` : ""}
-    <details><summary>Cover letter</summary><div class="out">${highlight(a.letter)}</div></details>
+    <details><summary>Cover letter</summary><div class="out" contenteditable="true" data-letter>${highlight(a.letter)}</div></details>
     <details><summary>Short answer</summary><div class="out">${highlight(a.why)}</div></details>
   </div>`).join("") || '<div class="card muted">Nothing waiting. Tailor a posting, or ask Claude to prepare more.</div>';
   document.querySelectorAll("#rlist .job").forEach(el => {
     const a = state.apps.find(x=>x.id===el.dataset.id);
     el.querySelectorAll("[data-c]").forEach(b => b.onclick = () => copy(a[b.dataset.c], b));
+    wireDownload(el.querySelector("[data-dl]"), () => a.letter, () => a.company);
+    const box = el.querySelector("[data-letter]");
+    box.onblur = () => {
+      const v = box.innerText.trim();
+      if (!v || v === a.letter.trim()) return;
+      a.letter = v;   // saved quietly: a full redraw here would close the card and swallow the next tap
+      fetch("/api/apps", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(a)})
+        .then(r => { if (!r.ok) throw 0; box.innerHTML = highlight(v); }, () => { throw 0; })
+        .catch(() => { box.insertAdjacentHTML("afterend", '<p class="muted" style="margin:0 18px 14px">Couldn\'t save that edit. Is Tailscale on?</p>'); });
+    };
     el.querySelector("[data-applied]").onclick = e => {
       const b = e.currentTarget;
       if (b.textContent === "I applied") { b.textContent = "Tap again to confirm"; return; }
@@ -659,8 +692,8 @@ function renderReady() {
   const passed = state.apps.filter(a => a.status === "Not interested");
   $("#passed").hidden = !passed.length;
   $("#passedN").textContent = passed.length;
-  $("#plist").innerHTML = passed.map(a => `<div class="prow" data-id="${esc(a.id)}"><span><b>${esc(a.company)}</b> · ${esc(a.role)}</span><button class="btn" data-back>Put back</button></div>`).join("");
-  document.querySelectorAll("#plist [data-back]").forEach(b => b.onclick = () => {
+  $("#passlist").innerHTML = passed.map(a => `<div class="prow" data-id="${esc(a.id)}"><span><b>${esc(a.company)}</b> · ${esc(a.role)}</span><button class="btn" data-back>Put back</button></div>`).join("");
+  document.querySelectorAll("#passlist [data-back]").forEach(b => b.onclick = () => {
     const a = state.apps.find(x => x.id === b.closest(".prow").dataset.id);
     api("/api/apps", {...a, status:"Saved", notes: (a.notes||"").replace(/^Passed \S+$/, "")});
   });

@@ -6,6 +6,7 @@
     POST /api/apps/delete  {"id": ...}
     POST /api/answers      replace the whole answer list
     GET  /dl/dev|devops|it   the resume PDF from graysoncodes.org as a real download (good file name)
+    GET  /dl/letter?type=pdf|docx|rtf|txt&company=..&text=..   a cover letter as a file (letter.py)
     POST /api/finds/refresh  run the job finder now (finder.py; it also runs every 6 hours)
     POST /api/finds/dismiss  {"id": ...}  hide a found job for good
     POST /api/finds/take     {"id": ..., "app": {...}}  turn a found job into a Ready-to-apply card
@@ -13,8 +14,8 @@
 Everything lives in one JSON file (DATA, default /data/jobkit.json), written atomically.
 Only reachable on the home network / Tailscale (NodePort), never through the public tunnel.
 """
-import json, os, threading, time, urllib.request, uuid
-import finder
+import json, os, threading, time, urllib.parse, urllib.request, uuid
+import finder, letter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -48,6 +49,15 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b)
 
+    def send_file(self, data, ctype, name):
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
     def body(self):
         n = int(self.headers.get("Content-Length") or 0)
         if n > 2_000_000:
@@ -67,12 +77,13 @@ class H(BaseHTTPRequestHandler):
                 pdf = urllib.request.urlopen(req, timeout=20).read()
             except Exception as e:
                 return self.send(502, {"error": f"couldn't get the resume: {e}"})
-            self.send_response(200)
-            self.send_header("Content-Type", "application/pdf")
-            self.send_header("Content-Disposition", f'attachment; filename="{name}"')
-            self.send_header("Content-Length", str(len(pdf)))
-            self.end_headers()
-            return self.wfile.write(pdf)
+            return self.send_file(pdf, "application/pdf", name)
+        if self.path.startswith("/dl/letter?"):
+            q = {k: v[0] for k, v in urllib.parse.parse_qs(self.path.split("?", 1)[1]).items()}
+            kind, text = q.get("type", ""), letter.clean(q.get("text", ""))
+            if kind not in letter.TYPES or not text:
+                return self.send(400, {"error": "need a type (pdf, docx, rtf, txt) and the letter text"})
+            return self.send_file(letter.make(kind, text), letter.TYPES[kind], letter.filename(q.get("company"), kind))
         if self.path == "/api/state":
             with LOCK:
                 return self.send(200, load())
