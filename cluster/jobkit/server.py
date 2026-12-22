@@ -1,0 +1,93 @@
+"""Job Kit: tiny server for the job-hunt page. Python standard library only.
+
+    GET  /                 the page (index.html next to this file)
+    GET  /api/state        {"apps": [...], "answers": [...]}
+    POST /api/apps         save one application (new if it has no id)
+    POST /api/apps/delete  {"id": ...}
+    POST /api/answers      replace the whole answer list
+
+Everything lives in one JSON file (DATA, default /data/jobkit.json), written atomically.
+Only reachable on the home network / Tailscale (NodePort), never through the public tunnel.
+"""
+import json, os, threading, time, uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DATA = os.environ.get("DATA", "/data/jobkit.json")
+PAGE = os.path.join(HERE, "index.html")
+LOCK = threading.Lock()
+
+
+def load():
+    try:
+        with open(DATA, encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return {"apps": [], "answers": None}
+
+
+def save(state):
+    tmp = DATA + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(state, f, indent=1)
+    os.replace(tmp, DATA)
+
+
+class H(BaseHTTPRequestHandler):
+    def send(self, code, body, ctype="application/json"):
+        b = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(b)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(b)
+
+    def body(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        if n > 2_000_000:
+            raise ValueError("too big")
+        return json.loads(self.rfile.read(n) or b"{}")
+
+    def do_GET(self):
+        if self.path in ("/", "/index.html"):
+            with open(PAGE, "rb") as f:
+                return self.send(200, f.read(), "text/html; charset=utf-8")
+        if self.path == "/healthz":
+            return self.send(200, {"ok": True})
+        if self.path == "/api/state":
+            with LOCK:
+                return self.send(200, load())
+        self.send(404, {"error": "not found"})
+
+    def do_POST(self):
+        try:
+            data = self.body()
+        except Exception:
+            return self.send(400, {"error": "bad json"})
+        with LOCK:
+            state = load()
+            if self.path == "/api/apps":
+                if not isinstance(data, dict):
+                    return self.send(400, {"error": "bad app"})
+                data["id"] = data.get("id") or uuid.uuid4().hex[:10]
+                data["updated"] = time.strftime("%Y-%m-%d")
+                state["apps"] = [a for a in state["apps"] if a.get("id") != data["id"]] + [data]
+            elif self.path == "/api/apps/delete":
+                state["apps"] = [a for a in state["apps"] if a.get("id") != data.get("id")]
+            elif self.path == "/api/answers":
+                if not isinstance(data, list):
+                    return self.send(400, {"error": "bad answers"})
+                state["answers"] = data
+            else:
+                return self.send(404, {"error": "not found"})
+            save(state)
+            return self.send(200, state)
+
+    def log_message(self, *a):
+        pass
+
+
+if __name__ == "__main__":
+    os.makedirs(os.path.dirname(DATA), exist_ok=True)
+    ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "8080"))), H).serve_forever()
