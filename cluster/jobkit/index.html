@@ -135,7 +135,7 @@
     <ol>
       <li>Photo: a clear, friendly headshot. Profiles with a photo get more recruiter messages.</li>
       <li>School: SKYCTC, Computer &amp; Information Technology, set your expected graduation year.</li>
-      <li>Job preferences: turn on "visible to employers", choose Internship + Full-time + Part-time, and the roles below, locations Bowling Green / Nashville / Louisville / Remote.</li>
+      <li>Job preferences: turn on "visible to employers", choose Internship + Full-time + Part-time, and the roles below, location Remote (plus Bowling Green).</li>
       <li>Upload all three resumes in Documents and make them visible, so each application is one click.</li>
       <li>Fill every block below: Bio, Experience (3), Projects (4), Skills.</li>
     </ol>
@@ -173,7 +173,7 @@ The parts of this role that match my experience: ${skills}.
 
 [ONE SENTENCE: what you like about ${co} or this team, e.g. a product you used or something on their site]
 
-I'm a Computer & Information Technology student at SKYCTC with 3.5 years of hands-on IT work. My projects and code are at graysoncodes.org. I'd welcome the chance to talk.
+I'm a Computer & Information Technology student at SKYCTC with 4 years of hands-on IT work. My projects and code are at graysoncodes.org. I'd welcome the chance to talk.
 
 Thank you,
 Grayson Cox
@@ -188,14 +188,14 @@ The parts of this role that match my experience: ${skills}.
 
 [ONE SENTENCE: what you like about ${co} or this team]
 
-I'm a Computer & Information Technology student at SKYCTC with 3.5 years of hands-on IT work. My homelab write-up is at graysoncodes.org. I'd welcome the chance to talk.
+I'm a Computer & Information Technology student at SKYCTC with 4 years of hands-on IT work. My homelab write-up is at graysoncodes.org. I'd welcome the chance to talk.
 
 Thank you,
 Grayson Cox
 (270) 418-8714 · Grayson123007@gmail.com`,
   it: (co,role,skills)=>`Dear ${co} hiring team,
 
-I'm applying for the ${role} position. I have 3.5 years of hands-on IT experience, and I like being the person who gets things working again.
+I'm applying for the ${role} position. I have 4 years of hands-on IT experience, and I like being the person who gets things working again.
 
 At Dispo Tech I've repaired, configured and prepared 500+ computers and devices, diagnosing hardware, Windows, network and software problems and documenting each repair. For two years I was a student IT technician at South Warren High School, fixing student and staff devices. I also automate the repetitive parts of IT: I built the inventory system my shop uses every day, and I run my own Linux servers with monitoring, DNS filtering and backups.
 
@@ -212,11 +212,11 @@ Grayson Cox
 const WHY = {
   dev: (co,role)=>`I build software people use every day: the inventory system my shop runs on and a multi-company CRM that is live now. The ${role} role at ${co} is the kind of work I already do on my own, and I want to do it with a team where I can learn from experienced engineers and ship things that matter to customers.`,
   devops: (co,role)=>`I run my own Kubernetes cluster with GitOps deploys, monitoring, alerts and tested backups, and that's the work I enjoy most. The ${role} role at ${co} would let me do it on real production systems with a team, and I'm ready to learn ${co}'s stack fast.`,
-  it: (co,role)=>`I've spent 3.5 years fixing and setting up computers for a business and a school, 500+ devices so far, and I enjoy solving problems for people. The ${role} role at ${co} fits what I'm good at, and it's a place where I can keep growing my systems and networking skills.`,
+  it: (co,role)=>`I've spent 4 years fixing and setting up computers for a business and a school, 500+ devices so far, and I enjoy solving problems for people. The ${role} role at ${co} fits what I'm good at, and it's a place where I can keep growing my systems and networking skills.`,
 };
 
 const START_ANSWERS = [
-  {q:"Tell us about yourself", a:"I'm a Computer & Information Technology student at SKYCTC in Bowling Green with 3.5 years of hands-on IT experience. At Dispo Tech I repair and set up computers (500+ so far), and I built Dispodex, the inventory system the whole shop uses every day. I also build software for clients, including a multi-company CRM that is live now, and I run my own three-node Kubernetes cluster at home. I'm looking for a junior developer, DevOps or IT role where I can keep building and learn from a strong team."},
+  {q:"Tell us about yourself", a:"I'm a Computer & Information Technology student at SKYCTC in Bowling Green with 4 years of hands-on IT experience. At Dispo Tech I repair and set up computers (500+ so far), and I built Dispodex, the inventory system the whole shop uses every day. I also build software for clients, including a multi-company CRM that is live now, and I run my own three-node Kubernetes cluster at home. I'm looking for a junior developer, DevOps or IT role where I can keep building and learn from a strong team."},
   {q:"Describe a project you're proud of", a:"Dispodex, the inventory system for the computer refurbishing shop where I work. The shop had an old PHP tool, so I rewrote it in Django. It now tracks 1,400+ items across six stages with a drag-and-drop board, label printing, Excel exports and a two-way sync with Square, the shop's point-of-sale system. It has 190+ automated tests, and the whole team uses it every day. The best part is that I get feedback from the people using it and can ship a fix the same day."},
   {q:"Describe a hard technical problem you solved", a:"My home server's main drive kept dropping out and the system went read-only. I read the kernel logs and found the drive was failing to wake from a power-saving mode, so I turned that mode off, added a hardware watchdog and a self-heal script, and set the machine to power back on after an outage. I also moved an important app to a more reliable machine and wrote down what happened and what I changed."},
   {q:"Tell us about working with a team or client", a:"I build a CRM with a business partner and our customers. They send lists of changes, and I usually ship each round within a day. I keep things clear by repeating back what I heard, showing them the change on a test version first, and writing down anything I couldn't do and why. At my shop I work alongside the technicians who use the software I built, so I hear directly what's slowing them down."},
@@ -225,14 +225,14 @@ const START_ANSWERS = [
   {q:"Are you authorized to work in the US?", a:"[Fill in]"},
   {q:"Will you require sponsorship?", a:"[Fill in]"},
   {q:"When can you start? / Availability", a:"[Fill in: start date, hours per week, days you're in class]"},
-  {q:"Are you willing to relocate?", a:"[Fill in: e.g. Bowling Green area, open to Nashville or Louisville, open to remote]"},
+  {q:"Are you willing to relocate? / Work location", a:"I'm looking for remote work. I'm based in Bowling Green, KY."},
   {q:"Desired pay", a:"[Fill in: or 'I'm flexible and open to the standard range for this role.']"},
   {q:"Follow-up message (7 days after applying)", a:"Hi [name], I applied for the [role] position on [date] and wanted to say I'm still very interested. I build and support software and systems every day (the inventory app my shop runs on, a live multi-company CRM, and my own Kubernetes cluster), and I'd love to talk about how I could help your team. My portfolio is at graysoncodes.org. Thank you for your time! - Grayson Cox"},
   {q:"Thank-you note after an interview", a:"Hi [name], thank you for talking with me today about the [role] position. I enjoyed hearing about [something specific from the interview], and it made me even more excited about the role. Please let me know if I can send anything else. Thanks again, Grayson Cox"},
 ];
 
 const PROFILE = [
-  {t:"Bio / About", a:"IT technician and developer in Bowling Green, KY, studying Computer & Information Technology at SKYCTC. 3.5 years of hands-on IT experience: 500+ computers repaired and set up. I built the inventory system my shop runs on every day, build software for clients (including a multi-company CRM that is live now), and run my own three-node Kubernetes cluster at home. Open to junior developer, DevOps and IT support roles and internships. Portfolio: graysoncodes.org"},
+  {t:"Bio / About", a:"IT technician and developer in Bowling Green, KY, studying Computer & Information Technology at SKYCTC. 4 years of hands-on IT experience: 500+ computers repaired and set up. I built the inventory system my shop runs on every day, build software for clients (including a multi-company CRM that is live now), and run my own three-node Kubernetes cluster at home. Looking for remote junior developer, DevOps and IT support roles and internships. Portfolio: graysoncodes.org"},
   {t:"Experience 1: IT Technician / Software & Systems Support · Dispo Tech · 2024 to present", a:"- Repaired, configured and prepared 500+ computers and other devices for business use and resale.\n- Diagnose and fix hardware, OS, network, storage and software issues, documenting each device and its repair status.\n- Designed and built the shop's inventory software, Dispodex, which the whole team uses daily, and run it on a Linux server with nightly verified backups."},
   {t:"Experience 2: Software Developer · Independent & Client Projects · 2024 to present", a:"- Build business applications with clients, from requirements and UI design through database design, sign-in, testing, deployment and ongoing changes.\n- Took a single-client CRM to a multi-company SaaS product (live, ~600 automated tests) and built a cooking school's operations app, shipping each round of client feedback within a day.\n- Deploy and maintain apps on Render, Supabase, Cloudflare, Docker and my own Kubernetes cluster."},
   {t:"Experience 3: Student IT Technician · South Warren High School · 2024 to 2026", a:"- Two years supporting the school's IT team: troubleshooting and repairing student and staff devices and resolving hardware, software and network issues."},

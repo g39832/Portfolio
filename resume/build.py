@@ -21,7 +21,7 @@ VERSIONS = {
     "dev": {
         "file": "resume.pdf",
         "title": "Software Developer · Full-Stack Engineer",
-        "summary": "Software developer and IT technician with 3.5 years of hands-on IT experience who builds business software "
+        "summary": "Software developer and IT technician with 4 years of hands-on IT experience who builds business software "
                    "that real teams use every day. I take projects from requirements through database design, testing, deployment "
                    "and support, and I run my own three-node Kubernetes cluster with GitOps, monitoring and tested backups. "
                    "Strongest in Python, TypeScript, React, Django, Node.js and SQL.",
@@ -31,7 +31,7 @@ VERSIONS = {
     "devops": {
         "file": "resume-devops.pdf",
         "title": "Junior DevOps · Platform / Infrastructure",
-        "summary": "IT technician and developer with 3.5 years of hands-on IT experience who runs production-style infrastructure "
+        "summary": "IT technician and developer with 4 years of hands-on IT experience who runs production-style infrastructure "
                    "at home and in the cloud: a three-node k3s cluster deployed by Argo CD from Git, Prometheus/Grafana/Loki "
                    "alerting, nightly encrypted off-site backups with tested restores, and zero open ports. I write the apps "
                    "that run on it too, so I know both sides of a deploy.",
@@ -41,7 +41,7 @@ VERSIONS = {
     "it": {
         "file": "resume-it.pdf",
         "title": "IT Support · Systems Technician",
-        "summary": "IT technician with 3.5 years of hands-on experience repairing, configuring and supporting computers for a "
+        "summary": "IT technician with 4 years of hands-on experience repairing, configuring and supporting computers for a "
                    "business and a school, 500+ devices so far. I troubleshoot hardware, Windows, Linux and networks, document "
                    "what I find, and automate the repetitive parts: I built the inventory system my shop uses daily and run my "
                    "own Linux servers with monitoring, DNS filtering and backups.",

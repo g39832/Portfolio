@@ -57,7 +57,7 @@ const pillars = [
       </svg>
     ),
     title: 'Troubleshoot',
-    copy: '3.5 years of IT support: tracking down faults in Windows, Linux and networks for real customers.',
+    copy: '4 years of IT support: tracking down faults in Windows, Linux and networks for real customers.',
   },
   {
     icon: (
@@ -370,7 +370,7 @@ function App() {
               <Reveal delay={180}>
                 <p className="hero-copy">
                   I build software that businesses run on every day, then deploy and run it myself on
-                  Kubernetes. CIT student at SKYCTC with 3.5 years of hands-on IT experience.
+                  Kubernetes. CIT student at SKYCTC with 4 years of hands-on IT experience.
                 </p>
               </Reveal>
               <Reveal delay={250}>
@@ -397,7 +397,7 @@ function App() {
                     </svg>
                     See My Work
                   </a>
-                  <a href="/resume.pdf?v=7" target="_blank" rel="noopener noreferrer" className="btn btn-outline">
+                  <a href="/resume.pdf?v=8" target="_blank" rel="noopener noreferrer" className="btn btn-outline">
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                       <path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm-1 7V3.5L18.5 9H13zM6 20V4h5v7h7v9H6z"/>
                     </svg>
@@ -432,7 +432,7 @@ function App() {
               </Reveal>
               <Reveal delay={160}>
                 <p className="section-copy">
-                  I work with the people who use what I build, ship changes quickly, and look after it in production: tests, monitoring, backups and fixes. Everything I host runs on my own three-node Kubernetes cluster, deployed with GitOps. 3.5 years of IT troubleshooting taught me to track a problem down to its cause, not just patch it.
+                  I work with the people who use what I build, ship changes quickly, and look after it in production: tests, monitoring, backups and fixes. Everything I host runs on my own three-node Kubernetes cluster, deployed with GitOps. 4 years of IT troubleshooting taught me to track a problem down to its cause, not just patch it.
                 </p>
               </Reveal>
               <div className="pillars-grid">
@@ -812,7 +812,7 @@ function App() {
                 </Reveal>
                 <Reveal delay={240}>
                   <a
-                    href="/resume.pdf?v=7"
+                    href="/resume.pdf?v=8"
                     download
                     className="contact-link"
                   >
