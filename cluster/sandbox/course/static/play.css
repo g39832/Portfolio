@@ -7,6 +7,8 @@ h2 .h2link.fine { font-weight: 500; color: var(--ink-3); margin-left: 8px; }
 /* a row of every topic at the top of a hub */
 .tstrip { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: -4px 0 14px; padding-bottom: 4px; }
 .tstrip::-webkit-scrollbar { display: none; }
+/* A mouse can't swipe a row sideways: show every topic instead of cutting the row off. */
+@media (hover: hover) and (pointer: fine) { .tstrip { flex-wrap: wrap; overflow-x: visible; } }
 .tstrip a { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 11px; border: 1px solid var(--line); border-radius: 8px;
   color: var(--ink-2); text-decoration: none; font-size: 14px; background: var(--panel); white-space: nowrap; }
 .tstrip a small { color: var(--ink-3); font-size: 12px; }
