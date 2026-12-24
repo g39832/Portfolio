@@ -72,30 +72,34 @@ stages:
 
   - id: containers
     title: "Containers"
-    weeks: "Weeks 9–11"
+    weeks: "Weeks 9–12"
     goal: "Package any app as a small, safe image and run it with Docker and Compose."
     why: |
       Containers are how almost everything ships now. Once you can containerise your own apps,
       Kubernetes is just "run these containers for me, everywhere, forever".
-    modules: [docker, containers]
+    modules: [docker, containers, sql]
     milestones:
       - id: c-own
         text: "Write a Dockerfile for one of your own apps (Campaign Ledger, Project Binder...) from scratch, without copying the existing one."
         how: "Then diff yours against the real one and note what's different and why."
       - id: c-compose
         text: "Run a two-container Compose stack on the mini PC (an app + a database), with a named volume."
+      - id: c-checker
+        text: "Do Projects 1 and 2: your own Dockerfile and a database next to it, without a recipe."
+        how: "They're under Projects. Project 1 only needs the first Docker lessons, so you can start early."
       - id: c-trivy
         text: "Scan one of your images with trivy and fix (or explain) the worst finding."
         how: "`trivy image ghcr.io/g39832/portfolio-blog:latest`"
     ready:
       - "Explain image vs. container vs. volume"
       - "Write a multi-stage Dockerfile that runs as a non-root user"
+      - "Write a query with a JOIN and a GROUP BY, and explain what an index does"
       - "Debug a container that exits straight away (logs, exec, entrypoint)"
       - "Explain why your images are built for two platforms (arm64 Pis + amd64 mini PC)"
 
   - id: kubernetes
     title: "Kubernetes"
-    weeks: "Weeks 12–16"
+    weeks: "Weeks 13–17"
     goal: "Run, scale, move, debug and maintain apps on your own cluster with confidence."
     why: |
       This is the centre of your homelab and of most DevOps jobs. Spend the most time here.
@@ -121,7 +125,7 @@ stages:
 
   - id: cloud
     title: "Cloud"
-    weeks: "Weeks 17–18"
+    weeks: "Weeks 18–19"
     goal: "Speak cloud: map what you run at home onto AWS, Azure or Google Cloud, write IAM policies, and keep a bill under control."
     why: |
       Most DevOps job adverts name a cloud. Your homelab already has the same pieces (machines,
@@ -146,7 +150,7 @@ stages:
 
   - id: operate
     title: "Operating it"
-    weeks: "Weeks 19–22"
+    weeks: "Weeks 20–23"
     goal: "Know when things break before your users do, fix them calmly, and never lose data."
     why: |
       Anyone can start an app. Keeping it running is the job. This is the SRE side of DevOps:
@@ -172,7 +176,7 @@ stages:
 
   - id: automate
     title: "Automate and secure"
-    weeks: "Weeks 23–27"
+    weeks: "Weeks 24–28"
     goal: "Every change goes through Git and a pipeline. Machines are set up by code, and secrets stay secret."
     why: |
       This is where your homelab starts looking like a company's platform. You already push to
@@ -196,13 +200,15 @@ stages:
 
   - id: jobready
     title: "Capstone and job-ready"
-    weeks: "Weeks 28+"
+    weeks: "Weeks 29+"
     goal: "Prove it. Real projects on your real cluster, written up so someone hiring can see them."
     why: |
       Your homelab is already better than most junior portfolios. The last step is doing the
       capstone projects and telling the story well: what you built, what broke, what you learned.
-    modules: [capstone]
+    modules: [projects, capstone]
     milestones:
+      - id: j-projects
+        text: "Finish all five Projects, and pin the repo to your GitHub profile."
       - id: j-casestudy
         text: "Update the Homelab case study on your portfolio with an architecture diagram and the 3 best things that broke and how you fixed them."
       - id: j-explain

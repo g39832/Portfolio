@@ -2,7 +2,7 @@
 # prep.sh <lab>: get a lab ready to use: its home folder under /work, the kubeconfig, and the
 # lab's starting files the first time. Used by enter.sh (opening a terminal) and by the course
 # (before it runs a check), so a check works even if you never opened that lab's terminal.
-LABS="linux bash python git k8s net containers docker security backups ci iac pi"
+LABS="linux bash python sql git k8s net containers docker security backups ci iac projects pi"
 lab="${1:-}"
 case " $LABS " in *" $lab "*) ;; *) echo "prep.sh: unknown lab '$lab'" >&2; exit 2 ;; esac
 export LAB="$lab" HOME="/work/$lab" SANDBOX="${SANDBOX:-/opt/sandbox}" KUBECONFIG=/work/.kube/config

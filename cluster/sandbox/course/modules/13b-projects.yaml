@@ -1,0 +1,375 @@
+id: projects
+title: "Projects: build it yourself"
+badge: Builder
+lab: projects
+summary: One app, five projects, no recipe. You get a goal and a checker, from an empty Dockerfile to an alert on your phone.
+intro: |
+  The topics showed you how. Here you do it without being told which commands to type. You get a small Python program, `~/checker`, that asks services whether they're up. Five projects turn it into something a company would run, in a GitHub repo of your own that you can show people.
+
+  Each project says what you should know first, so you don't have to wait until you've finished everything. The first one only needs Docker. **Stuck is normal here.** Look things up, reread a lesson, ask an AI to explain (not to write it), and open the hints one at a time.
+lessons:
+  - id: container
+    title: "Project 1: Put it in a container"
+    minutes: 120
+    teach: |
+      > **In plain words:** You have a program that works on this machine. Make an image of it, so it works on any machine, and make it a good one: small, safe, and quick to stop.
+
+      ![One app that grows over five projects.](img/projects-path.svg)
+
+      ### Good to know first
+      The first Docker lessons, and the start of the Docker gym. For the repo: the first Git lessons.
+
+      ### What you have
+      `~/checker` holds the program `checker.py`, its tests, and a `.env` with a password in it for later. Read the top of `checker.py`: its settings come from the environment. Try it before you change anything:
+
+      ```
+      cd ~/checker
+      SERVICES="blog=https://example.com" python3 checker.py
+      python3 -m unittest
+      ```
+
+      ### What it has to do
+      - `~/checker` is a git repo with your work committed, and `.env` never gets in.
+      - An image called `checker:1`. `docker run --rm -e SERVICES="..." checker:1` checks once, and exits **0** if everything is up or **1** if something is down.
+      - The program in it doesn't run as root. The image is under 200 MB. There's no `.env` or `.git` inside, and `FROM` names a version.
+      - With `EVERY=2` it keeps going, and `docker stop` ends it within a few seconds, not ten.
+
+      ### Think about it
+      - Which files does the program need to run? Which are only for you?
+      - Why does `docker stop` take ten seconds at first? What does Docker send to the program, and what does the program do with it?
+      - Change one line in `checker.py` and build again. Which steps did Docker skip, and why?
+
+      ### Done early?
+      - Scan your image with `trivy image checker:1`. What's in there that you never asked for?
+      - Try `python:3.13-alpine`. What gets smaller, and what could go wrong?
+
+      ### In an interview
+      "Walk me through a Dockerfile you wrote" is a very common question. After this you have one, and a reason for every line.
+    sources:
+      - title: Dockerfile reference
+        url: https://docs.docker.com/reference/dockerfile/
+    tasks:
+      - title: Your own repo, without the secret
+        text: Make `~/checker` a git repo and commit your work. `.env` must be ignored, and never committed.
+        hints:
+          - Which file tells git what to leave out? Make that one before your first git add.
+          - git status shows what would go in. .env shouldn't be in that list.
+        check: python3 "$SANDBOX/envs/projects/check.py" repo
+        solve: bash "$SANDBOX/envs/projects/solutions/solve.sh" repo
+      - title: An image that does the job
+        text: Build `checker:1`. The checker runs it against a test website, once with everything up and once with something down, and looks at the exit code.
+        hints:
+          - Write down what you'd do on an empty machine. Start from Python, copy the program, say how to start it. Each is one line.
+          - The instructions you need are FROM, WORKDIR, COPY and CMD.
+          - The -t option of docker build gives the image its name. Don't forget the dot at the end.
+        check: python3 "$SANDBOX/envs/projects/check.py" image
+        solve: bash "$SANDBOX/envs/projects/solutions/solve.sh" image
+      - title: Small and safe
+        text: Not root, under 200 MB, a base image with a version, and no `.env` or `.git` inside.
+        hints:
+          - The python image comes in several sizes. Look at the tags with slim in their name.
+          - USER switches to another user. A number works, even if no user with that number exists.
+          - "COPY . . takes everything. Copy only what you need, or list the rest in .dockerignore."
+        check: python3 "$SANDBOX/envs/projects/check.py" lean
+        solve: bash "$SANDBOX/envs/projects/solutions/solve.sh" image
+      - title: Stop when asked
+        text: With `EVERY=2` it keeps running, and `docker stop` ends it within 5 seconds.
+        hints:
+          - docker stop sends the signal SIGTERM, waits 10 seconds, and then pulls the plug.
+          - "The first process in a container ignores SIGTERM unless it says what to do with it. Python's signal module lets you say that."
+          - "signal.signal(signal.SIGTERM, ...) with a function that calls sys.exit(0). It also has to reach your program: CMD in square brackets starts it without a shell in between."
+        check: python3 "$SANDBOX/envs/projects/check.py" stops
+        solve: bash "$SANDBOX/envs/projects/solutions/solve.sh" image
+
+  - id: database
+    title: "Project 2: Give it a memory"
+    minutes: 180
+    teach: |
+      > **In plain words:** Right now the answers scroll by and are gone. Put a Postgres database next to the checker, save every answer, and make sure neither of them falls over when the other has a bad day.
+
+      ### Good to know first
+      Project 1, Docker Compose, and the SQL lessons on Postgres and on SQL from Python.
+
+      ![The checker asks the services and saves the answers in Postgres.](img/projects-stack.svg)
+
+      ### What it has to do
+      - `docker compose up -d` in `~/checker` starts a service `db` (Postgres) and a service `checker`. Set `EVERY` to 10 or less. Give it at least one thing to check that's up; an extra nginx service is fine.
+      - Every answer becomes a row in a table called `checks`:
+
+        | Column | Holds |
+        | --- | --- |
+        | `service` | the name |
+        | `up` | true or false |
+        | `ms` | how long it took |
+        | `at` | when. The database can fill this in. |
+
+      - The data survives when the `db` container is replaced.
+      - The password isn't in any file that's in git. The database isn't reachable from outside. The checker waits until the database is ready.
+      - When the database goes away, the checker complains in its log and keeps going. When it's back, saving works again.
+      - `report.sql` shows the uptime of the last 24 hours.
+
+      ### Think about it
+      - Your program now needs a package that isn't in Python itself. How does it get into the image, and which version?
+      - Where does the address of the database come from, if not from the code?
+      - "The database is started" and "the database is ready" aren't the same. Who notices the difference first?
+
+      ### Done early?
+      - Keep your tests free of a database: they should still pass on a laptop without one.
+      - Delete rows older than 30 days, once a day.
+
+      ### In an interview
+      "What happens to your app when the database is down?" Most people haven't tried. You have.
+    sources:
+      - title: "psycopg 3: basic usage"
+        url: https://www.psycopg.org/psycopg3/docs/basic/usage.html
+      - title: Docker Compose docs
+        url: https://docs.docker.com/compose/
+    tasks:
+      - title: Every answer is saved
+        text: Both services run, and the table `checks` keeps getting new rows. This check takes up to half a minute.
+        hints:
+          - "The package is called psycopg. psycopg[binary] saves you from needing a compiler. Pin its version in requirements.txt, and install that in the Dockerfile."
+          - "Inside Compose, the host name of the database is the name of its service: db."
+          - CREATE TABLE IF NOT EXISTS when the program starts, or before you save, and it works on an empty database too.
+          - "Is the image new? docker compose up -d --build builds it again."
+        check: python3 "$SANDBOX/envs/projects/check.py" stack
+        solve: bash "$SANDBOX/envs/projects/solutions/solve.sh" stack
+      - title: It remembers, and keeps a secret
+        text: Replace the `db` container and the rows are still there. No password in git, no published database port, and the checker waits for a healthy `db`. (The check really does replace the container.)
+        hints:
+          - A named volume on the folder where Postgres keeps its data. The page of the postgres image on Docker Hub says which one.
+          - "Compose reads .env by itself. In the Compose file you write ${POSTGRES_PASSWORD}."
+          - "Look up healthcheck with pg_isready, and depends_on with condition: service_healthy."
+        check: python3 "$SANDBOX/envs/projects/check.py" remembers
+        solve: bash "$SANDBOX/envs/projects/solutions/solve.sh" stack
+      - title: Survive an outage
+        text: The check stops the database for 15 seconds. The checker must keep running, and save again once the database is back.
+        hints:
+          - Try it yourself with docker compose stop db, and watch docker compose logs -f checker.
+          - Which error does psycopg raise? Catch that one around the saving, not around everything.
+          - "A connection that broke stays broken. The simplest way out: open a new one every round, with a connect_timeout."
+        check: python3 "$SANDBOX/envs/projects/check.py" outage
+        solve: bash "$SANDBOX/envs/projects/solutions/solve.sh" stack
+      - title: "The question it's all for"
+        text: "Write `~/checker/report.sql`: one line per service with its name and its uptime in percent over the last 24 hours, rounded to 1 decimal, lowest first. The check tries it on its own test data."
+        hints:
+          - "COUNT(*) FILTER (WHERE up) counts only the rows where up is true."
+          - "Write 100.0 and not 100, or Postgres divides whole numbers and drops the rest."
+          - "at > now() - INTERVAL '24 hours'"
+        check: python3 "$SANDBOX/envs/projects/check.py" report
+        solve: bash "$SANDBOX/envs/projects/solutions/solve.sh" stack
+
+  - id: pipeline
+    title: "Project 3: Let GitHub do the work"
+    minutes: 150
+    teach: |
+      > **In plain words:** From now on you only push. GitHub runs the tests, and if they pass it builds the image and puts it where your cluster can get it.
+
+      ### Good to know first
+      Project 1 (2 is optional), Git with GitHub, and the CI/CD topic.
+
+      ![From a push to an image, with the tests as the gate.](img/projects-pipeline.svg)
+
+      ### What it has to do
+      - Your code is on GitHub in a **public** repo, the remote `origin` of `~/checker`.
+      - A workflow runs the tests for every push and every pull request.
+      - Only after the tests pass on `main`, it builds the image for `amd64` **and** `arm64`, and pushes it to `ghcr.io/<you>/<repo>`, tagged with the commit. The package is public.
+      - You've seen it say no: one pull request with a failing test, fixed, then merged.
+
+      ### Before you push
+      Public means everyone, for good. Look at `git log -p` once more. Is there a password in there? Then start the repo again before you push, because deleting the file later doesn't remove it from the history.
+
+      ### Signing in to GitHub from here
+      `gh auth login` in this terminal, or work from your own computer with the same repo. The checks only look at GitHub and at `~/checker`, so pull here when you're done.
+
+      ### Think about it
+      - Why should a pull request run the tests, but not push an image?
+      - What does the name "latest" tell you when something broke at 14:05?
+      - Which rights does the workflow need, and which doesn't it?
+
+      ### Done early?
+      - Make the tests a **required** check, so GitHub won't let you merge when they fail.
+      - Use a cache, and compare how long the build takes.
+      - Put the status badge in your README.
+
+      ### In an interview
+      A link to a repo with a green pipeline says more than the word "CI/CD" on a resume. Expect "why did you build for arm64?", and you'll have a good answer: half of your cluster is Pis.
+    sources:
+      - title: "GitHub docs: publishing Docker images"
+        url: https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images
+      - title: "GitHub docs: building and testing Python"
+        url: https://docs.github.com/en/actions/tutorials/build-and-test-code/python
+    tasks:
+      - title: Write the workflow
+        text: A workflow in `.github/workflows`, in git, that runs the tests on push and pull request, and builds for both kinds of machine. This check only reads the file.
+        hints:
+          - "Two jobs. The second has needs: with the name of the first, and an if: so it only runs for a push."
+          - "Docker has ready-made steps: setup-qemu-action, setup-buildx-action, login-action and build-push-action."
+          - "Pushing to ghcr.io needs permissions: packages: write on that job."
+          - actionlint in this terminal finds typing mistakes before GitHub does.
+        check: python3 "$SANDBOX/envs/projects/check.py" workflow
+        solve: bash "$SANDBOX/envs/projects/solutions/solve.sh" repo
+      - title: Green on main
+        text: The newest run on your main branch passed.
+        hints:
+          - The Actions tab of your repo shows every run. Open the red step and read its last lines first.
+          - Does the test need a package? The machine at GitHub starts out empty every time.
+        check: python3 "$SANDBOX/envs/projects/check.py" green
+        solve: "skip"
+      - title: The image is out there
+        text: "`ghcr.io/<you>/<repo>` has a tag with your newest commit, for amd64 and arm64, and anyone can pull it."
+        hints:
+          - "The tag is ${{ github.sha }}, or use docker/metadata-action with type=sha."
+          - "A new package is private. On GitHub: your profile, Packages, the package, Package settings, Change visibility."
+          - Image names must be lower case, even if your user name isn't.
+        check: python3 "$SANDBOX/envs/projects/check.py" registry
+        solve: "skip"
+      - title: Watch it say no
+        text: On a branch, break a test on purpose and open a pull request. When it's red, fix it, and merge once it's green.
+        hints:
+          - git switch -c a-branch, change what a test expects, commit, push, open the pull request.
+          - Every new push to the same branch runs the tests again.
+        check: python3 "$SANDBOX/envs/projects/check.py" pull_request
+        solve: "skip"
+
+  - id: cluster
+    title: "Project 4: Run it on your cluster"
+    minutes: 180
+    teach: |
+      > **In plain words:** Your image leaves the practice terminal and goes to work on your own three machines. If a machine restarts, Kubernetes starts it again without you.
+
+      ### Good to know first
+      Projects 1 to 3 and the Kubernetes topic, up to probes and rollouts.
+
+      ### Where
+      The namespace `playground`, where this terminal has full rights. Nothing you do there can hurt your real apps. One container can have 512 MB of memory at most.
+
+      ### What it has to do
+      - A Deployment called `checker` runs the image GitHub built, by its exact tag, and checks a few services **inside** your cluster. A database pod with the label `app: checker-db` gets the answers.
+      - The checker is a good neighbour: memory limit, requests, a liveness probe, `runAsNonRoot: true` and `allowPrivilegeEscalation: false`.
+      - The database keeps its data on a PersistentVolumeClaim. The password comes from a Secret that isn't in git.
+      - The manifests are in `~/checker/k8s`, in git.
+      - You've rolled out a broken version and gone back.
+
+      ### Something to add to your program
+      Kubernetes wants to ask "are you still working?". Give the checker a tiny web page, `/health` on port 8000, that answers 200 as long as the last round wasn't too long ago. `http.server` and a thread are enough. Project 5 adds a second page next to it.
+
+      ### Think about it
+      - A service in another namespace has a longer name. What's the full name of your blog inside the cluster?
+      - `runAsNonRoot` can refuse your image even though it isn't root. What does Kubernetes need to see?
+      - While you roll out a version that can't start, what happens to the old pod? Why is that nice?
+
+      ### Done early?
+      - Let Argo CD keep `k8s/` in sync, as it does for your real apps.
+      - Drain the node that runs the checker, and time how long you're blind.
+
+      ### In an interview
+      "Tell me about a deploy that went wrong." Now you've caused one yourself, watched the old version keep working, and gone back in one command.
+    sources:
+      - title: "Kubernetes docs: configure probes"
+        url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
+    tasks:
+      - title: It works in the cluster
+        text: The Deployment `checker` is ready, runs an image from `ghcr.io` with a version, and its database got new checks in the last 5 minutes.
+        hints:
+          - Database first. A Deployment, a Service and a PersistentVolumeClaim, then look at its logs.
+          - "ErrImagePull: is the package public, and is the tag exactly right? kubectl describe pod shows the message."
+          - "Postgres on a fresh volume may complain about lost+found. Point PGDATA at a folder inside the volume."
+          - "To put the password in DATABASE_URL: first an env entry PASSWORD from the Secret, then use $(PASSWORD) in the next one."
+        check: python3 "$SANDBOX/envs/projects/check.py" cluster
+        solve: "skip"
+      - title: A good neighbour
+        text: Limits, requests, a liveness probe, not root, storage for the database, and no password in the manifests or in git.
+        hints:
+          - kubectl create secret generic makes a Secret without a file.
+          - "\"image has non-numeric user\": write a number behind USER in your Dockerfile."
+          - runAsNonRoot and allowPrivilegeEscalation both go under securityContext.
+        check: python3 "$SANDBOX/envs/projects/check.py" neighbour
+        solve: "skip"
+      - title: Break it, then go back
+        text: Roll out a tag that doesn't exist. See that the old version keeps working. Then undo it.
+        hints:
+          - kubectl set image, kubectl rollout status, kubectl get pods. Look before you fix.
+          - kubectl rollout undo goes back one step.
+        check: python3 "$SANDBOX/envs/projects/check.py" rollback
+        solve: "skip"
+
+  - id: watch
+    title: "Project 5: See it, and get told"
+    minutes: 150
+    teach: |
+      > **In plain words:** The checker knows what's up and what's down, but only if you go and look. Show it on a chart, and let your phone tell you when something breaks.
+
+      ### Good to know first
+      Project 4 and the Observability topic.
+
+      ![From the checker to a message on your phone.](img/projects-watch.svg)
+
+      ### What it has to do
+      - `/metrics` on port 8000 has a line for each service, 1 for up and 0 for down:
+
+        ```
+        checker_up{service="blog"} 1
+        ```
+      - Your real Prometheus collects it, because of a PodMonitor in `playground`.
+      - A PrometheusRule alerts when a service stays down, with a `for:` of at least a minute and a summary that names the service. Give it the label `severity: warning`, and your Alertmanager sends it to Discord.
+      - The alert has fired once, and you've seen the message arrive.
+      - A Grafana dashboard with your numbers, saved as JSON in `~/checker/grafana/`.
+      - A README that a stranger understands.
+
+      ### Playing nicely
+      This uses your real Prometheus and your real Discord channel. That's the point, but fix or remove your test outage when you've seen it work.
+
+      ### Think about it
+      - What if the checker itself is down? Then there's no `checker_up` at all, and `checker_up == 0` stays silent. Which PromQL function notices that something is missing?
+      - Why wait a minute before alerting? Why not an hour?
+      - Who should get this alert at 3 in the morning, and what should they do? Put that in the summary.
+
+      ### The README
+      This is what someone hiring looks at, often the only thing. What it is, a picture, how to start it, how it's built and deployed, and one thing that went wrong and what you learned. Pin the repo to your GitHub profile and link it from your portfolio.
+
+      ### In an interview
+      "Tell me about something you built." An app with a pipeline, a database, a cluster and alerts, where you made every decision and can explain each one.
+    sources:
+      - title: "Prometheus Operator: getting started"
+        url: https://prometheus-operator.dev/docs/developer/getting-started/
+      - title: Make a README
+        url: https://www.makeareadme.com/
+    tasks:
+      - title: Prometheus sees it
+        text: Prometheus has `checker_up` from the playground.
+        hints:
+          - "Ask the pod yourself first: kubectl port-forward deploy/checker 8000, and curl localhost:8000/metrics in a second tab."
+          - It's plain text, with one line per value, and it has to end with a new line.
+          - A PodMonitor finds pods by label, and the port by its name. So the port in your Deployment needs a name.
+        check: python3 "$SANDBOX/envs/projects/check.py" metrics
+        solve: "skip"
+      - title: An alert worth waking up for
+        text: An alert on `checker_up`, with a `for:` of at least 1m and a summary.
+        hints:
+          - "kubectl get prometheusrules -A shows the ones you have. Read one with -o yaml."
+          - "In the summary, {{ $labels.service }} fills in the name."
+        check: python3 "$SANDBOX/envs/projects/check.py" alert
+        solve: "skip"
+      - title: See it arrive
+        text: Let the checker watch something that's down, and wait for the message in Discord. The check sees whether the alert fired.
+        hints:
+          - Add a service with an address nobody answers to SERVICES. Take it out again afterwards.
+          - "It takes a while: the next scrape, your for:, and a minute in Alertmanager."
+          - "Firing, but no message? Alertmanager drops alerts with severity info or none."
+        check: python3 "$SANDBOX/envs/projects/check.py" fired
+        solve: "skip"
+      - title: A chart
+        text: Make a dashboard in Grafana with `checker_up`, and save its JSON in `~/checker/grafana/`, in git.
+        hints:
+          - The panel type State timeline is made for things that are up or down.
+          - In Grafana, use Export on the dashboard to get the JSON.
+        check: python3 "$SANDBOX/envs/projects/check.py" dashboard
+        solve: "skip"
+      - title: Tell the story
+        text: "A README.md in git: at least 150 words, how to start it in a code block, and a picture."
+        hints:
+          - Write it for someone who knows Docker, but has never heard of you or this app.
+          - A small diagram in a mermaid block counts as a picture, and GitHub draws it for you.
+        check: python3 "$SANDBOX/envs/projects/check.py" readme
+        solve: "skip"

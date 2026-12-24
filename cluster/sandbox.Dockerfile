@@ -1,5 +1,5 @@
 # Practice terminals: one web terminal (ttyd) with a lab for each learning topic
-# (Linux, Bash, Python, Git & GitHub, Kubernetes, Networking, Containers, Docker, Security, Backups, CI/CD, IaC)
+# (Linux, Bash, Python, SQL, Git & GitHub, Kubernetes, Networking, Containers, Docker, Security, Backups, CI/CD, IaC)
 # plus an SSH jump to the real Pis. The page is cluster/sandbox/terminal.html, which has a key bar
 # for phones. Build from the repo root:  docker build -f cluster/sandbox.Dockerfile -t portfolio-sandbox .
 FROM debian:trixie-slim

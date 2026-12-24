@@ -7,9 +7,9 @@
   const wide = matchMedia("(min-width: 1000px)");
   let COURSE = null, S = null, termLab = null, termHidden = localStorage.getItem("termHidden") === "1";
 
-  const LAB_NAMES = { linux: "Linux & the shell", bash: "Bash scripting", python: "Python for DevOps", git: "Git & GitHub", k8s: "Kubernetes", net: "Networking",
+  const LAB_NAMES = { linux: "Linux & the shell", bash: "Bash scripting", python: "Python for DevOps", sql: "SQL & databases", git: "Git & GitHub", k8s: "Kubernetes", net: "Networking",
     containers: "Containers", docker: "Docker & networking", security: "Security", backups: "Backups", ci: "CI/CD & YAML",
-    iac: "Ansible & OpenTofu", pi: "Real Pi (SSH)" };
+    iac: "Ansible & OpenTofu", projects: "Projects", pi: "Real Pi (SSH)" };
 
   // ---------- data ----------
   const api = async (path, body) => {

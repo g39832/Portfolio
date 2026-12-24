@@ -529,6 +529,173 @@ challenges:
     open("exporter.py", "w").write(t)
     S
 
+# ---------------- SQL ----------------
+- id: sql-missing-rows
+  module: sql
+  title: The report that forgets the quiet ones
+  level: 1
+  par: 8
+  lab: sql
+  alert: "The weekly report lists 5 services. We run 7."
+  story: |
+    `~/incidents/sql-missing-rows/report.sql` should list **every** service, with how many incidents it had
+    in September 2026 (0 if none), most first and then by name.
+
+    Services without a September incident are missing, and nobody noticed for weeks. Fix the query. Try it
+    with `db < incidents/sql-missing-rows/report.sql`.
+  setup: |
+    set -e; : "${HOME:?}"
+    D="$HOME/incidents/sql-missing-rows"; rm -rf "$D"; mkdir -p "$D"; cd "$D"
+    cat > report.sql <<'S'
+    -- Incidents per service in September 2026
+    SELECT s.name, COUNT(*) AS incidents
+    FROM services s
+    JOIN incidents i ON i.service_id = s.id
+    WHERE i.started_at >= '2026-09-01' AND i.started_at < '2026-10-01'
+    GROUP BY s.id
+    ORDER BY incidents DESC, s.name;
+    S
+  check: |
+    cd "$HOME/incidents/sql-missing-rows" || exit 1
+    T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+    sqlite3 "$T/a.db" < "$SANDBOX/envs/sql/files/data/homelab.sql"
+    want="$(printf 'ledger|1\npihole|1\nblog|0\ngrafana|0\njellyfin|0\nold-wiki|0\nweb|0')"
+    got="$(sqlite3 "$T/a.db" < report.sql 2>&1)"
+    [ "$got" = "$want" ] || { echo "It prints:"; echo "$got"; echo "All 7 services should be there, with 0 for the quiet ones."; exit 1; }
+    sqlite3 "$T/a.db" "INSERT INTO incidents (service_id, started_at, minutes) VALUES (2,'2026-09-05',1),(2,'2026-09-06',1),(1,'2026-10-01',1)"
+    [ "$(sqlite3 "$T/a.db" < report.sql | head -1)" = "blog|2" ] || { echo "With more incidents added, the numbers are wrong."; exit 1; }
+  hints:
+    - "JOIN keeps only services that have a match. Which kind of join keeps them all?"
+    - "Still missing after LEFT JOIN? For a service without incidents, i.started_at is NULL, and the WHERE throws that row away. Move the dates into the ON."
+    - "Everyone has at least 1 now? COUNT(*) counts the empty row too. Count i.id."
+  fix: |
+    ```sql
+    SELECT s.name, COUNT(i.id) AS incidents
+    FROM services s
+    LEFT JOIN incidents i ON i.service_id = s.id
+      AND i.started_at >= '2026-09-01' AND i.started_at < '2026-10-01'
+    GROUP BY s.id
+    ORDER BY incidents DESC, s.name;
+    ```
+    Three small things together: a `LEFT JOIN`, the dates in the `ON`, and counting `i.id` instead of `*`.
+    Missing rows don't give an error, so compare a report with a number you know: 7 services should give 7 lines.
+  solve: |
+    cat > "$HOME/incidents/sql-missing-rows/report.sql" <<'S'
+    SELECT s.name, COUNT(i.id) AS incidents
+    FROM services s
+    LEFT JOIN incidents i ON i.service_id = s.id
+      AND i.started_at >= '2026-09-01' AND i.started_at < '2026-10-01'
+    GROUP BY s.id
+    ORDER BY incidents DESC, s.name;
+    S
+
+- id: sql-slow-search
+  module: sql
+  title: The index nobody uses
+  level: 2
+  par: 12
+  lab: sql
+  alert: "The daily traffic page takes longer every week"
+  story: |
+    `~/incidents/sql-slow-search/daily.sql` counts the requests of one day. Somebody already added an index on
+    `at`, and it didn't help: `EXPLAIN QUERY PLAN` still says it reads everything.
+
+    Fix the **query**, so it uses the index that's there. The answer must stay the same. The database is
+    `traffic.db`, in the same folder.
+  setup: |
+    set -e; : "${HOME:?}"
+    D="$HOME/incidents/sql-slow-search"; rm -rf "$D"; mkdir -p "$D"; cd "$D"
+    sqlite3 traffic.db < "$SANDBOX/envs/sql/files/data/homelab.sql"
+    sqlite3 traffic.db "CREATE INDEX requests_at ON requests (at)"
+    cat > daily.sql <<'S'
+    SELECT COUNT(*), MAX(ms)
+    FROM requests
+    WHERE date(at) = '2026-09-15';
+    S
+  check: |
+    cd "$HOME/incidents/sql-slow-search" || exit 1
+    T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+    sqlite3 "$T/a.db" < "$SANDBOX/envs/sql/files/data/homelab.sql"
+    sqlite3 "$T/a.db" "CREATE INDEX requests_at ON requests (at); INSERT INTO requests (service_id,path,status,ms,at) VALUES (1,'/',200,9001,'2026-09-15 23:59:59'),(1,'/',200,9999,'2026-09-16 00:00:00')"
+    want="$(sqlite3 "$T/a.db" "SELECT COUNT(*), MAX(ms) FROM requests WHERE date(at) = '2026-09-15'")"
+    got="$(sqlite3 "$T/a.db" < daily.sql 2>&1)"
+    [ "$got" = "$want" ] || { echo "The answer changed: $got, and it should be $want. (Checked with extra requests just before and at midnight.)"; exit 1; }
+    plan="$( { printf 'EXPLAIN QUERY PLAN '; cat daily.sql; } | sqlite3 "$T/a.db" 2>&1)"
+    echo "$plan" | grep -q 'SEARCH requests USING INDEX requests_at' || { echo "It still doesn't search with the index. The plan:"; echo "$plan"; exit 1; }
+  hints:
+    - "sqlite3 traffic.db \"EXPLAIN QUERY PLAN SELECT COUNT(*) FROM requests WHERE date(at) = '2026-09-15'\""
+    - "The index is a sorted list of at. The query asks about date(at), which isn't in that list."
+    - "Leave the column alone and compare it with a start and an end: from the 15th, up to but not including the 16th."
+  fix: |
+    ```sql
+    SELECT COUNT(*), MAX(ms)
+    FROM requests
+    WHERE at >= '2026-09-15' AND at < '2026-09-16';
+    ```
+    A function around a column hides it from the index. Use `<` the next day, and not `<= '2026-09-15 23:59'`,
+    or you lose the last minute.
+  solve: |
+    cat > "$HOME/incidents/sql-slow-search/daily.sql" <<'S'
+    SELECT COUNT(*), MAX(ms)
+    FROM requests
+    WHERE at >= '2026-09-15' AND at < '2026-09-16';
+    S
+
+- id: sql-stuck-lock
+  module: sql
+  boss: true
+  title: Everything waits for one row
+  level: 3
+  par: 20
+  lab: sql
+  alert: "Orders are hanging. No errors, no CPU, nothing in the logs"
+  story: |
+    The shop's database is the container `shop-pg` (database `shop`, user `postgres`). Changing an order hangs
+    forever:
+
+    `docker exec shop-pg psql -U postgres -d shop -c "UPDATE orders SET status = 'paid' WHERE id = 1"`
+
+    (Press **Ctrl+C** to give up waiting.) Restarting the server isn't allowed: the shop is open.
+
+    1. Find the session that's in the way, and end **only** that one. The session called `nightly-report` is
+       doing real work and must survive.
+    2. Make sure it can't happen again: for the database `shop`, sessions that sit idle inside a transaction
+       must be ended after at most 5 minutes.
+  setup: |
+    set -e
+    docker rm -f shop-pg >/dev/null 2>&1 || true
+    docker run -d --name shop-pg -e POSTGRES_PASSWORD=practice -e POSTGRES_DB=shop postgres:17-alpine >/dev/null
+    for i in $(seq 60); do docker exec shop-pg pg_isready -q -h 127.0.0.1 && break; sleep 0.5; done
+    docker exec shop-pg psql -q -U postgres -d shop -c "CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT NOT NULL)" -c "INSERT INTO orders SELECT n, 'new' FROM generate_series(1, 100) n"
+    docker exec -d -e PGAPPNAME=nightly-report shop-pg psql -U postgres -d shop -c "SELECT pg_sleep(86400)"
+    docker exec -d -e PGAPPNAME=old-admin-tool shop-pg sh -c "(echo 'BEGIN;'; echo 'UPDATE orders SET status = status;'; sleep 86400) | psql -U postgres -d shop"
+    for i in $(seq 40); do
+      [ "$(docker exec shop-pg psql -U postgres -d shop -tAc "SELECT count(*) FROM pg_stat_activity WHERE (application_name = 'old-admin-tool' AND state = 'idle in transaction') OR application_name = 'nightly-report'")" = 2 ] && break; sleep 0.25
+    done
+  check: |
+    q() { docker exec shop-pg psql -U postgres -d shop -tAc "$1" 2>&1; }
+    docker inspect -f '{{.State.Running}}' shop-pg 2>/dev/null | grep -q true || { echo "shop-pg isn't running. Reset the incident to start again."; exit 1; }
+    [ "$(q "SELECT count(*) FROM pg_stat_activity WHERE application_name = 'nightly-report'")" = 1 ] || { echo "nightly-report is gone. It was doing real work. Reset the incident to try again."; exit 1; }
+    q "SET lock_timeout = '2s'; UPDATE orders SET status = status WHERE id = 1" | grep -q 'UPDATE 1' || { echo "Changing an order still hangs. Somebody holds a lock on it."; exit 1; }
+    ms="$(q "SELECT extract(epoch FROM current_setting('idle_in_transaction_session_timeout')::interval)::int")"
+    [ "$ms" -gt 0 ] 2>/dev/null && [ "$ms" -le 300 ] || { echo "Orders work again. But a new session in shop can still sit idle in a transaction for longer than 5 minutes."; exit 1; }
+  hints:
+    - "docker exec shop-pg psql -U postgres -d shop -c \"SELECT pid, application_name, state, now() - xact_start AS open_for, left(query, 40) AS query FROM pg_stat_activity WHERE datname = 'shop'\""
+    - "active means it's working. idle in transaction means it said BEGIN and never finished."
+    - "SELECT pg_terminate_backend(PID) ends one session."
+    - "The setting is called idle_in_transaction_session_timeout. ALTER DATABASE shop SET ... = '5min' makes it stick for every new session."
+  fix: |
+    ```sql
+    SELECT pid, application_name, state FROM pg_stat_activity WHERE datname = 'shop';
+    SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = 'old-admin-tool';
+    ALTER DATABASE shop SET idle_in_transaction_session_timeout = '5min';
+    ```
+    `old-admin-tool` had changed all orders inside a transaction and then never said `COMMIT`. Everyone
+    else had to wait for its locks, without any error. `SELECT pg_blocking_pids(<pid>)` tells you directly who
+    a waiting session is waiting for.
+  solve: |
+    docker exec shop-pg psql -U postgres -d shop -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = 'old-admin-tool'" -c "ALTER DATABASE shop SET idle_in_transaction_session_timeout = '5min'"
+
 # ---------------- Git ----------------
 - id: leaked-secret
   module: git

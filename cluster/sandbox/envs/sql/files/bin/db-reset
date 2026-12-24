@@ -1,0 +1,6 @@
+#!/bin/bash
+# db-reset: throw away your changes and build data/homelab.db again from homelab.sql.
+set -euo pipefail
+rm -f "$HOME/data/homelab.db"
+sqlite3 "$HOME/data/homelab.db" < "$HOME/data/homelab.sql"
+echo "data/homelab.db is back to the way it started."

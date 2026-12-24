@@ -13,7 +13,7 @@ Missions live in /opt/sandbox/envs/<lab>/missions.md:
   "hint:" lines and one "check:" line (a bash test run from the lab's home folder).
   "solve:" lines are the answer, used only by test-labs.py (never shown).
 """
-import json, os, shutil, subprocess, sys, textwrap
+import json, os, shutil, subprocess, sys, textwrap, time
 
 LAB = os.environ.get("LAB", "")
 HOME = os.environ.get("HOME", "")
@@ -24,6 +24,7 @@ LABS = {
     "linux": "Linux & the shell: files, permissions, pipes, grep/awk/find",
     "bash": "Bash scripting: shellcheck, strict mode, loops, arguments",
     "python": "Python for DevOps: scripts, JSON/YAML, APIs, tests, a small service",
+    "sql": "SQL and databases: queries, joins, indexes, Postgres, migrations",
     "git": "Git & GitHub: commits, branches, merge conflicts, revert, tags, gh",
     "k8s": "Kubernetes: deployments, services, rollouts, probes (in a safe playground)",
     "net": "Networking: DNS, HTTP, TLS, routes, cluster Services",
@@ -33,6 +34,7 @@ LABS = {
     "backups": "Backups: restic snapshots, restores, retention, SQLite",
     "ci": "CI/CD & YAML: GitHub Actions, actionlint, jq, yq, versions",
     "iac": "Ansible & OpenTofu: infrastructure as code",
+    "projects": "Projects: build one app from Dockerfile to alerts, with goals but no recipe",
     "pi": "Real Pi: SSH into the Pi 5 or Pi 4 (real commands, real cluster)",
 }
 
@@ -165,6 +167,11 @@ def reset():
     if input("Type reset to go ahead: ").strip() != "reset":
         print("Nothing changed.")
         return
+    if LAB == "projects" and os.path.isdir(os.path.join(HOME, "checker")):     # weeks of work: never delete it
+        os.makedirs("/work/old-projects", exist_ok=True)
+        keep = os.path.join("/work/old-projects", time.strftime("checker-%Y%m%d-%H%M%S"))
+        shutil.move(os.path.join(HOME, "checker"), keep)
+        print(f"Your project isn't gone: it's in {keep}")
     for name in os.listdir(HOME):
         p = os.path.join(HOME, name)
         shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) and not os.path.islink(p) else os.remove(p)

@@ -1,0 +1,19 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata: {name: checker}
+spec:
+  selector: {matchLabels: {app: checker}}
+  podMetricsEndpoints: [{port: http, path: /metrics}]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata: {name: checker}
+spec:
+  groups:
+    - name: checker
+      rules:
+        - alert: ServiceDown
+          expr: checker_up == 0
+          for: 2m
+          labels: {severity: warning}
+          annotations: {summary: "{{ $labels.service }} has been down for 2 minutes"}

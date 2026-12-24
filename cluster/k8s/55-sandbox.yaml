@@ -82,6 +82,26 @@ roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: edit}
 subjects:
   - {kind: ServiceAccount, name: learner, namespace: sandbox}
 ---
+# Project 5 in the course: let Prometheus collect from playground pods, and alert on them.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: learner-monitoring
+  namespace: playground
+rules:
+  - apiGroups: [monitoring.coreos.com]
+    resources: [podmonitors, servicemonitors, prometheusrules]
+    verbs: [get, list, watch, create, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: learner-monitoring
+  namespace: playground
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: learner-monitoring}
+subjects:
+  - {kind: ServiceAccount, name: learner, namespace: sandbox}
+---
 apiVersion: v1
 kind: ResourceQuota
 metadata:

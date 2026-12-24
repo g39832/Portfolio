@@ -1,0 +1,22 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: checker}
+spec:
+  selector: {matchLabels: {app: checker}}
+  template:
+    metadata: {labels: {app: checker}}
+    spec:
+      securityContext: {runAsNonRoot: true}
+      containers:
+        - name: checker
+          image: ghcr.io/example/checker:0000000
+          env:
+            - {name: SERVICES, value: "kubernetes=http://checker-db:1/ self=http://localhost:8000/metrics"}
+            - {name: EVERY, value: "10"}
+            - name: PASSWORD
+              valueFrom: {secretKeyRef: {name: checker, key: password}}
+            - {name: DATABASE_URL, value: "postgresql://postgres:$(PASSWORD)@checker-db/checker"}
+          ports: [{name: http, containerPort: 8000}]
+          livenessProbe: {httpGet: {path: /health, port: http}, initialDelaySeconds: 15}
+          resources: {requests: {memory: 32Mi}, limits: {memory: 128Mi}}
+          securityContext: {allowPrivilegeEscalation: false}

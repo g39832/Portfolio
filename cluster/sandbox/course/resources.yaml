@@ -23,6 +23,13 @@ modules:
     - {kind: read, title: Learn Python in Y minutes, url: "https://learnxinyminutes.com/python/", note: "The whole language on one page, for when you forget how something is written."}
     - {kind: practice, title: Python Programming MOOC, url: "https://programming-25.mooc.fi/", note: "University of Helsinki's full first course, with graded exercises, free."}
     - {kind: read, title: The Python Tutorial, url: "https://docs.python.org/3/tutorial/", note: "The official one. Chapters 3 to 8 cover nearly all you need for scripts."}
+  sql:
+    - {kind: practice, title: SQLBolt, url: "https://sqlbolt.com/", note: "Short interactive lessons in the browser. The best place to start."}
+    - {kind: practice, title: PostgreSQL Exercises, url: "https://pgexercises.com/", note: "Real questions on one small database, from easy to hard, with explained answers."}
+    - {kind: practice, title: SQL Murder Mystery, url: "https://mystery.knightlab.com/", note: "Solve a murder with nothing but queries. Great practice for joins."}
+    - {kind: practice, title: SQLZoo, url: "https://sqlzoo.net/", note: "Lots of exercises by topic, with instant answers."}
+    - {kind: read, title: "Use The Index, Luke", url: "https://use-the-index-luke.com/", note: "A free book about indexes, for people who write apps."}
+    - {kind: tool, title: explain.dalibo.com, url: "https://explain.dalibo.com/", note: "Paste a Postgres query plan and see where the time goes."}
   git:
     - {kind: practice, title: Learn Git Branching, url: "https://learngitbranching.js.org", note: "Visual, interactive levels: branches, rebase, cherry-pick, remotes."}
     - {kind: practice, title: GitHub Skills, url: "https://skills.github.com", note: "Free courses that run as real repos in your GitHub account."}

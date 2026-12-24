@@ -3,6 +3,8 @@ title: Building images
 badge: Image Smith
 lab: containers
 summary: Write Dockerfiles that are small, safe, cached well, and pinned.
+intro: |
+  Learn to write good Dockerfiles here. After the Dockerfile lesson, try one with nobody telling you what to type: [Project 1: Put it in a container](#/l/projects/container).
 lessons:
   - id: inside
     title: What a container really is

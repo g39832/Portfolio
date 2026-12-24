@@ -313,6 +313,80 @@ GYMS["python"] = {"title": "Python gym", "tagline": "Build one real tool, a serv
   ]),
 ]}
 
+# ======================================================================= SQL
+_SQ = r"sqlite3\b.*checks\.db\b.*"
+
+
+def _Q(sql, want):
+    """A check: this query on the gym's database prints exactly this."""
+    return f"test \"$(sqlite3 gym/checks.db \"{sql}\" 2>&1)\" = '{want}'"
+
+
+GYMS["sql"] = {"title": "SQL gym", "tagline": "Build an uptime database from nothing, fill it, question it, make it fast, then move it to Postgres.",
+  "setup": "", "clean": "docker rm -f gym-pg >/dev/null 2>&1; rm -rf gym; true", "topics": [
+  T("start", "Your first table", [
+    S("sum", "show", "A database answers questions. Start with an easy one. `:memory:` is a database that's gone when the command ends.", "sqlite3 :memory: \"SELECT 2 + 3\"", typed=X(r"sqlite3\s+:memory:.*(?i:select)")),
+    S("dir", "show", "Make a folder for your own database and go into it.", "mkdir -p ~/gym && cd ~/gym", sh="test -d gym"),
+    S("file", "show", "Tables are described in SQL. This makes one table for services and one for checks: was it up, and how long did it take? Paste it, save with **Ctrl+O**, **Enter**, and leave with **Ctrl+X**.",
+      "nano tables.sql", sh="grep -qi 'create table checks' gym/tables.sql && grep -qi 'create table services' gym/tables.sql",
+      file="CREATE TABLE services (\n  id   INTEGER PRIMARY KEY,\n  name TEXT NOT NULL UNIQUE,\n  url  TEXT NOT NULL\n);\n\nCREATE TABLE checks (\n  id         INTEGER PRIMARY KEY,\n  service_id INTEGER NOT NULL REFERENCES services(id),\n  up         INTEGER NOT NULL CHECK (up IN (0, 1)),\n  ms         INTEGER NOT NULL,\n  at         TEXT NOT NULL\n);"),
+    S("load", "show", "Run the file. `<` feeds it to sqlite3, which creates checks.db.", "sqlite3 checks.db < tables.sql", sh=_Q("SELECT count(*) FROM sqlite_master WHERE type='table'", "2")),
+    S("tables", "show", "Which tables are there now?", "sqlite3 checks.db \".tables\"", typed=X(r"sqlite3\s+checks\.db\s+['\"]?\.tables")),
+    S("schema", "try", "**Your turn:** show how the table `checks` was made. The command is `.schema` and the table's name.", "sqlite3 checks.db \".schema checks\"", typed=X(r"sqlite3\s+checks\.db\s+['\"]\.schema\s+checks"), hint="Like .tables, but with .schema checks between the quotes."),
+  ]),
+  T("rows", "Putting data in", [
+    S("one", "show", "Add one service. The `id` fills itself in.", "sqlite3 checks.db \"INSERT INTO services (name, url) VALUES ('web', 'http://web/')\"", sh=_Q("SELECT count(*) FROM services WHERE id=1 AND name='web'", "1")),
+    S("two", "try", "**Your turn:** add a second one: name `blog`, url `http://blog/`.", "sqlite3 checks.db \"INSERT INTO services (name, url) VALUES ('blog', 'http://blog/')\"", sh=_Q("SELECT count(*) FROM services WHERE id=2 AND name='blog'", "1"), hint="Press the up arrow and change the two values."),
+    S("twice", "try", "**Your turn:** run that same command again. The table should refuse, because of `UNIQUE`.", "sqlite3 checks.db \"INSERT INTO services (name, url) VALUES ('blog', 'http://blog/')\"", typed=X(_SQ + r"(?i:insert).*blog"), sh=_Q("SELECT count(*) FROM services WHERE name='blog'", "1"), hint="Up arrow, Enter."),
+    S("fill", "show", "Now two more services, and 3,000 made-up checks. The odd-looking `WITH RECURSIVE` part counts from 1 to 3000.",
+      "nano data.sql", sh="grep -qi recursive gym/data.sql",
+      file="INSERT INTO services (name, url) VALUES ('ledger', 'http://ledger/'), ('old-wiki', 'http://wiki/');\n\nWITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 3000)\nINSERT INTO checks (service_id, up, ms, at)\nSELECT 1 + i % 3, i % 90 <> 2, 20 + (i * 37) % 300, datetime('2026-10-01', '+' || i || ' minutes')\nFROM n;"),
+    S("run", "show", "Load it.", "sqlite3 checks.db < data.sql", sh=_Q("SELECT count(*) FROM checks", "3000")),
+  ]),
+  T("ask", "Asking questions", [
+    S("all", "show", "Everything in services. `-box` draws a neat table.", "sqlite3 -box checks.db \"SELECT * FROM services\"", typed=X(_SQ + r"(?i:select).*(?i:from)\s+services")),
+    S("limit", "show", "3,000 rows is too many to read. Take the five slowest.", "sqlite3 -box checks.db \"SELECT * FROM checks ORDER BY ms DESC LIMIT 5\"", typed=X(_SQ + r"(?i:order\s+by\s+ms\s+desc\s+limit)")),
+    S("down", "try", "**Your turn:** show only the checks where `up` is 0, ten at most.", "sqlite3 -box checks.db \"SELECT * FROM checks WHERE up = 0 LIMIT 10\"", typed=X(_SQ + r"(?i:where)\s+up\s*=\s*0"), hint="WHERE up = 0 goes after FROM checks, and LIMIT 10 at the end."),
+    S("count", "try", "**Your turn:** how many checks failed in total? Use `COUNT(*)`.", "sqlite3 checks.db \"SELECT COUNT(*) FROM checks WHERE up = 0\"", typed=X(_SQ + r"(?i:count\(\*\).*where)\s+up\s*=\s*0"), hint="SELECT COUNT(*) FROM checks WHERE ..."),
+    S("group", "show", "One line per service: how many checks, and the slowest.", "sqlite3 -box checks.db \"SELECT service_id, COUNT(*), MAX(ms) FROM checks GROUP BY service_id\"", typed=X(_SQ + r"(?i:group\s+by)\s+service_id")),
+    S("uptime", "try", "**Your turn:** uptime in percent for each service. That's `100.0 * AVG(up)`, because `up` is 1 or 0.", "sqlite3 -box checks.db \"SELECT service_id, 100.0 * AVG(up) AS uptime FROM checks GROUP BY service_id\"", typed=X(_SQ + r"(?i:avg\(\s*up\s*\).*group\s+by)"), hint="The last command, with 100.0 * AVG(up) AS uptime where COUNT and MAX were."),
+  ]),
+  T("join", "Two tables at once", [
+    S("join", "show", "Numbers don't say much. Join the services to get names.", "sqlite3 -box checks.db \"SELECT s.name, 100.0 * AVG(c.up) AS uptime FROM services s JOIN checks c ON c.service_id = s.id GROUP BY s.id\"", typed=X(_SQ + r"(?i:join\s+checks).*\b(?i:on)\b")),
+    S("left", "try", "**Your turn:** `old-wiki` is missing, because it was never checked. Run it again with `LEFT JOIN`.", "sqlite3 -box checks.db \"SELECT s.name, 100.0 * AVG(c.up) AS uptime FROM services s LEFT JOIN checks c ON c.service_id = s.id GROUP BY s.id\"", typed=X(_SQ + r"(?i:left\s+join\s+checks)"), hint="Up arrow, and add the word LEFT before JOIN."),
+    S("never", "try", "**Your turn:** show only the services that were never checked.", "sqlite3 checks.db \"SELECT s.name FROM services s LEFT JOIN checks c ON c.service_id = s.id WHERE c.id IS NULL\"", typed=X(_SQ + r"(?i:left\s+join\s+checks.*is\s+null)"), hint="SELECT s.name, the same LEFT JOIN, then WHERE c.id IS NULL. No GROUP BY needed."),
+  ]),
+  T("change", "Changing, with a safety net", [
+    S("update", "show", "The blog moved. Change its address.", "sqlite3 checks.db \"UPDATE services SET url = 'https://blog/' WHERE name = 'blog'\"", sh=_Q("SELECT url FROM services WHERE name='blog'", "https://blog/")),
+    S("rollback", "show", "Delete everything, look, and take it back. You see 0, then 3000.", "sqlite3 checks.db \"BEGIN; DELETE FROM checks; SELECT COUNT(*) FROM checks; ROLLBACK; SELECT COUNT(*) FROM checks\"", typed=X(_SQ + r"(?i:begin.*rollback)"), sh=_Q("SELECT count(*) FROM checks WHERE service_id < 4", "3000")),
+    S("wiki", "try", "**Your turn:** nobody uses `old-wiki`. Delete that one service, and nothing else.", "sqlite3 checks.db \"DELETE FROM services WHERE name = 'old-wiki'\"", sh=_Q("SELECT group_concat(name) FROM (SELECT name FROM services ORDER BY id)", "web,blog,ledger"), hint="DELETE FROM services WHERE name = ..."),
+    S("column", "try", "**Your turn:** add a column `owner` of type `TEXT` to services, with `ALTER TABLE services ADD COLUMN`.", "sqlite3 checks.db \"ALTER TABLE services ADD COLUMN owner TEXT\"", sh=_Q("SELECT count(*) FROM pragma_table_info('services') WHERE name='owner'", "1"), hint="ALTER TABLE services ADD COLUMN owner TEXT"),
+  ]),
+  T("speed", "Making it fast", [
+    S("plan", "show", "How would the database find one service's checks? `SCAN` means it reads all of them.", "sqlite3 checks.db \"EXPLAIN QUERY PLAN SELECT * FROM checks WHERE service_id = 2\"", typed=X(_SQ + r"(?i:explain\s+query\s+plan)")),
+    S("index", "show", "Give it a sorted list to look in: an index.", "sqlite3 checks.db \"CREATE INDEX checks_service_at ON checks (service_id, at)\"", sh="sqlite3 gym/checks.db \"EXPLAIN QUERY PLAN SELECT * FROM checks WHERE service_id = 2 AND at > 'x'\" | grep -q 'USING INDEX'"),
+    S("again", "try", "**Your turn:** ask for the plan again. Now it should say `SEARCH ... USING INDEX`.", "sqlite3 checks.db \"EXPLAIN QUERY PLAN SELECT * FROM checks WHERE service_id = 2\"", typed=X(_SQ + r"(?i:explain\s+query\s+plan)"), sh="sqlite3 gym/checks.db \"EXPLAIN QUERY PLAN SELECT * FROM checks WHERE service_id = 2\" | grep -q 'USING INDEX'", hint="Press the up arrow twice."),
+  ]),
+  T("python", "From Python", [
+    S("file", "show", "A small report script. The `?` is filled in by the database, so strange input can't change the question.", "nano uptime.py",
+      sh="cd gym && python3 uptime.py web | grep -q 'web: .*%'",
+      file="import sqlite3\nimport sys\n\nname = sys.argv[1]\ncon = sqlite3.connect(\"checks.db\")\nrow = con.execute(\n    \"SELECT 100.0 * AVG(c.up) FROM checks c JOIN services s ON s.id = c.service_id WHERE s.name = ?\",\n    (name,),\n).fetchone()\nif row[0] is None:\n    sys.exit(f\"no checks for {name}\")\nprint(f\"{name}: {row[0]:.2f}%\")"),
+    S("run", "show", "Ask it about one service.", "python3 uptime.py ledger", typed=X(r"python3?\s+uptime\.py\s+\w+")),
+    S("attack", "try", "**Your turn:** try to break in. Give it the name `x' OR '1'='1` (put double quotes around it).", "python3 uptime.py \"x' OR '1'='1\"", typed=X(r"python3?\s+uptime\.py\s+.*(?i:or).*="), hint="python3 uptime.py \"x' OR '1'='1\" and it should say there are no checks."),
+  ]),
+  T("postgres", "The same thing on a server", [
+    S("start", "show", "Start Postgres in a container.", "docker run -d --name gym-pg -e POSTGRES_PASSWORD=practice -e POSTGRES_DB=checks postgres:17-alpine", sh="docker inspect -f '{{.State.Running}}' gym-pg 2>/dev/null | grep -q true"),
+    S("ready", "show", "It needs a few seconds the first time. Repeat this until it says `accepting connections`.", "docker exec gym-pg pg_isready -h 127.0.0.1", typed=X(r"docker\s+exec\s+gym-pg\s+pg_isready"), sh="docker exec gym-pg pg_isready -q -h 127.0.0.1"),
+    S("tables", "show", "Your tables.sql works here too: SQL is mostly the same everywhere. `-i` lets the file into the container.", "docker exec -i gym-pg psql -U postgres -d checks < tables.sql", sh="docker exec gym-pg psql -U postgres -d checks -tAc \"SELECT count(*) FROM information_schema.tables WHERE table_schema='public'\" | grep -qx 2"),
+    S("dt", "show", "Look around with psql's own commands. `\\dt` lists tables.", "docker exec gym-pg psql -U postgres -d checks -c '\\dt'", typed=X(r"docker\s+exec\b.*gym-pg\s+psql\b.*\\dt")),
+    S("insert", "try", "**Your turn:** add a service with id `1`, name `web` and url `http://web/` to the Postgres table. (`id INTEGER PRIMARY KEY` doesn't number itself in Postgres.)", "docker exec gym-pg psql -U postgres -d checks -c \"INSERT INTO services VALUES (1, 'web', 'http://web/')\"",
+      sh="docker exec gym-pg psql -U postgres -d checks -tAc \"SELECT name FROM services WHERE id=1\" | grep -qx web", hint="docker exec gym-pg psql -U postgres -d checks -c \"INSERT INTO services VALUES (...)\""),
+    S("dump", "show", "Make a backup of the whole database.", "docker exec gym-pg pg_dump -U postgres checks > backup.sql", sh="grep -q 'PostgreSQL database dump' gym/backup.sql"),
+    S("restore", "try", "**Your turn:** make a new database `restored` with `createdb`, and load backup.sql into it.", "docker exec gym-pg createdb -U postgres restored\ndocker exec -i gym-pg psql -q -U postgres -d restored < backup.sql",
+      sh="docker exec gym-pg psql -U postgres -d restored -tAc \"SELECT name FROM services WHERE id=1\" | grep -qx web", hint="First docker exec gym-pg createdb -U postgres restored, then the command that loaded tables.sql, with the other database and file."),
+  ]),
+]}
+
 # ======================================================================= Git
 G = "git -C gym/site"
 GYMS["git"] = {"title": "Git gym", "setup": "", "clean": "rm -rf gym", "topics": [

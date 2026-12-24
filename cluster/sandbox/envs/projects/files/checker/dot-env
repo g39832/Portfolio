@@ -1,0 +1,2 @@
+# Settings for your own machine. This file must never end up in git or in an image.
+POSTGRES_PASSWORD=change-me-to-something-long

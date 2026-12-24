@@ -1,0 +1,161 @@
+module: sql
+cards:
+  - id: sql-why
+    type: concept
+    title: What a database does for you
+    lesson: select
+    body: |
+      A file works until two programs write to it at once.
+
+      A database:
+      - lets many programs read and write safely
+      - survives a power cut half way through a save
+      - finds one row in millions without reading them all
+      - refuses data that breaks the rules
+
+  - id: sql-select
+    type: command
+    title: The basic question
+    lesson: select
+    cmd: "SELECT name, port FROM services WHERE public = 1 ORDER BY name;"
+    parts:
+      - ["SELECT name, port", "the columns you want"]
+      - ["FROM services", "the table they're in"]
+      - ["WHERE public = 1", "only rows where this is true"]
+      - ["ORDER BY name;", "sorted by name"]
+
+  - id: sql-null
+    type: bug
+    title: "Two incidents have no cause, but this finds none. Tap the line to blame."
+    needs: [sql-select]
+    lesson: select
+    code: |
+      SELECT * FROM incidents
+      WHERE cause = NULL;
+    bad: 2
+    why: "NULL means unknown, and an unknown isn't equal to anything, not even to another unknown."
+
+  - id: sql-group
+    type: quiz
+    needs: [sql-select]
+    lesson: group
+    q: "You want the number of deploys **per status**. What's missing? `SELECT status, COUNT(*) FROM deploys ...`"
+    choices: ["`GROUP BY status`", "`ORDER BY status`", "`WHERE status`", "`LIMIT status`"]
+    answer: 0
+    why: "GROUP BY puts rows with the same status in one pile, and COUNT(*) counts each pile."
+
+  - id: sql-order
+    type: order
+    title: "Put the parts of a query in the order you write them."
+    needs: [sql-group]
+    lesson: group
+    steps:
+      - "SELECT service_id, COUNT(*)"
+      - "FROM deploys"
+      - "WHERE status = 'failed'"
+      - "GROUP BY service_id"
+      - "HAVING COUNT(*) > 1"
+      - "ORDER BY service_id"
+    why: "WHERE picks rows before they're grouped, HAVING picks groups after they're counted."
+
+  - id: sql-left
+    type: scenario
+    title: Customers who never ordered
+    needs: [sql-group]
+    level: 2
+    lesson: joins
+    q: "Your boss wants a list of customers without a single order. `customers JOIN orders` gives none of them. What do you use?"
+    choices: ["LEFT JOIN orders, then WHERE orders.id IS NULL", "JOIN orders twice", "ORDER BY orders.id", "SELECT * FROM orders"]
+    answer: 0
+    why: A LEFT JOIN keeps customers without a match, with NULL where the order would be. It's a classic interview question.
+
+  - id: sql-delete
+    type: scenario
+    title: 48,000 rows affected
+    needs: [sql-select]
+    lesson: change
+    q: "Inside a transaction, you run a DELETE meant for 3 rows. It says 48,000. What do you type?"
+    choices: ["ROLLBACK", "COMMIT", "The same DELETE with a WHERE", "Nothing, it asks for confirmation"]
+    answer: 0
+    why: "Until COMMIT, nothing is final. That's why you type BEGIN first."
+
+  - id: sql-rules
+    type: command
+    title: A column that looks after itself
+    level: 2
+    needs: [sql-select]
+    lesson: design
+    cmd: "email TEXT NOT NULL UNIQUE"
+    parts:
+      - ["email", "the name of the column"]
+      - ["TEXT", "what kind of value it holds"]
+      - ["NOT NULL", "it has to be filled in"]
+      - ["UNIQUE", "no two rows can have the same one"]
+
+  - id: sql-scan
+    type: quiz
+    level: 2
+    needs: [sql-select]
+    lesson: index
+    q: "`EXPLAIN` says `SCAN orders`, and the table has 40 million rows. What does that mean?"
+    choices: ["It reads all 40 million rows to answer", "It uses an index", "The table is damaged", "It's checking for viruses"]
+    answer: 0
+    why: "An index on the columns in the WHERE lets it jump to the right rows. The plan then says SEARCH ... USING INDEX."
+
+  - id: sql-function-index
+    type: bug
+    title: "There is an index on created_at, and this still reads the whole table. Tap the line to blame."
+    level: 3
+    needs: [sql-scan]
+    lesson: index
+    code: |
+      SELECT *
+      FROM orders
+      WHERE date(created_at) = '2026-09-15';
+    bad: 3
+    why: "Write created_at >= '2026-09-15' AND created_at < '2026-09-16'. The column stands alone, so the index works."
+
+  - id: sql-injection
+    type: bug
+    title: "A visitor types a strange name and sees every user. Tap the line to blame."
+    level: 2
+    needs: [sql-select]
+    lesson: code
+    code: |
+      name = request.args["name"]
+      db.execute(f"SELECT * FROM users WHERE name = '{name}'")
+    bad: 2
+    why: "Use db.execute(\"... WHERE name = ?\", (name,)). The value then travels separately and can never become SQL."
+
+  - id: sql-superuser
+    type: scenario
+    title: Which user for the dashboard?
+    level: 2
+    lesson: postgres
+    q: A dashboard only shows numbers from the database. How should it log in?
+    choices: ["As its own role that can only SELECT", "As postgres, so it never lacks rights", "As the app's role, to save time", "Without a password"]
+    answer: 0
+    why: If someone breaks into the dashboard, they can read what it could read, and change nothing.
+
+  - id: sql-rename
+    type: order
+    title: "The app is live and old and new pods run side by side. Put the steps in order."
+    level: 3
+    needs: [sql-rules]
+    lesson: migrate
+    steps:
+      - "Add the new column next to the old one"
+      - "Deploy code that writes to both"
+      - "Copy the old values over"
+      - "Deploy code that uses only the new column"
+      - "Drop the old column"
+    why: At every moment, both the old and the new code still work. It's called expand and contract.
+
+  - id: sql-replica
+    type: quiz
+    level: 2
+    lesson: ops
+    q: You have a replica that follows your database every second. Do you still need backups?
+    choices: ["Yes: when someone drops a table, the replica drops it too", "No, the replica is a backup", "Only for small databases", "Only if the replica is slow"]
+    answer: 0
+    why: A replica helps when a server breaks. A backup helps when a person makes a mistake.

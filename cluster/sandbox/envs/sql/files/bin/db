@@ -1,0 +1,3 @@
+#!/bin/bash
+# db "SELECT ..."   ask the practice database something (or: db < queries/file.sql)
+exec sqlite3 -box -cmd "PRAGMA foreign_keys = ON" "${DB:-$HOME/data/homelab.db}" "$@"

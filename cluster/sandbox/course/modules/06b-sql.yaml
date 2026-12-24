@@ -1,0 +1,1007 @@
+id: sql
+title: SQL & databases
+badge: Query Master
+lab: sql
+summary: Ask a database real questions, design tables that refuse bad data, and look after Postgres the way a team does.
+intro: |
+  Nearly every app keeps its data in a database, and nearly every job that touches one expects some SQL. You start by asking questions of a small homelab database that's already in the lab. Later you run a real Postgres server, query it from Python, change its structure safely, and restore a backup.
+
+  Type `db "SELECT * FROM services"` to ask something. Broke the data? `db-reset` puts it back.
+lessons:
+  - id: select
+    title: "Asking questions: SELECT, WHERE, ORDER BY"
+    minutes: 30
+    teach: |
+      > **In plain words:** A database keeps its data in tables, like sheets in a spreadsheet. SQL is how you ask for what you want: which columns, from which table, and only the rows that match. You say what you want, and the database works out how to find it.
+
+      ### Learning objectives
+      By the end of this chapter you can:
+      - explain what a table, a row and a column are
+      - pick columns with `SELECT` and rows with `WHERE`
+      - sort with `ORDER BY` and cut off with `LIMIT`
+      - look for missing values the right way
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Database** | A program (or file) that stores data and answers questions about it. |
+      | **Table** | Rows of the same kind of thing, like `services`. |
+      | **Column** | One fact about each row, with a type: `name`, `port`. |
+      | **Query** | A question in SQL. It ends with `;`. |
+      | **NULL** | "No value". Not zero, and not empty text. |
+
+      ### Why not just a file?
+      A JSON file is fine until two programs write to it at once, until it's too big to read in one go, or until the power fails half way through a save. A database handles all three, and it answers questions nobody thought of when the data was saved.
+
+      ### The homelab database
+      ![The tables in the lab, and how they point at each other.](img/sql-tables.svg)
+
+      ### The shape of a query
+      ![A query, piece by piece.](img/sql-select.svg)
+
+      ```sql
+      SELECT name, port
+      FROM services
+      WHERE public = 1
+      ORDER BY name
+      LIMIT 10;
+      ```
+      Only `SELECT` is always needed. The pieces have to come in this order. Capitals are a habit that makes queries easier to read; SQL doesn't mind.
+
+      ### Conditions
+      | Write | Meaning |
+      | --- | --- |
+      | `port = 5080` | equal (one `=`) |
+      | `ram_gb >= 8` | at least 8 |
+      | `status <> 'ok'` | not equal |
+      | `a AND b`, `a OR b` | both, or at least one. Use brackets when you mix them. |
+      | `name LIKE 'g%'` | starts with g. `%` is "anything". |
+      | `status IN ('ok', 'failed')` | one of these |
+      | `cause IS NULL` | has no value |
+
+      Text goes in **single** quotes. Double quotes are for the names of tables and columns.
+
+      ### NULL is not a value
+      `cause = NULL` never finds anything, because "unknown" isn't equal to anything, not even to another unknown. Use `IS NULL` and `IS NOT NULL`.
+
+      ### Worked example: the longest incidents
+      ```
+      $ db "SELECT started_at, minutes, cause FROM incidents WHERE minutes > 30 ORDER BY minutes DESC"
+      ```
+      1. `FROM incidents` picks the table.
+      2. `WHERE minutes > 30` drops the short ones.
+      3. `ORDER BY minutes DESC` puts the longest first. (`ASC`, low to high, is the default.)
+      4. The longest one has an empty cause. Nobody ever found out why, and now you know which one to look into.
+
+      ### Common mistakes
+      - **`= NULL`** instead of `IS NULL`. No error, just no rows.
+      - **Counting on an order you didn't ask for.** Without `ORDER BY`, rows can come in any order, and that can change overnight.
+      - **`SELECT *` in a program.** Fine for looking around. In code, name the columns, so a new column doesn't break anything.
+      - **Mixing `AND` and `OR` without brackets.** `AND` goes first, which is often not what you meant.
+
+      ### On the job
+      "Which customers are affected?" is the first question in most incidents, and a `SELECT` answers it in seconds. It's read-only, so it's also the safe part of SQL to practise on.
+
+      ### Summary
+      - `SELECT` columns `FROM` table `WHERE` condition `ORDER BY` column `LIMIT` n.
+      - Text in single quotes.
+      - `IS NULL`, never `= NULL`.
+      - No `ORDER BY`, no promised order.
+    sources:
+      - title: "SQLBolt: interactive lessons 1 to 5"
+        url: https://sqlbolt.com/
+      - title: "PostgreSQL tutorial: querying a table"
+        url: https://www.postgresql.org/docs/current/tutorial-select.html
+    quiz:
+      - q: "Two incidents have no cause. What does `SELECT * FROM incidents WHERE cause = NULL` give?"
+        choices: ["No rows at all", "Those two incidents", "An error", "Every incident"]
+        answer: 0
+        why: "Nothing is ever equal to NULL. Write `cause IS NULL`."
+      - q: "Which query gives the five biggest values of `ms`?"
+        choices: ["... ORDER BY ms DESC LIMIT 5", "... ORDER BY ms LIMIT 5", "... LIMIT 5 ORDER BY ms", "... WHERE ms = 5"]
+        answer: 0
+        why: "DESC puts the biggest first, then LIMIT keeps five. LIMIT always comes last."
+      - q: "You run a query without `ORDER BY` and the rows come out sorted by id. Can your app count on that?"
+        choices: ["No, the database may return them in any order", "Yes, they're always sorted by id", "Yes, but only in Postgres", "Only for small tables"]
+        answer: 0
+        why: Order is only promised when you ask for it.
+      - q: "What does `name LIKE 'g%'` match?"
+        choices: ["Every name that starts with g", "Only the name g%", "Every name that has a g in it", "Names ending in g"]
+        answer: 0
+        why: "`%` stands for any text, also none. `'%g%'` would find a g anywhere."
+    tasks:
+      - mission: List the public services
+      - mission: Find the slowest deploys
+
+  - id: group
+    title: "Counting and adding up: GROUP BY"
+    minutes: 30
+    teach: |
+      > **In plain words:** Often you don't want the rows, you want a total. GROUP BY sorts the rows into piles, one pile for each value, and gives you one line per pile: how many, how much, the biggest.
+
+      ### Learning objectives
+      By the end of this chapter you can:
+      - use `COUNT`, `SUM`, `AVG`, `MIN` and `MAX`
+      - get one line per group with `GROUP BY`
+      - tell `WHERE` from `HAVING`
+      - name a result column with `AS`
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Aggregate** | A function that turns many rows into one value, like `COUNT(*)`. |
+      | **Group** | All rows that have the same value in the `GROUP BY` column. |
+      | **`HAVING`** | A condition on the groups, after counting. |
+      | **Alias** | A name you give a column in the answer: `COUNT(*) AS deploys`. |
+
+      ### From rows to totals
+      ![GROUP BY puts rows with the same value in one pile and gives one line per pile.](img/sql-group.svg)
+
+      ```sql
+      SELECT status, COUNT(*) AS deploys, ROUND(AVG(seconds)) AS avg_seconds
+      FROM deploys
+      GROUP BY status
+      ORDER BY deploys DESC;
+      ```
+
+      ### COUNT has three forms
+      | Write | Counts |
+      | --- | --- |
+      | `COUNT(*)` | rows |
+      | `COUNT(cause)` | rows where cause isn't NULL |
+      | `COUNT(DISTINCT service_id)` | different values |
+
+      ### WHERE or HAVING?
+      `WHERE` picks rows **before** they're put in piles. `HAVING` picks piles **after** counting.
+      ```sql
+      SELECT service_id, COUNT(*) AS failed
+      FROM deploys
+      WHERE status = 'failed'       -- only failed deploys go in the piles
+      GROUP BY service_id
+      HAVING COUNT(*) > 1;          -- only piles with more than one
+      ```
+
+      ### The order things happen in
+      You write `SELECT` first, but the database does it almost last: `FROM`, `WHERE`, `GROUP BY`, `HAVING`, `SELECT`, `ORDER BY`, `LIMIT`. That explains why `WHERE COUNT(*) > 1` is an error: at that point nothing has been counted.
+
+      ### Worked example: which pages give errors?
+      ```
+      $ db "SELECT path, COUNT(*) AS errors FROM requests WHERE status >= 500 GROUP BY path ORDER BY errors DESC"
+      ```
+      The errors are spread evenly over all five pages. That's useful to know: it points at something all pages share, like the server or the database, and not at one broken page.
+
+      ### Common mistakes
+      - **A column that's neither grouped nor counted.** `SELECT version, COUNT(*) ... GROUP BY status`: which version should it show? Postgres refuses. SQLite quietly picks one, which is worse.
+      - **`COUNT(column)` when you meant `COUNT(*)`.** NULLs aren't counted.
+      - **Trusting an average.** One request of 30 seconds hides among a thousand fast ones. Look at `MAX` too.
+
+      ### On the job
+      Error rates, deploys per week, cost per team, busiest hours: every dashboard is a `GROUP BY` with a chart on top. Prometheus' `sum by (path)` is the same idea.
+
+      ### Summary
+      - Aggregates turn many rows into one value.
+      - `GROUP BY` gives one line per value.
+      - `WHERE` before counting, `HAVING` after.
+      - Every column you select is either grouped or aggregated.
+    sources:
+      - title: "SQLBolt: queries with aggregates"
+        url: https://sqlbolt.com/lesson/select_queries_with_aggregates
+      - title: "PostgreSQL tutorial: aggregate functions"
+        url: https://www.postgresql.org/docs/current/tutorial-agg.html
+    quiz:
+      - q: You want services with more than five deploys. Where does that condition go?
+        choices: ["HAVING COUNT(*) > 5", "WHERE COUNT(*) > 5", "ORDER BY COUNT(*) > 5", "LIMIT 5"]
+        answer: 0
+        why: The count exists only after grouping, and HAVING is the filter that runs then.
+      - q: "A table has 7 rows, and 2 have no cause. What is `COUNT(cause)`?"
+        choices: ["5", "7", "2", "NULL"]
+        answer: 0
+        why: "COUNT of a column skips NULLs. COUNT(*) would give 7."
+      - q: "`SELECT status, COUNT(*) FROM deploys GROUP BY status`. How many lines come back?"
+        choices: ["One for each different status", "One for each deploy", "Always one", "One for each service"]
+        answer: 0
+        why: Rows with the same status end up in one pile, and each pile gives one line.
+      - q: The average response time is fine, but users complain. What do you look at next?
+        choices: ["The slowest requests, with MAX or by sorting", "The average again tomorrow", "COUNT(*)", "The table's column types"]
+        answer: 0
+        why: A few very slow requests barely move an average, but real people are waiting for them.
+    tasks:
+      - mission: Count deploys by result
+      - mission: Find the busy machines
+
+  - id: joins
+    title: "Joins: answers from two tables"
+    minutes: 35
+    teach: |
+      > **In plain words:** One table knows the services, another knows the machines. A join lays them side by side, matching each service with its own machine, so one question can use both.
+
+      ### Learning objectives
+      By the end of this chapter you can:
+      - explain why data is split over several tables
+      - combine tables with `JOIN ... ON`
+      - keep rows without a match using `LEFT JOIN`
+      - find what's missing
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Primary key** | The column that identifies a row, usually `id`. Never the same twice. |
+      | **Foreign key** | A column that holds another table's key, like `services.node_id`. |
+      | **Join** | Combining rows from two tables that belong together. |
+      | **Inner join** | Only rows with a match on both sides. This is plain `JOIN`. |
+      | **Left join** | Every row of the first table, with NULLs where there's no match. |
+
+      ### Why split it up?
+      If every service row also held the machine's name and memory, a memory upgrade would mean changing many rows, and one would be forgotten. Store each fact **once**, and point to it.
+
+      ### JOIN
+      ```sql
+      SELECT s.name, n.name AS node
+      FROM services s
+      JOIN nodes n ON n.id = s.node_id;
+      ```
+      `s` and `n` are short names for the tables. You need them here because both have a column called `name`. `ON` says which rows belong together.
+
+      ### LEFT JOIN
+      ![JOIN drops the service without a node, LEFT JOIN keeps it with an empty spot.](img/sql-joins.svg)
+
+      `old-wiki` runs nowhere. A `JOIN` leaves it out without telling you. A `LEFT JOIN` keeps it, with NULL for the node.
+
+      ### Finding what's missing
+      ```sql
+      SELECT n.name
+      FROM nodes n
+      LEFT JOIN services s ON s.node_id = n.id
+      WHERE s.id IS NULL;
+      ```
+      "All nodes, with their services if they have any. Now show only those where the service is missing." In the lab, that finds `spare`, a machine you're paying electricity for.
+
+      ### Worked example: failed deploys per service
+      ```
+      $ db "SELECT s.name, COUNT(d.id) AS failed FROM services s LEFT JOIN deploys d ON d.service_id = s.id AND d.status = 'failed' GROUP BY s.id ORDER BY failed DESC, s.name"
+      ```
+      1. The `LEFT JOIN` starts with every service.
+      2. `d.status = 'failed'` is in the `ON`, not in a `WHERE`. In a `WHERE` it would throw away the services without a failure, because their status is NULL.
+      3. `COUNT(d.id)` and not `COUNT(*)`: a service without a match still has one row, and it should count as 0.
+
+      ### Common mistakes
+      - **Forgetting the `ON`.** You get every combination: 7 services times 24 deploys is 168 rows.
+      - **A `WHERE` on the right-hand table after a `LEFT JOIN`.** It quietly turns it back into a plain `JOIN`.
+      - **`COUNT(*)` after a `LEFT JOIN`**, which gives 1 where you expect 0.
+      - **Joining two lists at once.** Three deploys and two incidents give six rows, and every `SUM` is too high.
+
+      ### On the job
+      Joins are the most common SQL interview question, usually in the form "find the customers who never ordered". That's the `LEFT JOIN ... IS NULL` from this chapter.
+
+      ### Summary
+      - Store each fact once, and point to it with a foreign key.
+      - `JOIN b ON b.id = a.b_id` for rows that match.
+      - `LEFT JOIN` to keep rows that don't.
+      - `WHERE b.id IS NULL` finds what's missing.
+    sources:
+      - title: "SQLBolt: multi-table queries with JOINs"
+        url: https://sqlbolt.com/lesson/select_queries_with_joins
+      - title: "PostgreSQL tutorial: joins between tables"
+        url: https://www.postgresql.org/docs/current/tutorial-join.html
+    quiz:
+      - q: "A service has `node_id` NULL. Is it in the result of `services s JOIN nodes n ON n.id = s.node_id`?"
+        choices: ["No, a plain JOIN only keeps rows with a match", "Yes, with an empty node", "Yes, once for each node", "The query gives an error"]
+        answer: 0
+        why: To keep it, use LEFT JOIN.
+      - q: How do you find customers who never placed an order?
+        choices: ["LEFT JOIN orders, then WHERE orders.id IS NULL", "JOIN orders, then WHERE orders.id = 0", "SELECT * FROM orders WHERE customer IS NULL", "GROUP BY orders"]
+        answer: 0
+        why: The left join keeps customers without orders, and the NULL shows which ones those are.
+      - q: You join 100 users to 200 orders and forget the ON. What do you get?
+        choices: ["20,000 rows: every combination", "200 rows", "100 rows", "300 rows"]
+        answer: 0
+        why: Without a condition, every row is paired with every other row.
+      - q: What is a foreign key?
+        choices: ["A column that holds the key of a row in another table", "A key for people from outside", "The second column of a table", "A password for the database"]
+        answer: 0
+        why: "`services.node_id` holds the id of a row in nodes. The database can check that it exists."
+    tasks:
+      - mission: What runs where?
+      - mission: Which services never had an incident?
+      - mission: Total the downtime
+
+  - id: change
+    title: "Changing data without regret: transactions"
+    minutes: 30
+    teach: |
+      > **In plain words:** Adding, changing and deleting are easy, and so is deleting far too much. A transaction is a safety net: you make your changes, look at them, and only then say "keep it" or "undo everything".
+
+      ### Learning objectives
+      By the end of this chapter you can:
+      - add, change and delete rows
+      - check what a change will hit before you make it
+      - group changes in a transaction, and roll one back
+      - say what ACID stands for in plain words
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **`INSERT`, `UPDATE`, `DELETE`** | Add, change and remove rows. |
+      | **Transaction** | Several changes that happen together, or not at all. |
+      | **`BEGIN`** | Start one. |
+      | **`COMMIT`** | Keep the changes. |
+      | **`ROLLBACK`** | Undo everything since `BEGIN`. |
+
+      ### The three statements
+      ```sql
+      INSERT INTO nodes (name, arch, ram_gb) VALUES ('nas', 'amd64', 8);
+      UPDATE nodes SET ram_gb = 16 WHERE name = 'nas';
+      DELETE FROM nodes WHERE name = 'nas';
+      ```
+
+      ### The most expensive mistake in SQL
+      ```sql
+      DELETE FROM deploys;                 -- every row, no questions asked
+      UPDATE services SET public = 1;      -- everything is on the internet now
+      ```
+      Without a `WHERE`, it applies to **all** rows. Get into this habit:
+      1. Write it as a `SELECT` first, with the `WHERE` you plan to use.
+      2. Look at the rows. Is that what you want to lose?
+      3. `BEGIN`, change `SELECT *` to `DELETE`, and check how many rows it hit.
+      4. `COMMIT` if the number is right. `ROLLBACK` if it isn't.
+
+      ### Transactions
+      ![Several changes between BEGIN and COMMIT: all of them, or none.](img/sql-transaction.svg)
+
+      ```sql
+      BEGIN;
+      UPDATE accounts SET money = money - 50 WHERE name = 'anna';
+      UPDATE accounts SET money = money + 50 WHERE name = 'ben';
+      COMMIT;
+      ```
+      If the power fails between the two updates, a database without transactions has lost 50. With one, neither happened.
+
+      ### ACID
+      | Letter | Promise |
+      | --- | --- |
+      | **A**tomic | all of it, or none of it |
+      | **C**onsistent | the rules of the tables always hold |
+      | **I**solated | others don't see your half-finished work |
+      | **D**urable | once it says committed, a power cut can't take it back |
+
+      ### Worked example: try it and take it back
+      ```
+      $ db "BEGIN; DELETE FROM incidents; SELECT COUNT(*) AS during FROM incidents; ROLLBACK; SELECT COUNT(*) AS after FROM incidents;"
+      ```
+      Inside the transaction there are 0 left. After the rollback all of them are back.
+
+      ### Common mistakes
+      - **No `WHERE`.** The habit above saves you.
+      - **Leaving a transaction open** while you go for lunch. Others may have to wait for the rows you changed.
+      - **Changing production by hand** when a reviewed script would do.
+      - **Deleting a row others point to.** The foreign key stops you, and that's a favour.
+
+      ### On the job
+      Teams rarely let people type `UPDATE` straight into production. The change goes in a file, someone reviews it, and a tool runs it in a transaction. When you do have to: backup first, `BEGIN`, and someone looking over your shoulder.
+
+      ### Summary
+      - `SELECT` first, then `UPDATE` or `DELETE` with the same `WHERE`.
+      - `BEGIN` ... `COMMIT` or `ROLLBACK`.
+      - A transaction happens completely or not at all.
+    sources:
+      - title: "PostgreSQL tutorial: transactions"
+        url: https://www.postgresql.org/docs/current/tutorial-transactions.html
+      - title: "SQLite: transactions"
+        url: https://www.sqlite.org/lang_transaction.html
+    quiz:
+      - q: "What does `DELETE FROM users;` do?"
+        choices: ["Deletes every row in the table", "Deletes the table itself", "Asks for confirmation", "Nothing without a WHERE"]
+        answer: 0
+        why: "No WHERE means all rows. The empty table stays. (`DROP TABLE` removes the table.)"
+      - q: "You ran an UPDATE inside a transaction, and it says 4,000 rows. You expected 4. What now?"
+        choices: ["ROLLBACK", "COMMIT, then fix it", "Run it again", "Close the laptop"]
+        answer: 0
+        why: Nothing is final until COMMIT, so ROLLBACK puts everything back.
+      - q: Why put a money transfer in one transaction?
+        choices: ["So the money can't leave one account without reaching the other", "It's faster", "It hides the amount", "UPDATE doesn't work without one"]
+        answer: 0
+        why: Atomic means both updates happen, or neither.
+      - q: What's a good first step before a DELETE?
+        choices: ["Run a SELECT with the same WHERE and look at the rows", "Turn off foreign keys", "Delete one row at a time", "Add LIMIT 1"]
+        answer: 0
+        why: You see exactly what you're about to lose.
+    tasks:
+      - mission: Move everything off pi2
+      - mission: Clean up old failures
+
+  - id: design
+    title: "Designing tables that refuse bad data"
+    minutes: 30
+    teach: |
+      > **In plain words:** Decide up front what a table holds and which rules always apply. The database then turns away anything that breaks them, whichever program sends it, today or in five years.
+
+      ### Learning objectives
+      By the end of this chapter you can:
+      - create a table with sensible types
+      - add rules with `NOT NULL`, `UNIQUE`, `CHECK` and `REFERENCES`
+      - model one-to-many and many-to-many
+      - spot a table that stores the same fact twice
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Schema** | All tables, columns and rules together. |
+      | **Constraint** | A rule the database enforces. |
+      | **Normalize** | Arrange tables so each fact is stored once. |
+      | **Join table** | A table in the middle for many-to-many. |
+
+      ### Creating a table
+      ```sql
+      CREATE TABLE deploys (
+        id          INTEGER PRIMARY KEY,
+        service_id  INTEGER NOT NULL REFERENCES services(id),
+        version     TEXT NOT NULL,
+        status      TEXT NOT NULL CHECK (status IN ('ok', 'failed', 'rolled back')),
+        deployed_at TEXT NOT NULL
+      );
+      ```
+      Every rule here stops a real kind of mistake: a deploy of a service that doesn't exist, a deploy without a version, a status with a typo.
+
+      ![Bad rows bounce off the rules of the table.](img/sql-constraints.svg)
+
+      ### Types
+      | For | Postgres | SQLite |
+      | --- | --- | --- |
+      | whole numbers | `INTEGER`, `BIGINT` | `INTEGER` |
+      | text | `TEXT` | `TEXT` |
+      | yes or no | `BOOLEAN` | `INTEGER` (0 or 1) |
+      | a moment in time | `TIMESTAMPTZ` | `TEXT`, as `2026-09-30 20:40:00` |
+      | money | `NUMERIC` or whole cents | whole cents |
+
+      Never store money in a `REAL` or `FLOAT`: those can't hold 0.10 exactly, and the pennies go missing.
+
+      ### One-to-many, many-to-many
+      - One node runs **many** services: `services` has a `node_id`.
+      - A service has many tags, and a tag has many services: that needs a table in the middle, `service_tags (service_id, tag_id)`, with one row per pair.
+
+      ### Worked example: what's wrong here?
+      | service | node | node_ram | tags |
+      | --- | --- | --- | --- |
+      | blog | minipc | 38 | web, public |
+      | ledger | minipc | 32 | web |
+
+      1. The machine's memory is stored twice, and the two don't agree. Which one is right?
+      2. `tags` holds a list in one box, so "all services with the tag public" needs guesswork with `LIKE`.
+      3. Fix: a `nodes` table, a `tags` table, and `service_tags` in the middle.
+
+      ### Common mistakes
+      - **No `NOT NULL`.** If a row makes no sense without it, say so.
+      - **Only checking in the app.** The next app, or a person with `psql`, skips that check.
+      - **Lists with commas in one column.**
+      - **SQLite and foreign keys:** SQLite only enforces them after `PRAGMA foreign_keys = ON`. The lab's `db` command does that for you. Postgres always enforces them.
+
+      ### On the job
+      Code gets rewritten every few years, but the data stays. An hour spent on the tables saves weeks of cleaning up later, and it's what a senior engineer looks at first in a review.
+
+      ### Summary
+      - `NOT NULL`, `UNIQUE`, `CHECK`, `REFERENCES`: let the database say no.
+      - Each fact in one place.
+      - Many-to-many needs a table in the middle.
+      - Money in whole cents or `NUMERIC`.
+    sources:
+      - title: "PostgreSQL docs: constraints"
+        url: https://www.postgresql.org/docs/current/ddl-constraints.html
+      - title: "SQLite: foreign key support"
+        url: https://www.sqlite.org/foreignkeys.html
+    quiz:
+      - q: Your app already checks that an email is filled in. Why add NOT NULL as well?
+        choices: ["Other programs, scripts and people write to the table too", "It makes the app faster", "The app can't check empty text", "It isn't needed"]
+        answer: 0
+        why: A rule in the database holds for everyone who writes to it, also for code that isn't written yet.
+      - q: A student takes many courses, and a course has many students. How do you store that?
+        choices: ["A third table with a student_id and a course_id", "A list of course numbers in the student's row", "A column for each course", "Copy the student into every course"]
+        answer: 0
+        why: Many-to-many needs a join table, with one row for each pair.
+      - q: Why not store prices as FLOAT?
+        choices: ["It can't hold values like 0.10 exactly, so totals drift", "It takes too much space", "It can't be negative", "It has no decimals"]
+        answer: 0
+        why: Use NUMERIC, or count in whole cents.
+      - q: "What does `REFERENCES services(id)` stop?"
+        choices: ["A row that points to a service that doesn't exist", "Two rows for the same service", "An empty table", "Slow queries"]
+        answer: 0
+        why: It's a foreign key. It also stops you deleting a service that others still point to.
+    tasks:
+      - mission: Design a certificates table
+
+  - id: index
+    title: "Why is it slow? Indexes and query plans"
+    minutes: 30
+    teach: |
+      > **In plain words:** Without an index, the database reads the whole table to find one row, like reading a book from the start to find one word. An index is the list at the back of the book: it tells you which page to open.
+
+      ### Learning objectives
+      By the end of this chapter you can:
+      - read a query plan and spot a full scan
+      - add an index that fits a query
+      - explain why the order of columns in an index matters
+      - say what an index costs
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Full scan** | Reading every row. `SCAN` in SQLite, `Seq Scan` in Postgres. |
+      | **Index** | A sorted copy of some columns that points to the rows. |
+      | **Query plan** | How the database intends to answer. `EXPLAIN` shows it. |
+      | **Composite index** | An index on more than one column. |
+
+      ### Scan or search
+      ![A scan reads all rows, a search goes straight to the right ones.](img/sql-index.svg)
+
+      The lab's `requests` table has 60,000 rows. That's small: a real one has hundreds of millions, and then a full scan takes minutes.
+
+      ### Ask for the plan
+      ```
+      $ db "EXPLAIN QUERY PLAN SELECT * FROM requests WHERE path = '/login' AND status = 500"
+      ```
+      `SCAN requests` means: read everything. After `CREATE INDEX ... ON requests (path, status)` it says `SEARCH requests USING INDEX`. In Postgres, `EXPLAIN ANALYZE` also runs the query and shows where the time went.
+
+      ### Which columns, in which order?
+      An index on `(service_id, at)` is like a phone book: sorted by last name, and by first name within each last name.
+      - It helps `WHERE service_id = 2`, and `WHERE service_id = 2 AND at >= '...'`.
+      - It doesn't help `WHERE at >= '...'` alone, just as a phone book is no use when you only know the first name.
+
+      Rule of thumb: the columns you compare with `=` first, then the one with `<`, `>` or the sorting.
+
+      ### What defeats an index
+      | Written like this | Why it scans | Better |
+      | --- | --- | --- |
+      | `WHERE date(at) = '2026-09-15'` | the index has `at`, not `date(at)` | `at >= '2026-09-15' AND at < '2026-09-16'` |
+      | `WHERE name LIKE '%log%'` | it doesn't know how the name starts | a full-text index |
+
+      ### It isn't free
+      Each index takes disk space, and each `INSERT` has to update all of them. Add one because a query needs it, not just in case. Primary keys and `UNIQUE` columns already have one.
+
+      ### Worked example: slow, then not
+      1. A page is slow. The log shows which query takes the time.
+      2. `EXPLAIN` says `SCAN requests`.
+      3. The query filters on two columns, so you create one index with both.
+      4. `EXPLAIN` again: `SEARCH ... USING INDEX`. Only now is it fixed.
+
+      ### Common mistakes
+      - **Guessing instead of running `EXPLAIN`.**
+      - **One index for each column**, where a single composite one was needed.
+      - **Testing on ten rows.** Everything is fast on ten rows.
+      - **`CREATE INDEX` on a busy Postgres table** stops writes until it's done. Use `CREATE INDEX CONCURRENTLY`.
+
+      ### On the job
+      A missing index is one of the most common reasons an app that was fine last year is slow now. The table grew, and nobody changed any code. Finding it takes one `EXPLAIN`, and the fix is one line.
+
+      ### Summary
+      - `EXPLAIN` first, then decide.
+      - `SCAN` reads everything, `SEARCH ... USING INDEX` doesn't.
+      - Columns with `=` first, then the range.
+      - Every index makes writing a bit slower.
+    sources:
+      - title: "Use The Index, Luke: a free book about indexes"
+        url: https://use-the-index-luke.com/
+      - title: "SQLite: EXPLAIN QUERY PLAN"
+        url: https://www.sqlite.org/eqp.html
+      - title: "PostgreSQL docs: using EXPLAIN"
+        url: https://www.postgresql.org/docs/current/using-explain.html
+    quiz:
+      - q: "A plan says `SCAN orders`. What does it mean?"
+        choices: ["Every row of the table is read", "An index is used", "The table is being repaired", "The query has a typo"]
+        answer: 0
+        why: "With a useful index it would say SEARCH ... USING INDEX."
+      - q: "There's an index on `(service_id, at)`. Which query can't use it to jump to its rows?"
+        choices: ["WHERE at >= '2026-09-01'", "WHERE service_id = 3", "WHERE service_id = 3 AND at >= '2026-09-01'", "WHERE at >= '2026-09-01' AND service_id = 3"]
+        answer: 0
+        why: The index is sorted by service first. Without a service, the dates are spread all over it. (The order inside WHERE doesn't matter.)
+      - q: Why not put an index on every column?
+        choices: ["Each one takes space and slows down every write", "Only one is allowed", "Indexes make reads slower", "They stop working after a year"]
+        answer: 0
+        why: The database has to keep all of them up to date.
+      - q: "`WHERE date(at) = '2026-09-15'` is slow, although `at` has an index. Why?"
+        choices: ["The index holds `at`, not the result of `date(at)`", "Dates can't be indexed", "The quotes are wrong", "The index is broken"]
+        answer: 0
+        why: "Compare the column itself: at >= '2026-09-15' AND at < '2026-09-16'."
+    tasks:
+      - mission: Make a slow query fast
+
+  - id: postgres
+    title: "A real database server: Postgres"
+    minutes: 35
+    teach: |
+      > **In plain words:** So far the database was a file. Postgres is a server: a program that's always running and lets many apps in at once, each with its own user name, password and rights.
+
+      ### Learning objectives
+      By the end of this chapter you can:
+      - run Postgres in a container and look around with `psql`
+      - say when SQLite is enough and when it isn't
+      - give an app only the rights it needs
+      - read a connection string
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Server / client** | Postgres is the server, on port 5432. `psql` and your app are clients. |
+      | **`psql`** | The Postgres command line. |
+      | **Role** | A user in Postgres, with or without the right to log in. |
+      | **`GRANT` / `REVOKE`** | Give a role a right, or take it back. |
+      | **Connection string** | Everything needed to connect, in one line. |
+
+      ### SQLite or Postgres?
+      | | SQLite | Postgres |
+      | --- | --- | --- |
+      | What it is | a file and a library | a server |
+      | Writers at once | one | many |
+      | Users and rights | none, whoever has the file has it all | yes |
+      | Good for | one app on one machine, tests, phones | most web apps, several copies of an app |
+
+      Your Campaign Ledger uses SQLite, and that's a good choice for one app on one machine. It's also why it can't run as two copies.
+
+      ### Start one
+      ```
+      docker run -d --name some-pg \
+        -e POSTGRES_PASSWORD=practice -e POSTGRES_DB=homelab \
+        -v pgdata:/var/lib/postgresql/data postgres:17-alpine
+      docker exec -it some-pg psql -U postgres -d homelab
+      ```
+      The `-v` keeps the data when the container goes. Without it, `docker rm` takes the database along.
+
+      ### Finding your way in psql
+      | Type | To see |
+      | --- | --- |
+      | `\l` | databases |
+      | `\dt` | tables |
+      | `\d services` | one table, with its columns and rules |
+      | `\du` | roles |
+      | `\q` | leave |
+
+      ### Give each app its own user
+      ![Each app connects with its own user, and that user can do only its own job.](img/sql-roles.svg)
+
+      ```sql
+      CREATE ROLE reader LOGIN PASSWORD 'something-long';
+      GRANT SELECT ON services TO reader;
+      ```
+      `postgres` is the superuser, the root of the database. An app that logs in as `postgres` and has a security hole gives an attacker everything. With `reader`, they can read one table.
+
+      ### Connection strings
+      ```
+      postgresql://reader:something-long@db.example.org:5432/homelab
+                   user   password       host           port database
+      ```
+      It has a password in it, so treat the whole line as a secret: an environment variable or a Kubernetes Secret, never in Git.
+
+      ### Worked example: "connection refused"
+      1. Is it running? `docker ps`, then `docker logs`.
+      2. Is it ready? Postgres takes a few seconds the first time. `pg_isready` tells you.
+      3. Is it the right host? Inside a container, `localhost` is that container. Use the other container's name.
+      4. "password authentication failed" is good news: you reached the server.
+
+      ### Common mistakes
+      - **No volume**, so the data goes with the container.
+      - **The app logs in as `postgres`.**
+      - **Port 5432 open to the internet.** Bots find it within hours.
+      - **Changing `POSTGRES_PASSWORD` later.** It only counts the first time, when the data folder is empty.
+
+      ### On the job
+      Companies often rent Postgres from a cloud provider (RDS, Cloud SQL, Supabase), who takes care of the machine and the backups. Roles, rights, slow queries and connections are still your job.
+
+      ### Summary
+      - SQLite is a file, Postgres is a server.
+      - `psql`, with `\dt` and `\d table` to look around.
+      - One role for each app, with only the rights it needs.
+      - The connection string is a secret.
+    sources:
+      - title: "PostgreSQL docs: psql"
+        url: https://www.postgresql.org/docs/current/app-psql.html
+      - title: "PostgreSQL docs: privileges"
+        url: https://www.postgresql.org/docs/current/ddl-priv.html
+      - title: "SQLite: appropriate uses"
+        url: https://www.sqlite.org/whentouse.html
+    quiz:
+      - q: Your app needs to run as three copies on three machines, all writing data. SQLite or Postgres?
+        choices: ["Postgres: many clients can write to one server", "SQLite, with the file copied three times", "SQLite on a shared drive", "It makes no difference"]
+        answer: 0
+        why: SQLite is a file for one machine. Copies would each have their own data, and network drives can damage it.
+      - q: "An app in a container can't reach Postgres on `localhost:5432`, though Postgres runs in another container. Why?"
+        choices: ["localhost is the app's own container. Use the other container's name", "Postgres doesn't work in Docker", "Port 5432 is reserved", "The password is wrong"]
+        answer: 0
+        why: "Every container has its own localhost. On a shared network, containers find each other by name."
+      - q: Why shouldn't an app log in as the user `postgres`?
+        choices: ["It's the superuser: a hole in the app would open the whole database", "It's slower", "It can only have one connection", "It can't create tables"]
+        answer: 0
+        why: Least privilege. Give the app its own role with only the rights it uses.
+      - q: You change POSTGRES_PASSWORD and restart, but the old password still works. Why?
+        choices: ["It's only read when the data folder is first created", "Postgres caches passwords for a day", "The variable is misspelled", "Restarting takes an hour"]
+        answer: 0
+        why: "The password is stored in the database itself by then. Change it with ALTER ROLE ... PASSWORD."
+    tasks:
+      - mission: Run a Postgres server
+      - mission: Give an app less power
+
+  - id: code
+    title: "SQL from Python, without the security hole"
+    minutes: 25
+    teach: |
+      > **In plain words:** Your program sends the question, and the database sends rows back. Never glue what someone typed into the question itself, or they can change the question.
+
+      ### Learning objectives
+      By the end of this chapter you can:
+      - query a database from Python
+      - explain and prevent SQL injection
+      - commit changes, and roll back on errors
+      - recognise the N+1 problem
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Driver** | The library that talks to the database: `sqlite3`, `psycopg`. |
+      | **Placeholder** | A `?` or `%s` in the query, filled in by the driver. |
+      | **SQL injection** | Input that changes the meaning of a query. |
+      | **ORM** | A library that turns rows into objects, like Django's or SQLAlchemy. |
+
+      ### A query from Python
+      ```python
+      import sqlite3
+
+      con = sqlite3.connect("data/homelab.db")
+      for name, port in con.execute("SELECT name, port FROM services WHERE public = ?", (1,)):
+          print(name, port)
+      ```
+      Each row is a tuple. For one value, use `con.execute(...).fetchone()[0]`. Postgres works the same way with the `psycopg` package, but its placeholder is `%s`.
+
+      ### SQL injection
+      ![Glued into the query, input becomes SQL. As a parameter, it stays a value.](img/sql-injection.svg)
+
+      ```python
+      query = f"SELECT * FROM users WHERE name = '{name}'"       # never do this
+      con.execute("SELECT * FROM users WHERE name = ?", (name,)) # always do this
+      ```
+      Someone types `x' OR '1'='1` as their name. In the first version the quote ends the text, and the rest becomes part of the query: every user comes back. In the second, the database looks for someone with that strange name and finds nobody.
+
+      It's been on the list of top web security problems for over twenty years, and a placeholder is all it takes to prevent it.
+
+      ### Saving changes
+      ```python
+      with con:                      # commits at the end, rolls back on an error
+          con.execute("UPDATE services SET public = 0 WHERE name = ?", (name,))
+      ```
+      Without `with con:` or `con.commit()`, your change is gone when the program ends.
+
+      ### Worked example: 1 query or 101?
+      ```python
+      for service in services:                          # 100 services
+          con.execute("SELECT ... WHERE service_id = ?", (service.id,))
+      ```
+      That's one query for the list and one more for each service: **N+1**. On your laptop it's quick. With a database 2 ms away it adds up, and with a thousand services the page takes seconds. A single `JOIN` gets it all at once. ORMs make this easy to do by accident.
+
+      ### Common mistakes
+      - **An f-string in a query.** Table and column names can't be placeholders; if they have to vary, choose from a fixed list.
+      - **`("web")` instead of `("web",)`.** Without the comma it isn't a tuple, and you get an odd error about the number of bindings.
+      - **Forgetting to commit.**
+      - **A new connection for each request.** Postgres can only take so many. Use a connection pool.
+
+      ### On the job
+      In a review, any query built with an f-string gets sent back. Scanners look for it too (`ruff` has a rule for it, `S608`).
+
+      ### Summary
+      - `con.execute(sql, (value,))` with `?` in SQLite and `%s` in Postgres.
+      - Never build SQL from input.
+      - `with con:` commits or rolls back.
+      - One `JOIN` beats a query in a loop.
+    sources:
+      - title: "Python docs: sqlite3"
+        url: https://docs.python.org/3/library/sqlite3.html
+      - title: "OWASP: SQL injection prevention cheat sheet"
+        url: https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html
+      - title: "Bobby Tables: preventing SQL injection, for every language"
+        url: https://bobby-tables.com/python
+    quiz:
+      - q: Which line is safe?
+        choices: ["con.execute(\"SELECT * FROM users WHERE name = ?\", (name,))", "con.execute(f\"SELECT * FROM users WHERE name = '{name}'\")", "con.execute(\"SELECT * FROM users WHERE name = '\" + name + \"'\")", "con.execute(\"SELECT * FROM users WHERE name = '%s'\" % name)"]
+        answer: 0
+        why: Only the placeholder keeps the value apart from the query. The other three paste it in.
+      - q: Your script runs an INSERT without errors, but the row isn't there afterwards. What's missing?
+        choices: ["A commit", "A WHERE", "An index", "A SELECT"]
+        answer: 0
+        why: "Use `with con:` or call con.commit()."
+      - q: A page shows 200 orders and runs 201 queries. What's the usual fix?
+        choices: ["Get it all with one JOIN", "Add more memory", "Run the queries in alphabetical order", "Show fewer orders"]
+        answer: 0
+        why: That's N+1. One query with a join replaces the loop.
+      - q: Why does `x' OR '1'='1` return everyone in an unsafe query?
+        choices: ["The quote ends the text, and OR '1'='1' becomes a condition that's always true", "x matches every name", "The database crashes and dumps everything", "It logs in as admin"]
+        answer: 0
+        why: The input has become part of the SQL. With a placeholder it would stay plain text.
+    tasks:
+      - mission: Look something up, safely
+
+  - id: migrate
+    title: "Migrations: changing the structure of a live database"
+    minutes: 35
+    teach: |
+      > **In plain words:** An app changes, and so must its tables. Write every change to the tables in a numbered file, keep the files in Git, and let a small tool run the new ones, in order, on every copy of the database.
+
+      ### Learning objectives
+      By the end of this chapter you can:
+      - explain what a migration tool does
+      - write migrations that are safe to run on a live system
+      - rename a column without downtime
+      - plan for a migration that fails
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Migration** | A file with one change to the database's structure. |
+      | **`schema_migrations`** | A table that remembers which files have run. (Each tool has its own name for it.) |
+      | **Expand and contract** | First add the new, move over, then remove the old. |
+      | **Backfill** | Filling a new column for rows that already exist. |
+
+      ### How the tools work
+      ![The runner compares the files with its list and runs only the new ones.](img/sql-migrations.svg)
+
+      Django, Flyway, Alembic and Prisma all do this:
+      1. List the files in order: `001_...`, `002_...`.
+      2. Look in the database which ones have run.
+      3. Run the rest, each in a transaction, and write down that it ran.
+
+      Your laptop, the test database and production then all get the same changes in the same order. In the task you build one in about 25 lines.
+
+      ### Two rules
+      - **Never change a file that has already run.** Databases that ran it won't run it again. Write a new one.
+      - **The old code must survive the new tables.** During a rolling update, old and new pods use the same database for a while.
+
+      ### Renaming a column, the safe way
+      `ALTER TABLE users RENAME COLUMN mail TO email` breaks every old pod at that moment. Instead:
+      1. **Expand:** add the column `email`. Old code doesn't notice.
+      2. Deploy code that writes to both, and copy the old values (the backfill).
+      3. Deploy code that uses only `email`.
+      4. **Contract:** drop `mail`, a few days later.
+
+      It's four steps instead of one, and nobody sees an error page.
+
+      ### Worked example: the bad migration
+      The ledger has two incidents with the cause "bad migration". A typical one adds a rule that existing data breaks:
+      ```sql
+      ALTER TABLE users ADD CONSTRAINT users_email_key UNIQUE (email);
+      -- ERROR: could not create unique index: Key (email)=(a@example.org) is duplicated.
+      ```
+      It worked on the test database, because that had no duplicates. Check first: `SELECT email, COUNT(*) FROM users GROUP BY email HAVING COUNT(*) > 1`. Better still, try the migration on a fresh copy of production.
+
+      ### Common mistakes
+      - **Typing the change by hand in production.** The next environment doesn't have it.
+      - **`ADD COLUMN x TEXT NOT NULL` without a default** on a table that has rows. It fails.
+      - **Dropping a column in the same deploy** that stops using it. The old pods still need it, and so does a rollback.
+      - **No backup just before.**
+
+      ### On the job
+      Migrations usually run as a step in the pipeline, or as a Kubernetes Job before the new pods start. "How would you rename a column without downtime?" is a favourite interview question, and now you know the four steps.
+
+      ### Summary
+      - Numbered files in Git, run once each, in order.
+      - One transaction for each file.
+      - Expand first, contract later.
+      - Test on a copy of real data, and make a backup first.
+    sources:
+      - title: "Martin Fowler: evolutionary database design"
+        url: https://martinfowler.com/articles/evodb.html
+      - title: "PostgreSQL docs: modifying tables"
+        url: https://www.postgresql.org/docs/current/ddl-alter.html
+    quiz:
+      - q: You find a mistake in a migration that already ran in production. What do you do?
+        choices: ["Write a new migration that corrects it", "Edit the old file", "Delete the old file", "Clear schema_migrations"]
+        answer: 0
+        why: Databases that already ran the old file will never look at it again.
+      - q: Why is renaming a column in one step risky during a rolling update?
+        choices: ["Old pods are still running and ask for the old name", "Renaming deletes the data", "It takes hours", "Postgres can't rename columns"]
+        answer: 0
+        why: Old and new code share the database for a while, so both must work with it.
+      - q: A migration worked in test, and failed in production with "is duplicated". Why?
+        choices: ["Production has rows that break the new rule", "Production runs a different SQL", "Test had more data", "The file ran twice"]
+        answer: 0
+        why: Real data is messier. Check for duplicates first, and test on a copy of production.
+      - q: How does the tool know which files to run?
+        choices: ["It keeps a list in a table in the database itself", "It looks at the files' dates", "It runs all of them every time", "Git tells it"]
+        answer: 0
+        why: Each database has its own list, so each one catches up from wherever it is.
+    tasks:
+      - mission: Write a migration runner
+
+  - id: ops
+    title: "Looking after a database: backups, connections, locks"
+    minutes: 30
+    teach: |
+      > **In plain words:** An app can be thrown away and started again. Its data can't. Looking after a database means having copies you've tried, watching how busy it is, and knowing what to check when everything suddenly waits.
+
+      ### Learning objectives
+      By the end of this chapter you can:
+      - dump and restore a Postgres database
+      - explain how much data a backup plan can lose
+      - see who's connected, and what's blocking
+      - pick the numbers worth watching
+
+      ### Key terms
+      | Term | Meaning |
+      | --- | --- |
+      | **Dump** | The whole database written out as SQL. |
+      | **WAL** | Postgres' diary of every change, written before the change itself. |
+      | **Point-in-time recovery** | A full copy plus the diary: back to any moment, like 14:31. |
+      | **Replica** | A second server that follows the first. Not a backup. |
+      | **Lock** | A claim on a row or table that others have to wait for. |
+      | **Connection pool** | A small set of open connections that an app shares and reuses. |
+
+      ### Dump and restore
+      ```
+      docker exec some-pg pg_dump -U postgres homelab > homelab.sql
+      docker exec some-pg createdb -U postgres restore_test
+      docker exec -i some-pg psql -U postgres -d restore_test < homelab.sql
+      ```
+      Restoring into a **new** database is the whole trick: you prove the backup works, and nothing of value gets overwritten.
+
+      ### How much can you lose?
+      ![What a nightly dump loses, and what the diary of changes adds.](img/sql-backup.svg)
+
+      With a dump every night at 3:00, a crash at 15:00 loses twelve hours. If that's too much, you also keep the WAL. A **replica** doesn't help here: when someone deletes a table, the replica deletes it a moment later.
+
+      ### When everything waits
+      ```sql
+      SELECT pid, state, wait_event_type, now() - xact_start AS open_for, left(query, 60)
+      FROM pg_stat_activity
+      WHERE datname = 'homelab'
+      ORDER BY xact_start;
+      ```
+      Look for `idle in transaction` with a long time: someone typed `BEGIN`, changed something and never finished. Everyone who needs that row is waiting. `SELECT pg_terminate_backend(pid);` ends it.
+
+      ### Too many connections
+      Postgres allows 100 connections by default, and each costs memory. Ten pods with a pool of 20 each want 200. "Too many clients already" is what you see then. Use smaller pools, or put PgBouncer in between.
+
+      ### What to watch
+      | Number | Why |
+      | --- | --- |
+      | free disk space | a full disk stops the database |
+      | connections used, out of the maximum | before it's full, not after |
+      | slowest queries | to find missing indexes early |
+      | age of the last **tested** restore | the only backup number that counts |
+
+      ### Worked example: a restore drill
+      1. Take the latest dump, and restore it into a new database.
+      2. Compare: number of tables, rows in the biggest ones, the newest date.
+      3. Write down how long it took. That's your real recovery time.
+      4. Drop the test database, and put the next drill in the calendar.
+
+      ### Common mistakes
+      - **A backup nobody has ever restored.**
+      - **Copying the data folder while Postgres is running.** The copy is damaged. Use `pg_dump`.
+      - **The backup on the same disk.**
+      - **The password in the backup script.** Use a Secret, or a `.pgpass` file.
+
+      ### On the job
+      Your homelab already makes nightly copies to B2. The professional step is the drill: restore one, time it, and write it down. "Have you ever restored a backup?" is an interview question with a very short wrong answer.
+
+      ### Summary
+      - `pg_dump`, `createdb`, `psql` into a new database.
+      - A replica isn't a backup.
+      - `pg_stat_activity` shows who's waiting and why.
+      - Watch disk, connections and the age of the last restore test.
+    sources:
+      - title: "PostgreSQL docs: SQL dump"
+        url: https://www.postgresql.org/docs/current/backup-dump.html
+      - title: "PostgreSQL docs: monitoring activity"
+        url: https://www.postgresql.org/docs/current/monitoring-stats.html
+    quiz:
+      - q: Someone deletes the wrong table. Why doesn't your replica save you?
+        choices: ["It copies the delete a moment later", "Replicas have no tables", "It only holds yesterday's data", "It does save you"]
+        answer: 0
+        why: A replica protects against a broken server. Only a backup protects against a mistake.
+      - q: "Users see everything hang. `pg_stat_activity` shows one session `idle in transaction` for 40 minutes. What's going on?"
+        choices: ["Someone never finished a transaction, and others wait for its locks", "The disk is full", "Postgres is making a backup", "The network is slow"]
+        answer: 0
+        why: Locks are held until COMMIT or ROLLBACK. End that session, then find out which program forgot.
+      - q: Dumps run at 3:00 each night, and the disk dies at 15:00. How much data is lost?
+        choices: ["Up to 12 hours of changes", "Nothing", "A full day, always", "Only the last minute"]
+        answer: 0
+        why: Everything since the last copy is gone. Keeping the WAL as well closes that gap.
+      - q: What's the best proof that your backups work?
+        choices: ["You restored one into a new database and compared it", "The backup job is green", "The file is big", "The file has today's date"]
+        answer: 0
+        why: A green job can write a broken or empty file every night.
+    tasks:
+      - mission: Back up and really restore

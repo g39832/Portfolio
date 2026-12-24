@@ -38,10 +38,11 @@
   const STAGES = [
     { title: "Foundations", say: "The computer, the shell and the network that everything else runs on.", mods: ["start", "devops", "linux", "bash", "python", "net"], labs: ["linux", "bash", "python", "net"] },
     { title: "Code", say: "Work on code with other people: commits, branches, pull requests.", mods: ["git"], labs: ["git"] },
-    { title: "Build", say: "Package the app into an image that runs the same on every machine.", mods: ["docker", "containers"], labs: ["docker", "containers"] },
+    { title: "Build", say: "Package the app into an image that runs the same on every machine, and give it a database.", mods: ["docker", "containers", "sql"], labs: ["docker", "containers", "sql"] },
     { title: "Test & ship", say: "Pipelines that test every change and ship it safely, with secrets kept secret.", mods: ["ci", "security"], labs: ["ci", "security"] },
     { title: "Run", say: "Run it on clusters and in the cloud, with the setup written as code.", mods: ["k8s", "cloud", "iac"], labs: ["k8s", "iac"] },
     { title: "Keep it running", say: "Watch it, get alerted, recover from failure, and learn from it.", mods: ["observe", "sre", "backups"], labs: ["backups"] },
+    { title: "Build it yourself", say: "One app, from an empty Dockerfile to an alert on your phone. Goals, no recipe.", mods: ["projects"], labs: [] },
     { title: "Capstone", say: "All of it, on your real cluster.", mods: ["capstone"], labs: [] },
   ];
   const stages = () => {
