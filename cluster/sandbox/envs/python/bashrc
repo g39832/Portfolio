@@ -1,0 +1,2 @@
+# Python lab: don't leave __pycache__ folders everywhere (and never run a stale one after a quick edit).
+export PYTHONDONTWRITEBYTECODE=1

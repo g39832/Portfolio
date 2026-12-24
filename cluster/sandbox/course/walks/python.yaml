@@ -1,0 +1,721 @@
+module: python
+lessons:
+  first:
+    - title: Is Python here?
+      say: |
+        **Python** is a programming language, and `python3` is the program that runs it. It's on almost every Linux server already. Ask for its version:
+      run: python3 --version
+      see: |
+        `Python 3.` and some more numbers. Anything from 3.10 up is fine for this course.
+    - title: One line of Python
+      say: |
+        `-c` runs a bit of code right from the command line. `print` shows something on the screen.
+      run: |-
+        python3 -c 'print(2 + 3)'
+      see: |
+        `5`. Python worked out the sum, then printed it.
+    - title: Text goes in quotes
+      say: |
+        Quotes make something **text**. Python doesn't look inside it.
+      run: |-
+        python3 -c 'print("2 + 3")'
+      see: |
+        `2 + 3`, exactly as written. With quotes it's text, without quotes it's a sum.
+      ask:
+        q: "What will `print(\"5\" * 3)` show?"
+        choices: ["555", "15", "5 * 3"]
+        answer: 0
+        why: "It's text, and text times 3 is that text three times. Numbers don't have quotes."
+    - title: Read a real file
+      say: |
+        Code normally lives in a file ending in `.py`. This one is six lines.
+
+        ![Python reads your file from the top and runs one line at a time.](img/py-run.svg)
+      run: cat examples/hello.py
+      see: |
+        Three **variables**: `name`, `ram_gb` and `cores`. A variable is a name for a value. Lines starting with `#` are comments, for people.
+    - title: Run it
+      say: |
+        `python3` and the file's name runs it from top to bottom.
+      run: python3 examples/hello.py
+      see: |
+        `minipc has 32 GB of RAM and 4 cores`, then `That's 8.0 GB per core`. The `f` in front of the quotes means "fill in what's between the braces", and that can be a sum too.
+    - title: Write your own
+      say: |
+        Let's make a file. `printf` writes the two lines for you; when you do the tasks you'll use `nano`.
+      run: |-
+        printf 'server = "pi5"\nprint(f"checking {server}")\n' > walk.py; python3 walk.py
+      check: test -f walk.py
+      see: |
+        `checking pi5`.
+    - title: Break it on purpose
+      say: |
+        This adds a line that joins text to a number.
+      run: |-
+        echo 'print("port " + 8080)' >> walk.py; python3 walk.py
+      see: |
+        First `checking pi5`: the lines before the mistake still ran. Then a **traceback**. The last line is the one to read first: `TypeError: can only concatenate str (not "int") to str`.
+      ask:
+        q: How would you fix that line?
+        choices: ["print(f\"port {8080}\")", "print(\"port \" - 8080)", "Run it with sudo"]
+        answer: 0
+        why: An f-string turns the number into text for you.
+    - title: Clean up
+      say: |
+        Remove the scratch file. The two tasks below use the same ideas: variables, f-strings and reading an error.
+      run: rm walk.py && ls
+
+  data:
+    - title: Many things, one name
+      say: |
+        A **list** holds several values in order, between square brackets. `len` counts them.
+      run: |-
+        python3 -c 'nodes = ["pi5", "pi2", "minipc"]; print(nodes[0]); print(nodes[-1]); print(len(nodes))'
+      see: |
+        `pi5`, `minipc`, `3`. Counting starts at **0**, and `-1` is the last one. (The `;` puts several lines on one. In a file you'd use separate lines.)
+    - title: Facts with labels
+      say: |
+        A **dictionary** holds values with labels, called **keys**.
+      run: |-
+        python3 -c 'web = {"name": "web", "port": 30080}; print(web["port"]); print(web.get("node", "no idea"))'
+      see: |
+        `30080`, then `no idea`. `.get` gives your fallback when the key isn't there.
+    - title: What if you don't use get?
+      say: |
+        Ask for a missing key with square brackets.
+      run: |-
+        python3 -c 'web = {"name": "web"}; print(web["port"])'
+      see: |
+        `KeyError: 'port'`. This is a very common error when reading API data. Now you know what it means: that label isn't in the dictionary.
+    - title: The shape of nearly all data
+      say: |
+        A list of dictionaries: several things, each with the same labels.
+
+        ![A list of dictionaries: each item has the same labels with its own values.](img/py-shapes.svg)
+      run: cat examples/services.py
+      see: |
+        The list, then a `for` loop. The indented lines run once for each service. `if` and `else` pick what to print.
+    - title: Run it
+      say: |
+        Before you run it, guess what the last line will say.
+      run: python3 examples/services.py
+      see: |
+        One line for each service, then `1 of 3 services down`.
+      ask:
+        q: Why does the "services down" line print only once?
+        choices: ["It isn't indented, so it's after the loop, not in it", "print works only once", "There's only one service"]
+        answer: 0
+        why: The spaces at the start of a line decide what belongs to the loop.
+    - title: Pick out what you need
+      say: |
+        A short way to build a new list from an old one. Read it as "n, for each n in the list, if n is over 1024".
+      run: |-
+        python3 -c 'ports = [22, 80, 8080, 30080]; print([n for n in ports if n > 1024])'
+      see: |
+        `[8080, 30080]`.
+    - title: Your turn
+      say: |
+        The task gives you a list of services and leaves the loop to you. It needs only a `for`, an `if not` and a `print`.
+
+  funcs:
+    - title: A recipe with a name
+      say: |
+        A **function** is a set of steps with a name. `def` starts one, and `return` hands back the answer.
+      run: |-
+        printf 'def double(n):\n    return n * 2\n\nprint(double(4))\nprint(double(21))\n' > walk_a.py; cat walk_a.py; python3 walk_a.py
+      check: test -f walk_a.py
+      see: |
+        The file, then `8` and `42`. Written once, used twice.
+    - title: A real one
+      say: |
+        This one decides whether a disk is too full.
+      run: cat examples/disk.py
+      see: |
+        `disk_status(percent, warn=80, crit=90)`: `percent` has to be given, the other two have **defaults**. At the bottom is a block that starts with `if __name__ == "__main__":`. We'll get to that.
+    - title: Run it as a script
+      say: |
+        It looks at this machine's real disk.
+      run: python3 examples/disk.py
+      see: |
+        `OK`, `WARNING` or `CRITICAL`, and how full the disk is.
+    - title: Borrow its function
+      say: |
+        Now **import** the file and call the function yourself, with numbers you make up.
+      run: |-
+        cd ~/examples && python3 -c 'from disk import disk_status; print(disk_status(85)); print(disk_status(85, warn=90))'; cd ~
+      see: |
+        `WARNING`, then `OK`, because the second call moved the limit to 90. And no line about the real disk.
+
+        ![The same file, run as a script or imported by another file.](img/py-main.svg)
+      ask:
+        q: Why didn't it print anything about the real disk this time?
+        choices: ["The block under `if __name__ == \"__main__\":` is skipped on import", "The disk is empty", "imports never run any code"]
+        answer: 0
+        why: An import does run the file, but __name__ is "__main__" only in the file you started.
+    - title: Without that guard
+      say: |
+        The first file has no guard. See what an import does to it.
+      run: |-
+        python3 -c 'from walk_a import double; print("mine:", double(5))'
+      see: |
+        `8` and `42` show up first, and you never asked for those. Imagine those lines had restarted a server.
+    - title: Clean up
+      say: |
+        In the task you'll write a function that checks port numbers, with its try-outs safely under the guard.
+      run: rm walk_a.py && ls scripts
+
+  files:
+    - title: Meet the log
+      say: |
+        A web server writes one line for each request: who asked, what for, the status code and how many milliseconds it took.
+      run: head -4 data/access.log
+      see: |
+        Four lines with five parts each. `200` means fine, `404` means there's no such page.
+    - title: Read it with Python
+      say: |
+        `with open(...)` opens a file and closes it again for you. Going through it with `for` gives one line at a time.
+      run: |-
+        python3 -c '
+        with open("data/access.log") as log:
+            n = 0
+            for line in log:
+                n += 1
+        print(n, "requests")
+        '
+      see: |
+        `20 requests`.
+    - title: Cut a line into pieces
+      say: |
+        `split()` cuts text at the spaces, and five names catch the five parts.
+
+        ![One log line, cut into named parts and counted.](img/py-log.svg)
+      run: |-
+        python3 -c 'ip, method, path, status, ms = "203.0.113.9 GET /blog 200 48".split(); print(path, "took", ms, "ms")'
+      see: |
+        `/blog took 48 ms`.
+    - title: A trap with numbers
+      say: |
+        The pieces are **text**, even the ones that look like numbers. Compare them both ways:
+      run: |-
+        python3 -c 'print("930" > "2140"); print(int("930") > int("2140"))'
+      see: |
+        `True`, then `False`. As text, 9 comes after 2, so "930" wins. Use `int()` before you compare.
+      ask:
+        q: You want the slowest request. What do you do with `ms`?
+        choices: ["Turn it into a number with int(ms) first", "Compare it as it is", "Add quotes"]
+        answer: 0
+        why: Text is compared character by character, which gives the wrong winner.
+    - title: Who's poking around?
+      say: |
+        This script counts which addresses asked for pages that don't exist.
+      run: cat examples/top_ips.py; python3 examples/top_ips.py
+      see: |
+        `4  198.51.100.3` on top. `Counter` does the counting, and `most_common(3)` gives the top three.
+    - title: What did they want?
+      say: |
+        Ask one more question about that address.
+      run: |-
+        grep 198.51.100.3 data/access.log
+      see: |
+        WordPress pages, on a site without WordPress. It's a bot trying doors. For one quick question like this, `grep` is still the fastest tool.
+    - title: Your turn
+      say: |
+        Both tasks read this same log. Start from `examples/top_ips.py` if you like: `cp examples/top_ips.py scripts/codes.py`.
+
+  errors:
+    - title: A file that isn't there
+      say: |
+        `fragile.py` reads a setting from a JSON file. Give it a file that doesn't exist, and look at the exit code too.
+      run: |-
+        python3 examples/fragile.py data/nope.json; echo "exit code: $?"
+      see: |
+        A traceback, and exit code `1`. That's honest, but it's a lot of text for "the file is missing".
+    - title: The same job, sturdier
+      say: |
+        `sturdy.py` expects trouble.
+      run: |-
+        python3 examples/sturdy.py data/nope.json; echo "exit code: $?"
+      see: |
+        One line with a time, the word `ERROR` and the reason. Exit code `2`.
+    - title: How it does that
+      say: |
+        Look for `try` and the `except` lines.
+      run: cat examples/sturdy.py
+      see: |
+        `try:` holds the lines that may fail. Each `except` names **one kind of error** and says what to do about it. Each has its own exit code, so whatever started the script can tell them apart.
+    - title: Broken JSON
+      say: |
+        Make a file that's there but isn't valid.
+      run: |-
+        echo '{port: 80' > walk.json; python3 examples/sturdy.py walk.json; echo "exit code: $?"
+      check: test -f walk.json
+      see: |
+        A different message, and exit code `3`.
+    - title: And a good one
+      say: |
+        Now a file that's right.
+      run: |-
+        echo '{"port": 80}' > walk.json; python3 examples/sturdy.py walk.json; echo "exit code: $?"
+      see: |
+        An INFO line, `port: 80`, and exit code `0`.
+    - title: Two separate outputs
+      say: |
+        Results go to **stdout**, messages go to **stderr**. `2>/dev/null` throws stderr away.
+      run: |-
+        python3 examples/sturdy.py walk.json 2>/dev/null
+      see: |
+        Only `port: 80`. Another program could use this output without tripping over the log line.
+    - title: The worst habit
+      say: |
+        Here's what never to write. It hides the error.
+      run: |-
+        python3 -c '
+        try:
+            open("backup.tar")
+        except:
+            pass
+        '; echo "exit code: $?"
+      see: |
+        No message, and exit code `0`. The backup isn't there, and everything looks fine.
+
+        ![A script that hides errors, next to one that reports them.](img/py-errors.svg)
+      ask:
+        q: A nightly job is written like this and fails. Who finds out?
+        choices: ["Nobody, until the backup is needed", "CI, because of the exit code", "Kubernetes restarts it"]
+        answer: 0
+        why: It says nothing and exits 0, so every system that watches it sees success.
+    - title: Clean up
+      say: |
+        Remove the scratch file, then write your own sturdy script in the task.
+      run: rm walk.json && ls
+
+  json:
+    - title: Look at the data
+      say: |
+        **JSON** is how programs hand each other data. Braces hold labelled values, square brackets hold lists.
+      run: cat data/services.json
+      see: |
+        One label, `services`, holding a list of five services.
+    - title: Load it
+      say: |
+        `json.load` turns the file into ordinary dictionaries and lists. After that it's just the loops you know.
+      run: |-
+        python3 -c '
+        import json
+        with open("data/services.json") as f:
+            services = json.load(f)["services"]
+        for s in services:
+            print(s["name"], "on", s["node"])
+        '
+      see: |
+        `web on pi5`, `blog on minipc` and so on.
+    - title: Python isn't JSON
+      say: |
+        They look alike, but they're not the same. `json.dumps` turns a dictionary into real JSON.
+      run: |-
+        python3 -c 'import json; d = {"up": True, "note": None}; print(d); print(json.dumps(d))'
+      see: |
+        First Python's way: single quotes, `True`, `None`. Then JSON: double quotes, `true`, `null`. Send the second one to an API, never the first.
+    - title: YAML, the other one
+      say: |
+        **YAML** is what people write config in, because it's easier to read. This is a small Kubernetes Deployment.
+      run: cat data/app.yaml
+      see: |
+        Indentation shows what's inside what. A `-` starts an item of a list.
+    - title: Walk down to the image
+      say: |
+        Go down one label at a time. `[0]` picks the first container.
+      run: |-
+        python3 -c '
+        import yaml
+        with open("data/app.yaml") as f:
+            doc = yaml.safe_load(f)
+        print(doc["spec"]["template"]["spec"]["containers"][0]["image"])
+        '
+      see: |
+        `ghcr.io/example/demo:1.4.2`.
+    - title: YAML likes to guess
+      say: |
+        Watch what happens to a version without quotes.
+      run: |-
+        printf 'version: 1.10\nenabled: no\n' | python3 -c 'import sys, yaml; print(yaml.safe_load(sys.stdin))'
+      see: |
+        `{'version': 1.1, 'enabled': False}`. The version became a number and lost its zero. Put quotes around versions.
+      ask:
+        q: "How do you write that version so it stays 1.10?"
+        choices: ["version: \"1.10\"", "version: 1.100", "version: (1.10)"]
+        answer: 0
+        why: Quotes make it text, so YAML leaves it alone.
+    - title: From one to the other
+      say: |
+        This reads JSON and writes YAML, grouped by machine.
+      run: python3 examples/inventory.py
+      see: |
+        Each machine with its services. The scripts that make inventories for Ansible look a lot like this.
+
+        ![Text in, dictionaries and lists in the middle, text out.](img/py-json.svg)
+    - title: Your turn
+      say: |
+        In the second task you'll change the image tag in `data/app.yaml`, which is the last step of many deploy pipelines.
+
+  cli:
+    - title: A tool that explains itself
+      say: |
+        Good tools answer `--help`. This one gets it for free from a module called `argparse`.
+      run: python3 examples/hostinfo.py --help
+      see: |
+        How to use it, what `path` means, and the options. Nobody typed that text: argparse built it from the code.
+    - title: Use it
+      say: |
+        Run it with an option.
+      run: python3 examples/hostinfo.py --kernel
+      see: |
+        The host's name, the kernel version, and how full the disk is.
+    - title: Give it nonsense
+      say: |
+        Try an option that doesn't exist.
+      run: |-
+        python3 examples/hostinfo.py --colour; echo "exit code: $?"
+      see: |
+        `unrecognized arguments: --colour` and exit code `2`. Again, argparse did that.
+    - title: How it's made
+      say: |
+        Two things to find in here: the `add_argument` lines, and the `run` function that starts other programs.
+
+        ![What goes into a command-line tool, and what comes out.](img/py-cli.svg)
+      run: cat examples/hostinfo.py
+      see: |
+        `subprocess.run(cmd, capture_output=True, text=True, timeout=10, check=False)` runs a command and catches what it prints. `check=False` says "I'll look at the exit code myself", and the code right after it does.
+    - title: Failing quietly
+      say: |
+        Python doesn't complain when a command fails. You have to look.
+      run: |-
+        python3 -c '
+        import subprocess
+        r = subprocess.run(["ls", "/nope"], capture_output=True, text=True)
+        print("code:", r.returncode)
+        print("said:", r.stderr.strip())
+        '
+      see: |
+        `code: 2`, and the message from `ls`. Without those two prints, you'd never have known.
+    - title: Why a list
+      say: |
+        Suppose someone gives you this folder name: `/tmp; echo HACKED`. First with a shell, then with a list.
+      run: |-
+        python3 -c '
+        import subprocess
+        folder = "/tmp; echo HACKED"
+        subprocess.run(f"ls -d {folder}", shell=True)
+        subprocess.run(["ls", "-d", folder])
+        '
+      see: |
+        The first one runs the extra command and prints `HACKED`. The second looks for a folder with that odd name and doesn't find it. It could have been `rm`.
+      ask:
+        q: What's the safe way to run a command with input from someone else?
+        choices: ["Pass a list of words, without shell=True", "Use shell=True and hope", "Put the input in capitals"]
+        answer: 0
+        why: With a list, there's no shell that could read the input as a command.
+    - title: Your turn
+      say: |
+        You'll build two tools: one that checks a disk, and one that runs any command and reports on it, like a step in a CI pipeline.
+
+  api:
+    - title: Start the practice API
+      say: |
+        This lab has a small pretend API. `&` keeps it running in the background, and `fuser -k` first stops an old copy if there is one.
+      run: |-
+        fuser -k 8195/tcp 2>/dev/null; python3 api/fakeapi.py & sleep 1
+      check: curl -fs -m 5 localhost:8195/health
+      see: |
+        A job number, like `[1] 1234`. The API is now listening on port 8195.
+    - title: Ask it something
+      say: |
+        `curl` shows the raw answer.
+      run: curl -s localhost:8195/services
+      see: |
+        A list of dictionaries, as JSON.
+    - title: The same from Python
+      say: |
+        `urlopen` makes the request and `json.load` reads the answer. `timeout=3` means: wait 3 seconds at most.
+      run: |-
+        python3 -c '
+        import json, urllib.request
+        with urllib.request.urlopen("http://localhost:8195/services", timeout=3) as r:
+            for s in json.load(r):
+                print(s["name"], s["ready"], "of", s["replicas"], "ready")
+        '
+      see: |
+        Three services. `ledger 1 of 2 ready`: something's up with that one.
+    - title: A page that never answers
+      say: |
+        `/slow` takes 30 seconds. We give it 2.
+      run: |-
+        python3 -c '
+        import urllib.request
+        try:
+            urllib.request.urlopen("http://localhost:8195/slow", timeout=2)
+        except OSError as e:
+            print("gave up:", e)
+        '
+      see: |
+        After two seconds: `gave up: timed out`. Without a timeout, you'd still be waiting.
+    - title: A page that fails sometimes
+      say: |
+        `/flaky` answers 503 twice, then works. Real services do this while they restart. This script tries again, and waits a bit longer each time.
+
+        ![Each try waits longer than the last, and there's a limit.](img/py-retry.svg)
+      run: python3 examples/getjson.py http://localhost:8195/flaky
+      see: |
+        Up to two failed tries with their waits, then the answer.
+    - title: When trying again won't help
+      say: |
+        Now ask for a page that doesn't exist.
+      run: |-
+        python3 examples/getjson.py http://localhost:8195/nope 2>&1 | tail -1
+      see: |
+        `HTTP Error 404: Not Found`, straight away and without retries. The page won't be there in two seconds either.
+      ask:
+        q: Which of these would you retry?
+        choices: ["503 Service Unavailable", "404 Not Found", "403 Forbidden"]
+        answer: 0
+        why: A 5xx says the server has a problem, which may pass. A 4xx says your request is wrong.
+    - title: Clean up
+      say: |
+        Stop the practice API. For the tasks you can start it again the same way.
+      run: |-
+        fuser -k 8195/tcp; sleep 0.5; curl -s -m 2 localhost:8195/health || echo "stopped"
+      see: |
+        `stopped`.
+
+  project:
+    - title: Try the obvious way
+      say: |
+        Packages are other people's code, and `pip` installs them. But look at what happens on a Debian system like this one:
+      run: |-
+        python3 -m pip install tabulate 2>&1 | head -3
+      see: |
+        Either `No module named pip` or `externally-managed-environment`. Both mean the same: leave the system's Python alone.
+    - title: Make a box
+      say: |
+        A **virtual environment** is a folder with its own Python and its own packages. This takes a few seconds.
+      run: mkdir -p walk && python3 -m venv walk/.venv && ls walk/.venv/bin
+      check: test -x walk/.venv/bin/pip
+      see: |
+        A `python`, a `pip` and some `activate` files.
+    - title: Install into it
+      say: |
+        Use the `pip` that's **in the box**. (Needs the internet.)
+      run: walk/.venv/bin/pip install -q tabulate && walk/.venv/bin/pip list
+      check: walk/.venv/bin/python -c 'import tabulate'
+      see: |
+        A short list, with `tabulate` in it. You may also see a notice about a new version of pip, which you can ignore.
+    - title: Only in the box
+      say: |
+        Try to use the package with both Pythons.
+      run: |-
+        walk/.venv/bin/python -c 'import tabulate; print("the box has it")'; python3 -c 'import tabulate' 2>&1 | tail -1
+      see: |
+        `the box has it`, then `ModuleNotFoundError` from the system's Python.
+
+        ![Two projects, each with its own packages, and the system Python left alone.](img/py-venv.svg)
+    - title: Step inside
+      say: |
+        `activate` makes plain `python` and `pip` mean the ones in the box. `deactivate` undoes it.
+      run: source walk/.venv/bin/activate; which python; deactivate
+      see: |
+        A path that ends in `walk/.venv/bin/python`.
+    - title: Write the list
+      say: |
+        `pip freeze` prints every package with its exact version. Save that in `requirements.txt`.
+      run: walk/.venv/bin/pip freeze > walk/requirements.txt; cat walk/requirements.txt
+      check: grep -q '^tabulate==' walk/requirements.txt
+      see: |
+        `tabulate==` and a version. Anyone can now build the same box with `pip install -r requirements.txt`.
+      ask:
+        q: Which of these goes into Git?
+        choices: ["requirements.txt", "The .venv folder", "Both"]
+        answer: 0
+        why: The list is small and works everywhere. The box is big and works only here.
+    - title: Clean up
+      say: |
+        A box is just a folder. Delete it and it's gone, and you can always make it again from the list.
+      run: rm -r walk && ls
+
+  tests:
+    - title: A test is a question with a known answer
+      say: |
+        `assert` says "this must be true". If it isn't, Python stops.
+      run: |-
+        python3 -c 'assert 2 + 2 == 4; print("fine")'; python3 -c 'assert 2 + 2 == 5'
+      see: |
+        `fine`, then an `AssertionError`.
+    - title: Something to test
+      say: |
+        We make a scratch folder with a copy of `disk.py`, which has the `disk_status` function.
+      run: mkdir -p walk && cp examples/disk.py walk/ && grep -A6 'def disk_status' walk/disk.py
+      check: test -f walk/disk.py
+      see: |
+        `CRITICAL` from 90, `WARNING` from 80, otherwise `OK`.
+    - title: Write two tests
+      say: |
+        The file's name starts with `test_`, and so do the functions. That's how pytest finds them.
+      run: |-
+        printf 'from disk import disk_status\n\n\ndef test_plenty_of_room():\n    assert disk_status(40) == "OK"\n\n\ndef test_exactly_80_is_a_warning():\n    assert disk_status(80) == "WARNING"\n' > walk/test_disk.py; cat walk/test_disk.py
+      check: test -f walk/test_disk.py
+      see: |
+        Two short functions, each with one `assert`.
+    - title: Run them
+      say: |
+        `pytest` finds the tests and runs them. `-q` keeps it short.
+      run: pytest -q walk
+      check: pytest -q walk
+      see: |
+        Two dots and `2 passed`.
+    - title: Break the code
+      say: |
+        Change `>=` to `>` in the copy, a mistake anyone could make, and run the tests again.
+      run: |-
+        sed -i 's/percent >= warn/percent > warn/' walk/disk.py; pytest -q walk
+      see: |
+        `1 failed, 1 passed`. pytest shows what it got (`'OK'`) and what you expected (`'WARNING'`).
+      ask:
+        q: Why did only the test with 80 notice?
+        choices: ["The mistake only matters right at the limit", "The other test is broken", "pytest only runs one test"]
+        answer: 0
+        why: "40 is OK both ways. That's why you test the edges."
+    - title: Fix it
+      say: |
+        Put it back, and see green again.
+
+        ![Write the failing test first, then fix the code.](img/py-tests.svg)
+      run: |-
+        sed -i 's/percent > warn/percent >= warn/' walk/disk.py; pytest -q walk
+      check: pytest -q walk
+      see: |
+        `2 passed`.
+    - title: A second pair of eyes
+      say: |
+        **ruff** reads code without running it. We give it a file with two slips.
+      run: |-
+        printf 'import os\n\nprint(nmae)\n' > walk/slip.py; ruff check walk/slip.py
+      see: |
+        `F401`: `os` is imported but never used. `F821`: `nmae` doesn't exist, a typo you'd otherwise find out about at 3 a.m.
+    - title: Clean up
+      say: |
+        In the task there's a function that thinks 1.9.7 is newer than 1.10.0. Write the test first, see it fail, then fix it.
+      run: rm -r walk && cat versions/versions.py
+
+  service:
+    - title: Start a service
+      say: |
+        This small web service keeps running until it's stopped, so it goes in the background with `&`.
+      run: |-
+        fuser -k 8195/tcp 2>/dev/null; python3 examples/exporter.py & sleep 1
+      check: curl -fs -m 5 localhost:8195/healthz
+      see: |
+        A job number and `listening on :8195`.
+    - title: Are you alive?
+      say: |
+        Kubernetes asks every service this question, every few seconds.
+      run: |-
+        curl -s -w 'status %{http_code}\n' localhost:8195/healthz
+      see: |
+        `ok` and `status 200`.
+    - title: How much have you done?
+      say: |
+        Prometheus asks this one.
+      run: curl -s localhost:8195/metrics
+      see: |
+        `demo_requests_total` with a small number, and `demo_disk_free_bytes` with a big one. A name and a number: that's the whole format.
+    - title: Watch it count
+      say: |
+        Make five requests, then look again.
+      run: |-
+        for i in 1 2 3 4 5; do curl -s localhost:8195/ > /dev/null; done; curl -s localhost:8195/metrics | grep '^demo_requests'
+      see: |
+        The number went up by six: your five requests, and the one asking for the metrics.
+      ask:
+        q: Is `demo_disk_free_bytes` a counter or a gauge?
+        choices: ["A gauge, because it can go down as well as up", "A counter, because it's a number", "Neither"]
+        answer: 0
+        why: Counters only ever go up. Free space goes both ways.
+    - title: Read the code
+      say: |
+        Find `do_GET`. Python calls it for every request.
+
+        ![Users, Kubernetes and Prometheus each ask the same service for something different.](img/py-service.svg)
+      run: sed -n '15,45p' examples/exporter.py
+      see: |
+        An `if` for each page, a 404 for everything else, and a `reply` function that sends the answer.
+    - title: Another port
+      say: |
+        The port comes from the environment, so the same code can run anywhere.
+      run: |-
+        fuser -k 8196/tcp 2>/dev/null; PORT=8196 python3 examples/exporter.py & sleep 1; curl -s localhost:8196/healthz
+      see: |
+        `listening on :8196` and `ok`. Two copies are running now, each on its own port.
+    - title: Clean up
+      say: |
+        Stop both. Then build your own version in the task.
+      run: |-
+        fuser -k 8195/tcp 8196/tcp; sleep 0.5; curl -s -m 2 localhost:8195/healthz || echo "stopped"
+      see: |
+        `stopped`.
+
+  cluster:
+    - title: The table you know
+      say: |
+        `kubectl get pods` prints a table, made for people.
+      run: kubectl get pods -A | head -5
+      see: |
+        A few pods from your real cluster. `-A` means every namespace.
+    - title: The same, for programs
+      say: |
+        `-o json` gives everything Kubernetes knows. How many lines is that?
+      run: kubectl get pods -A -o json | wc -l
+      see: |
+        Thousands of lines. Nobody reads that, but Python can.
+    - title: A saved copy
+      say: |
+        `data/pods.json` has four small pods in the same shape, so you can see it whole.
+
+        ![Where to find the useful parts of a pod in the JSON.](img/py-pods.svg)
+      run: cat data/pods.json
+      see: |
+        `items` is the list. Each pod has `metadata`, `spec` and `status`. The last pod is `Pending` and has no `containerStatuses`.
+    - title: Pipe it into Python
+      say: |
+        `sys.stdin` is whatever is piped in.
+      run: |-
+        cat data/pods.json | python3 -c '
+        import json, sys
+        for p in json.load(sys.stdin)["items"]:
+            print(p["metadata"]["name"], p["status"]["phase"])
+        '
+      see: |
+        Four names. Three are `Running`, one is `Pending`.
+    - title: Trip over the missing field
+      say: |
+        Ask every pod for its container statuses, with square brackets.
+      run: |-
+        python3 -c '
+        import json, sys
+        for p in json.load(sys.stdin)["items"]:
+            print(p["metadata"]["name"], len(p["status"]["containerStatuses"]))
+        ' < data/pods.json
+      see: |
+        Three good lines, then `KeyError: 'containerStatuses'`.
+      ask:
+        q: How do you make that safe?
+        choices: ["p[\"status\"].get(\"containerStatuses\", [])", "Delete the pending pod", "Run the script again"]
+        answer: 0
+        why: An empty list as the fallback means "no containers yet", and the rest of the code just works.
+    - title: Your real cluster
+      say: |
+        The lab's report script, on live data. Your account here can look at everything and change nothing outside `playground`.
+      run: kubectl get pods -A -o json | python3 examples/podreport.py
+      see: |
+        Every namespace you run, with how many pods are in each phase.
+    - title: Your turn
+      say: |
+        Two tasks, both useful on a real cluster: which pods keep restarting, and which images have no version. When they pass, try them on your own: `kubectl get pods -A -o json | python3 scripts/unpinned.py`.

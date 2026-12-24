@@ -170,6 +170,149 @@ mkdir -p gym-files
   ]),
 ]}
 
+# ======================================================================= Python
+_CHK = X(r"python3?\s+(~/gym/)?check\.py")
+_API_UP = "curl -fs -m 5 localhost:8195/health >/dev/null"
+_ASK = """import json
+import urllib.request
+
+BASE = "http://localhost:8195"
+
+
+def is_up(url):
+    try:
+        with urllib.request.urlopen(url, timeout=2):
+            return True
+    except OSError:
+        return False
+
+
+with open("services.json") as f:
+    services = json.load(f)
+
+for s in services:
+    print(s["name"], "up" if is_up(BASE + s["path"]) else "DOWN")"""
+_EXIT = _ASK.replace("import json\n", "import json\nimport sys\n").rsplit("for s in", 1)[0] + """bad = 0
+for s in services:
+    if is_up(BASE + s["path"]):
+        print(s["name"], "up")
+    else:
+        print(s["name"], "DOWN")
+        bad += 1
+sys.exit(1 if bad else 0)"""
+_TOOL = """import argparse
+import json
+import sys
+import urllib.request
+
+
+def is_up(url):
+    try:
+        with urllib.request.urlopen(url, timeout=2):
+            return True
+    except OSError:
+        return False
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Check that every service answers.")
+    parser.add_argument("file", nargs="?", default="services.json", help="the list of services")
+    parser.add_argument("--base", default="http://localhost:8195", help="where they run")
+    args = parser.parse_args()
+
+    with open(args.file) as f:
+        services = json.load(f)
+    bad = 0
+    for s in services:
+        if is_up(args.base + s["path"]):
+            print(s["name"], "up")
+        else:
+            print(s["name"], "DOWN")
+            bad += 1
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())"""
+
+GYMS["python"] = {"title": "Python gym", "tagline": "Build one real tool, a service checker, from its first line to a tested command.",
+  "setup": "", "clean": "fuser -k 8195/tcp >/dev/null 2>&1; rm -rf gym; true", "topics": [
+  T("start", "First lines", [
+    S("version", "show", "Python is already on this machine. Ask for its version.", "python3 --version", typed=X(r"python3?\s+(--version|-V)")),
+    S("sum", "show", "`-c` runs code right from the command line. `print` shows a result.", "python3 -c 'print(2 + 3)'", typed=X(r"python3?\s+-c\b.*print")),
+    S("day", "try", "**Your turn:** let Python work out how many seconds are in a day: 60 times 60 times 24. Times is `*`.", "python3 -c 'print(60 * 60 * 24)'",
+      typed=X(r"python3?\s+-c\b.*print.*\*"), hint="The same command, with the sum inside the brackets."),
+    S("dir", "show", "Make a folder for your tool and go into it.", "mkdir -p ~/gym && cd ~/gym", sh="test -d gym"),
+    S("file", "show", "Code lives in a file. Open one, paste the lines below, save with **Ctrl+O**, **Enter**, and leave with **Ctrl+X**. The `f` before the quotes fills in what's between the braces.",
+      "nano check.py", sh="python3 gym/check.py | grep -q 'is on port'", file="name = \"web\"\nport = 8195\nprint(f\"{name} is on port {port}\")"),
+    S("run", "show", "Run it.", "python3 check.py", typed=_CHK),
+    S("change", "try", "**Your turn:** change the name to `api` and run it again.", "nano check.py\npython3 check.py",
+      sh="python3 gym/check.py | grep -qx 'api is on port 8195'", hint="Only the text between the quotes on line 1 changes."),
+  ]),
+  T("list", "A list of services", [
+    S("loop", "show", "One service isn't much. A **list** `[ ]` holds many, and each one is a **dictionary** `{ }`: values with labels. The indented line runs once for each. Replace everything in check.py (in nano, **Ctrl+K** cuts a line).",
+      "nano check.py", sh="python3 gym/check.py | grep -qx 'web /health'",
+      file="services = [\n    {\"name\": \"web\", \"path\": \"/health\"},\n    {\"name\": \"list\", \"path\": \"/services\"},\n]\n\nfor s in services:\n    print(s[\"name\"], s[\"path\"])"),
+    S("run", "show", "Two services, two lines.", "python3 check.py", typed=_CHK),
+    S("add", "try", "**Your turn:** add a third one to the list: name `broken`, path `/nope`.", "nano check.py\npython3 check.py",
+      sh="python3 gym/check.py | grep -qx 'broken /nope'", hint="Copy a line inside the list and change both values. Keep the comma at the end."),
+    S("count", "try", "**Your turn:** add a last line that prints how many there are, like `3 services`. `len(services)` counts them.", "echo 'print(len(services), \"services\")' >> check.py\npython3 check.py",
+      sh="python3 gym/check.py | tail -1 | grep -qx '[0-9]* services'", hint="print(len(services), \"services\"), not indented, so it runs once after the loop."),
+  ]),
+  T("json", "Data in its own file", [
+    S("file", "show", "Settings don't belong in code. Put the list in a JSON file. JSON is strict: double quotes only, and no comma after the last item.",
+      "nano services.json", sh="python3 -m json.tool gym/services.json >/dev/null && grep -q nope gym/services.json",
+      file="[\n  {\"name\": \"web\", \"path\": \"/health\"},\n  {\"name\": \"list\", \"path\": \"/services\"},\n  {\"name\": \"broken\", \"path\": \"/nope\"}\n]"),
+    S("valid", "show", "Python can check a JSON file for you. If there's a mistake, it names the line.", "python3 -m json.tool services.json", typed=X(r"python3?\s+-m\s+json\.tool\b")),
+    S("load", "show", "Now let check.py read it. `json.load` turns the file into the same list you had before.", "nano check.py",
+      sh="grep -q 'json.load' gym/check.py && cd gym && python3 check.py | grep -qx 'web /health'",
+      file="import json\n\nwith open(\"services.json\") as f:\n    services = json.load(f)\n\nfor s in services:\n    print(s[\"name\"], s[\"path\"])"),
+    S("fourth", "try", "**Your turn:** add a fourth service to services.json, name `slow`, path `/slow`, and run check.py. You don't touch the code.", "nano services.json\npython3 check.py",
+      sh="cd gym && python3 check.py | grep -q '^slow '", hint="The line before it now needs a comma at the end."),
+  ]),
+  T("http", "Is it really up?", [
+    S("api", "show", "This lab has a small practice API. `&` keeps it running in the background. Press **Enter** if your prompt doesn't come back.", "python3 ~/api/fakeapi.py &", sh=_API_UP),
+    S("curl", "show", "Ask it something by hand first.", "curl -s localhost:8195/services", typed=X(r"curl\b.*8195/")),
+    S("ask", "show", "Now Python asks. `is_up` is a **function**: steps with a name. It tries the address, waits 2 seconds at most, and answers True or False.", "nano check.py",
+      sh="cd gym && out=\"$(python3 check.py)\" && echo \"$out\" | grep -qx 'web up' && echo \"$out\" | grep -qx 'broken DOWN'", file=_ASK),
+    S("run", "show", "`/nope` doesn't exist and `/slow` takes too long, so those two are DOWN.", "python3 check.py", typed=_CHK),
+    S("stop", "try", "**Your turn:** cause an outage. Stop the API with `fuser -k 8195/tcp`, then run your check.", "fuser -k 8195/tcp\npython3 check.py", typed=_CHK, sh="! " + _API_UP,
+      hint="Two commands. Everything should be DOWN, and your script should not crash."),
+    S("back", "try", "**Your turn:** start the API again, in the background.", "python3 ~/api/fakeapi.py &", sh=_API_UP, hint="Same as the first step here. Don't forget the &."),
+  ]),
+  T("tool", "Make it a real tool", [
+    S("lie", "show", "Two services are down. What does your script tell the program that started it?", "python3 check.py; echo \"exit code: $?\"", typed=X(r"python3?\s+(~/gym/)?check\.py\s*;\s*echo\b.*\$\?")),
+    S("exit", "show", "0 means \"all fine\", so cron and CI would never notice. Count the bad ones, and exit with 1 if there are any.", "nano check.py",
+      sh="cd gym && grep -q sys.exit check.py && { python3 check.py >/dev/null 2>&1; [ $? -eq 1 ]; }", file=_EXIT),
+    S("truth", "try", "**Your turn:** run it and show the exit code again. It should be 1 now.", "python3 check.py; echo \"exit code: $?\"",
+      typed=X(r"python3?\s+(~/gym/)?check\.py\s*;\s*echo\b.*\$\?"), hint="The same line as two steps ago."),
+    S("args", "show", "`argparse` adds options and a `--help`. The last two lines mean \"only when this file is started, not when it's imported\", which the tests will need.", "nano check.py",
+      sh="cd gym && python3 check.py --help | grep -q -- --base && grep -q __main__ check.py", file=_TOOL),
+    S("help", "show", "You didn't write this text. argparse made it.", "python3 check.py --help", typed=X(r"python3?\s+(~/gym/)?check\.py\s+(--help|-h)\b")),
+    S("base", "try", "**Your turn:** use your option: check the same services on `http://localhost:9`, where nothing runs.", "python3 check.py --base http://localhost:9",
+      typed=X(r"python3?\s+(~/gym/)?check\.py\b.*--base[ =]\S"), hint="python3 check.py --base and the address."),
+  ]),
+  T("tests", "Test it", [
+    S("write", "show", "A **test** calls your code and checks the answer. Nothing listens on port 1, so that has to be False.", "nano test_check.py",
+      sh="grep -q '^def test_' gym/test_check.py", file="from check import is_up\n\n\ndef test_closed_port_is_down():\n    assert is_up(\"http://localhost:1/\") is False"),
+    S("run", "show", "`pytest` finds files and functions whose names start with `test_`.", "pytest -q", typed=X(r"pytest\b"), sh="cd gym && pytest -q -p no:cacheprovider"),
+    S("second", "try", "**Your turn:** add a second test: `http://localhost:8195/health` should be True. Run pytest again.",
+      "printf '\\n\\ndef test_health_is_up():\\n    assert is_up(\"http://localhost:8195/health\") is True\\n' >> test_check.py\npytest -q",
+      sh="[ \"$(grep -c '^def test_' gym/test_check.py)\" -ge 2 ] && grep -q True gym/test_check.py && cd gym && pytest -q -p no:cacheprovider", hint="Copy the first test. Change its name, the address, and False to True."),
+    S("lint", "show", "`ruff` reads your code without running it and points out mistakes.", "ruff check .", typed=X(r"ruff\s+check\b")),
+    S("slip", "show", "Make a slip on purpose: import something you never use. Then lint again.", "sed -i '1i import os' check.py; ruff check .", typed=X(r"ruff\s+check\b"), sh="! ruff check -q --no-cache gym/check.py"),
+    S("fix", "try", "**Your turn:** let ruff fix it: add `--fix`.", "ruff check --fix .", sh="ruff check -q --no-cache gym/check.py", hint="ruff check --fix ."),
+  ]),
+  T("venv", "Packages in a box", [
+    S("make", "show", "Other people's code goes in a **virtual environment**, a folder with its own Python, so it never touches the system's. This takes a few seconds.", "python3 -m venv .venv", sh="test -x gym/.venv/bin/pip"),
+    S("install", "show", "Install a package that prints neat tables, using the pip in the box.", ".venv/bin/pip install tabulate", sh="gym/.venv/bin/python -c 'import tabulate'"),
+    S("use", "show", "Try it with the Python in the box.", ".venv/bin/python -c 'from tabulate import tabulate; print(tabulate([[\"web\", \"up\"], [\"broken\", \"DOWN\"]]))'", typed=r"\.venv/bin/python3?\s+-c\b.*tabulate"),
+    S("freeze", "try", "**Your turn:** write the exact versions into `requirements.txt`. The command that lists them is `.venv/bin/pip freeze`.", ".venv/bin/pip freeze > requirements.txt\ncat requirements.txt",
+      sh="grep -q '^tabulate==' gym/requirements.txt", hint="Send its output to a file with >."),
+    S("stop", "show", "Last one: stop the practice API. Your checker is done, and it's the same kind of tool that watches real services.", "fuser -k 8195/tcp", sh="! " + _API_UP),
+  ]),
+]}
+
 # ======================================================================= Git
 G = "git -C gym/site"
 GYMS["git"] = {"title": "Git gym", "setup": "", "clean": "rm -rf gym", "topics": [

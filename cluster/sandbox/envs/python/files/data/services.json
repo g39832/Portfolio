@@ -1,0 +1,7 @@
+{"services": [
+  {"name": "web", "node": "pi5", "port": 30080, "public": true},
+  {"name": "blog", "node": "minipc", "port": 5080, "public": true},
+  {"name": "jellyfin", "node": "minipc", "port": 30096, "public": false},
+  {"name": "pihole", "node": "pi2", "port": 30880, "public": false},
+  {"name": "ledger", "node": "minipc", "port": 30505, "public": true}
+]}

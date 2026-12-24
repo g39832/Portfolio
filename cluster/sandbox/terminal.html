@@ -88,7 +88,7 @@ body.embed { grid-template-rows: minmax(0, 1fr) auto auto; }
 (() => {
   const params = new URLSearchParams(location.search);
   const lab = params.get("arg") || "";
-  const NAMES = { linux: "Linux & the shell", bash: "Bash scripting", git: "Git & GitHub", k8s: "Kubernetes", net: "Networking",
+  const NAMES = { linux: "Linux & the shell", bash: "Bash scripting", python: "Python for DevOps", git: "Git & GitHub", k8s: "Kubernetes", net: "Networking",
     containers: "Containers", docker: "Docker & networking", security: "Security", backups: "Backups", ci: "CI/CD & YAML", iac: "Ansible & OpenTofu", pi: "Real Pi (SSH)" };
   const name = NAMES[lab] || "Practice terminal";
   document.title = name + " · Practice";

@@ -1,0 +1,10 @@
+{"kind": "List", "items": [
+  {"metadata": {"namespace": "web", "name": "web-1"}, "spec": {"containers": [{"name": "web", "image": "nginx:1.28"}]},
+   "status": {"phase": "Running", "containerStatuses": [{"name": "web", "restartCount": 0}]}},
+  {"metadata": {"namespace": "media", "name": "jellyfin-0"}, "spec": {"containers": [{"name": "app", "image": "jellyfin/jellyfin:latest"}, {"name": "sidecar", "image": "localhost:5000/logger"}]},
+   "status": {"phase": "Running", "containerStatuses": [{"name": "app", "restartCount": 7}, {"name": "sidecar", "restartCount": 2}]}},
+  {"metadata": {"namespace": "ledger", "name": "ledger-1"}, "spec": {"containers": [{"name": "app", "image": "ghcr.io/example/ledger:2.1.0"}]},
+   "status": {"phase": "Running", "containerStatuses": [{"name": "app", "restartCount": 1}]}},
+  {"metadata": {"namespace": "jobs", "name": "report-x"}, "spec": {"containers": [{"name": "app", "image": "ghcr.io/example/report:1.0"}]},
+   "status": {"phase": "Pending"}}
+]}

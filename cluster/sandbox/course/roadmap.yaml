@@ -13,13 +13,13 @@
 stages:
   - id: foundations
     title: "Foundations"
-    weeks: "Weeks 1–4"
+    weeks: "Weeks 1–5"
     goal: "Be at home in a Linux terminal, write small scripts, and keep everything in Git."
     why: |
       Every other DevOps tool assumes you can move around a Linux box, read logs, and fix a
       script. This is the part people skip and regret. Your Pis and mini PC are all Linux, so
       every minute here pays off straight away.
-    modules: [start, devops, linux, bash, git]
+    modules: [start, devops, linux, bash, python, git]
     milestones:
       - id: f-loop
         text: "Explain the DevOps loop and the four DORA metrics out loud, using your own homelab as the example."
@@ -30,17 +30,21 @@ stages:
       - id: f-script
         text: "Write a bash script that prints disk, memory and uptime for a machine, and run it on all three."
         how: "Use `set -euo pipefail`, `df -h /`, `free -h`, `uptime`. Bonus: one ssh loop that runs it on every host."
+      - id: f-python
+        text: "Rewrite that report in Python with a `--warn` option, and make it exit 1 when a disk is too full."
+        how: "`argparse`, `shutil.disk_usage` and `sys.exit`. The Python topic's disk check task is a head start. Bonus: a cron job that runs it every morning."
       - id: f-repo
         text: "Put that script in a new GitHub repo with a README, using a branch and a pull request you merge yourself."
     ready:
       - "Move around, find files, and read a log with grep, less and tail -f without looking things up"
       - "Explain what `chmod 640` means and why a script needs `x`"
       - "Write a script that stops on errors and checks its inputs"
+      - "Write a small Python tool that reads JSON, has a `--help` and exits with the right code"
       - "Branch, merge, fix a conflict, and undo a bad commit"
 
   - id: network
     title: "Networking"
-    weeks: "Weeks 5–7"
+    weeks: "Weeks 6–8"
     goal: "Know how a request gets from a browser to a pod, and how to find where it breaks."
     why: |
       Most "it's down" problems are really DNS, routing, ports or TLS. Your homelab has all of
@@ -68,7 +72,7 @@ stages:
 
   - id: containers
     title: "Containers"
-    weeks: "Weeks 8–10"
+    weeks: "Weeks 9–11"
     goal: "Package any app as a small, safe image and run it with Docker and Compose."
     why: |
       Containers are how almost everything ships now. Once you can containerise your own apps,
@@ -91,7 +95,7 @@ stages:
 
   - id: kubernetes
     title: "Kubernetes"
-    weeks: "Weeks 11–15"
+    weeks: "Weeks 12–16"
     goal: "Run, scale, move, debug and maintain apps on your own cluster with confidence."
     why: |
       This is the centre of your homelab and of most DevOps jobs. Spend the most time here.
@@ -117,7 +121,7 @@ stages:
 
   - id: cloud
     title: "Cloud"
-    weeks: "Weeks 16–17"
+    weeks: "Weeks 17–18"
     goal: "Speak cloud: map what you run at home onto AWS, Azure or Google Cloud, write IAM policies, and keep a bill under control."
     why: |
       Most DevOps job adverts name a cloud. Your homelab already has the same pieces (machines,
@@ -142,7 +146,7 @@ stages:
 
   - id: operate
     title: "Operating it"
-    weeks: "Weeks 18–21"
+    weeks: "Weeks 19–22"
     goal: "Know when things break before your users do, fix them calmly, and never lose data."
     why: |
       Anyone can start an app. Keeping it running is the job. This is the SRE side of DevOps:
@@ -168,7 +172,7 @@ stages:
 
   - id: automate
     title: "Automate and secure"
-    weeks: "Weeks 22–26"
+    weeks: "Weeks 23–27"
     goal: "Every change goes through Git and a pipeline. Machines are set up by code, and secrets stay secret."
     why: |
       This is where your homelab starts looking like a company's platform. You already push to
@@ -192,7 +196,7 @@ stages:
 
   - id: jobready
     title: "Capstone and job-ready"
-    weeks: "Weeks 27+"
+    weeks: "Weeks 28+"
     goal: "Prove it. Real projects on your real cluster, written up so someone hiring can see them."
     why: |
       Your homelab is already better than most junior portfolios. The last step is doing the

@@ -16,6 +16,13 @@ modules:
     - {kind: read, title: "Missing Semester: shell tools and scripting", url: "https://missing.csail.mit.edu/2020/shell-tools/", note: "Scripting, globs, finding things, with exercises."}
     - {kind: tool, title: ShellCheck, url: "https://www.shellcheck.net", note: "Paste a script, get every bug explained. Also installed in your labs."}
     - {kind: tool, title: Bash cheatsheet (devhints), url: "https://devhints.io/bash", note: "One page of syntax for when you forget."}
+  python:
+    - {kind: practice, title: "Exercism: Python track", url: "https://exercism.org/tracks/python", note: "Over 100 small exercises with tests that tell you when you're done. Free."}
+    - {kind: read, title: Automate the Boring Stuff, url: "https://automatetheboringstuff.com/", note: "The friendliest beginner book there is, free to read online."}
+    - {kind: tool, title: Python Tutor, url: "https://pythontutor.com/", note: "Watch your code run one line at a time, with every variable drawn. Great for loops."}
+    - {kind: read, title: Learn Python in Y minutes, url: "https://learnxinyminutes.com/python/", note: "The whole language on one page, for when you forget how something is written."}
+    - {kind: practice, title: Python Programming MOOC, url: "https://programming-25.mooc.fi/", note: "University of Helsinki's full first course, with graded exercises, free."}
+    - {kind: read, title: The Python Tutorial, url: "https://docs.python.org/3/tutorial/", note: "The official one. Chapters 3 to 8 cover nearly all you need for scripts."}
   git:
     - {kind: practice, title: Learn Git Branching, url: "https://learngitbranching.js.org", note: "Visual, interactive levels: branches, rebase, cherry-pick, remotes."}
     - {kind: practice, title: GitHub Skills, url: "https://skills.github.com", note: "Free courses that run as real repos in your GitHub account."}

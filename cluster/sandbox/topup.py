@@ -12,7 +12,7 @@ prep.sh runs it when seed.sh changes; `refill` in a terminal runs it any time.
 """
 import os, shutil, subprocess, sys, tempfile
 
-LABS = "linux bash git k8s net containers docker security backups ci iac pi".split()
+LABS = "linux bash python git k8s net containers docker security backups ci iac pi".split()
 # Copied only together, and only when none of them is there (a repo made with another password is useless).
 BUNDLES = {"backups": [{".restic-pass", "old-backups", ".lost.sha"}]}
 

@@ -200,7 +200,7 @@ MILESTONES = {ms["id"] for st in ROADMAP for ms in st["milestones"]}
 
 # ---------- break/fix challenges (challenges.yaml) and outside resources (resources.yaml) ----------
 
-LABS = {"linux", "bash", "git", "k8s", "net", "containers", "docker", "security", "backups", "ci", "iac", "pi"}
+LABS = {"linux", "bash", "python", "git", "k8s", "net", "containers", "docker", "security", "backups", "ci", "iac", "pi"}
 CH_XP = {1: 30, 2: 50, 3: 80}       # first solve, by level
 GOLD_BONUS = 20                     # first time under par
 HINT_PENALTY = 60                   # seconds added to your time per hint you open

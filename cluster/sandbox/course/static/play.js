@@ -36,7 +36,7 @@
   /* The path code takes to production. Topics are grouped by the step they belong to, and each step
      names the hands-on labs that go with it. A topic not listed here lands in "More". */
   const STAGES = [
-    { title: "Foundations", say: "The computer, the shell and the network that everything else runs on.", mods: ["start", "devops", "linux", "bash", "net"], labs: ["linux", "bash", "net"] },
+    { title: "Foundations", say: "The computer, the shell and the network that everything else runs on.", mods: ["start", "devops", "linux", "bash", "python", "net"], labs: ["linux", "bash", "python", "net"] },
     { title: "Code", say: "Work on code with other people: commits, branches, pull requests.", mods: ["git"], labs: ["git"] },
     { title: "Build", say: "Package the app into an image that runs the same on every machine.", mods: ["docker", "containers"], labs: ["docker", "containers"] },
     { title: "Test & ship", say: "Pipelines that test every change and ship it safely, with secrets kept secret.", mods: ["ci", "security"], labs: ["ci", "security"] },

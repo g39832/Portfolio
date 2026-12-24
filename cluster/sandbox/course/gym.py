@@ -340,11 +340,12 @@ SET_UP = set()
 
 
 BLURB = {"linux": "Move around, files, grep, pipes, permissions", "bash": "Variables, scripts, if, loops",
+         "python": "Build a service checker: JSON, HTTP, options, tests",
          "git": "Commits, branches, undo", "docker": "Containerize an app, Compose, debug, CI, push to a registry",
          "containers": "Dockerfiles, layers, non-root", "net": "IPs, DNS, curl, ports, HTTPS",
          "k8s": "Pods, deployments, services, YAML", "security": "Hashes, SSH keys, secrets",
          "backups": "restic, restores, databases", "ci": "Tests, linters, a pipeline for the notes app, GitHub Actions, promote", "iac": "Ansible and OpenTofu"}
-ORDER = ["linux", "bash", "git", "docker", "ci", "k8s", "net", "iac", "containers", "security", "backups"]
+ORDER = ["linux", "bash", "python", "git", "docker", "ci", "k8s", "net", "iac", "containers", "security", "backups"]
 KEYS = {"docker": "docker-gym-v3"}
 
 

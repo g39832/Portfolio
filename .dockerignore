@@ -4,6 +4,8 @@
 **/__pycache__
 **/.venv
 **/*.log
+# ...but the Python lab has a log to practise on
+!cluster/sandbox/envs/python/files/data/access.log
 .git
 CRM_Template_Copy
 blog/instance

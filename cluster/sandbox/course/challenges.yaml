@@ -247,6 +247,288 @@ challenges:
     exit $failed
     S
 
+# ---------------- Python ----------------
+- id: py-silent-copy
+  module: python
+  title: The script that can't fail
+  level: 1
+  par: 10
+  lab: python
+  alert: "Restore drill: the report folder is empty, but the copy job has been green for 9 days"
+  story: |
+    `~/incidents/py-silent-copy/copy_reports.py <source> <dest>` copies every report to another
+    folder each night. Nine days ago someone renamed the source folder. The job has said
+    `copied all reports` every night since, and exited 0.
+
+    Fix the script so that:
+    - when the source folder is missing, it prints why on **stderr**, does **not** say it copied anything, and exits non-zero,
+    - when all is well it still copies every file and exits 0.
+
+    Try both: `python3 copy_reports.py reports out` and `python3 copy_reports.py nope out`.
+  setup: |
+    set -e; : "${HOME:?}"
+    D="$HOME/incidents/py-silent-copy"; rm -rf "$D"; mkdir -p "$D/reports"; cd "$D"
+    for m in oct nov dec; do echo "$m: ok" > "reports/$m.txt"; done
+    cat > copy_reports.py <<'S'
+    #!/usr/bin/env python3
+    """copy_reports.py SOURCE DEST: copy every report into DEST."""
+    import os
+    import shutil
+    import sys
+
+    source, dest = sys.argv[1], sys.argv[2]
+    os.makedirs(dest, exist_ok=True)
+    try:
+        for name in os.listdir(source):
+            shutil.copy(os.path.join(source, name), dest)
+    except:
+        pass
+    print("copied all reports")
+    S
+  check: |
+    cd ~/incidents/py-silent-copy || exit 1
+    t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+    python3 copy_reports.py reports "$t/ok" >/dev/null 2>&1 || exit 1
+    [ "$(ls "$t/ok" | wc -l)" = "$(ls reports | wc -l)" ] || exit 1
+    if python3 copy_reports.py "$t/missing" "$t/bad" >"$t/o" 2>"$t/e"; then exit 1; fi
+    [ -s "$t/e" ] && ! grep -qi copied "$t/o"
+  hints:
+    - "Run it with a source that doesn't exist, then echo $?. Which two lines in the script hide the problem?"
+    - "The simplest fix is to delete something: without try/except, Python prints the error on stderr and exits 1 by itself."
+    - "For a friendlier message: except OSError as e: print(f\"copy failed: {e}\", file=sys.stderr); sys.exit(1)"
+  fix: |
+    `except: pass` catches **every** error and throws it away. Then the script reaches the last line,
+    says everything was copied, and exits 0, so cron and CI see a success.
+
+    Either let it crash (a traceback on stderr and exit code 1 is honest), or catch the one kind of
+    error you expect, say what happened, and `sys.exit(1)`:
+    ```
+    except OSError as e:
+        print(f"copy failed: {e}", file=sys.stderr)
+        sys.exit(1)
+    ```
+    A job that can't go red isn't telling you anything when it's green.
+  solve: |
+    cd ~/incidents/py-silent-copy
+    python3 - <<'S'
+    p = "copy_reports.py"
+    t = open(p).read()
+    t = t.replace("except:\n    pass", "except OSError as e:\n    print(f'copy failed: {e}', file=sys.stderr)\n    sys.exit(1)")
+    open(p, "w").write(t)
+    S
+
+- id: py-stuck-client
+  module: python
+  title: 140 copies of the same job
+  level: 2
+  par: 15
+  lab: python
+  alert: "HighMemory: 140 python3 processes on the jobs server, all running fetch.py"
+  story: |
+    Cron starts `~/incidents/py-stuck-client/fetch.py <url>` every five minutes. The API it calls has
+    been accepting connections without answering, so no copy ever finishes. And when the API says
+    404, the script hammers it forever.
+
+    Fix `fetch.py` so that:
+    - a server that never answers can't hold it up: it gives up and exits non-zero **within 20 seconds**,
+    - a **404** is asked **once**, then it exits non-zero,
+    - a **503** is still retried: one that works on the third try ends with the answer printed and exit 0.
+
+    The lab's practice API has all three: run `python3 ~/api/fakeapi.py &`, then try
+    `http://localhost:8195/slow`, `/nope` and `/flaky`.
+  setup: |
+    set -e; : "${HOME:?}"
+    D="$HOME/incidents/py-stuck-client"; rm -rf "$D"; mkdir -p "$D"; cd "$D"
+    cat > fetch.py <<'S'
+    #!/usr/bin/env python3
+    """fetch.py URL: print what the API says. Tries again when it fails."""
+    import sys
+    import time
+    import urllib.request
+
+    url = sys.argv[1]
+    while True:
+        try:
+            with urllib.request.urlopen(url) as r:
+                print(r.read().decode())
+            break
+        except OSError as e:
+            print("failed:", e, "- trying again", file=sys.stderr)
+            time.sleep(0.5)
+    S
+  check: |
+    cd ~/incidents/py-stuck-client || exit 1
+    python3 - <<'S'
+    import subprocess, sys, threading, time
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    seen = {}
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen[self.path] = seen.get(self.path, 0) + 1
+            if self.path == "/slow":
+                time.sleep(60)
+                return
+            code = {"/gone": 404}.get(self.path) or (503 if seen[self.path] < 3 else 200)
+            self.send_response(code); self.send_header("Content-Length", "6"); self.end_headers(); self.wfile.write(b"hello\n")
+        def log_message(self, *a): pass
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), H); srv.daemon_threads = True
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    def go(path):
+        try:
+            r = subprocess.run(["python3", "fetch.py", f"http://127.0.0.1:{srv.server_port}{path}"], capture_output=True, text=True, timeout=20)
+            return r.returncode, r.stdout
+        except subprocess.TimeoutExpired:
+            return None, ""
+    rc, _ = go("/gone")
+    if not rc or seen["/gone"] != 1: sys.exit(1)
+    rc, out = go("/busy")
+    if rc != 0 or "hello" not in out: sys.exit(1)
+    rc, _ = go("/slow")
+    sys.exit(0 if rc else 1)
+    S
+  hints:
+    - "Three separate problems: how long one try may take, how many tries there are, and which errors deserve another one."
+    - "urlopen(url, timeout=3), and for attempt in range(4): instead of while True. After the loop: sys.exit(1)."
+    - "HTTPError is a kind of OSError, so catch it first: except urllib.error.HTTPError as e: and if e.code < 500, sys.exit(...)."
+  fix: |
+    1. **No timeout.** `urlopen(url)` waits for as long as the server keeps the connection open. Every
+       call over a network needs a limit.
+    2. **`while True`.** A retry needs a last try. Use `for attempt in range(4)`, and exit with an error after it.
+    3. **Retrying a 404.** A 4xx means the request is wrong, and asking again won't change that. Only
+       retry 5xx and network errors, waiting a little longer each time.
+
+    examples/getjson.py in the lab does all three. On a real server, also start the job with
+    `flock -n /tmp/fetch.lock` so two copies never run at once.
+  solve: |
+    cat > ~/incidents/py-stuck-client/fetch.py <<'S'
+    import sys
+    import time
+    import urllib.error
+    import urllib.request
+
+    url = sys.argv[1]
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(url, timeout=3) as r:
+                print(r.read().decode())
+            sys.exit(0)
+        except urllib.error.HTTPError as e:
+            if e.code < 500:
+                sys.exit(f"{url}: HTTP {e.code}")
+            print("failed:", e, file=sys.stderr)
+        except OSError as e:
+            print("failed:", e, file=sys.stderr)
+        time.sleep(0.3 * 2 ** attempt)
+    sys.exit(f"gave up on {url}")
+    S
+
+- id: py-pod-exporter
+  module: python
+  boss: true
+  title: The exporter that dies when you need it
+  level: 3
+  par: 20
+  lab: python
+  alert: "TargetDown: pod-exporter has no data, and the Pods dashboard is empty"
+  story: |
+    `~/incidents/py-pod-exporter/exporter.py` turns `pods.json` (saved from kubectl every minute) into
+    numbers for Prometheus. It has **three** problems:
+
+    - whenever a pod is `Pending`, `/metrics` breaks completely, right when you want to look at it,
+    - on good days the numbers never change until someone restarts it,
+    - Prometheus, on another machine, can't connect at all. From this machine it works.
+
+    Fix `exporter.py` (not `pods.json`). `/metrics` must show, from the file **as it is now**:
+    `pods{phase="Running"} 3` (one line for each phase) and `pod_restarts_total 10`.
+
+    Run it with `python3 exporter.py &` (port 8199, or `$PORT`) and stop it with `fuser -k 8199/tcp`.
+  setup: |
+    set -e; : "${HOME:?}"
+    D="$HOME/incidents/py-pod-exporter"; rm -rf "$D"; mkdir -p "$D"; cd "$D"
+    fuser -k 8199/tcp >/dev/null 2>&1 || true
+    cp "$SANDBOX/envs/python/files/data/pods.json" pods.json
+    cat > exporter.py <<'S'
+    #!/usr/bin/env python3
+    """exporter.py: pod counts and restarts from pods.json, as Prometheus metrics."""
+    import json
+    import os
+    from collections import Counter
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    PORT = int(os.environ.get("PORT", "8199"))
+
+    with open("pods.json") as f:
+        PODS = json.load(f)["items"]
+
+
+    def metrics():
+        phases = Counter(p["status"]["phase"] for p in PODS)
+        restarts = 0
+        for p in PODS:
+            for c in p["status"]["containerStatuses"]:
+                restarts += c["restartCount"]
+        lines = [f'pods{{phase="{phase}"}} {n}' for phase, n in sorted(phases.items())]
+        lines.append(f"pod_restarts_total {restarts}")
+        return "\n".join(lines) + "\n"
+
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path == "/healthz":
+                self.reply(200, "ok\n")
+            elif self.path == "/metrics":
+                self.reply(200, metrics())
+            else:
+                self.reply(404, "not found\n")
+
+        def reply(self, status, text):
+            body = text.encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+
+    if __name__ == "__main__":
+        ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+    S
+  check: |
+    t=$(mktemp -d); pid=""; trap '[ -n "$pid" ] && kill $pid 2>/dev/null; rm -rf "$t"' EXIT
+    cp ~/incidents/py-pod-exporter/exporter.py "$t/" && cp "$SANDBOX/envs/python/files/data/pods.json" "$t/" && cd "$t" || exit 1
+    fuser -k 8194/tcp >/dev/null 2>&1; sleep 0.2
+    PORT=8194 python3 exporter.py >/dev/null 2>&1 & pid=$!
+    ip=$(hostname -i | awk '{print $1}')
+    for i in $(seq 30); do curl -fs -m 2 "$ip:8194/healthz" >/dev/null && break; sleep 0.1; done
+    a=$(curl -fs -m 5 "$ip:8194/metrics") || exit 1
+    echo "$a" | grep -qx 'pods{phase="Running"} 3' && echo "$a" | grep -qx 'pods{phase="Pending"} 1' && echo "$a" | grep -Eqx 'pod_restarts_total 10(\.0)?' || exit 1
+    sed 's/"restartCount": 7/"restartCount": 17/' pods.json > new.json && mv new.json pods.json
+    curl -fs -m 5 "$ip:8194/metrics" | grep -Eqx 'pod_restarts_total 20(\.0)?'
+  hints:
+    - "Start it and run curl localhost:8199/metrics. The traceback in the terminal names a field that one of the pods doesn't have."
+    - "Code outside any function runs once, when the program starts. What should happen on every request instead?"
+    - "127.0.0.1 only answers this machine. An empty string, \"\", listens on every address. Try it with curl $(hostname -i):8199/healthz"
+  fix: |
+    1. **The missing field.** A pending pod has no `containerStatuses`, so the loop raised a `KeyError`
+       and the whole page failed. Use `p["status"].get("containerStatuses", [])`.
+    2. **Stale numbers.** `pods.json` was read once, at the top of the file. Move the `open` and
+       `json.load` into `metrics()`, so each scrape sees the file as it is now.
+    3. **The address.** `127.0.0.1` accepts connections from the same machine only (in a container: from
+       the same container only). Listen on `""` or `0.0.0.0`.
+
+    Monitoring has to work best when everything else is broken. Try it with the odd cases on purpose:
+    no pods, a pending pod, a half-written file.
+  solve: |
+    cd ~/incidents/py-pod-exporter
+    python3 - <<'S'
+    t = open("exporter.py").read()
+    t = t.replace('with open("pods.json") as f:\n    PODS = json.load(f)["items"]\n', "")
+    t = t.replace("def metrics():\n", 'def metrics():\n    with open("pods.json") as f:\n        PODS = json.load(f)["items"]\n')
+    t = t.replace('p["status"]["containerStatuses"]', 'p["status"].get("containerStatuses", [])')
+    t = t.replace('("127.0.0.1", PORT)', '("", PORT)')
+    open("exporter.py", "w").write(t)
+    S
+
 # ---------------- Git ----------------
 - id: leaked-secret
   module: git

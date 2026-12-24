@@ -1,0 +1,171 @@
+module: python
+cards:
+  - id: python-why
+    type: concept
+    title: Bash or Python?
+    lesson: first
+    body: |
+      **Bash** is best for running a few commands in a row.
+
+      **Python** is better once a job needs:
+      - lists, JSON or YAML
+      - retries and clear errors
+      - tests, or other people to maintain it
+
+      Both are on nearly every Linux server already.
+    try: python3 --version
+
+  - id: python-fstring
+    type: command
+    title: Fill values into text
+    lesson: first
+    cmd: "print(f\"{name} is {percent:.1f}% full\")"
+    parts:
+      - ["print(", "show this on the screen"]
+      - ["f\"", "an f-string: fill in what's between the braces"]
+      - ["{name}", "the value of the variable called name"]
+      - ["{percent:.1f}", "a number with one digit after the point"]
+      - ["% full\")", "plain text, exactly as written"]
+
+  - id: python-text-number
+    type: quiz
+    needs: [python-fstring]
+    lesson: first
+    q: "What does `print(\"5\" * 3)` show?"
+    choices: ["`555`", "`15`", "An error", "`5 5 5`"]
+    answer: 0
+    why: "The quotes make it text, and text times 3 is repeated. Anything you read from a file or an argument is text too, until you use `int()`."
+
+  - id: python-list-dict
+    type: concept
+    title: The shape of almost all data
+    lesson: data
+    body: |
+      ```python
+      services = [
+        {"name": "web", "up": True},
+        {"name": "blog", "up": False},
+      ]
+      ```
+      `[ ]` is a **list**: things in order, counted from 0. `{ }` is a **dictionary**: values with labels.
+
+      Pods, containers and GitHub runs all come to you as a list of dictionaries.
+    try: python3 examples/services.py
+
+  - id: python-get
+    type: quiz
+    needs: [python-list-dict]
+    lesson: data
+    q: "Some pods have no `\"node\"` label. Which line never crashes?"
+    choices: ["`pod.get(\"node\", \"none\")`", "`pod[\"node\"]`", "`pod[0]`", "`pod.node`"]
+    answer: 0
+    why: "`.get()` gives back your fallback when the label is missing. Square brackets raise a `KeyError`."
+
+  - id: python-indent-bug
+    type: bug
+    needs: [python-list-dict]
+    lesson: data
+    title: It should print the total once. It prints it for every service. Tap the line to blame.
+    code: |
+      down = 0
+      for s in services:
+          if not s["up"]:
+              down += 1
+          print(down, "services down")
+    bad: 5
+    why: The `print` is indented, so it's inside the loop. Move it to the left edge and it runs once, after the loop.
+
+  - id: python-silent-bug
+    type: bug
+    level: 2
+    lesson: errors
+    title: The backup failed for a week and nobody knew. Tap the line to blame.
+    code: |
+      try:
+          copy_database("/data/app.db", dest)
+          upload(dest)
+      except Exception:
+          pass
+      print("backup done")
+    bad: 5
+    why: "`pass` throws the error away, so the script says \"backup done\" and exits 0 whatever happens. Remove the try, or print the error to stderr and `sys.exit(1)`."
+
+  - id: python-subprocess
+    type: command
+    level: 2
+    title: Run a command from Python
+    lesson: cli
+    cmd: "subprocess.run([\"df\", \"-h\", path], capture_output=True, text=True, timeout=10, check=True)"
+    parts:
+      - ["[\"df\", \"-h\", path]", "the command as a list, so nothing in path can turn into an extra command"]
+      - ["capture_output=True", "keep what it prints, instead of showing it"]
+      - ["text=True", "give me text, not raw bytes"]
+      - ["timeout=10", "stop waiting after 10 seconds"]
+      - ["check=True", "raise an error if the command fails"]
+
+  - id: python-shell-quiz
+    type: quiz
+    level: 2
+    needs: [python-subprocess]
+    lesson: cli
+    q: "`subprocess.run(f\"ls {folder}\", shell=True)`. What's the danger?"
+    choices: ["A folder named `x; rm -rf ~` runs a second command", "It's slow", "`ls` doesn't work from Python", "It needs root"]
+    answer: 0
+    why: "With `shell=True` the text goes to a shell, which obeys `;` and `$( )`. Pass a list and it's just an odd folder name."
+
+  - id: python-venv
+    type: concept
+    level: 2
+    title: One box of packages per project
+    lesson: project
+    body: |
+      ```
+      python3 -m venv .venv
+      .venv/bin/pip install requests
+      .venv/bin/pip freeze > requirements.txt
+      ```
+      The box (`.venv`) stays on this machine. The list (`requirements.txt`) goes in Git, and rebuilds the same box anywhere.
+
+      `externally-managed-environment` is the system telling you to do exactly this.
+
+  - id: python-timeout-scenario
+    type: scenario
+    level: 3
+    lesson: api
+    setup: "A cron job calls an API every 5 minutes. This morning there are 140 copies of it running, all stuck, and the server is out of memory."
+    q: What was missing from the script?
+    choices: ["A timeout on the request", "More memory", "A faster loop", "A newer Python"]
+    answer: 0
+    why: "The API took the call and never answered, so every copy waited forever. `urlopen(url, timeout=5)` ends each one. A lock (`flock`) also keeps two copies from running at once."
+
+  - id: python-retry-quiz
+    type: quiz
+    level: 3
+    lesson: api
+    q: Which answers are worth trying again?
+    choices: ["503, and connection refused", "404 and 401", "Every one of them", "None of them"]
+    answer: 0
+    why: Those may pass by themselves. A 4xx means your request is wrong, and it'll be just as wrong next time.
+
+  - id: python-order-bugfix
+    type: order
+    level: 3
+    lesson: tests
+    title: A bug report comes in. What do you do, in order?
+    steps:
+      - "Write a test that shows the bug"
+      - "Run it and see it fail"
+      - "Fix the code"
+      - "Run all the tests and see them pass"
+      - "Commit the test and the fix together"
+    why: If you never see the test fail, you don't know that it tests the bug. Keeping it means the bug can't quietly come back.
+
+  - id: python-health-scenario
+    type: scenario
+    level: 4
+    lesson: service
+    setup: "Your `/healthz` page also checks the database. The database is slow for a minute, and Kubernetes restarts all six copies of the app at once."
+    q: What's the better design?
+    choices: ["Liveness only says \"this program answers\"; the database check goes in readiness", "Remove both checks", "Run twelve copies", "Restart the database as well"]
+    answer: 0
+    why: Restarting the app can't fix the database. A failed readiness check only stops traffic to that copy, and traffic comes back by itself.

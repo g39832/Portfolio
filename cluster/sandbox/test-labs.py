@@ -30,7 +30,7 @@ a = ap.parse_args()
 SB, WORK = a.sandbox, a.work
 COURSE = os.path.join(SB, "course")
 BEFORE = os.path.join(WORK, ".docker-before.json")
-LABS = "linux bash git k8s net containers docker security backups ci iac".split()
+LABS = "linux bash python git k8s net containers docker security backups ci iac".split()
 
 
 def docker_state():
