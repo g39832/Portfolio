@@ -40,7 +40,7 @@ export const projects = [
       'One modular Express codebase on Render with Supabase Postgres: tenant isolation enforced in the API and again in the database, SQL migrations with fingerprints, audit logging, a Docker backup toolbox (pg_dump + age encryption to Backblaze B2), and CI that runs the full test suite on every pull request.',
     impact:
       'Live in production with its first customer moved over with every record intact, about 600 automated tests including an audit that proves no company can see another\'s data, and new companies can start without a new deployment.',
-    github: 'https://github.com/g39832/Full_Devries',
+    repoPrivate: true,
   },
   {
     id: 'foodschool',
