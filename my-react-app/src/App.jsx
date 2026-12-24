@@ -397,7 +397,7 @@ function App() {
                     </svg>
                     See My Work
                   </a>
-                  <a href="/resume.pdf?v=8" target="_blank" rel="noopener noreferrer" className="btn btn-outline">
+                  <a href="/resume.pdf?v=9" target="_blank" rel="noopener noreferrer" className="btn btn-outline">
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                       <path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm-1 7V3.5L18.5 9H13zM6 20V4h5v7h7v9H6z"/>
                     </svg>
@@ -812,7 +812,7 @@ function App() {
                 </Reveal>
                 <Reveal delay={240}>
                   <a
-                    href="/resume.pdf?v=8"
+                    href="/resume.pdf?v=9"
                     download
                     className="contact-link"
                   >

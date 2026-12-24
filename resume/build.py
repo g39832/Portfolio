@@ -112,6 +112,7 @@ SKILLS = {
 EDU = [("Computer & Information Technology", "2026 – Present", "SKYCTC, Southcentral Kentucky Community & Technical College"),
        ("High School Diploma", "", "South Warren High School · GPA 3.9 unweighted / 4.1 weighted")]
 CERTS = ["Python Certification", "HTML/CSS Certification", "Microsoft Workspace Certification"]
+CERTS_FROM = "Certiport, 2024"
 
 CSS = """
 @page { size: Letter; margin: 0.38in 0.5in; }
@@ -167,7 +168,7 @@ def section(name, v, key):
     if name == "edu":
         edu = "".join(f'<div class="item"><div class="row"><span><b>{e(a)}</b> · <span class="sub">{e(c)}</span></span><span class="r">{e(b)}</span></div></div>' for a, b, c in EDU)
         certs = "".join(f"<li>{e(c)}</li>" for c in CERTS)
-        return f'<h2>Education</h2>{edu}<h2>Certifications</h2><p>{" · ".join(e(c) for c in CERTS)}</p>'
+        return f'<h2>Education</h2>{edu}<h2>Certifications</h2><p>{" · ".join(e(c) for c in CERTS)} <span class="sub">({e(CERTS_FROM)})</span></p>'
 
 
 def page(key):
