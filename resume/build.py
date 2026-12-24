@@ -69,7 +69,8 @@ EXPERIENCE = [
          "it": ["Build and support small business apps for local clients, from requirements to deployment and support."],
      }},
     {"role": "Student IT Technician", "org": "South Warren High School", "when": "2024 – 2026 · Bowling Green, KY",
-     "bullets": {"all": ["Two years supporting the school's IT team: troubleshooting and repairing student and staff devices, and resolving hardware, software and network issues."]}},
+     "bullets": {"all": ["Two years supporting the school's IT team: troubleshooting and repairing student and staff devices, and resolving hardware, software and network issues.",
+                         "Wrote a small Python script for the school."]}},
 ]
 
 PROJECTS = {
