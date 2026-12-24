@@ -5,6 +5,7 @@
     POST /api/apps         save one application (new if it has no id)
     POST /api/apps/delete  {"id": ...}
     POST /api/answers      replace the whole answer list
+    POST /api/practice     {"key","text","rating"}  save one interview-practice answer
     GET  /dl/dev|devops|it   the resume PDF from graysoncodes.org as a real download (good file name)
     GET  /dl/letter?type=pdf|docx|rtf|txt&company=..&text=..   a cover letter as a file (letter.py)
     POST /api/finds/refresh  run the job finder now (finder.py; it also runs every 6 hours)
@@ -119,6 +120,15 @@ class H(BaseHTTPRequestHandler):
                 if not isinstance(data, list):
                     return self.send(400, {"error": "bad answers"})
                 state["answers"] = data
+            elif self.path == "/api/practice":
+                key = data.get("key") if isinstance(data, dict) else None
+                rating = data.get("rating", "") if key else ""
+                if not isinstance(key, str) or not 0 < len(key) <= 80 or rating not in ("", "again", "ok", "solid"):
+                    return self.send(400, {"error": "bad practice answer"})
+                old = state.setdefault("practice", {}).get(key, {})
+                state["practice"][key] = {
+                    "text": str(data.get("text", ""))[:8000], "rating": rating or old.get("rating", ""),
+                    "n": old.get("n", 0) + bool(rating), "last": time.strftime("%Y-%m-%d")}
             else:
                 return self.send(404, {"error": "not found"})
             save(state)

@@ -23,6 +23,7 @@ data:
         POST /api/apps         save one application (new if it has no id)
         POST /api/apps/delete  {"id": ...}
         POST /api/answers      replace the whole answer list
+        POST /api/practice     {"key","text","rating"}  save one interview-practice answer
         GET  /dl/dev|devops|it   the resume PDF from graysoncodes.org as a real download (good file name)
         GET  /dl/letter?type=pdf|docx|rtf|txt&company=..&text=..   a cover letter as a file (letter.py)
         POST /api/finds/refresh  run the job finder now (finder.py; it also runs every 6 hours)
@@ -137,6 +138,15 @@ data:
                     if not isinstance(data, list):
                         return self.send(400, {"error": "bad answers"})
                     state["answers"] = data
+                elif self.path == "/api/practice":
+                    key = data.get("key") if isinstance(data, dict) else None
+                    rating = data.get("rating", "") if key else ""
+                    if not isinstance(key, str) or not 0 < len(key) <= 80 or rating not in ("", "again", "ok", "solid"):
+                        return self.send(400, {"error": "bad practice answer"})
+                    old = state.setdefault("practice", {}).get(key, {})
+                    state["practice"][key] = {
+                        "text": str(data.get("text", ""))[:8000], "rating": rating or old.get("rating", ""),
+                        "n": old.get("n", 0) + bool(rating), "last": time.strftime("%Y-%m-%d")}
                 else:
                     return self.send(404, {"error": "not found"})
                 save(state)
@@ -598,7 +608,7 @@ data:
       --bg:#0f1115; --panel:#15181e; --ink:#eceef2; --ink-2:#aab1bd; --ink-3:#7e8696; --line:#252a32; --hover:#1b1f27;
       --accent:#8aa0ff; --accent-soft:#1c2442; --ok:#6fd396; --ok-soft:#15261d; --bad:#ff7d95; --bad-soft:#2c1820;
       --warn:#f0b04a; --warn-soft:#2a2110; --fill:#3a2f10; --on-accent:#0f1115; color-scheme:dark; } }
-    * { box-sizing:border-box; }
+    * { box-sizing:border-box; } [hidden] { display:none !important; }
     html { background:var(--bg); -webkit-text-size-adjust:100%; }
     body { margin:0; background:var(--bg); color:var(--ink); font:400 15px/1.55 var(--sans); -webkit-font-smoothing:antialiased; }
     a { color:var(--accent); }
@@ -736,6 +746,16 @@ data:
     .ans .q span:last-child { display:flex; gap:6px; flex:none; }
     ol li { margin:4px 0; }
 
+    /* practice */
+    .pq { font:600 20px/1.35 var(--sans); letter-spacing:-.015em; margin:10px 0 14px; }
+    .pbar { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .points { margin:0; padding:0; list-style:none; }
+    .points label { display:flex; gap:10px; align-items:flex-start; margin:0; padding:7px 0; font-size:14.5px; color:var(--ink); cursor:pointer; }
+    .points input { width:17px; height:17px; flex:none; margin:3px 0 0; accent-color:var(--accent); }
+    .rate { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; } .rate .btn { flex:1 1 120px; justify-content:center; }
+    .r-again { color:var(--bad); } .r-ok { color:var(--warn); } .r-solid { color:var(--ok); }
+    .late { color:var(--bad); }
+
     /* phone */
     .tabbar { display:none; }
     @media (max-width:820px) {
@@ -753,7 +773,7 @@ data:
       .brand p { display:none; } .minis { display:none; }
       .goal { border-bottom:0; padding-bottom:0; } .goal .big { font-size:26px; }
       .stats { grid-template-columns:repeat(2,1fr); }
-      .tabbar { display:grid; grid-template-columns:repeat(6,1fr); position:fixed; left:0; right:0; bottom:0; z-index:5;
+      .tabbar { display:grid; grid-template-columns:repeat(7,1fr); position:fixed; left:0; right:0; bottom:0; z-index:5;
         background:color-mix(in srgb, var(--panel) 92%, transparent); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
         border-top:1px solid var(--line); padding:6px 4px calc(6px + env(safe-area-inset-bottom)); }
       .tabbar button { all:unset; display:grid; justify-items:center; gap:2px; font-size:11px; color:var(--ink-3); padding:4px 0; cursor:pointer; }
@@ -794,6 +814,7 @@ data:
         <button data-t="ready" class="on">Ready to apply <span class="count" id="nReady"></span></button>
         <button data-t="finds">New finds <span class="count" id="nFinds"></span></button>
         <button data-t="tracker">Tracker <span class="count" id="nTrack"></span></button>
+        <button data-t="practice">Interview practice <span class="count" id="nPrac"></span></button>
         <button data-t="tailor">Tailor a posting</button>
         <button data-t="answers">Answer bank</button>
         <button data-t="profile">Profile text</button>
@@ -824,6 +845,24 @@ data:
       <div class="finder-bar"><span class="muted" id="finderInfo"></span><button class="g" id="findNow">Check now</button></div>
       <div class="flag" style="margin:0 0 14px">These come from open job boards, not Handshake. Before applying, make sure the company is real. Never pay for anything or do an interview over Telegram or WhatsApp.</div>
       <div id="flist"></div>
+    </section>
+
+    <section id="practice">
+      <div class="page-head"><h2>Interview practice</h2><p>Pick a job and get about ten questions based on it and on your own projects. Answer out loud first, then check what you covered. Questions you mark <b>Needs work</b> come back first.</p></div>
+      <div id="phome">
+        <div class="card">
+          <label for="pjob" style="margin-top:0">Which job?</label>
+          <select id="pjob"></select>
+          <div id="pinfo"></div>
+          <details class="addjob" style="margin-top:12px"><summary id="pdescSum">Paste the job posting for better questions</summary>
+            <textarea id="pdesc" aria-label="Job posting text" placeholder="Copy the whole description from the job page"></textarea>
+            <button class="g" id="pdescSave" style="margin-top:8px">Save posting</button>
+          </details>
+          <div class="acts" style="padding:14px 0 0;border:0;background:none"><button class="b" id="pstart">Start practice</button><button class="g" id="pweak">Only what needs work</button></div>
+        </div>
+        <div class="card"><h3 style="margin-top:0">How you're doing</h3><div id="pstats"></div></div>
+      </div>
+      <div id="psession" hidden></div>
     </section>
 
     <section id="tailor">
@@ -906,6 +945,7 @@ data:
       <button data-t="ready" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5.5A1.5 1.5 0 0 1 9.5 4h5A1.5 1.5 0 0 1 16 5.5V7"/></svg>Apply</button>
       <button data-t="finds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Finds<i class="dot" id="dFinds" hidden></i></button>
       <button data-t="tracker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Tracker</button>
+      <button data-t="practice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Practice</button>
       <button data-t="tailor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4l6 6-10 10H4v-6z"/></svg>Tailor</button>
       <button data-t="answers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Answers</button>
       <button data-t="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profile</button>
@@ -1147,13 +1187,16 @@ data:
           <td data-l="Follow up" class="num ${late?'due':''}">${f ? (late ? "Today: " : "") + f : ""}</td>
           <td data-l="Status"><select data-f="status">${STATUSES.map(s=>`<option ${s===a.status?"selected":""}>${s}</option>`).join("")}</select></td>
           <td data-l="Notes"><input data-f="notes" value="${esc(a.notes)}" placeholder="recruiter name, next step..."></td>
-          <td data-l=""><button class="g" data-del>✕</button></td></tr>`;
+          <td data-l=""><button class="g" data-prac>Practice</button> <button class="g" data-del aria-label="Delete">✕</button></td></tr>`;
       }).join("") || `<tr><td colspan="8" class="muted">Nothing sent yet. When you apply to a job on the Ready to apply page, tap "I applied" and it shows up here.</td></tr>`;
       document.querySelectorAll("#rows [data-f]").forEach(el => el.onchange = () => {
         const id = el.closest("tr").dataset.id, a = state.apps.find(x=>x.id===id);
         a[el.dataset.f] = el.value;
         if (el.dataset.f === "status" && el.value === "Applied" && !a.applied) a.applied = today();
         api("/api/apps", a);
+      });
+      document.querySelectorAll("#rows [data-prac]").forEach(b => b.onclick = () => {
+        if (!session || confirmLeave(b)) { session = null; pjob = b.closest("tr").dataset.id; renderPractice(); show("practice"); }
       });
       document.querySelectorAll("#rows [data-del]").forEach(b => b.onclick = () => {
         const id = b.closest("tr").dataset.id, a = state.apps.find(x=>x.id===id);
@@ -1312,7 +1355,7 @@ data:
             flag:[f.flag, t.miss.length ? "Not on your resume, don't claim: " + t.miss.join(", ") : ""].filter(Boolean).join(". "),
             steps:["Tap Open job and find the Apply button on that page.", "Upload the resume named above (tap PDF to save it first).",
                    "Paste the cover letter, then fill in the yellow sentence (why this company).", "Come back and tap I applied."],
-            letter:t.letter, why:t.why};
+            letter:t.letter, why:t.why, desc:(f.desc||"").slice(0,6000)};
           api("/api/finds/take", {id: f.id, app});
         };
       });
@@ -1344,7 +1387,200 @@ data:
     document.querySelectorAll("button.qb").forEach(b => b.onclick = () =>
       copyText(b.dataset.q).then(() => { b.textContent = "Copied"; b.classList.add("ok"); setTimeout(() => { b.textContent = "Copy"; b.classList.remove("ok"); }, 1200); }));
     if (matchMedia("(max-width:820px)").matches) $("#quick").open = false;
-    function renderAll() { renderReady(); renderFinds(); renderTracker(); renderAnswers(); }
+    // ---------------- interview practice ----------------
+    // The points are true facts about Grayson's work (same source as the resume). Keep them true.
+    // kind: about | project | tech | people. tracks: which jobs it suits. w: words in the job that call for it.
+    // bank: also show the matching answer from the Answer bank.
+    const QUESTIONS = [
+      {id:"tell", kind:"about", must:1, q:"Tell me about yourself.", bank:"Tell us about yourself", p:["Who you are now: IT technician at Dispo Tech, CIT student at SKYCTC","One thing you built that people use every day (Dispodex)","One more proof: the live CRM or your cluster, whichever fits this job","Why this kind of role is next","Under 90 seconds"]},
+      {id:"ai", kind:"about", must:1, w:["claude","ai","copilot"], q:"Do you use AI tools like Claude Code or Copilot? How do you know the code is right?", p:["Say plainly that you use them, and for what","The parts you own: talking to users, deciding what to build, testing it and running it","How you check: automated tests, trying the page yourself, reading the change","One time the tool got something wrong and how you caught it","Be ready to explain any part of a project you bring up"]},
+      {id:"history", kind:"about", q:"Walk me through your work history.", p:["South Warren High School IT team, 2024 to 2026: student and staff devices","Dispo Tech, 2024 to now: 500+ devices repaired and set up, then the shop's software","Client work, 2024 to now: the CRM and the cooking school app","Give dates that match your resume"]},
+      {id:"weak", kind:"about", q:"What's a weakness, or something you're working on?", p:["A real one that isn't the core of this job","What you're doing about it now","A sign it's getting better","Example: most of your work has been solo, so you want more code review from senior engineers"]},
+
+      {id:"dispodex", kind:"project", tracks:["dev","it"], bank:"Describe a project you're proud of", q:"Walk me through a project you're proud of.", p:["The problem: an old PHP tool, several people editing, no history or backups","What you built: a Django app with a status board, labels and Square sync","A hard choice and why you made it","The result: 1,400+ items, 190+ tests, used by the shop every day","What you'd do differently"]},
+      {id:"square", kind:"project", tracks:["dev"], w:["api","integration","webhook","rest"], q:"Tell me about an integration you built. What happens when the other service is down?", p:["Dispodex syncs both ways with Square, the shop's register","Changes go into a job queue, so staff never wait on Square","Failed jobs retry instead of being lost","Webhooks from Square are signed, and the signature is checked","How you'd notice a sync that keeps failing"]},
+      {id:"tenant", kind:"project", tracks:["dev","devops"], w:["saas","postgres","multi-tenant","security","full stack","full-stack"], q:"Your CRM serves several companies. How do you stop one from seeing another's data?", p:["The server takes the company only from the signed-in session, never from the request","PostgreSQL row-level security checks it again","If the company is missing, the database returns nothing (it fails closed)","Tests try to reach another company's data and must fail","Why two layers: one bug shouldn't leak data"]},
+      {id:"migrate", kind:"project", tracks:["dev","devops"], w:["migration","customer","production"], q:"Tell me about moving a live customer to a new system.", p:["The first CRM customer moved into the multi-company app","Checked that every record came across","Had a written plan to go back if it failed","The old address forwards to the new one, so nobody got lost"]},
+      {id:"cluster", kind:"project", tracks:["devops"], w:["kubernetes","k8s","gitops","platform"], q:"Walk me through your homelab. What happens after you run git push?", p:["Three nodes: a mini PC and two Raspberry Pis running k3s","GitHub Actions checks the code and builds images for ARM and x86","Images go to GitHub's registry; Argo CD applies the manifests from Git","Prometheus, Grafana and Loki watch it, with alerts to Discord and your phone","What you'd change for a real company, such as a highly available control plane"]},
+      {id:"outage", kind:"project", tracks:["devops","it"], w:["incident","on call","on-call","reliability","sre"], bank:"Describe a hard technical problem you solved", q:"Tell me about an outage you handled.", p:["What people noticed first","How you narrowed it down (the kernel logs)","The cause: the main drive failed to wake from a power-saving mode","The fix, and what stops it happening again: watchdog, self-heal script, power-on after loss","What you wrote down afterward"]},
+
+      {id:"python", kind:"tech", tracks:["dev","devops"], w:["python","django","flask"], q:"In Python, what's the difference between a list, a tuple, a set and a dict? When do you use each?", p:["List: ordered, can change","Tuple: ordered, can't change, so it can be a dict key","Set: no duplicates, fast 'is it in here?' checks","Dict: look up a value by its key","One real use from your own code"]},
+      {id:"django", kind:"tech", tracks:["dev"], w:["django","orm"], q:"A Django page is slow. How do you find out why and fix it?", p:["Measure first: count the queries and time them","Look for one query per row (the N+1 problem)","select_related for foreign keys, prefetch_related for many-to-many and reverse links","Add an index for columns you filter or sort by","Load one page of results at a time, then measure again"]},
+      {id:"react", kind:"tech", tracks:["dev"], w:["react","frontend","front end","front-end","next.js"], q:"In React, what makes a component re-render, and when would you use useEffect?", p:["Its state changes, its parent re-renders, or a context it uses changes","useEffect is for syncing with something outside React: a timer, a subscription, a request","The dependency list decides when it runs again; return a cleanup function","You don't need an effect to calculate something from props or state"]},
+      {id:"ts", kind:"tech", tracks:["dev"], w:["typescript","javascript"], q:"Why use TypeScript instead of plain JavaScript? What can't it catch?", p:["Finds wrong names and missing values before you run the code","Makes changes across many files safer, and editors more helpful","Types are gone when the code runs, so data from an API still needs checking","'any' switches the protection off"]},
+      {id:"sql", kind:"tech", tracks:["dev","devops"], w:["sql","postgres","database","data"], q:"What is a database index? When does it help, and what does it cost?", p:["A sorted lookup, so the database doesn't read every row","Helps columns you filter, join or sort by","Costs disk space and makes writes slower","Check with EXPLAIN that it's actually used","Little help on tiny tables or columns with few different values"]},
+      {id:"join", kind:"tech", tracks:["dev"], w:["sql","data","postgres"], q:"Explain INNER JOIN and LEFT JOIN with an example.", p:["INNER: only rows that match in both tables","LEFT: every row from the first table, with NULLs where nothing matches","Example: all clients, including ones with no invoices, needs a LEFT JOIN","A WHERE on the second table can turn a LEFT JOIN back into an INNER one"]},
+      {id:"api", kind:"tech", tracks:["dev"], w:["api","rest","backend","back-end","full-stack","full stack"], q:"Design an API to create an invoice. What would you think about?", p:["POST /invoices returns 201 and the new invoice","Check the input; 400 for bad data, 401 not signed in, 403 not allowed","Work out the totals on the server, never trust the browser's","A repeated request shouldn't make two invoices (an idempotency key)","Save the invoice and its lines in one transaction"]},
+      {id:"test", kind:"tech", tracks:["dev","devops"], w:["test","testing","quality","qa"], q:"How do you decide what to test?", p:["Start with what would hurt most: money, permissions, lost data","Many quick unit tests, fewer tests of whole features, a few in a real browser","Every bug you fix gets a test first","A test that fails at random is a bug too: find the random part and control it"]},
+      {id:"debug", kind:"tech", tracks:["dev","devops","it"], w:["support","debug","troubleshoot"], q:"A user says the app is broken. You can't reproduce it. What do you do?", p:["Ask what they did, what they expected and what they saw, plus when","Check the logs and error reports for that time and user","Match their setup: browser, device, account, data","Change one thing at a time","Tell them what you know and when you'll update them"]},
+      {id:"git", kind:"tech", tracks:["dev","devops"], w:["git","github"], q:"What's the difference between merge and rebase? How do you undo a commit you already pushed?", p:["Merge keeps both histories and adds a merge commit","Rebase replays your commits on top, for a straight history","Don't rebase work other people have already pulled","Undo a pushed commit with git revert, which adds a new commit"]},
+      {id:"k8s", kind:"tech", tracks:["devops"], w:["kubernetes","k8s","container"], q:"A Kubernetes pod is stuck in CrashLoopBackOff. How do you work out why?", p:["kubectl describe pod: events, exit code, failed probes","kubectl logs --previous: output from the crash itself","Usual causes: bad config or secret, wrong command, out of memory, failing liveness probe","Look at what changed last, and roll back if people are affected"]},
+      {id:"docker", kind:"tech", tracks:["devops","dev"], w:["docker","container"], q:"How do you make a Docker image smaller and safer?", p:["Multi-stage build: build tools stay out of the final image","A slim base image, pinned to a version","Copy the dependency list first so that layer is cached","Don't run as root","Never bake in secrets; scan the image (you use Trivy)"]},
+      {id:"cicd", kind:"tech", tracks:["devops"], w:["ci","ci/cd","pipeline","deploy","github actions"], q:"What belongs in a good CI/CD pipeline? How do you roll back?", p:["Lint, tests, build, security scan, then deploy","Build once and deploy that same image everywhere","Tag images by commit so you know exactly what's running","Rollback: put the last good version back in Git and let Argo CD apply it","Database changes need their own plan"]},
+      {id:"iac", kind:"tech", tracks:["devops"], w:["terraform","infrastructure as code","ansible"], q:"What does Terraform's state file do? How is Terraform different from Ansible?", p:["State links your code to the real resources","Keep it in shared, locked storage; it can contain secrets","plan shows the changes before apply makes them","Terraform creates infrastructure; Ansible sets up what's on the machines","Be honest about your level: you know the basics"]},
+      {id:"monitor", kind:"tech", tracks:["devops"], w:["monitoring","observability","prometheus","grafana","metrics"], q:"What would you alert on for a web service? What wouldn't you?", p:["What users feel: errors, slowness, being down","What will soon hurt: disk filling up, failed or missing backups","Every alert should need someone to act","Dashboards, not alerts, for things that are only interesting"]},
+      {id:"backup", kind:"tech", tracks:["devops","it"], w:["backup","disaster","recovery"], q:"How do you know a backup actually works?", p:["You restore it. A backup nobody has restored is only a hope","Keep copies in more than one place, one of them off-site","Encrypt them, and store the key somewhere else","Alert when a backup is missing, not only when it fails"]},
+      {id:"linux", kind:"tech", tracks:["devops"], w:["linux","bash","systems"], q:"A Linux server is slow. What do you check first?", p:["top or htop: processor, memory, load","df -h for a full disk; free -h for swapping","journalctl and dmesg for errors","ss for network connections","What changed recently?"]},
+      {id:"nonet", kind:"tech", tracks:["it","devops"], w:["network","dns","help desk","support","tcp/ip"], q:"Someone says 'the internet is down'. Walk me through it.", p:["One person or everyone? One site or all of them?","Cable or Wi-Fi, and does it have an IP address?","Ping the router, then 8.8.8.8, then a name","If the number works but the name doesn't, it's DNS","Tell them what you found in plain words and write it down"]},
+      {id:"slowpc", kind:"tech", tracks:["it"], w:["windows","hardware","desktop"], q:"A Windows laptop is very slow. How do you diagnose it?", p:["Ask when it started and what changed","Task Manager: processor, memory, disk, startup apps","Drive health and free space","Malware scan, updates and drivers","Heat and memory tests; back up before any big fix"]},
+      {id:"ticket", kind:"tech", tracks:["it"], w:["ticket","service desk","help desk","customer"], q:"Three tickets arrive at once. How do you choose which one to do first?", p:["How many people are stuck, and how badly","Anything about security or data loss goes up the list","Reply to all three so nobody is left wondering","Pass it on when it's beyond you, with notes on what you tried"]},
+
+      {id:"feedback", kind:"people", tracks:["dev","devops","it"], bank:"Tell us about working with a team or client", q:"Tell me about a time a user or client wanted something changed.", p:["Situation: who they were and what bothered them","What you did: repeat it back, build it, show them","Result: what got better for them","The cooking school app and the CRM are good examples"]},
+      {id:"mistake", kind:"people", tracks:["dev","devops","it"], q:"Tell me about a mistake you made at work.", p:["Pick a real one, and own it in one sentence","What you did right away","What you changed so it can't happen again","Don't blame anyone else"]},
+      {id:"disagree", kind:"people", tracks:["dev","devops","it"], q:"Tell me about a time you disagreed with someone about how to do something.", p:["What each of you wanted and why","How you listened and looked for facts","What you decided together","How it went, even if you were wrong"]},
+      {id:"learn", kind:"people", tracks:["dev","devops","it"], q:"Tell me about something hard you taught yourself.", p:["Why you needed it","How you learned: a small project, breaking it, fixing it","How long it took and what tripped you up","What you built with it, such as your cluster"]},
+      {id:"remote", kind:"people", tracks:["dev","devops","it"], q:"How do you stay on track and keep people informed when you work remotely?", p:["Share progress before anyone has to ask","Write decisions down","Say you're stuck early, with what you've tried","A real example from your client work"]},
+    ];
+    // Asked for in a posting but not on the resume: practise the honest answer.
+    const GAPS = [["AWS",/\baws\b|amazon web services/i,"Supabase, Render and your own cluster"],["Azure",/\bazure\b/i,"Render, Supabase and your own cluster"],["Google Cloud",/\bgcp\b|google cloud/i,"Render, Supabase and your own cluster"],["C# / .NET",/c#|\.net\b/i,"Python, TypeScript and some Java"],["Go",/\bgolang\b|\bGo\b(?= (?:and|or|experience|developer|services)|[,/)])/,"Python and TypeScript"],["Ruby",/\bruby\b/i,"Python and Django, which work much like Ruby on Rails"],["Kotlin",/\bkotlin\b/i,"Java basics and TypeScript"],["Next.js",/next\.?js/i,"React with Vite"],["Angular",/\bangular\b/i,"React and TypeScript"],["Vue",/\bvue\b/i,"React"],["MongoDB",/\bmongodb?\b/i,"PostgreSQL and SQLite"],["Active Directory",/active directory/i,"user accounts and permissions in the systems you run"],["PowerShell",/powershell/i,"Bash and Python scripting"],["Selenium / Playwright",/selenium|playwright/i,"testing in headless Chrome"],["Salesforce",/salesforce/i,"building a CRM yourself"],["ServiceNow",/servicenow/i,"documenting repairs at the shop"]];
+    const RATE = {again:"Needs work", ok:"Getting there", solid:"Solid"};
+    const KIND = {about:"About you", company:"This company", project:"Your projects", tech:"Technical", gap:"Something you haven't used", people:"Working with people", end:"Your turn to ask"};
+    let pjob = "", session = null, ptimer = null;
+
+    const wordHit = (text, w) => new RegExp("(^|[^a-z0-9])" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "($|[^a-z0-9])", "i").test(text);
+    const prac = key => (state.practice || {})[key] || {};
+    function practiceJobs() {
+      const order = {Interview:0, Offer:1, "Followed up":2, Applied:3, Saved:4};
+      return state.apps.filter(a => a.status in order).sort((a,b) => order[a.status]-order[b.status] || (b.applied||"").localeCompare(a.applied||"") || a.company.localeCompare(b.company));
+    }
+    // Every question that fits this job, each with the key its answer is saved under.
+    function questionsFor(app) {
+      const text = [app?.role, app?.flag, app?.desc, app?.where].filter(Boolean).join(" ");
+      const track = app?.resume in RESUMES ? app.resume : "dev";
+      const all = QUESTIONS.filter(x => !x.tracks || x.tracks.includes(track) || (x.kind === "tech" && app && x.w?.some(w => wordHit(text, w))))
+        .map(x => ({...x, key:x.id, fit:(x.must ? 10 : 0) + (x.w || []).filter(w => wordHit(text, w)).length + (x.tracks?.[0] === track ? .5 : 0)}));
+      if (app) {
+        all.push({key:"why:"+app.id, kind:"company", fit:10, q:`Why do you want to work at ${app.company}?`,
+          p:["One specific thing about them: a product you tried, or something on their site","How it connects to work you've already done","What you'd get better at there","Nothing that would fit any company"]});
+        GAPS.filter(g => g[1].test(text)).forEach(g => all.push({key:"gap:"+g[0], kind:"gap", fit:5, q:`This job mentions ${g[0]}. What's your experience with it?`,
+          p:["Be honest about your level in the first sentence",`The closest thing you have done: ${g[2]}`,"How you'd get up to speed in the first few weeks","If you've tried it since, say exactly what you made"]}));
+      }
+      all.push({key:app ? "ask:"+app.id : "ask", kind:"end", fit:10, q:"What questions do you have for us?",
+        p:["What would I work on in the first three months?","How does the team review code and share knowledge?","What's the hardest part of this job right now?","What happens next, and when?","Something specific about their product"]});
+      return all;
+    }
+    const URGENT = {again:0, "":1, ok:2, solid:3};
+    function pickSession(app, weakOnly) {
+      const all = questionsFor(app);
+      const sort = l => l.map(x => [x, Math.random()]).sort((a,b) => (URGENT[prac(a[0].key).rating||""] - URGENT[prac(b[0].key).rating||""]) || b[0].fit-a[0].fit || a[1]-b[1]).map(x => x[0]);
+      if (weakOnly) return sort(all.filter(x => prac(x.key).rating === "again")).slice(0, 10);
+      const take = (k, n) => sort(all.filter(x => x.kind === k)).slice(0, n);
+      const about = [...all.filter(x => x.kind === "about" && x.must), ...take("about", 9).filter(x => !x.must).slice(0, app ? 0 : 1)];
+      return [...about, ...take("company", 1), ...take("project", 2), ...take("tech", 3), ...take("gap", 1), ...take("people", 1), ...take("end", 1)];
+    }
+    const pApp = () => state.apps.find(a => a.id === pjob);
+    function renderPractice() {
+      const tried = Object.values(state.practice || {}).filter(x => x.rating);
+      const weak = tried.filter(x => x.rating === "again").length;
+      $("#nPrac").textContent = weak || "";
+      if (session) return;                       // never redraw over an answer being typed
+      clearInterval(ptimer);
+      $("#phome").hidden = false; $("#psession").hidden = true;
+      const jobs = practiceJobs();
+      if (pjob && !pApp()) pjob = "";
+      $("#pjob").innerHTML = `<option value="">General practice (no job)</option>` + ["Interview","Offer","Followed up","Applied","Saved"].map(st => {
+        const l = jobs.filter(a => a.status === st);
+        return l.length ? `<optgroup label="${st === "Saved" ? "Not applied yet" : st}">${l.map(a => `<option value="${esc(a.id)}">${esc(a.company)}: ${esc(a.role)}</option>`).join("")}</optgroup>` : "";
+      }).join("");
+      $("#pjob").value = pjob;
+      const app = pApp(), all = questionsFor(app);
+      const weakHere = all.filter(x => prac(x.key).rating === "again").length;
+      $("#pinfo").innerHTML = app?.flag ? `<div class="flag" style="margin:12px 0 0"><b>Know before you talk to them:</b> ${esc(app.flag)}</div>` : "";
+      $("#pdesc").closest("details").hidden = !app;
+      $("#pdescSum").textContent = app?.desc ? "Posting saved. Edit it" : "Paste the job posting for better questions";
+      $("#pdesc").value = app?.desc || "";
+      $("#pweak").hidden = !weakHere; $("#pweak").textContent = `Only what needs work (${weakHere})`;
+      const c = r => all.filter(x => prac(x.key).rating === r).length;
+      $("#pstats").innerHTML = `<div class="stats" style="margin:0"><div><b class="num">${c("solid")}</b>solid</div><div><b class="num">${c("ok")}</b>getting there</div><div><b class="num ${c("again") ? "due" : ""}">${c("again")}</b>needs work</div><div><b class="num">${all.length - c("solid") - c("ok") - c("again")}</b>not tried</div></div>
+        <p class="muted" style="margin:12px 0 0">${all.length} questions fit ${app ? esc(app.company) : "general practice"}. Common questions count for every job.</p>`;
+    }
+    $("#pjob").onchange = e => { pjob = e.target.value; renderPractice(); };
+    $("#pdescSave").onclick = async e => {
+      const a = pApp(), b = e.target; if (!a) return;
+      try { await api("/api/apps", {...a, desc:$("#pdesc").value.trim().slice(0, 12000)}); b.textContent = "Saved"; }
+      catch { b.textContent = "Couldn't save. Is Tailscale on?"; }
+      setTimeout(() => b.textContent = "Save posting", 2000);
+    };
+    function startPractice(weakOnly) {
+      const list = pickSession(pApp(), weakOnly);
+      if (!list.length) return;
+      session = {list, i:0, done:[]};
+      $("#phome").hidden = true; $("#psession").hidden = false;
+      showQuestion();
+    }
+    $("#pstart").onclick = () => startPractice(false);
+    $("#pweak").onclick = () => startPractice(true);
+    function confirmLeave(b) {
+      if (b.dataset.sure) return true;
+      b.dataset.sure = 1; b.textContent = "Leave the current practice?"; return false;
+    }
+    async function savePractice(key, text, rating) {
+      const r = await fetch("/api/practice", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({key, text, rating})});
+      if (!r.ok) throw new Error("not saved");
+      state.practice = (await r.json()).practice;
+    }
+    // On a phone the header is tall: go straight to the question.
+    const toSession = () => matchMedia("(max-width:820px)").matches ? $("#psession").scrollIntoView({block:"start"}) : window.scrollTo({top:0});
+    function showQuestion() {
+      clearInterval(ptimer);
+      const s = session, x = s.list[s.i], old = prac(x.key);
+      const saved = x.bank && state.answers.find(a => a.q === x.bank);
+      $("#psession").innerHTML = `<div class="card">
+        <div class="pbar"><span class="muted">${KIND[x.kind]} · ${s.i+1} of ${s.list.length}</span><button class="g" data-end>End</button></div>
+        <div class="meter" style="margin-top:10px"><i style="width:${s.i/s.list.length*100}%"></i></div>
+        <div class="pq" tabindex="-1">${esc(x.q)}</div>
+        <div class="pbar" style="justify-content:flex-start"><button class="g" data-time>Start timer</button><span class="num" data-clock>0:00</span><span class="muted">aim for 1 to 2 minutes</span></div>
+        <label for="ptext">Notes or your answer (optional)</label>
+        <textarea id="ptext" maxlength="8000" placeholder="Say it out loud first. Then jot down what you want to remember.">${esc(old.text)}</textarea>
+        <div data-hide style="margin-top:12px"><button class="b" data-show>Show what to cover</button></div>
+        <div data-cover hidden>
+          <h3>Tick what you covered</h3>
+          <ul class="points">${x.p.map(p => `<li><label><input type="checkbox"><span>${esc(p)}</span></label></li>`).join("")}</ul>
+          ${saved ? `<details class="addjob" style="margin-top:8px"><summary>Your saved answer from the Answer bank</summary><div class="out" style="margin-top:8px">${highlight(saved.a)}</div></details>` : ""}
+          <h3>How did it go?</h3>
+          <div class="rate">${Object.entries(RATE).map(([k,v]) => `<button class="btn r-${k}" data-r="${k}">${v}</button>`).join("")}</div>
+          <p class="muted" data-err role="status" style="margin:10px 0 0"></p>
+        </div></div>`;
+      const el = $("#psession");
+      toSession(); el.querySelector(".pq").focus({preventScroll:true});
+      el.querySelector("[data-time]").onclick = e => {
+        clearInterval(ptimer);
+        const t0 = Date.now(), clock = el.querySelector("[data-clock]");
+        e.target.textContent = "Restart timer"; clock.textContent = "0:00"; clock.classList.remove("late");
+        ptimer = setInterval(() => { const n = Math.floor((Date.now()-t0)/1000); clock.textContent = Math.floor(n/60) + ":" + String(n%60).padStart(2,"0"); clock.classList.toggle("late", n > 120); }, 500);
+      };
+      el.querySelector("[data-show]").onclick = () => { clearInterval(ptimer); el.querySelector("[data-hide]").hidden = true; el.querySelector("[data-cover]").hidden = false; };
+      el.querySelector("[data-end]").onclick = async e => {
+        const text = $("#ptext").value.trim();
+        if (text !== (old.text || "")) {
+          try { await savePractice(x.key, text, ""); }
+          catch { if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = "Not saved. End anyway?"; return; } }
+        }
+        finishPractice();
+      };
+      el.querySelectorAll("[data-r]").forEach(b => b.onclick = async () => {
+        el.querySelectorAll("[data-r]").forEach(o => o.disabled = true);
+        try { await savePractice(x.key, $("#ptext").value.trim(), b.dataset.r); }
+        catch { el.querySelector("[data-err]").textContent = "Couldn't save that. Is Tailscale on? Your notes are still here, so try again."; el.querySelectorAll("[data-r]").forEach(o => o.disabled = false); return; }
+        s.done.push([x, b.dataset.r]);
+        if (++s.i < s.list.length) showQuestion(); else finishPractice();
+      });
+    }
+    function finishPractice() {
+      clearInterval(ptimer);
+      const done = session.done; 
+      if (!done.length) { session = null; renderPractice(); return; }
+      const weak = done.filter(d => d[1] === "again");
+      $("#psession").innerHTML = `<div class="card"><h3 style="margin-top:0">Practice done</h3>
+        <div class="pq">${weak.length ? `${weak.length} to work on, ${done.length - weak.length} in good shape` : "Nothing marked as needs work"}</div>
+        ${done.map(([x,r]) => `<div class="prow"><span>${esc(x.q)}</span><b class="r-${r}" style="flex:none">${RATE[r]}</b></div>`).join("")}
+        <div class="acts" style="padding:16px 0 0;border:0;background:none">${weak.length ? `<button class="b" data-again>Try those again</button>` : ""}<button class="g" data-home>Back to practice</button></div></div>`;
+      $("#psession [data-home]").onclick = () => { session = null; renderPractice(); };
+      if (weak.length) $("#psession [data-again]").onclick = () => { session = {list:weak.map(d => d[0]), i:0, done:[]}; showQuestion(); };
+      toSession();
+    }
+
+    function renderAll() { renderReady(); renderFinds(); renderTracker(); renderAnswers(); renderPractice(); }
     api("/api/state").catch(e => { $("#rlist").innerHTML = `<div class="card">Can't reach the Job Kit server (${esc(e.message)}). Is Tailscale on?</div>`; });
     </script>
     </body>
@@ -1374,7 +1610,7 @@ spec:
   template:
     metadata:
       labels: {app: jobkit}
-      annotations: {jobkit/code: "295c7992f859"}   # changes when the code does, so pods restart
+      annotations: {jobkit/code: "86bd615d057d"}   # changes when the code does, so pods restart
     spec:
       nodeSelector: {kubernetes.io/hostname: minipc}
       securityContext: {runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000, runAsNonRoot: true}
