@@ -5,16 +5,6 @@
 #   read: how much of it can be studied by reading (Grayson would rather read than watch)
 #   group: heading it sits under, in the order the groups first appear
 certs:
-  - title: "GitHub Foundations"
-    group: "Do these first"
-    by: "GitHub"
-    why: "You use GitHub every day already, so this is the quickest one to earn."
-    read: "Nearly all reading: text modules with short quizzes."
-    check: "Free for verified students while vouchers last. Verify with your school account, then look for the certification offer in the Student Pack before you book."
-    url: "https://education.github.com/experiences/foundations_certificate"
-    links:
-      - {title: "Student Developer Pack", url: "https://education.github.com/pack"}
-      - {title: "Exam page and study modules", url: "https://learn.microsoft.com/en-us/credentials/certifications/github-foundations/"}
   - title: "Claude Code in action"
     group: "Do these first"
     by: "Anthropic"
