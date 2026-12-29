@@ -89,6 +89,10 @@ data:
             icon: mdi-school
             href: http://100.65.25.77:30410/
             description: The course - lessons, quizzes, labs and your progress
+        - Free Certs:
+            icon: mdi-certificate
+            href: http://100.65.25.77:30410/#/certs
+            description: 21 free certifications, DevOps first
         - DevOps Links:
             icon: mdi-bookshelf
             href: http://100.65.25.77:30402
@@ -341,7 +345,7 @@ spec:
       annotations:
         # Homepage doesn't notice ConfigMap changes (subPath mounts). Add 1 to this number in the
         # same commit as a config change, and Argo CD restarts Homepage with the new config.
-        homelab/config-version: "17"
+        homelab/config-version: "18"
     spec:
       serviceAccountName: homepage
       automountServiceAccountToken: true

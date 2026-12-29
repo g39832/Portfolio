@@ -267,6 +267,10 @@
         ${st.review_due ? tile("#/review", `${st.review_due} question${st.review_due === 1 ? "" : "s"} to review`, "The ones you missed come back until they stick.")
           : tile("#/reps", "Easy reps", `One-tap questions · ${st.reps_today}/${st.reps_goal} today`)}
       </div>
+      ${(() => { const cs = COURSE.certs || [], got = S.progress.resources || {}, left = cs.filter((c) => !got[c.url]); if (!cs.length) return "";
+        return `<h2>Free certifications <a class="h2link fine" href="#/certs">all ${cs.length} →</a></h2>
+        <div class="lessons">${left.slice(0, 4).map((c) => `<a class="card lesson-row" href="#/certs"><span class="st"></span><span><b>${esc(c.title)}</b><br><small>${esc(c.by)} · ${esc(c.read || "")}</small></span><span class="muted">→</span></a>`).join("")}</div>
+        <p style="margin:12px 0 0"><a class="btn" href="#/certs">See all ${cs.length} free certs →</a> <span class="muted">${cs.length - left.length} earned</span></p>`; })()}
       <h2>The path <a class="h2link fine" href="#/topics">all topics →</a></h2>
       ${window.Play.stagesList()}
       <div class="stats">
