@@ -1,0 +1,40 @@
+# Free certifications worth earning, in the order to do them (the #/certs page). Free means the exam
+# too, not only the course. Offers change, so each note says what to check before booking.
+# Links and prices looked at on 2026-12-29.
+#   links: the first one is the main button; the rest are for studying
+certs:
+  - title: GitHub Foundations
+    by: GitHub
+    why: "You use GitHub every day already, so this is the quickest one to earn."
+    check: "Free for verified students while vouchers last. Verify with your school account, then look for the certification offer in the Student Pack before you book."
+    url: "https://education.github.com/experiences/foundations_certificate"
+    links:
+      - {title: Student Developer Pack, url: "https://education.github.com/pack"}
+      - {title: Exam page and study modules, url: "https://learn.microsoft.com/en-us/credentials/certifications/github-foundations/"}
+  - title: Oracle Cloud Infrastructure Foundations Associate
+    by: Oracle
+    why: "Puts a cloud certification on your resume. It covers the same basics every cloud has: compute, storage, networking, security."
+    check: "Needs a free Oracle account. Make sure the exam shows $0 before you book it."
+    url: "https://mylearn.oracle.com/ou/learning-path/become-an-oci-foundations-associate/163541"
+    links:
+      - {title: All of Oracle's free training, url: "https://mylearn.oracle.com/ou/story/163512"}
+  - title: "freeCodeCamp: Python"
+    by: freeCodeCamp
+    why: "Backs up the Python you already write. Finish the course work, then pass the exam."
+    check: "Always free."
+    url: "https://www.freecodecamp.org/learn/python-v9/"
+  - title: "freeCodeCamp: Relational Databases"
+    by: freeCodeCamp
+    why: "SQL shows up in nearly every developer job. Do the SQL topic here first and most of it will be review."
+    check: "Always free."
+    url: "https://www.freecodecamp.org/learn/relational-databases-v9/"
+  - title: "freeCodeCamp: JavaScript"
+    by: freeCodeCamp
+    why: "The base under React and Node, which local developer jobs ask for."
+    check: "Always free."
+    url: "https://www.freecodecamp.org/learn/javascript-v9/"
+  - title: Oracle Cloud Infrastructure Architect Associate
+    by: Oracle
+    why: "The hardest one here and the one that says the most. The course alone is 27+ hours, so save it for last."
+    check: "Take Foundations first. Make sure the exam shows $0 before you book it."
+    url: "https://learn.oracle.com/ols/learning-path/become-an-oci-architect-associate/163512/162234"

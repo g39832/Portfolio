@@ -260,6 +260,23 @@ def load_resources():
 RESOURCES, RES_PROBLEMS = load_resources()
 
 
+def load_certs():
+    path, problems = os.path.join(HERE, "certs.yaml"), []
+    if not os.path.exists(path):
+        return [], problems
+    certs = yaml.safe_load(open(path, encoding="utf-8")).get("certs") or []
+    for c in certs:
+        for x in [c] + (c.get("links") or []):
+            if not (x.get("title") and str(x.get("url", "")).startswith("https://")):
+                problems.append(f"certs: needs a title and an https url ({x})")
+    return certs, problems
+
+
+CERTS, CERT_PROBLEMS = load_certs()
+PROBLEMS += CERT_PROBLEMS
+CERT_URLS = {c["url"] for c in CERTS}
+
+
 # ---------- the time-boxed event (event.yaml): the Event tab and the Discord reminder ----------
 
 SPRINT_XP = {"learn": 25, "project": 50}
@@ -1577,7 +1594,7 @@ def act_boss_submit(body):
 
 def act_resource(body):
     url = body["url"]
-    if url not in RESOURCE_URLS:
+    if url not in RESOURCE_URLS and url not in CERT_URLS:
         raise KeyError(url)
     with LOCK:
         p = load_progress()
@@ -1631,7 +1648,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/course":
                 return self.send(200, {"modules": public_course(), "problems": PROBLEMS, "cards": public_cards(),
                                        "levels": LEVEL_NAMES, "videos": public_videos(),
-                                       "roadmap": ROADMAP, "challenges": public_challenges(), "resources": RESOURCES,
+                                       "roadmap": ROADMAP, "challenges": public_challenges(), "resources": RESOURCES, "certs": CERTS,
                                        "ranks": RANKS, "hint_penalty": HINT_PENALTY, "ch_xp": CH_XP,
                                        "boss_pools": {m: len(boss_pool(m)) for m in BOSS_TASK},
                                        "event": public_event(), "gyms": gym.summary()})

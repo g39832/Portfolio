@@ -149,6 +149,11 @@
         ${prev ? `<a class="btn ghost" href="#/t/${prev.id}">← ${D.esc(prev.title)}</a>` : "<span></span>"}
         ${nxt ? `<a class="btn ghost" href="#/t/${nxt.id}">${D.esc(nxt.title)} →</a>` : ""}</div>`;
     const strip = $(".tstrip .on"); if (strip) strip.scrollIntoView({ block: "nearest", inline: "center" });
+    wireTicks();
+  };
+
+  // Tick boxes for outside links (resources and certifications), saved with the rest of the progress.
+  const wireTicks = () => {
     D.view.querySelectorAll("[data-res]").forEach((cb) => cb.addEventListener("change", async () => {
       try {
         const r = await D.api("resource", { url: cb.dataset.res, on: cb.checked });
@@ -157,6 +162,19 @@
         D.toast(cb.checked ? (r.xp ? `Nice. +${r.xp} XP` : "Ticked") : "Unticked");
       } catch { cb.checked = !cb.checked; D.toast("Couldn't save that. Try again?"); }
     }));
+  };
+
+  // ---------- #/certs ----------
+  const certs = () => {
+    stop(); D.setNav("certs"); D.lessonPage(false);
+    const list = C().certs || [], rd = S().progress.resources || {};
+    D.view.innerHTML = `<h1 class="page-title">Free certifications</h1>
+      <p class="sub">Free online, exam included. Work down the list and tick each one off once you've passed. ${list.filter((c) => rd[c.url]).length} of ${list.length} earned.</p>
+      <div class="reslist">${list.map((c, i) => `<div class="card res ${rd[c.url] ? "on" : ""}"><input type="checkbox" id="cert-${i}" data-res="${D.esc(c.url)}" ${rd[c.url] ? "checked" : ""} aria-label="Earned: ${D.esc(c.title)}">
+        <div><label for="cert-${i}"><b>${i + 1}. ${D.esc(c.title)}</b></label><small>${D.inline(c.why || "")}</small><small>${D.inline(c.check || "")}</small>
+        <div class="row" style="margin-top:10px;flex-wrap:wrap"><a class="btn" style="color:var(--accent-ink)" href="${D.esc(c.url)}" target="_blank" rel="noopener">Open on ${D.esc(c.by)} ↗</a>
+        ${(c.links || []).map((l) => `<a class="btn ghost" href="${D.esc(l.url)}" target="_blank" rel="noopener">${D.esc(l.title)} ↗</a>`).join("")}</div></div></div>`).join("")}</div>`;
+    wireTicks();
   };
 
   const chCard = (c) => {
@@ -346,5 +364,5 @@
       el.textContent = mmss(left); el.parentElement.classList.toggle("over", left < 30); if (left <= 0) submit(); }, 500);
   };
 
-  window.Play = { mount: (d) => { D = d; }, topics, hub, board, challenge, bossPage, stop, rankCard: () => rankCard(S().stats), topicStrip, stagesList };
+  window.Play = { mount: (d) => { D = d; }, topics, hub, certs, board, challenge, bossPage, stop, rankCard: () => rankCard(S().stats), topicStrip, stagesList };
 })();

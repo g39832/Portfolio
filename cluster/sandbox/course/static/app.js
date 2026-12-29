@@ -168,7 +168,7 @@
     learn: [["topics", "Topics", "#/topics"], ["videos", "Watch-alongs", "#/videos"]],
     practice: [["labs", "Hands-on labs", "#/labs"], ["challenges", "Break/fix incidents", "#/challenges"]],
     review: [["review", "Quiz review", "#/review"], ["reps", "Easy reps", "#/reps"], ["feed", "Feed", "#/feed"]],
-    plan: [["roadmap", "Roadmap", "#/roadmap"], ["event", "Event", "#/event"]],
+    plan: [["roadmap", "Roadmap", "#/roadmap"], ["certs", "Free certs", "#/certs"], ["event", "Event", "#/event"]],
   };
   const setNav = (name) => {
     const sec = Object.keys(SECTIONS).find((k) => k === name || SECTIONS[k].some((x) => x[0] === name)) || "home";
@@ -217,7 +217,7 @@
     if (e.kind === "challenge") { const c = (COURSE.challenges || []).find((c) => c.id === e.ref); return `Incident fixed: ${c ? c.title : e.ref}`; }
     if (e.kind === "bossquiz") { const m = COURSE.modules.find((m) => m.id === e.ref); return `Boss quiz: ${m ? m.title : e.ref}`; }
     if (e.kind === "boss") { const m = COURSE.modules.find((m) => m.id === e.ref); return `Boss beaten: ${m ? m.badge || m.title : e.ref} ★`; }
-    if (e.kind === "resource") { const r = Object.values(COURSE.resources || {}).flat().find((r) => r.url === e.ref); return `Resource done: ${r ? r.title : e.ref}`; }
+    if (e.kind === "resource") { const r = Object.values(COURSE.resources || {}).flat().concat(COURSE.certs || []).find((r) => r.url === e.ref); return `Resource done: ${r ? r.title : e.ref}`; }
     if (e.kind === "reps") return `Reps: ${e.n} answered${e.understood ? `, ${e.understood} understood` : ""}${e.goal ? " · goal done" : ""}`;
     if (e.kind === "card") { const c = (COURSE.cards || []).find((c) => c.id === e.ref); return c ? `Feed: ${c.title || c.q}` : "Feed card"; }
     return null;
@@ -823,6 +823,7 @@
       else if (h === "event" && COURSE.event) eventPage();
       else if (h.startsWith("event/") && COURSE.event) eventPage(decodeURIComponent(h.slice(6)));
       else if (h === "labs") labsPage();
+      else if (h === "certs") window.Play.certs();
       else if (h === "roadmap") roadmapPage();
       else if (h.startsWith("roadmap/")) roadmapPage(decodeURIComponent(h.slice(8)));
       else if (h === "videos") videosPage();
