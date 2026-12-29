@@ -1,0 +1,51 @@
+#!/bin/bash
+# campus: your own Linux server for the degree courses. It's a container in the lab's private Docker
+# that boots systemd like a real server. You have sudo on it, and you can break it: `campus reset`.
+#   campus            log in as student          campus reset    start again with a clean server (keeps ~/)
+#   campus up [-q]    start it (builds it once)  campus wipe     clean server AND clean home folder
+#   campus status     is it running?             campus stop     switch it off
+set -uo pipefail
+NAME="${CAMPUS_NAME:-campus}"; IMG=campus-server
+SRC="${SANDBOX:-/opt/sandbox}/data/campus"
+want="$(cat "$SRC/Dockerfile" "$SRC/make-class.py" | md5sum | cut -c1-12)"
+say() { [ "${quiet:-}" = 1 ] || echo "$@"; }
+
+up() {
+  exec 9>"/tmp/.campus-$NAME.lock"; flock 9          # the page and the terminal may both start it
+  if [ "$(docker inspect -f '{{.State.Running}}' "$NAME" 2>/dev/null)" != true ]; then
+    if ! docker inspect "$NAME" >/dev/null 2>&1; then
+      if ! docker image inspect "$IMG:$want" >/dev/null 2>&1; then
+        exec 8>/tmp/.campus-build.lock; flock 8
+        if ! docker image inspect "$IMG:$want" >/dev/null 2>&1; then
+          say "Building your campus server. This happens once and takes about 2 minutes..."
+          docker build -q -t "$IMG:$want" "$SRC" >/tmp/campus-build.log 2>&1 || { echo "The build failed:"; tail -5 /tmp/campus-build.log; return 1; }
+        fi
+        exec 8>&-
+      fi
+      docker run -d --name "$NAME" --hostname campus --restart unless-stopped \
+        --cgroupns=private --security-opt writable-cgroups=true --cap-add SYS_PTRACE --tmpfs /run --tmpfs /run/lock \
+        --memory 768m --memory-swap 768m --pids-limit 600 --cpus 1.5 -v "$NAME-home:/home/student" "$IMG:$want" >/dev/null || return 1
+    else
+      docker start "$NAME" >/dev/null || return 1
+    fi
+  fi
+  for _ in $(seq 60); do
+    case "$(docker exec "$NAME" systemctl is-system-running 2>/dev/null)" in running|degraded) break ;; esac
+    sleep 0.5
+  done
+  have="$(docker inspect -f '{{.Config.Image}}' "$NAME")"
+  [ "$have" = "$IMG:$want" ] || say "(A newer campus server is available. Run 'campus reset' outside it when you want it. Your home folder stays.)"
+  exec 9>&-
+}
+
+case "${1:-login}" in
+  up) [ "${2:-}" = -q ] && quiet=1; up ;;
+  login) up || exit 1; exec docker exec -it -u student -w /home/student -e TERM=xterm-256color -e LANG=en_US.UTF-8 "$NAME" bash -l ;;
+  reset|wipe)
+    docker rm -f "$NAME" >/dev/null 2>&1
+    [ "$1" = wipe ] && docker volume rm "$NAME-home" >/dev/null 2>&1
+    up && echo "Your campus server is new again." ;;
+  status) docker ps -a --filter "name=^$NAME$" --format '{{.Names}}: {{.Status}}' | grep . || echo "$NAME: not made yet" ;;
+  stop) docker stop "$NAME" >/dev/null && echo "Stopped." ;;
+  *) sed -n '2,6p' "$0" | sed 's/^# //'; exit 2 ;;
+esac

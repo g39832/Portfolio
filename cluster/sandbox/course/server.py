@@ -16,6 +16,8 @@ anything sent by the browser. They run as the terminal's own user with the lab's
 so they can't do anything you couldn't do in that lab's terminal.
 """
 import glob, hashlib, json, os, random, shutil, subprocess, threading, time
+import academy  # the degree program (course/academy.py)
+import quick  # short study on a phone, from the same courses (course/quick.py)
 import gym  # Docker gym drills (course/gym.py), page static/gym.html
 from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -216,7 +218,7 @@ MILESTONES = {ms["id"] for st in ROADMAP for ms in st["milestones"]}
 
 # ---------- break/fix challenges (challenges.yaml) and outside resources (resources.yaml) ----------
 
-LABS = {"linux", "bash", "python", "sql", "git", "k8s", "net", "containers", "docker", "security", "backups", "ci", "iac", "projects", "pi"}
+LABS = {"linux", "bash", "python", "sql", "git", "k8s", "net", "containers", "docker", "security", "backups", "ci", "iac", "projects", "pi", "campus"}
 CH_XP = {1: 30, 2: 50, 3: 80}       # first solve, by level
 GOLD_BONUS = 20                     # first time under par
 HINT_PENALTY = 60                   # seconds added to your time per hint you open
@@ -328,6 +330,7 @@ def load_event():
 
 EVENT, EV_PROBLEMS = load_event()
 PROBLEMS += EV_PROBLEMS
+PROBLEMS += academy.PROBLEMS
 EV_QUESTS = {q["id"]: q for tr in (EVENT or {}).get("tracks", []) for q in tr["quests"]}
 
 
@@ -1651,7 +1654,15 @@ def act_resource(body):
     return {"ok": True, "xp": gained}
 
 
-ACTIONS = {"read": act_read, "walk": act_walk, "open": act_open, "check": act_check, "quiz": act_quiz,
+def log_academy(kind, ref, xp):
+    with LOCK:
+        p = load_progress()
+        event(p, kind, ref, xp)
+        save_progress(p)
+
+
+academy.LOG = log_academy
+ACTIONS = academy.ACTIONS | quick.ACTIONS | {"read": act_read, "walk": act_walk, "open": act_open, "check": act_check, "quiz": act_quiz,
            "review-answer": act_review_answer, "settings": act_settings, "reset-lesson": act_reset_lesson,
            "feed-seen": act_feed_seen, "feed-answer": act_feed_answer, "feed-like": act_feed_like,
            "feed-save": act_feed_save, "feed-folder": act_feed_folder, "feed-settings": act_feed_settings,
@@ -1706,6 +1717,10 @@ class Handler(BaseHTTPRequestHandler):
                 skip = {x for x in q.get("skip", [""])[0].split(",") if x}
                 n = max(1, min(20, int(q.get("n", ["8"])[0])))
                 return self.send(200, {"items": reps_batch(p, n, q.get("module", [""])[0] or None, skip)})
+            if path.startswith("/api/quick/"):
+                return self.send(200, quick.get(unquote(path[len("/api/quick/"):]), parse_qs(urlparse(self.path).query)))
+            if path.startswith("/api/academy"):
+                return self.send(200, academy.get(unquote(path[len("/api/academy"):])))
             if path == "/api/state":
                 return self.send(200, state())
             if path == "/api/gym":

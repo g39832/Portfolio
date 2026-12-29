@@ -1,1 +1,2 @@
 *.sh text eol=lf
+cluster/sandbox/campus text eol=lf

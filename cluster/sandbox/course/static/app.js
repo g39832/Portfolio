@@ -7,7 +7,7 @@
   const wide = matchMedia("(min-width: 1000px)");
   let COURSE = null, S = null, termLab = null, termHidden = localStorage.getItem("termHidden") === "1";
 
-  const LAB_NAMES = { linux: "Linux & the shell", bash: "Bash scripting", python: "Python for DevOps", sql: "SQL & databases", git: "Git & GitHub", k8s: "Kubernetes", net: "Networking",
+  const LAB_NAMES = { campus: "Your campus server", linux: "Linux & the shell", bash: "Bash scripting", python: "Python for DevOps", sql: "SQL & databases", git: "Git & GitHub", k8s: "Kubernetes", net: "Networking",
     containers: "Containers", docker: "Docker & networking", security: "Security", backups: "Backups", ci: "CI/CD & YAML",
     iac: "Ansible & OpenTofu", projects: "Projects", pi: "Real Pi (SSH)" };
 
@@ -165,9 +165,9 @@
      small tabs under the bar (hidden on lessons and the full-screen Feed). */
   const SECTIONS = {
     home: [],
-    learn: [["topics", "Topics", "#/topics"], ["videos", "Watch-alongs", "#/videos"]],
+    learn: [["program", "Program", "#/program"], ["record", "Your record", "#/record"], ["topics", "Topic lessons", "#/topics"], ["videos", "Watch-alongs", "#/videos"]],
     practice: [["labs", "Hands-on labs", "#/labs"], ["challenges", "Break/fix incidents", "#/challenges"]],
-    review: [["review", "Quiz review", "#/review"], ["reps", "Easy reps", "#/reps"], ["feed", "Feed", "#/feed"]],
+    review: [["quick", "Quick study", "#/quick"], ["feed", "Feed", "#/feed"], ["reps", "Easy reps", "#/reps"], ["review", "Quiz review", "#/review"]],
     plan: [["roadmap", "Roadmap", "#/roadmap"], ["certs", "Free certs", "#/certs"], ["event", "Event", "#/event"]],
   };
   const setNav = (name) => {
@@ -198,6 +198,7 @@
   };
 
   const describe = (e) => {
+    if (e.kind === "academy" || e.kind === "quick") return window.Academy.describe(e);
     const [key, sub] = e.ref.split(/[#?]/), x = find(key);
     const name = x ? x.l.title : key;
     if (e.kind === "task") { const t = x && x.l.tasks[+sub]; return `Task done: ${t ? t.title : name}`; }
@@ -250,16 +251,13 @@
     const gym = gyms.find((g) => g.lab === "docker") || gyms[0];
     const ev = COURSE.event ? sprintInfo() : null, evOn = ev && !(ev.today > ev.ev.end && ev.n === ev.total);
     const tile = (href, title, line) => `<a class="card tile" href="${href}"><b>${title}</b><small class="muted">${line}</small></a>`;
+    // The degree program comes first (academy.js fills it in). The shorter topic lessons and everything else follow.
     view.innerHTML = `
-      <p class="eyebrow">DevOps Path</p>
-      <h1 class="page-title">${st.lessons_done ? "Welcome back." : "Let's start."}</h1>
-      <p class="sub">How software gets built, shipped and kept running: write code, package it in a container, test it in a pipeline, run it on a cluster, and watch it in production. Read a little, then do it for real in a terminal.</p>
-      ${nx ? `<a class="continue" href="#/l/${nx.key}" style="text-decoration:none;color:inherit">
-        <span class="eyebrow">${isDone(nx.key) ? "Review" : lessonState(nx.key).read ? "Continue" : "Up next"} · ${esc(nx.m.title)}</span>
-        <h2>${esc(nx.l.title)}</h2>
-        <span class="muted">${nx.l.quiz.length ? `About ${nx.l.minutes || 10} min · ` : ""}${nx.l.walk.length} small steps</span>
-        <span class="btn">${lessonState(nx.key).read ? "Pick up where you left off" : "Start lesson"} →</span></a>`
-        : `<div class="continue"><h2>You finished the whole course.</h2><span class="muted">Keep your streak going in Review, or redo the capstone.</span></div>`}
+      <div id="achome"><p class="muted">One moment…</p></div>
+      <${isPhone() ? "details class=\"more\"><summary>Topic lessons, labs and everything else</summary>" : "div>"}
+      <h2>Shorter topic lessons</h2>
+      <p class="muted">All of DevOps in small lessons. Good for a first look at what comes later in the program.</p>
+      ${nx ? `<a class="card lesson-row" href="#/l/${nx.key}"><span class="st"></span><span><b>${esc(nx.l.title)}</b><br><small>${esc(nx.m.title)} · ${nx.l.walk.length} small steps</small></span><span class="muted">${lessonState(nx.key).read ? "Continue" : "Start"}</span></a>` : ""}
       <div class="tiles">
         ${gym ? (() => { const n = Math.min(gymDone(gym), gym.steps); return tile(`/gym/${gym.lab}`, gym.lab === "docker" ? "Docker gym: ship an app" : esc(gym.title) + " lab",
           `${esc(gym.blurb)} · ${n ? `${n}/${gym.steps} steps` : `${gym.steps} steps`}`); })() : ""}
@@ -293,7 +291,8 @@
       <h2>Settings</h2>
       <label class="switch"><input type="checkbox" id="unlockall" ${S.progress.unlock_all ? "checked" : ""}> Open every lesson so you can jump to any topic (turn off to go in order)</label>
       <p class="muted" style="font-size:14px">Your progress is saved on the server (in the labs' volume), so it's the same on your phone and PC.</p>
-      </details>`;
+      </details></${isPhone() ? "details" : "div"}>`;
+    window.Academy.home($("#achome")).catch((e) => { console.error(e); const el = $("#achome"); if (el) el.innerHTML = `<div class="card"><p>Couldn't load your course. <a href="">Try again</a></p></div>`; });
     $("#unlockall").addEventListener("change", async (e) => { await api("settings", { unlock_all: e.target.checked }); await refresh(); toast(e.target.checked ? "Every lesson is open" : "Lessons open one at a time"); });
   };
 
@@ -813,9 +812,11 @@
     if (!/^(feed|saved)/.test(h)) { window.Feed.leave(); }
     window.Play.stop();
     window.Reps.stop();
+    window.Academy.stop();
     window.Feed.closeSheet();
     try {
       if (!h) home();
+      else if (window.Academy.is(h)) await window.Academy.route(h);
       else if (h === "feed" || h.startsWith("feed/")) await window.Feed.feed(decodeURIComponent(h.slice(5)) || null);
       else if (h === "saved") window.Feed.saved();
       else if (h.startsWith("saved/")) { const [f, id] = h.slice(6).split("/"); window.Feed.saved(decodeURIComponent(f), id === undefined ? undefined : decodeURIComponent(id)); }
@@ -853,6 +854,7 @@
       window.Play.mount({ api, refresh, toast, esc, inline, md, setNav, lessonPage, view, state: () => S, course: () => COURSE,
         setTerm, showTab, isPhone, notFound, labName: (lab) => LAB_NAMES[lab] || lab });
       window.Reps.mount({ api, refresh, toast, esc, inline, md, setNav, lessonPage, view, notFound, state: () => S, course: () => COURSE });
+      window.Academy.mount({ api, refresh, toast, esc, inline, md, setNav, lessonPage, view, notFound, setTerm, showTab, isPhone, state: () => S, course: () => COURSE });
       if (COURSE.problems && COURSE.problems.length) console.warn("course problems:", COURSE.problems);
       route();
     } catch (e) {

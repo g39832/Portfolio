@@ -1,0 +1,63 @@
+id: linux1
+code: LNX 101
+title: Linux 1
+subtitle: The system, the shell and the server
+credits: 4
+hours: 130
+weeks: 14
+pass: 80
+about: |
+  Linux runs almost every server you'll ever work on. In this course you learn it from the bottom: what a file really is, how programs start and talk to each other, who may do what, and why a machine gets slow. Then you use that to build, secure, repair and automate a server.
+
+  You start with no knowledge at all. You finish by repairing a broken server from one sentence of an unhappy user, and by running a small web service that looks after itself.
+prerequisites: None. If you can use a web browser, you can start.
+objectives:
+  - Explain what the kernel does, and what happens between pressing Enter and seeing the output.
+  - Work with files, links, archives and devices, and say what happens on the disk when you do.
+  - Answer questions about large logs with pipes, regular expressions, sed and awk.
+  - Give people and programs exactly the permissions they need, and find out why access is refused.
+  - Follow a process through its life, and use signals, priorities, /proc and strace to see what it's doing.
+  - Measure processor, memory and disk, and find the thing that makes a server slow.
+  - Install software, write services and timers for systemd, and read their logs.
+  - Write scripts that check their input, clean up after themselves, and can safely run at night.
+  - Work on other machines over SSH, and find a network fault one layer at a time.
+grading:
+  - {id: labs, title: Labs, weight: 15, note: Each lesson has one. Your real server checks the work.}
+  - {id: quizzes, title: Quizzes, weight: 10, note: At the end of each lesson. 80% passes. Try as often as you like.}
+  - {id: tests, title: Module tests, weight: 10, note: 7 questions on the module and 3 on earlier ones. New questions each time.}
+  - {id: homework, title: Homework, weight: 15, note: Six larger tasks without hints. Partial work counts.}
+  - {id: reports, title: Lab reports, weight: 5, note: Three. You mark them against a rubric and then compare with a sample.}
+  - {id: project, title: Final project, weight: 10, note: A server that runs, repairs and backs up itself.}
+  - {id: midterm, title: Midterm exam, weight: 15, note: Modules 1 to 6. 90 minutes.}
+  - {id: final, title: Final exam, weight: 20, note: Everything. 150 minutes. You need 75% on it to pass the course.}
+rules:
+  - You pass with 80% overall and 75% on the final exam.
+  - Nothing is lost by failing. Every test and exam can be taken again, with other questions and other values. Your best result counts.
+  - Already know this? Score 90% on both exams, and you've tested out of the course.
+  - Mastery is separate from the grade. A week after a module test, you prove it again without hints. That's the best sign that it stayed.
+  - Quick study on your phone doesn't change your grade. It shows in your progress, and it brings back what you got wrong.
+schedule_note: If you give it about 9 hours a week, this takes 14 weeks. There are no deadlines. One module after another is what matters.
+schedule:
+  - [Week 1, what]
+  - [Week 2, files]
+  - [Week 3, inside]
+  - [Weeks 4 and 5, text]
+  - [Week 6, edit shell]
+  - [Week 7, midterm]
+  - [Week 8, users]
+  - [Week 9, processes]
+  - [Week 10, resources]
+  - [Weeks 11 and 12, services]
+  - [Week 13, scripting network]
+  - [Week 14, project final]
+books:
+  - {title: The Linux Command Line, by: William Shotts, url: "https://linuxcommand.org/tlcl.php", kind: Main book, note: Free. The friendliest full book on the shell. Lessons name the chapters to read.}
+  - {title: "Operating Systems: Three Easy Pieces", by: Remzi and Andrea Arpaci-Dusseau, url: "https://pages.cs.wisc.edu/~remzi/OSTEP/", kind: Theory, note: Free. The book many universities use for operating systems. You read selected chapters on processes and files.}
+  - {title: The Debian Administrator's Handbook, by: Raphaël Hertzog and Roland Mas, url: "https://debian-handbook.info/browse/stable/", kind: Reference, note: Free. For packages, services and daily care of a server.}
+  - {title: The man pages, by: The people who wrote the tools, url: "https://man7.org/linux/man-pages/", kind: Reference, note: Also on your own machine. Learning to read these is part of the course.}
+  - {title: "How Linux Works, 3rd edition", by: Brian Ward, url: "https://nostarch.com/howlinuxworks3", kind: Optional, note: Not free. The best next book if you want more on what's under the hood.}
+compare:
+  - {title: "MIT: The Missing Semester of Your CS Education", url: "https://missing.csail.mit.edu/2026/", note: "The shell, tools and scripting. We use several of its lectures."}
+  - {title: "UC Berkeley: Linux System Administration DeCal", url: "https://decal.ocf.berkeley.edu/syllabus/", note: "Packages, services, processes, networking and security, taught with labs on a real server."}
+  - {title: "CUNY City Tech: CST 2415", url: "https://www.citytech.cuny.edu/computer-systems/docs/courses/CST2415.pdf", note: "A college course on Linux administration with a similar order of topics."}
+  - {title: "LPI: the LPIC-1 exam objectives", url: "https://www.lpi.org/our-certifications/exam-101-objectives/", note: "A list from the industry of what a junior administrator should know. We used it to look for gaps."}

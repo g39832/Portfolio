@@ -59,8 +59,8 @@ RUN set -eux; cd /tmp; \
     curl -fsSL -o fit.js    "https://cdn.jsdelivr.net/npm/@xterm/addon-fit@${XTERM_FIT_VERSION}/lib/addon-fit.js"; \
     python3 /opt/sandbox/inline.py /opt/sandbox/terminal.html xterm.css xterm.js fit.js > /opt/sandbox/index.html; \
     rm -f xterm.js xterm.css fit.js; \
-    chmod +x /opt/sandbox/enter.sh /opt/sandbox/prep.sh /opt/sandbox/start.sh /opt/sandbox/learn /opt/sandbox/netlab /opt/sandbox/ask-prom /opt/sandbox/ask-logs /opt/sandbox/course/server.py /opt/sandbox/envs/*/seed.sh /opt/sandbox/data/cloud/iam-sim; \
-    ln -s /opt/sandbox/learn /usr/local/bin/learn; ln -s /opt/sandbox/netlab /usr/local/bin/netlab; ln -s /opt/sandbox/ask-prom /opt/sandbox/ask-logs /usr/local/bin/; ln -s /opt/sandbox/data/cloud/iam-sim /usr/local/bin/iam-sim; \
+    chmod +x /opt/sandbox/enter.sh /opt/sandbox/prep.sh /opt/sandbox/start.sh /opt/sandbox/learn /opt/sandbox/netlab /opt/sandbox/ask-prom /opt/sandbox/ask-logs /opt/sandbox/campus /opt/sandbox/course/server.py /opt/sandbox/envs/*/seed.sh /opt/sandbox/data/cloud/iam-sim; \
+    ln -s /opt/sandbox/learn /usr/local/bin/learn; ln -s /opt/sandbox/netlab /usr/local/bin/netlab; ln -s /opt/sandbox/ask-prom /opt/sandbox/ask-logs /opt/sandbox/campus /usr/local/bin/; ln -s /opt/sandbox/data/cloud/iam-sim /usr/local/bin/iam-sim; \
     useradd -u 1000 -m -s /bin/bash learner; mkdir -p /work && chown 1000:1000 /work
 
 ENV LANG=en_US.UTF-8 TERM=xterm-256color

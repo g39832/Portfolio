@@ -1,0 +1,51 @@
+id: devops
+title: DevOps Engineering
+subtitle: A four-year program, from your first command to running systems that others depend on
+note: This is your own program of study. It isn't an accredited degree, and no university runs it or stands behind it. It's built from what good universities teach, and it asks for the same kind of proof.
+about: |
+  Each course builds on the ones before it. You learn how a thing works underneath, use it with your own hands, and then prove it in an exam where nobody helps you. By the last year, you get a goal and a broken system, and no instructions.
+years:
+  - id: y1
+    title: Year 1
+    name: Foundations
+    about: How computers, Linux, networks and programs work. Labs guide you step by step, and the guidance gets less through the year.
+    courses:
+      - {id: linux1, code: LNX 101, title: Linux 1, credits: 4, needs: [], about: "The system, the shell and the server.", topics: [Files and the shell, Users and processes, Services, Scripting, Finding faults], starter: [linux, bash]}
+      - {id: os1, code: CMP 110, title: Computers and Operating Systems, credits: 4, needs: [linux1], about: "What the machine under Linux does: processor, memory, threads and filesystems, and why they behave as they do.", topics: [Numbers and machine code, Processor and caches, Virtual memory, Threads and locks, Filesystems]}
+      - {id: net1, code: NET 101, title: Networking 1, credits: 4, needs: [linux1], about: "How a message finds its way from one machine to another, layer by layer, with your own packets as the evidence.", topics: [Ethernet and IP, Routing, TCP and UDP, DNS, HTTP and TLS], starter: [net]}
+      - {id: py1, code: PRG 101, title: Programming with Python 1, credits: 4, needs: [linux1], about: "Thinking in programs: data, functions, files, tests, and tools that you'll use yourself.", topics: [Values and functions, Data structures, Files and errors, Testing, Command-line tools], starter: [python]}
+      - {id: git1, code: SWE 101, title: Git and Teamwork, credits: 2, needs: [linux1], about: "How Git stores history, and how a team changes the same code without breaking it.", topics: [The object model, Branches and merges, Reviews, Repairing history], starter: [git]}
+  - id: y2
+    title: Year 2
+    name: Building
+    about: You write real software, store its data and pack it up. Labs give you the goal and a few hints.
+    courses:
+      - {id: py2, code: PRG 201, title: Programming with Python 2, credits: 4, needs: [py1, git1], about: "Larger programs: APIs, concurrency, algorithms that matter in practice, and code that others can read.", topics: [Objects and modules, HTTP APIs, Concurrency, Algorithms and cost, Packaging]}
+      - {id: db1, code: DAT 201, title: Databases, credits: 4, needs: [py1], about: "How data is modelled, asked for, kept safe and kept fast.", topics: [Relational design, SQL, Indexes, Transactions, Backup and recovery], starter: [sql, backups]}
+      - {id: linux2, code: LNX 201, title: Linux Administration, credits: 4, needs: [linux1, net1], about: "Many servers instead of one: storage, hardening, performance and care over years.", topics: [Storage and LVM, Performance analysis, Hardening, Automation of many machines, Recovery]}
+      - {id: ctr1, code: CTR 201, title: Containers, credits: 4, needs: [linux1, net1], about: "What a container is made of, and how to build small, safe images and run them.", topics: [Namespaces and cgroups, Images and layers, Networks and storage, Compose, Image security], starter: [docker, containers]}
+      - {id: net2, code: NET 201, title: Networking 2, credits: 3, needs: [net1], about: "The networks inside a data centre: routing, firewalls, load balancers and what goes wrong with them.", topics: [Routing protocols, Firewalls and NAT, Load balancing, VPNs, Packet analysis]}
+      - {id: swe1, code: SWE 201, title: Software Engineering, credits: 3, needs: [py2, git1], about: "Turning an idea into software that lasts: design, tests, reviews and change.", topics: [Requirements, Design, Testing strategy, Refactoring, Working in a team]}
+  - id: y3
+    title: Year 3
+    name: Running
+    about: Software in production. Labs give you only the objective, and you find the way.
+    courses:
+      - {id: cicd1, code: DEV 301, title: CI/CD, credits: 4, needs: [swe1, ctr1], about: "From a commit to production without fear.", topics: [Pipelines, Artifacts, Deployment strategies, GitOps, Supply chain], starter: [ci]}
+      - {id: cloud1, code: CLD 301, title: Cloud 1, credits: 4, needs: [net2, linux2], about: "Building on rented machines: networks, identity, storage and cost.", topics: [Identity, Networks, Compute and storage, Managed services, Cost], starter: [cloud]}
+      - {id: iac1, code: DEV 310, title: Infrastructure as Code, credits: 3, needs: [cloud1], about: "Servers and networks described in files, reviewed and repeated.", topics: [Terraform, State, Modules, Ansible, Testing], starter: [iac]}
+      - {id: k8s1, code: CTR 301, title: Kubernetes 1, credits: 4, needs: [ctr1, net2], about: "How a cluster decides what runs where, and how to keep applications alive in it.", topics: [The control plane, Workloads, Services and ingress, Storage, Debugging], starter: [k8s]}
+      - {id: obs1, code: SRE 301, title: Observability, credits: 3, needs: [linux2, ctr1], about: "Seeing what a system does from the outside.", topics: [Metrics, Logs, Traces, Alerts that help, Dashboards], starter: [observe]}
+      - {id: sec1, code: SEC 301, title: Security 1, credits: 4, needs: [linux2, net2], about: "How systems are attacked, and how to build them so that it fails.", topics: [Threat modelling, Cryptography in use, Identity and access, Web security, Secrets], starter: [security]}
+  - id: y4
+    title: Year 4
+    name: Engineering
+    about: Large systems with several faults at once, your own designs, and a capstone. Nobody tells you what's wrong.
+    courses:
+      - {id: dist1, code: CMP 401, title: Distributed Systems, credits: 4, needs: [py2, db1, net2], about: "What changes when a program runs on many machines, and any of them can fail.", topics: [Time and order, Replication, Consensus, Consistency, Queues]}
+      - {id: design1, code: CMP 410, title: System Design, credits: 3, needs: [dist1], about: "Choosing between good options, with numbers, and defending the choice.", topics: [Estimation, Caching, Partitioning, Failure, Trade-offs]}
+      - {id: k8s2, code: CTR 401, title: Kubernetes 2, credits: 4, needs: [k8s1, sec1], about: "Running clusters for others: networking, policy, operators and upgrades.", topics: [Cluster networking, Policy, Operators, Scaling, Upgrades]}
+      - {id: sre1, code: SRE 401, title: Site Reliability Engineering, credits: 4, needs: [obs1, cicd1], about: "Deciding how reliable is enough, and being on call without burning out.", topics: [Service levels, Incidents, Postmortems, Capacity, Chaos experiments], starter: [sre]}
+      - {id: sec2, code: SEC 401, title: Security 2, credits: 3, needs: [sec1, cloud1], about: "Finding and answering attacks in cloud and cluster.", topics: [Detection, Incident response, Cluster security, Compliance]}
+      - {id: cloud2, code: CLD 401, title: Cloud 2, credits: 3, needs: [cloud1, iac1], about: "Several regions, many teams, and a bill that makes sense.", topics: [Multi-region design, Platforms for teams, Cost engineering, Migration]}
+      - {id: cap1, code: CAP 490, title: Capstone, credits: 6, needs: [sre1, k8s2, design1], about: "One large system of your own on your homelab and in the cloud, run for weeks, with on-call, incidents and a defence of your design.", topics: [Proposal, Build, Operate, Break and repair, Defence], starter: [capstone]}
