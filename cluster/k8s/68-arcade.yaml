@@ -1,0 +1,195 @@
+# Retro Arcade: RomM 5.5.2 (game library + play in the browser) with its own Postgres. mini PC only.
+#   https://minipc.tail359496.ts.net:9443   (Tailscale; https is needed by some systems and controllers)
+#   http://100.65.25.77:30490               (plain fallback; sign-in works on both)
+# LAN/Tailscale only, not in the Cloudflare tunnel.
+# Games: /mnt/ssd2/games/roms/<system>/ (gb gbc gba nes snes genesis doom ...). Drop a file in and it is
+# found by itself within a few minutes. Only free or owned games; licenses in /mnt/ssd2/games/LICENSES.md.
+# Saves, covers and database: /opt/romm, copied to the second SSD every night by appdata-copy (3:30);
+# arcade-dbdump writes a clean database dump there first (3:15, the last 7 are kept).
+# First time: bash ~/Portfolio/cluster/arcade/setup.sh   (folders + the random passwords, never in git)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: arcade
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: romm-config
+  namespace: arcade
+data:
+  config.yml: |
+    # Local descriptions and covers (gamelist.xml in each system's folder) win over online lookups.
+    scan:
+      priority:
+        metadata: [gamelist, hasheous, igdb]
+        artwork: [gamelist, hasheous, igdb]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: romm-db
+  namespace: arcade
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: romm-db}
+  template:
+    metadata:
+      labels: {app: romm-db}
+    spec:
+      nodeSelector: {kubernetes.io/hostname: minipc}
+      containers:
+        - name: postgres
+          image: postgres:18-alpine
+          env:
+            - {name: POSTGRES_DB, value: romm}
+            - {name: POSTGRES_USER, value: romm}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: romm, key: db-password}}
+          ports:
+            - containerPort: 5432
+          readinessProbe:
+            exec: {command: [pg_isready, -h, 127.0.0.1, -U, romm, -d, romm]}
+            periodSeconds: 10
+          volumeMounts:
+            - {name: db, mountPath: /var/lib/postgresql}
+          resources:
+            requests: {cpu: 20m, memory: 64Mi}
+            limits: {memory: 512Mi}
+      volumes:
+        - name: db
+          hostPath: {path: /opt/romm/postgres, type: Directory}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: romm-db
+  namespace: arcade
+spec:
+  selector: {app: romm-db}
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: romm
+  namespace: arcade
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: romm}
+  template:
+    metadata:
+      labels: {app: romm}
+    spec:
+      nodeSelector: {kubernetes.io/hostname: minipc}
+      enableServiceLinks: false
+      containers:
+        - name: romm
+          image: rommapp/romm:5.5.2
+          env:
+            - {name: TZ, value: America/Chicago}
+            - {name: ROMM_DB_DRIVER, value: postgresql}
+            - {name: DB_HOST, value: romm-db}
+            - {name: DB_PORT, value: "5432"}
+            - {name: DB_NAME, value: romm}
+            - {name: DB_USER, value: romm}
+            - name: DB_PASSWD
+              valueFrom: {secretKeyRef: {name: romm, key: db-password}}
+            - name: ROMM_AUTH_SECRET_KEY
+              valueFrom: {secretKeyRef: {name: romm, key: auth-key}}
+            - {name: HASHEOUS_API_ENABLED, value: "true"}   # looks games up by fingerprint, no account
+            - {name: ENABLE_RESCAN_ON_FILESYSTEM_CHANGE, value: "true"}
+            - {name: RESCAN_ON_FILESYSTEM_CHANGE_DELAY, value: "2"}
+            - {name: SCAN_WORKERS, value: "2"}
+          ports:
+            - {name: http, containerPort: 8080}
+          startupProbe:
+            httpGet: {path: /api/heartbeat, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /api/heartbeat, port: http}
+            periodSeconds: 30
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: {path: /api/heartbeat, port: http}
+            periodSeconds: 60
+            timeoutSeconds: 10
+            failureThreshold: 5
+          volumeMounts:
+            - {name: games, mountPath: /romm/library}
+            - {name: data, mountPath: /romm/assets, subPath: assets}
+            - {name: data, mountPath: /romm/resources, subPath: resources}
+            - {name: data, mountPath: /redis-data, subPath: redis}
+            - {name: config, mountPath: /romm/config}
+          resources:
+            requests: {cpu: 50m, memory: 512Mi}
+            limits: {memory: 2Gi}
+      volumes:
+        - name: games
+          hostPath: {path: /mnt/ssd2/games, type: Directory}
+        - name: data
+          hostPath: {path: /opt/romm, type: Directory}
+        - name: config
+          configMap: {name: romm-config}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: romm
+  namespace: arcade
+spec:
+  type: NodePort
+  selector: {app: romm}
+  ports:
+    - {name: http, port: 80, targetPort: http, nodePort: 30490}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: arcade-dbdump
+  namespace: arcade
+spec:
+  schedule: "15 3 * * *"
+  timeZone: America/Chicago
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 600
+      template:
+        spec:
+          restartPolicy: Never
+          nodeSelector: {kubernetes.io/hostname: minipc}
+          containers:
+            - name: dump
+              image: postgres:18-alpine
+              command:
+                - sh
+                - -ec
+                - |
+                  f=/dumps/romm-$(date +%F).dump
+                  pg_dump -h romm-db -U romm -Fc romm > "$f.part"
+                  pg_restore -l "$f.part" >/dev/null
+                  mv "$f.part" "$f"
+                  ls -1 /dumps/romm-*.dump | head -n -7 | xargs -r rm -f
+                  ls -l /dumps
+              env:
+                - name: PGPASSWORD
+                  valueFrom: {secretKeyRef: {name: romm, key: db-password}}
+              volumeMounts:
+                - {name: dumps, mountPath: /dumps}
+              resources:
+                requests: {cpu: 20m, memory: 32Mi}
+                limits: {memory: 256Mi}
+          volumes:
+            - name: dumps
+              hostPath: {path: /opt/romm/dumps, type: Directory}

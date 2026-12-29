@@ -123,6 +123,11 @@ data:
             href: "{{HOMEPAGE_VAR_LEDGER_DM_URL}}"
             description: D&D tracker - opens as the DM
             siteMonitor: http://ledger.ledger.svc.cluster.local:5050/api/join/build
+        - Retro Arcade:
+            icon: mdi-gamepad-variant
+            href: https://minipc.tail359496.ts.net:9443
+            description: Classic games to play in the browser
+            siteMonitor: http://romm.arcade.svc.cluster.local/api/heartbeat
     - Website:
         - graysoncodes.org:
             icon: https://graysoncodes.org/favicon.svg
@@ -336,7 +341,7 @@ spec:
       annotations:
         # Homepage doesn't notice ConfigMap changes (subPath mounts). Add 1 to this number in the
         # same commit as a config change, and Argo CD restarts Homepage with the new config.
-        homelab/config-version: "16"
+        homelab/config-version: "17"
     spec:
       serviceAccountName: homepage
       automountServiceAccountToken: true
