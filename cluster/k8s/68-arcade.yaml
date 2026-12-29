@@ -3,7 +3,7 @@
 #   http://100.65.25.77:30490               (plain fallback; sign-in works on both)
 # LAN/Tailscale only, not in the Cloudflare tunnel.
 # Games: /mnt/ssd2/games/roms/<system>/ (gb gbc gba nes snes genesis doom ...). Drop a file in and it is
-# found by itself within a few minutes. Only free or owned games; licenses in /mnt/ssd2/games/LICENSES.md.
+# found by itself within a few minutes. Only free or owned games. From the PC: Desktop\Arcade Drop.
 # Saves, covers and database: /opt/romm, copied to the second SSD every night by appdata-copy (3:30);
 # arcade-dbdump writes a clean database dump there first (3:15, the last 7 are kept).
 # First time: bash ~/Portfolio/cluster/arcade/setup.sh   (folders + the random passwords, never in git)
