@@ -169,9 +169,9 @@
     stop(); D.setNav("certs"); D.lessonPage(false);
     const list = C().certs || [], rd = S().progress.resources || {};
     D.view.innerHTML = `<h1 class="page-title">Free certifications</h1>
-      <p class="sub">Free online, exam included. Work down the list and tick each one off once you've passed. ${list.filter((c) => rd[c.url]).length} of ${list.length} earned.</p>
+      <p class="sub">All online and free to earn. Start at the top, you don't need all of them, and tick each one off once you've passed. ${list.filter((c) => rd[c.url]).length} of ${list.length} earned.</p>
       <div class="reslist">${list.map((c, i) => `<div class="card res ${rd[c.url] ? "on" : ""}"><input type="checkbox" id="cert-${i}" data-res="${D.esc(c.url)}" ${rd[c.url] ? "checked" : ""} aria-label="Earned: ${D.esc(c.title)}">
-        <div><label for="cert-${i}"><b>${i + 1}. ${D.esc(c.title)}</b></label><small>${D.inline(c.why || "")}</small><small>${D.inline(c.check || "")}</small>
+        <div><label for="cert-${i}"><b>${i + 1}. ${D.esc(c.title)}</b></label><small>${D.inline(c.why || "")}</small>${c.read ? `<small><b>Studying:</b> ${D.inline(c.read)}</small>` : ""}<small><b>Cost:</b> ${D.inline(c.check || "")}</small>
         <div class="row" style="margin-top:10px;flex-wrap:wrap"><a class="btn" style="color:var(--accent-ink)" href="${D.esc(c.url)}" target="_blank" rel="noopener">Open on ${D.esc(c.by)} ↗</a>
         ${(c.links || []).map((l) => `<a class="btn ghost" href="${D.esc(l.url)}" target="_blank" rel="noopener">${D.esc(l.title)} ↗</a>`).join("")}</div></div></div>`).join("")}</div>`;
     wireTicks();

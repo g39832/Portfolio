@@ -2,39 +2,104 @@
 # too, not only the course. Offers change, so each note says what to check before booking.
 # Links and prices looked at on 2026-12-29.
 #   links: the first one is the main button; the rest are for studying
+#   read: how much of it can be studied by reading (Grayson would rather read than watch)
 certs:
-  - title: GitHub Foundations
-    by: GitHub
+  - title: "GitHub Foundations"
+    by: "GitHub"
     why: "You use GitHub every day already, so this is the quickest one to earn."
+    read: "Nearly all reading: text modules with short quizzes."
     check: "Free for verified students while vouchers last. Verify with your school account, then look for the certification offer in the Student Pack before you book."
     url: "https://education.github.com/experiences/foundations_certificate"
     links:
-      - {title: Student Developer Pack, url: "https://education.github.com/pack"}
-      - {title: Exam page and study modules, url: "https://learn.microsoft.com/en-us/credentials/certifications/github-foundations/"}
-  - title: Oracle Cloud Infrastructure Foundations Associate
-    by: Oracle
+      - {title: "Student Developer Pack", url: "https://education.github.com/pack"}
+      - {title: "Exam page and study modules", url: "https://learn.microsoft.com/en-us/credentials/certifications/github-foundations/"}
+  - title: "Claude Code in action"
+    by: "Anthropic"
+    why: "About an hour. The Houchens software job asks for Claude Code experience by name. It's a completion badge, not a full certification."
+    read: "Reading plus short videos, with one quiz."
+    check: "Free. Needs a free account so your progress saves."
+    url: "https://academy.claude.com/courses/claude-code-in-action"
+    links:
+      - {title: "All free courses", url: "https://academy.claude.com/courses"}
+  - title: "HackerRank skill certificates"
+    by: "HackerRank"
+    why: "Short timed coding tests. Start with Python, then SQL, then React."
+    read: "No course and no videos. You just take the test."
+    check: "Free."
+    url: "https://www.hackerrank.com/skills-verification"
+  - title: "Developing Secure Software (LFD121)"
+    by: "Linux Foundation"
+    why: "Shows you write code with security in mind, which few junior developers can prove."
+    read: "Mostly reading, with quizzes and a final exam."
+    check: "Free, certificate included."
+    url: "https://training.linuxfoundation.org/training/developing-secure-software-lfd121/"
+  - title: "Applied Skills: Azure management tasks"
+    by: "Microsoft"
+    why: "A Microsoft credential earned by doing real tasks in a live Azure lab."
+    read: "The study modules are text. The test is hands-on."
+    check: "Reported free. Make sure no price shows before you start the lab."
+    url: "https://learn.microsoft.com/en-us/credentials/applied-skills/get-started-with-azure-management-tasks/"
+    links:
+      - {title: "All Applied Skills", url: "https://learn.microsoft.com/en-us/credentials/applied-skills/"}
+  - title: "Applied Skills: Active Directory"
+    by: "Microsoft"
+    why: "The best one for local IT jobs: user accounts, groups and domains are daily help desk work."
+    read: "The study modules are text. The test is hands-on."
+    check: "Reported free. Make sure no price shows before you start the lab."
+    url: "https://learn.microsoft.com/en-us/credentials/applied-skills/administer-active-directory-domain-services/"
+  - title: "MongoDB certification"
+    by: "MongoDB"
+    why: "A real certification exam that normally costs $150."
+    read: "The free courses have videos. The MongoDB docs cover the same things in text."
+    check: "Free only through the GitHub Student Developer Pack. You finish a learning path first to get the exam."
+    url: "https://www.mongodb.com/students"
+    links:
+      - {title: "Student Developer Pack", url: "https://education.github.com/pack"}
+  - title: "Neo4j Certified Professional"
+    by: "Neo4j"
+    why: "A real one-hour exam on graph databases: 80 questions, 80% to pass."
+    read: "Mostly reading and typing queries. You may use the docs during the exam."
+    check: "Free, and so are retakes (wait 24 hours)."
+    url: "https://graphacademy.neo4j.com/certifications/neo4j-certification/"
+    links:
+      - {title: "Free starter course", url: "https://graphacademy.neo4j.com/courses/neo4j-fundamentals/"}
+  - title: "Oracle Cloud Infrastructure Foundations Associate"
+    by: "Oracle"
     why: "Puts a cloud certification on your resume. It covers the same basics every cloud has: compute, storage, networking, security."
+    read: "The course is mostly videos. Oracle's docs and the practice exam are the reading route."
     check: "Needs a free Oracle account. Make sure the exam shows $0 before you book it."
     url: "https://mylearn.oracle.com/ou/learning-path/become-an-oci-foundations-associate/163541"
     links:
-      - {title: All of Oracle's free training, url: "https://mylearn.oracle.com/ou/story/163512"}
+      - {title: "All of Oracle's free training", url: "https://mylearn.oracle.com/ou/story/163512"}
   - title: "freeCodeCamp: Python"
-    by: freeCodeCamp
+    by: "freeCodeCamp"
     why: "Backs up the Python you already write. Finish the course work, then pass the exam."
+    read: "Reading and writing code in the browser."
     check: "Always free."
     url: "https://www.freecodecamp.org/learn/python-v9/"
   - title: "freeCodeCamp: Relational Databases"
-    by: freeCodeCamp
+    by: "freeCodeCamp"
     why: "SQL shows up in nearly every developer job. Do the SQL topic here first and most of it will be review."
+    read: "Reading and writing code in the browser."
     check: "Always free."
     url: "https://www.freecodecamp.org/learn/relational-databases-v9/"
   - title: "freeCodeCamp: JavaScript"
-    by: freeCodeCamp
+    by: "freeCodeCamp"
     why: "The base under React and Node, which local developer jobs ask for."
+    read: "Reading and writing code in the browser."
     check: "Always free."
     url: "https://www.freecodecamp.org/learn/javascript-v9/"
-  - title: Oracle Cloud Infrastructure Architect Associate
-    by: Oracle
-    why: "The hardest one here and the one that says the most. The course alone is 27+ hours, so save it for last."
+  - title: "AWS Serverless Demonstrated"
+    by: "AWS"
+    why: "A hands-on AWS credential: fix and build with Lambda, API Gateway and DynamoDB in a live account."
+    read: "Study from the AWS docs. The test is all hands-on, no multiple choice."
+    check: "Free since April 2026. Learn the basics first; this one is hard."
+    url: "https://skillbuilder.aws/learn/XV3B4RGA8Q/aws-serverless-demonstrated/BYD5SH8R5C"
+    links:
+      - {title: "AWS announcement", url: "https://aws.amazon.com/blogs/training-and-certification/microcredentials-from-aws-are-now-free-heres-why-that-matters/"}
+  - title: "Oracle Cloud Infrastructure Architect Associate"
+    by: "Oracle"
+    why: "A big one that carries weight. The course alone is 27+ hours, so save it for last."
+    read: "The course is mostly videos. Oracle's docs are the reading route."
     check: "Take Foundations first. Make sure the exam shows $0 before you book it."
     url: "https://learn.oracle.com/ols/learning-path/become-an-oci-architect-associate/163512/162234"
