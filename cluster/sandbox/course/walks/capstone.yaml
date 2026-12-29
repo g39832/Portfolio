@@ -1,173 +1,177 @@
+# The easy lessons: what you see first on every lesson page. Written by hand, one small idea per step.
+# Format: README.md, "The easy lesson".
 module: capstone
 lessons:
   gitops:
-    - title: GitOps in one sentence
-      say: |
-        **GitOps**: Git is the only way to change the cluster. An agent **inside** the cluster watches your repo and makes the cluster match it. Every change is reviewed, logged, and easy to undo with `git revert`.
-
-        You already run this. Your **Argo CD** watches `cluster/k8s` in your Portfolio repo.
+    big: What's in Git is what runs on your cluster. A robot makes sure of that.
+    like: A landlord with a floor plan. A wall was moved? They put it back the way the plan says.
+    words:
+    - [GitOps, 'you change Git, and the cluster follows']
+    - [Argo CD, the robot that compares the two]
+    - [sync, make the cluster the same as Git]
+    steps:
+    - title: You already have this
+      say: |-
+        You push a change, and a few minutes later it's on your Pis. That's Argo CD. It compares Git with your cluster, all day long.
 
         ![GitOps: Argo CD makes the cluster match Git.](img/gitops.svg)
-    - title: Argo CD is running
-      run: |-
-        kubectl -n argocd get deploy
-      say: |
-        Look at its parts.
-      see: |
-        `argocd-server` (the web UI), `argocd-repo-server` (reads Git) and the application controller (compares Git with the cluster and applies the difference), all ready.
-    - title: What it manages
-      say: |
-        Argo CD marks everything it manages with a tracking annotation. Count the objects in your website's namespace that carry it.
-      run: "kubectl -n graysoncodes get deploy,svc,cm -o jsonpath='{range .items[*]}{.kind}/{.metadata.name} {.metadata.annotations.argocd\\.argoproj\\.io/tracking-id}{\"\\n\"}{end}' | grep homelab"
-      see: |
-        Lines like `Deployment/web homelab:apps/Deployment:graysoncodes/web`. `homelab` is the name of your Argo CD Application.
-    - title: The loop
-      say: |
-        What happens when you push:
-
-        1. You push a change to `cluster/k8s/` on `main`.
-        2. Within a few minutes Argo CD sees Git has moved.
-        3. It shows the app as **OutOfSync** and applies the difference.
-        4. Back to **Synced**. If the sync fails, your `ArgoCDSyncFailed` alert fires.
+    - title: Is it running?
+      say: Look at the robot itself.
+      run: kubectl -n argocd get deploy
+      parts:
+      - [-n argocd, look in the folder called argocd]
+      see: A few parts, all ready.
+    - title: What does it look after?
+      say: Argo CD puts a sticker on everything it manages. Look for it on your website. (A long line, but it only makes a list.)
+      run: kubectl -n graysoncodes get deploy,svc,cm -o jsonpath='{range .items[*]}{.kind}/{.metadata.name} {.metadata.annotations.argocd\.argoproj\.io/tracking-id}{"\n"}{end}' | grep homelab
+      parts:
+      - ['get deploy,svc,cm', 'the apps, Services and settings']
+      - [-o jsonpath='...', only show the name and the sticker]
+      see: Everything with `homelab` next to it comes from your Git repo.
+    - title: And if you make a mistake?
+      say: Undo it in Git with `git revert`, and push. The robot does the rest. You don't touch the cluster at all.
       ask:
-        q: In GitOps, how do you roll back a bad change?
-        choices: ["`git revert` the commit and push", "Edit the live objects with kubectl", "SSH into the node", "Delete Argo CD"]
+        q: How do you undo a change with GitOps?
+        choices:
+        - git revert, then push
+        - Restart the Pi
+        - kubectl delete
         answer: 0
-        why: Git is the source of truth. Reverting the commit makes Argo CD put the old version back, and the rollback is recorded too.
-    - title: What you learned
-      say: |
-        - GitOps: the cluster follows Git. Argo CD = repo server + controller + UI.
-        - Push → OutOfSync → sync → Synced. Roll back with `git revert`.
+        why: Git is in charge.
+    remember:
+    - Git is the boss, Argo CD does the work.
+    - '`OutOfSync` = they''re different. `Synced` = the same.'
   metrics:
-    - title: You built this
-      say: |
-        Your monitoring runs **inside** the cluster: kube-prometheus-stack (Prometheus, Alertmanager, Grafana, node-exporter, kube-state-metrics), plus Loki for logs. It's installed from a file in Git, like everything else.
+    big: Your cluster measures itself. Know which four numbers to look at first.
+    like: The dashboard in your car. Speed, fuel, temperature, and that one red light.
+    words:
+    - [dashboard, a page with charts]
+    - [golden signals, the four numbers that say the most]
+    steps:
+    - title: Four numbers
+      say: |-
+        - **How slow** is it?
+        - **How busy** is it?
+        - **How often** does it go wrong?
+        - **How full** is it?
 
-        ![What kube-prometheus-stack installs and how the parts connect.](img/monitoring-stack.svg)
-      run: |-
-        kubectl -n monitoring get pods -o wide
-      see: |
-        Every part Running. `node-exporter` runs once per node: that's a **DaemonSet**.
-    - title: Grafana's front door
-      run: |-
-        kubectl -n monitoring get svc | grep -E 'NAME|grafana'
-      say: |
-        Grafana is reached through a NodePort.
-      see: |
-        `80:30030/TCP`. Open it over Tailscale on any node's address, port 30030.
-    - title: The golden signals
-      say: |
-        Google's SRE book says to watch four **golden signals** for every service:
-
-        - **Latency**: how long requests take
-        - **Traffic**: how many requests
-        - **Errors**: how many fail
-        - **Saturation**: how full it is (CPU, memory, disk)
-
-        Ask Prometheus for one saturation number: disk use on each node.
-      run: "kubectl get --raw '/api/v1/namespaces/monitoring/services/monitoring-kube-prometheus-prometheus:http-web/proxy/api/v1/query?query=round(100*(1-node_filesystem_avail_bytes{mountpoint=\"/\"}/node_filesystem_size_bytes{mountpoint=\"/\"}))' | jq -r '.data.result[] | .metric.instance + \": \" + .value[1] + \"% disk used\"'"
-      see: |
-        Each node's root disk use. Your `PiDiskAlmostFull` alert fires above 85%.
+        Whatever app you're looking at, start with these.
+    - title: How full are your disks?
+      say: Let's measure one of the four, for all your computers.
+      run: ask-prom 'round(100 * (1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}))'
+      parts:
+      - [avail / size, which part is free]
+      - [1 - ..., so which part is used]
+      - [100 *, as a percentage]
+      see: One percentage for each computer. Above 85 you get a message.
       ask:
-        q: Which golden signal is "the Pi 4's SD card is 90% full"?
-        choices: [Saturation, Latency, Traffic, Errors]
+        q: '"The disk is 90% full." Which of the four is it?'
+        choices:
+        - How full
+        - How slow
+        - How busy
         answer: 0
-        why: Saturation is how full a resource is.
-    - title: What you learned
-      say: |
-        - kube-prometheus-stack + Loki, installed from Git.
-        - Golden signals: latency, traffic, errors, saturation.
+        why: Full disks break everything.
+    - title: Look at the pictures
+      say: Open **http://192.168.1.35:30030**. That's your own Grafana. Click on a dashboard and see if you recognise the four.
+    remember:
+    - Slow, busy, wrong, full.
+    - Prometheus collects, Grafana draws.
   sealed:
-    - title: The secrets problem
-      say: |
-        GitOps says everything lives in Git. But you can't put passwords in Git, even a private repo. So your secrets are still made by hand with setup scripts, and a rebuilt cluster needs every script run again.
-
-        **Sealed Secrets** fixes that. A controller in the cluster holds a private key. You encrypt secrets with its **public** key using `kubeseal`. Only the cluster can decrypt them, so the encrypted file is safe even in a public repo.
+    big: You lock a password so that only your cluster can open it. Then it can go in Git.
+    like: A letterbox. Everyone can put something in. Only the owner has the key.
+    words:
+    - [Sealed Secrets, the tool that does this]
+    - [kubeseal, the command that locks it]
+    steps:
+    - title: The problem
+      say: |-
+        Everything should be in Git. But passwords can't be in Git. So now what? Lock them first.
 
         ![Sealed Secrets: encrypt with the public key, only the cluster can open it.](img/sealed-secrets.svg)
-    - title: The controller
-      run: |-
-        kubectl -n kube-system get deploy sealed-secrets-controller
-      say: |
-        Is the controller running?
-      see: |
-        `sealed-secrets-controller` with `1/1` ready.
-    - title: Make a normal secret, but don't send it
-      say: |
-        `--dry-run=client -o yaml` builds the Secret's YAML without sending it to the cluster. This is what you'd **never** commit:
-      run: |-
-        kubectl create secret generic walk-demo -n playground --from-literal=hello=world --dry-run=client -o yaml
-      see: |
-        A Secret with `hello: d29ybGQ=`, which is just base64 for `world`.
-    - title: Seal it
-      say: |
-        Pipe it through `kubeseal`, which encrypts it with the cluster's public key.
-      run: |-
-        mkdir -p ~/walk && kubectl create secret generic walk-demo -n playground --from-literal=hello=world --dry-run=client -o yaml | kubeseal --controller-namespace kube-system -o yaml > ~/walk/walk-demo-sealed.yaml && cat ~/walk/walk-demo-sealed.yaml
-      check: |-
-        grep -q 'kind: SealedSecret' ~/walk/walk-demo-sealed.yaml
-      see: |
-        `kind: SealedSecret` and an `encryptedData` value that's a long scramble. **This** file is safe to commit.
-    - title: Apply it
-      run: |-
-        kubectl apply -f ~/walk/walk-demo-sealed.yaml && sleep 3 && kubectl -n playground get secret walk-demo
-      say: |
-        Send the sealed version to the cluster. The controller decrypts it and makes the real Secret.
-      see: |
-        `sealedsecret... created`, then a normal Secret called `walk-demo`. Only the cluster could turn the sealed file back into it.
+    - title: Is it running?
+      say: A small program in your cluster has the key. See if it's there.
+      run: kubectl -n kube-system get deploy sealed-secrets-controller
+      parts:
+      - [-n kube-system, the folder for the cluster's own things]
+      see: '`1/1`. It has the key.'
+    - title: A normal password
+      say: This is what a Secret looks like when it's not locked. We don't put it in the cluster, we only look.
+      run: kubectl create secret generic walk-demo -n playground --from-literal=hello=world --dry-run=client -o yaml
+      parts:
+      - [create secret, make a Secret]
+      - [--dry-run=client -o yaml, 'only show it, don''t make it']
+      see: '`d29ybGQ=`. That''s base64, so anyone can read it. This can **not** go in Git.'
+    - title: Lock it
+      say: Now the same Secret, but locked.
+      run: mkdir -p ~/walk && kubectl create secret generic walk-demo -n playground --from-literal=hello=world --dry-run=client -o yaml | kubeseal --controller-namespace kube-system -o yaml > ~/walk/walk-demo-sealed.yaml && cat ~/walk/walk-demo-sealed.yaml
+      parts:
+      - [kubeseal, lock this with the cluster's padlock]
+      see: A very long mess. This **can** go in Git. Only your cluster can open it.
+      check: 'grep -q ''kind: SealedSecret'' ~/walk/walk-demo-sealed.yaml'
       ask:
-        q: The cluster is rebuilt from scratch with a new controller. Can it read your old sealed secrets?
-        choices: ["Not unless you restored the controller's private key", "Yes, always", "Yes, kubeseal remembers", "Only on Tuesdays"]
+        q: Who can open a sealed secret?
+        choices:
+        - Only the cluster
+        - Everyone
+        - GitHub
         answer: 0
-        why: Only the matching private key can decrypt them. That's why the controller's key is in your nightly cluster backup.
+        why: It has the only key.
+    - title: Let the cluster open it
+      say: Give the locked version to the cluster. It has the key.
+      run: kubectl apply -f ~/walk/walk-demo-sealed.yaml && sleep 3 && kubectl -n playground get secret walk-demo
+      parts:
+      - [kubectl apply -f, hand over the file]
+      - [sleep 3, give it a few seconds]
+      - [get secret walk-demo, and see if it's there]
+      see: The cluster made a normal Secret out of it.
     - title: Clean up
-      run: |-
-        kubectl -n playground delete sealedsecret walk-demo
-      say: |
-        Delete it. Deleting the SealedSecret removes the Secret it made too.
-    - title: What you learned
-      say: |
-        - Sealed Secrets: encrypt with the cluster's public key, commit the sealed file, the controller decrypts.
-        - `kubectl create secret ... --dry-run=client -o yaml | kubeseal -o yaml > sealed.yaml`.
-        - Back up the controller's key, or old sealed files become unreadable.
+      say: Put things back the way they were. Always tidy up after practice.
+      run: kubectl -n playground delete sealedsecret walk-demo
+    remember:
+    - Lock it with `kubeseal`, then it can go in Git.
+    - Back up the cluster's key, or you'll never open them again.
   postmortem:
-    - title: Break it on purpose
-      say: |
-        **Chaos engineering** means breaking things on purpose, in a controlled way, to find weak spots before they find you. Netflix made it famous with a tool that randomly switched off servers.
-
-        The method: write a **hypothesis**, break one thing, watch, put it back, write down what you learned.
+    big: Break something yourself, on a quiet moment, and see what happens. Then you're ready for the real thing.
+    like: A fire drill again. But now with the whole building.
+    words:
+    - [chaos engineering, breaking things on purpose to learn]
+    - [hypothesis, what you think will happen]
+    steps:
+    - title: First guess
+      say: |-
+        Write down what you **think** will happen. For example: "If I turn off the Pi 4, my website stays up." Is that right? Where does your website run?
 
         ![A chaos experiment: hypothesis, limit, break, observe, write up.](img/chaos.svg)
-    - title: A hypothesis
-      say: |
-        Example: "If the Pi 4 goes offline, the website stays up, because the web pods don't run on it." Is that true? Check where the website runs.
-      run: |-
-        kubectl -n graysoncodes get pods -o wide
-      see: |
-        The `NODE` column. If nothing important is on `pi2`, the hypothesis looks good.
-    - title: What else lives there?
-      run: |-
-        kubectl get pods -A -o wide --field-selector spec.nodeName=pi2
-      say: |
-        Everything on the Pi 4.
-      see: |
-        Pi-hole among others. Since 2026-12-02 you have three Pi-holes, so DNS should survive too. That's the kind of thing the drill proves.
-    - title: Doing the drill
-      say: |
-        The real drill happens on the Pi itself, with your password (this lab can't stop nodes, on purpose):
-
-        1. Write the hypothesis and start time in `~/postmortem.md`.
-        2. On the Pi 4: `sudo systemctl stop k3s-agent`.
-        3. Watch from the Pi 5: `kubectl get nodes -w`. Load your site and an ad-heavy page on your phone.
-        4. After ~5 minutes Kubernetes marks the node gone and starts moving pods.
-        5. `sudo systemctl start k3s-agent` and watch it rejoin.
-        6. Write the postmortem with at least two action items.
+      run: kubectl -n graysoncodes get pods -o wide
+      parts:
+      - [-n graysoncodes, your website]
+      - [-o wide, also show which computer it's on]
+      see: Look under `NODE` for the ones that start with `web`. Is there one that's **not** on `pi2`? Then you're probably right.
+    - title: What else is on there?
+      say: Make a list of everything that will stop.
+      run: kubectl get pods -A -o wide --field-selector spec.nodeName=pi2
+      parts:
+      - [--field-selector spec.nodeName=pi2, only what runs on that computer]
+      see: Everything on the Pi 4. One of your Pi-holes too. But you have two more.
       ask:
-        q: Why does Kubernetes wait about 5 minutes before moving pods off a quiet node?
-        choices: ["A short network blip shouldn't cause a stampede of pods moving", "It's slow", "It's a bug", "It's waiting for you to approve"]
+        q: What do you do before you break something?
+        choices:
+        - Write down what you think will happen
+        - Turn off everything
+        - Nothing
         answer: 0
-        why: Moving pods has a cost. The wait avoids reacting to brief hiccups; you can tune it per pod with tolerations.
-    - title: What you learned
-      say: |
-        - Chaos: hypothesis, break one thing, observe, restore, write it up.
-        - The postmortem's action items are the point.
+        why: Then you learn something, whichever way it goes.
+    - title: Now for real
+      say: |-
+        You do this yourself, on your Pi:
+
+        1. Write down your guess and the time
+        2. On the Pi 4: `sudo systemctl stop k3s-agent`
+        3. Does your site still work? And the internet?
+        4. After about 5 minutes Kubernetes moves the pods
+        5. Turn it back on: `sudo systemctl start k3s-agent`
+        6. Write down what happened, and two things you'll improve
+    remember:
+    - Guess, break one thing, look, put it back, write it down.
+    - One thing at a time.

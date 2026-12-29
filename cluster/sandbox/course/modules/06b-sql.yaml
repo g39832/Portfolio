@@ -4,14 +4,14 @@ badge: Query Master
 lab: sql
 summary: Ask a database real questions, design tables that refuse bad data, and look after Postgres the way a team does.
 intro: |
-  Nearly every app keeps its data in a database, and nearly every job that touches one expects some SQL. You start by asking questions of a small homelab database that's already in the lab. Later you run a real Postgres server, query it from Python, change its structure safely, and restore a backup.
+  Nearly every app keeps its data in a database. Here you learn to ask it questions.
 
-  Type `db "SELECT * FROM services"` to ask something. Broke the data? `db-reset` puts it back.
+  There's a small practice database in the lab. Broke it? Type `db-reset` and it's back.
 lessons:
   - id: select
-    title: "Asking questions: SELECT, WHERE, ORDER BY"
-    minutes: 30
-    teach: |
+    title: Ask a database a question
+    minutes: 9
+    deep: |
       > **In plain words:** A database keeps its data in tables, like sheets in a spreadsheet. SQL is how you ask for what you want: which columns, from which table, and only the rows that match. You say what you want, and the database works out how to find it.
 
       ### Learning objectives
@@ -93,30 +93,26 @@ lessons:
       - title: "PostgreSQL tutorial: querying a table"
         url: https://www.postgresql.org/docs/current/tutorial-select.html
     quiz:
-      - q: "Two incidents have no cause. What does `SELECT * FROM incidents WHERE cause = NULL` give?"
-        choices: ["No rows at all", "Those two incidents", "An error", "Every incident"]
+      - q: What does `SELECT name FROM nodes` show?
+        choices: [The name column of the nodes table, Every table, Nothing]
         answer: 0
-        why: "Nothing is ever equal to NULL. Write `cause IS NULL`."
-      - q: "Which query gives the five biggest values of `ms`?"
-        choices: ["... ORDER BY ms DESC LIMIT 5", "... ORDER BY ms LIMIT 5", "... LIMIT 5 ORDER BY ms", "... WHERE ms = 5"]
+        why: SELECT picks the column, FROM the table.
+      - q: Which query gives the five biggest values of `ms`?
+        choices: ['... ORDER BY ms DESC LIMIT 5', '... ORDER BY ms LIMIT 5', '... LIMIT 5 ORDER BY ms', '... WHERE ms = 5']
         answer: 0
-        why: "DESC puts the biggest first, then LIMIT keeps five. LIMIT always comes last."
-      - q: "You run a query without `ORDER BY` and the rows come out sorted by id. Can your app count on that?"
-        choices: ["No, the database may return them in any order", "Yes, they're always sorted by id", "Yes, but only in Postgres", "Only for small tables"]
+        why: DESC puts the biggest first, then LIMIT keeps five. LIMIT always comes last.
+      - q: How do you find rows with an empty cause?
+        choices: [WHERE cause IS NULL, WHERE cause = NULL, WHERE cause = 0]
         answer: 0
-        why: Order is only promised when you ask for it.
-      - q: "What does `name LIKE 'g%'` match?"
-        choices: ["Every name that starts with g", "Only the name g%", "Every name that has a g in it", "Names ending in g"]
-        answer: 0
-        why: "`%` stands for any text, also none. `'%g%'` would find a g anywhere."
+        why: Nothing equals NULL.
     tasks:
       - mission: List the public services
       - mission: Find the slowest deploys
 
   - id: group
-    title: "Counting and adding up: GROUP BY"
-    minutes: 30
-    teach: |
+    title: Count things
+    minutes: 8
+    deep: |
       > **In plain words:** Often you don't want the rows, you want a total. GROUP BY sorts the rows into piles, one pile for each value, and gives you one line per pile: how many, how much, the biggest.
 
       ### Learning objectives
@@ -189,30 +185,26 @@ lessons:
       - title: "PostgreSQL tutorial: aggregate functions"
         url: https://www.postgresql.org/docs/current/tutorial-agg.html
     quiz:
+      - q: What does `COUNT(*)` do?
+        choices: [Counts the rows, Adds them up, Shows them all]
+        answer: 0
+        why: How many are there?
       - q: You want services with more than five deploys. Where does that condition go?
-        choices: ["HAVING COUNT(*) > 5", "WHERE COUNT(*) > 5", "ORDER BY COUNT(*) > 5", "LIMIT 5"]
+        choices: [HAVING COUNT(*) > 5, WHERE COUNT(*) > 5, ORDER BY COUNT(*) > 5, LIMIT 5]
         answer: 0
         why: The count exists only after grouping, and HAVING is the filter that runs then.
-      - q: "A table has 7 rows, and 2 have no cause. What is `COUNT(cause)`?"
-        choices: ["5", "7", "2", "NULL"]
-        answer: 0
-        why: "COUNT of a column skips NULLs. COUNT(*) would give 7."
-      - q: "`SELECT status, COUNT(*) FROM deploys GROUP BY status`. How many lines come back?"
-        choices: ["One for each different status", "One for each deploy", "Always one", "One for each service"]
+      - q: '`SELECT status, COUNT(*) FROM deploys GROUP BY status`. How many lines come back?'
+        choices: [One for each different status, One for each deploy, Always one, One for each service]
         answer: 0
         why: Rows with the same status end up in one pile, and each pile gives one line.
-      - q: The average response time is fine, but users complain. What do you look at next?
-        choices: ["The slowest requests, with MAX or by sorting", "The average again tomorrow", "COUNT(*)", "The table's column types"]
-        answer: 0
-        why: A few very slow requests barely move an average, but real people are waiting for them.
     tasks:
       - mission: Count deploys by result
       - mission: Find the busy machines
 
   - id: joins
-    title: "Joins: answers from two tables"
-    minutes: 35
-    teach: |
+    title: Put two tables together
+    minutes: 8
+    deep: |
       > **In plain words:** One table knows the services, another knows the machines. A join lays them side by side, matching each service with its own machine, so one question can use both.
 
       ### Learning objectives
@@ -284,31 +276,27 @@ lessons:
       - title: "PostgreSQL tutorial: joins between tables"
         url: https://www.postgresql.org/docs/current/tutorial-join.html
     quiz:
-      - q: "A service has `node_id` NULL. Is it in the result of `services s JOIN nodes n ON n.id = s.node_id`?"
-        choices: ["No, a plain JOIN only keeps rows with a match", "Yes, with an empty node", "Yes, once for each node", "The query gives an error"]
+      - q: What does a JOIN do?
+        choices: [Puts matching rows of two tables together, Deletes a table, Sorts rows]
+        answer: 0
+        why: So you see names instead of numbers.
+      - q: A service has `node_id` NULL. Is it in the result of `services s JOIN nodes n ON n.id = s.node_id`?
+        choices: ['No, a plain JOIN only keeps rows with a match', 'Yes, with an empty node', 'Yes, once for each node', The query gives an error]
         answer: 0
         why: To keep it, use LEFT JOIN.
-      - q: How do you find customers who never placed an order?
-        choices: ["LEFT JOIN orders, then WHERE orders.id IS NULL", "JOIN orders, then WHERE orders.id = 0", "SELECT * FROM orders WHERE customer IS NULL", "GROUP BY orders"]
+      - q: What does `ON` say?
+        choices: [Which rows belong together, That the database is on, How to sort]
         answer: 0
-        why: The left join keeps customers without orders, and the NULL shows which ones those are.
-      - q: You join 100 users to 200 orders and forget the ON. What do you get?
-        choices: ["20,000 rows: every combination", "200 rows", "100 rows", "300 rows"]
-        answer: 0
-        why: Without a condition, every row is paired with every other row.
-      - q: What is a foreign key?
-        choices: ["A column that holds the key of a row in another table", "A key for people from outside", "The second column of a table", "A password for the database"]
-        answer: 0
-        why: "`services.node_id` holds the id of a row in nodes. The database can check that it exists."
+        why: Without it, everything is paired with everything.
     tasks:
       - mission: What runs where?
       - mission: Which services never had an incident?
       - mission: Total the downtime
 
   - id: change
-    title: "Changing data without regret: transactions"
-    minutes: 30
-    teach: |
+    title: Change data without tears
+    minutes: 9
+    deep: |
       > **In plain words:** Adding, changing and deleting are easy, and so is deleting far too much. A transaction is a safety net: you make your changes, look at them, and only then say "keep it" or "undo everything".
 
       ### Learning objectives
@@ -389,20 +377,16 @@ lessons:
       - title: "SQLite: transactions"
         url: https://www.sqlite.org/lang_transaction.html
     quiz:
-      - q: "What does `DELETE FROM users;` do?"
-        choices: ["Deletes every row in the table", "Deletes the table itself", "Asks for confirmation", "Nothing without a WHERE"]
+      - q: What does `DELETE FROM users;` do?
+        choices: [Deletes every row in the table, Deletes the table itself, Asks for confirmation, Nothing without a WHERE]
         answer: 0
-        why: "No WHERE means all rows. The empty table stays. (`DROP TABLE` removes the table.)"
-      - q: "You ran an UPDATE inside a transaction, and it says 4,000 rows. You expected 4. What now?"
-        choices: ["ROLLBACK", "COMMIT, then fix it", "Run it again", "Close the laptop"]
+        why: No WHERE means all rows. The empty table stays. (`DROP TABLE` removes the table.)
+      - q: You ran an UPDATE inside a transaction, and it says 4,000 rows. You expected 4. What now?
+        choices: [ROLLBACK, 'COMMIT, then fix it', Run it again, Close the laptop]
         answer: 0
         why: Nothing is final until COMMIT, so ROLLBACK puts everything back.
-      - q: Why put a money transfer in one transaction?
-        choices: ["So the money can't leave one account without reaching the other", "It's faster", "It hides the amount", "UPDATE doesn't work without one"]
-        answer: 0
-        why: Atomic means both updates happen, or neither.
       - q: What's a good first step before a DELETE?
-        choices: ["Run a SELECT with the same WHERE and look at the rows", "Turn off foreign keys", "Delete one row at a time", "Add LIMIT 1"]
+        choices: [Run a SELECT with the same WHERE and look at the rows, Turn off foreign keys, Delete one row at a time, Add LIMIT 1]
         answer: 0
         why: You see exactly what you're about to lose.
     tasks:
@@ -410,9 +394,9 @@ lessons:
       - mission: Clean up old failures
 
   - id: design
-    title: "Designing tables that refuse bad data"
-    minutes: 30
-    teach: |
+    title: Tables that say no
+    minutes: 9
+    deep: |
       > **In plain words:** Decide up front what a table holds and which rules always apply. The database then turns away anything that breaks them, whichever program sends it, today or in five years.
 
       ### Learning objectives
@@ -490,28 +474,24 @@ lessons:
         url: https://www.sqlite.org/foreignkeys.html
     quiz:
       - q: Your app already checks that an email is filled in. Why add NOT NULL as well?
-        choices: ["Other programs, scripts and people write to the table too", "It makes the app faster", "The app can't check empty text", "It isn't needed"]
+        choices: ['Other programs, scripts and people write to the table too', It makes the app faster, The app can't check empty text, It isn't needed]
         answer: 0
         why: A rule in the database holds for everyone who writes to it, also for code that isn't written yet.
-      - q: A student takes many courses, and a course has many students. How do you store that?
-        choices: ["A third table with a student_id and a course_id", "A list of course numbers in the student's row", "A column for each course", "Copy the student into every course"]
+      - q: What does `UNIQUE` do?
+        choices: [No two rows may have the same value, Makes it bold, Sorts it]
         answer: 0
-        why: Many-to-many needs a join table, with one row for each pair.
-      - q: Why not store prices as FLOAT?
-        choices: ["It can't hold values like 0.10 exactly, so totals drift", "It takes too much space", "It can't be negative", "It has no decimals"]
-        answer: 0
-        why: Use NUMERIC, or count in whole cents.
-      - q: "What does `REFERENCES services(id)` stop?"
-        choices: ["A row that points to a service that doesn't exist", "Two rows for the same service", "An empty table", "Slow queries"]
+        why: Good for email addresses.
+      - q: What does `REFERENCES services(id)` stop?
+        choices: [A row that points to a service that doesn't exist, Two rows for the same service, An empty table, Slow queries]
         answer: 0
         why: It's a foreign key. It also stops you deleting a service that others still point to.
     tasks:
       - mission: Design a certificates table
 
   - id: index
-    title: "Why is it slow? Indexes and query plans"
-    minutes: 30
-    teach: |
+    title: Why is it slow?
+    minutes: 8
+    deep: |
       > **In plain words:** Without an index, the database reads the whole table to find one row, like reading a book from the start to find one word. An index is the list at the back of the book: it tells you which page to open.
 
       ### Learning objectives
@@ -584,29 +564,25 @@ lessons:
       - title: "PostgreSQL docs: using EXPLAIN"
         url: https://www.postgresql.org/docs/current/using-explain.html
     quiz:
-      - q: "A plan says `SCAN orders`. What does it mean?"
-        choices: ["Every row of the table is read", "An index is used", "The table is being repaired", "The query has a typo"]
+      - q: What does an index do?
+        choices: [Helps the database find rows fast, Counts rows, Makes backups]
         answer: 0
-        why: "With a useful index it would say SEARCH ... USING INDEX."
-      - q: "There's an index on `(service_id, at)`. Which query can't use it to jump to its rows?"
-        choices: ["WHERE at >= '2026-09-01'", "WHERE service_id = 3", "WHERE service_id = 3 AND at >= '2026-09-01'", "WHERE at >= '2026-09-01' AND service_id = 3"]
+        why: Like the one at the back of a book.
+      - q: A plan says `SCAN orders`. What does it mean?
+        choices: [Every row of the table is read, An index is used, The table is being repaired, The query has a typo]
         answer: 0
-        why: The index is sorted by service first. Without a service, the dates are spread all over it. (The order inside WHERE doesn't matter.)
+        why: With a useful index it would say SEARCH ... USING INDEX.
       - q: Why not put an index on every column?
-        choices: ["Each one takes space and slows down every write", "Only one is allowed", "Indexes make reads slower", "They stop working after a year"]
+        choices: [Each one takes space and slows down every write, Only one is allowed, Indexes make reads slower, They stop working after a year]
         answer: 0
         why: The database has to keep all of them up to date.
-      - q: "`WHERE date(at) = '2026-09-15'` is slow, although `at` has an index. Why?"
-        choices: ["The index holds `at`, not the result of `date(at)`", "Dates can't be indexed", "The quotes are wrong", "The index is broken"]
-        answer: 0
-        why: "Compare the column itself: at >= '2026-09-15' AND at < '2026-09-16'."
     tasks:
       - mission: Make a slow query fast
 
   - id: postgres
-    title: "A real database server: Postgres"
-    minutes: 35
-    teach: |
+    title: A real database server
+    minutes: 8
+    deep: |
       > **In plain words:** So far the database was a file. Postgres is a server: a program that's always running and lets many apps in at once, each with its own user name, password and rights.
 
       ### Learning objectives
@@ -698,29 +674,25 @@ lessons:
         url: https://www.sqlite.org/whentouse.html
     quiz:
       - q: Your app needs to run as three copies on three machines, all writing data. SQLite or Postgres?
-        choices: ["Postgres: many clients can write to one server", "SQLite, with the file copied three times", "SQLite on a shared drive", "It makes no difference"]
+        choices: ['Postgres: many clients can write to one server', 'SQLite, with the file copied three times', SQLite on a shared drive, It makes no difference]
         answer: 0
         why: SQLite is a file for one machine. Copies would each have their own data, and network drives can damage it.
-      - q: "An app in a container can't reach Postgres on `localhost:5432`, though Postgres runs in another container. Why?"
-        choices: ["localhost is the app's own container. Use the other container's name", "Postgres doesn't work in Docker", "Port 5432 is reserved", "The password is wrong"]
+      - q: What is psql?
+        choices: [The command to talk to Postgres, A kind of table, A backup]
         answer: 0
-        why: "Every container has its own localhost. On a shared network, containers find each other by name."
-      - q: Why shouldn't an app log in as the user `postgres`?
-        choices: ["It's the superuser: a hole in the app would open the whole database", "It's slower", "It can only have one connection", "It can't create tables"]
+        why: You type SQL in it.
+      - q: Why shouldn't an app log in as the boss user `postgres`?
+        choices: ['If the app gets hacked, everything is open', It's slower, It costs more]
         answer: 0
-        why: Least privilege. Give the app its own role with only the rights it uses.
-      - q: You change POSTGRES_PASSWORD and restart, but the old password still works. Why?
-        choices: ["It's only read when the data folder is first created", "Postgres caches passwords for a day", "The variable is misspelled", "Restarting takes an hour"]
-        answer: 0
-        why: "The password is stored in the database itself by then. Change it with ALTER ROLE ... PASSWORD."
+        why: Give it only what it needs.
     tasks:
       - mission: Run a Postgres server
       - mission: Give an app less power
 
   - id: code
-    title: "SQL from Python, without the security hole"
-    minutes: 25
-    teach: |
+    title: Use a database from Python
+    minutes: 7
+    deep: |
       > **In plain words:** Your program sends the question, and the database sends rows back. Never glue what someone typed into the question itself, or they can change the question.
 
       ### Learning objectives
@@ -796,28 +768,24 @@ lessons:
         url: https://bobby-tables.com/python
     quiz:
       - q: Which line is safe?
-        choices: ["con.execute(\"SELECT * FROM users WHERE name = ?\", (name,))", "con.execute(f\"SELECT * FROM users WHERE name = '{name}'\")", "con.execute(\"SELECT * FROM users WHERE name = '\" + name + \"'\")", "con.execute(\"SELECT * FROM users WHERE name = '%s'\" % name)"]
+        choices: ['con.execute("SELECT * FROM users WHERE name = ?", (name,))', 'con.execute(f"SELECT * FROM users WHERE name = ''{name}''")', con.execute("SELECT * FROM users WHERE name = '" + name + "'"), con.execute("SELECT * FROM users WHERE name = '%s'" % name)]
         answer: 0
         why: Only the placeholder keeps the value apart from the query. The other three paste it in.
+      - q: What is SQL injection?
+        choices: [Typing SQL into a box to trick the program, A fast query, A kind of backup]
+        answer: 0
+        why: Placeholders stop it.
       - q: Your script runs an INSERT without errors, but the row isn't there afterwards. What's missing?
-        choices: ["A commit", "A WHERE", "An index", "A SELECT"]
+        choices: [A commit, A WHERE, An index, A SELECT]
         answer: 0
-        why: "Use `with con:` or call con.commit()."
-      - q: A page shows 200 orders and runs 201 queries. What's the usual fix?
-        choices: ["Get it all with one JOIN", "Add more memory", "Run the queries in alphabetical order", "Show fewer orders"]
-        answer: 0
-        why: That's N+1. One query with a join replaces the loop.
-      - q: Why does `x' OR '1'='1` return everyone in an unsafe query?
-        choices: ["The quote ends the text, and OR '1'='1' becomes a condition that's always true", "x matches every name", "The database crashes and dumps everything", "It logs in as admin"]
-        answer: 0
-        why: The input has become part of the SQL. With a placeholder it would stay plain text.
+        why: Use `with con:` or call con.commit().
     tasks:
       - mission: Look something up, safely
 
   - id: migrate
-    title: "Migrations: changing the structure of a live database"
-    minutes: 35
-    teach: |
+    title: Change a table that's in use
+    minutes: 8
+    deep: |
       > **In plain words:** An app changes, and so must its tables. Write every change to the tables in a numbered file, keep the files in Git, and let a small tool run the new ones, in order, on every copy of the database.
 
       ### Learning objectives
@@ -886,29 +854,25 @@ lessons:
       - title: "PostgreSQL docs: modifying tables"
         url: https://www.postgresql.org/docs/current/ddl-alter.html
     quiz:
+      - q: What is a migration?
+        choices: [A file with one change to the database, Moving house, A backup]
+        answer: 0
+        why: Numbered, so the order is clear.
+      - q: Why are they numbered?
+        choices: [So they always run in the same order, For looks, To count them]
+        answer: 0
+        why: Step 2 needs what step 1 made.
       - q: You find a mistake in a migration that already ran in production. What do you do?
-        choices: ["Write a new migration that corrects it", "Edit the old file", "Delete the old file", "Clear schema_migrations"]
+        choices: [Write a new migration that corrects it, Edit the old file, Delete the old file, Clear schema_migrations]
         answer: 0
         why: Databases that already ran the old file will never look at it again.
-      - q: Why is renaming a column in one step risky during a rolling update?
-        choices: ["Old pods are still running and ask for the old name", "Renaming deletes the data", "It takes hours", "Postgres can't rename columns"]
-        answer: 0
-        why: Old and new code share the database for a while, so both must work with it.
-      - q: A migration worked in test, and failed in production with "is duplicated". Why?
-        choices: ["Production has rows that break the new rule", "Production runs a different SQL", "Test had more data", "The file ran twice"]
-        answer: 0
-        why: Real data is messier. Check for duplicates first, and test on a copy of production.
-      - q: How does the tool know which files to run?
-        choices: ["It keeps a list in a table in the database itself", "It looks at the files' dates", "It runs all of them every time", "Git tells it"]
-        answer: 0
-        why: Each database has its own list, so each one catches up from wherever it is.
     tasks:
       - mission: Write a migration runner
 
   - id: ops
-    title: "Looking after a database: backups, connections, locks"
-    minutes: 30
-    teach: |
+    title: Take care of a database
+    minutes: 8
+    deep: |
       > **In plain words:** An app can be thrown away and started again. Its data can't. Looking after a database means having copies you've tried, watching how busy it is, and knowing what to check when everything suddenly waits.
 
       ### Learning objectives
@@ -987,21 +951,17 @@ lessons:
       - title: "PostgreSQL docs: monitoring activity"
         url: https://www.postgresql.org/docs/current/monitoring-stats.html
     quiz:
-      - q: Someone deletes the wrong table. Why doesn't your replica save you?
-        choices: ["It copies the delete a moment later", "Replicas have no tables", "It only holds yesterday's data", "It does save you"]
-        answer: 0
-        why: A replica protects against a broken server. Only a backup protects against a mistake.
-      - q: "Users see everything hang. `pg_stat_activity` shows one session `idle in transaction` for 40 minutes. What's going on?"
-        choices: ["Someone never finished a transaction, and others wait for its locks", "The disk is full", "Postgres is making a backup", "The network is slow"]
-        answer: 0
-        why: Locks are held until COMMIT or ROLLBACK. End that session, then find out which program forgot.
-      - q: Dumps run at 3:00 each night, and the disk dies at 15:00. How much data is lost?
-        choices: ["Up to 12 hours of changes", "Nothing", "A full day, always", "Only the last minute"]
-        answer: 0
-        why: Everything since the last copy is gone. Keeping the WAL as well closes that gap.
       - q: What's the best proof that your backups work?
-        choices: ["You restored one into a new database and compared it", "The backup job is green", "The file is big", "The file has today's date"]
+        choices: [You restored one into a new database and compared it, The backup job is green, The file is big, The file has today's date]
         answer: 0
         why: A green job can write a broken or empty file every night.
+      - q: What does `pg_dump` do?
+        choices: [Writes the whole database to a file, Deletes the database, Makes it faster]
+        answer: 0
+        why: That file is your backup.
+      - q: Dumps run at 3:00 each night, and the disk dies at 15:00. How much data is lost?
+        choices: [Up to 12 hours of changes, Nothing, 'A full day, always', Only the last minute]
+        answer: 0
+        why: Everything since the last copy is gone. Keeping the WAL as well closes that gap.
     tasks:
       - mission: Back up and really restore

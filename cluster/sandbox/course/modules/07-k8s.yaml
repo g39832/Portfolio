@@ -7,9 +7,9 @@ intro: |
   kubectl in this lab can **read** your whole cluster (not Secrets) and can only **change** the `playground` namespace, so your real apps are safe. `tidy` empties the playground when it fills up (20 pods max).
 lessons:
   - id: why
-    title: "Why Kubernetes: from one container to a cluster"
-    minutes: 35
-    teach: |
+    title: Why Kubernetes?
+    minutes: 7
+    deep: |
       > **In plain words:** Kubernetes runs your containers across several machines and keeps them running. You tell it what you want ("3 copies of this app"), and it works out where to put them and fixes things when they break.
 
       ### Learning objectives
@@ -91,22 +91,18 @@ lessons:
       - title: The Illustrated Children's Guide to Kubernetes (CNCF, free)
         url: https://www.cncf.io/phippy/the-childrens-illustrated-guide-to-kubernetes/
     quiz:
-      - q: Which part decides which node a new pod runs on?
-        choices: ["The scheduler", "etcd", "The kubelet", "kubectl"]
+      - q: What does Kubernetes do?
+        choices: [Keeps your containers running on a group of computers, Builds images, Edits code]
         answer: 0
-        why: The scheduler looks at free resources and rules, then assigns a node.
-      - q: A pod's node loses power. What makes a replacement pod appear elsewhere?
-        choices: ["Controllers see fewer pods than desired and create new ones", "The kubelet on the dead node", "You must run kubectl again", "etcd restarts the node"]
+        why: You say what you want, it makes it so.
+      - q: A computer in the cluster dies. What happens to the apps on it?
+        choices: [Kubernetes starts them on another one, They're gone forever, You get a refund]
         answer: 0
-        why: The reconcile loop keeps comparing desired and actual state.
-      - q: What runs on every node and starts the pods it's assigned?
-        choices: ["The kubelet", "The API server", "etcd", "The scheduler"]
+        why: That's why you have more than one.
+      - q: What is `kubectl`?
+        choices: [The command to talk to the cluster, A computer, A website]
         answer: 0
-        why: The kubelet is the node's agent.
-      - q: What does "desired state" mean?
-        choices: ["What you asked for, which Kubernetes keeps making true", "The current state of the pods", "A backup of the cluster", "The newest image"]
-        answer: 0
-        why: You declare the goal; controllers do the work.
+        why: You'll type it a lot.
     tasks:
       - title: How many nodes?
         text: |
@@ -126,9 +122,9 @@ lessons:
         solve: "mkdir -p ~/answers && kubectl version -o json | jq -r .serverVersion.gitVersion > ~/answers/k8s-version.txt"
 
   - id: pods
-    title: "Pods from zero"
-    minutes: 35
-    teach: |
+    title: 'Pods: your app, running'
+    minutes: 8
+    deep: |
       > **In plain words:** A pod is the smallest thing Kubernetes runs: one container (sometimes a few that work closely together) with its own address. Pods are disposable; Kubernetes replaces them rather than repairing them.
 
       ### Learning objectives
@@ -210,20 +206,16 @@ lessons:
       - title: kubectl quick reference
         url: https://kubernetes.io/docs/reference/kubectl/quick-reference/
     quiz:
-      - q: Two containers in the same pod. How do they talk to each other?
-        choices: ["On localhost: they share one network address", "Through a Service", "They can't", "Through the node's IP"]
+      - q: What is a pod?
+        choices: [One running copy of an app, A computer, A network]
         answer: 0
-        why: Containers in a pod share the network namespace.
-      - q: A pod shows ImagePullBackOff. What's the most likely cause?
-        choices: ["The image name is wrong, private, or not built for this CPU", "The app crashed", "It ran out of memory", "The node is full"]
-        answer: 0
-        why: The kubelet can't download the image. describe shows the exact error.
+        why: With usually one container in it.
       - q: You delete a pod you made with `kubectl run`. What happens?
-        choices: ["It's gone; nothing recreates it", "A new one starts at once", "It moves to another node", "It restarts in place"]
+        choices: [It's gone; nothing recreates it, A new one starts at once, It moves to another node, It restarts in place]
         answer: 0
         why: Only controllers like Deployments recreate pods.
       - q: Where do you find the reason a pod is stuck in Pending?
-        choices: ["The events at the bottom of kubectl describe pod", "kubectl logs", "kubectl get nodes", "The image"]
+        choices: [The events at the bottom of kubectl describe pod, kubectl logs, kubectl get nodes, The image]
         answer: 0
         why: A pending pod hasn't started, so there are no logs; events say why (no room, no node, volume waiting).
     tasks:
@@ -245,9 +237,9 @@ lessons:
         solve: "mkdir -p ~/answers && kubectl get pod lab-pod -o jsonpath='{.spec.nodeName}' > ~/answers/pod-node.txt"
 
   - id: manifests
-    title: "Manifests: YAML, apply and labels"
-    minutes: 35
-    teach: |
+    title: Write down what you want
+    minutes: 10
+    deep: |
       > **In plain words:** A manifest is a YAML file that describes something you want in the cluster. Every one has the same four parts: what kind of thing it is, its API version, its name and labels, and the details of what you want.
 
       ### Learning objectives
@@ -344,21 +336,17 @@ lessons:
         url: https://kubernetes.io/docs/tasks/manage-kubernetes-objects/declarative-config/
     quiz:
       - q: Which part of a manifest says what you want?
-        choices: ["spec", "status", "metadata", "kind"]
+        choices: [spec, status, metadata, kind]
         answer: 0
         why: spec is the desired state. status is filled in by Kubernetes.
       - q: You apply the same file twice without changing it. What happens the second time?
-        choices: ["Nothing: it reports unchanged", "A second copy is created", "An error", "The object is restarted"]
+        choices: ['Nothing: it reports unchanged', A second copy is created, An error, The object is restarted]
         answer: 0
         why: apply is idempotent; only differences are changed.
-      - q: How does a Service know which pods to send traffic to?
-        choices: ["Its selector matches the pods' labels", "It lists pod names", "It uses pod IPs from a file", "It picks the newest pods"]
+      - q: What is a label?
+        choices: [A sticker to find things by, The name of a pod, A setting]
         answer: 0
-        why: Any pod with matching labels is included automatically.
-      - q: What does `--dry-run=client -o yaml` do?
-        choices: ["Prints the manifest without creating anything", "Applies it twice", "Checks the YAML for tabs", "Deletes the object"]
-        answer: 0
-        why: A quick way to get a correct starting manifest.
+        why: Like `app=web`.
     tasks:
       - title: A ConfigMap from a file
         text: |
@@ -378,9 +366,9 @@ lessons:
         solve: "mkdir -p ~/answers && kubectl label configmap lab-settings team=homelab --overwrite && kubectl get configmaps -l team=homelab -o name > ~/answers/selected.txt"
 
   - id: desired
-    title: Desired state
-    minutes: 20
-    teach: |
+    title: Say what you want, and it stays that way
+    minutes: 8
+    deep: |
       > **In plain words:** You don't tell Kubernetes what to do step by step; you tell it what should exist. Controllers keep comparing that wish with reality and fix any difference, forever. Delete a pod and a new one appears.
 
       ![The control loop: compare desired with actual, fix the difference, repeat.](img/reconcile.svg)
@@ -430,27 +418,27 @@ lessons:
       - title: Kubernetes docs, controllers (the reconcile loop)
         url: https://kubernetes.io/docs/concepts/architecture/controller/
     quiz:
-      - q: You delete a pod that belongs to a Deployment with `replicas 1`. What happens?
-        choices: ["It stays deleted", "Its ReplicaSet makes a new pod right away", "The Deployment is deleted too", "The node reboots"]
-        answer: 1
-        why: Want 1, have 0, so make 1. To really stop it, scale to 0 or delete the Deployment.
+      - q: What does a Deployment do?
+        choices: [Keeps a number of copies running, Stores passwords, Builds images]
+        answer: 0
+        why: And replaces the ones that die.
+      - q: 'What does `replicas: 3` mean?'
+        choices: [I want three copies, Try three times, Three computers]
+        answer: 0
+        why: It keeps it that way.
       - q: What's the smallest thing Kubernetes schedules onto a node?
-        choices: ["A container", "A pod", "A Deployment", "A namespace"]
+        choices: [A container, A pod, A Deployment, A namespace]
         answer: 1
         why: Containers always run inside a pod. A pod's containers share an IP and can share volumes.
-      - q: Which part of an object do YOU write, and which does Kubernetes fill in?
-        choices: ["You write status, it writes spec", "You write spec (desired), controllers write status (actual)", "Both are written by you", "Both are automatic"]
-        answer: 1
-        why: That split is the whole desired-state model.
     tasks:
       - mission: Look before you touch
       - mission: Run a deployment
       - mission: Scale it out
 
   - id: services
-    title: Services and config
-    minutes: 25
-    teach: |
+    title: One steady address
+    minutes: 9
+    deep: |
       > **In plain words:** Pods come and go and change address, so a Service gives a group of them one steady name and address. Settings live outside the image in ConfigMaps and Secrets, so one image works everywhere.
 
       ![A Service: one steady name in front of changing pods.](img/service-routing.svg)
@@ -493,26 +481,26 @@ lessons:
       - title: The Twelve-Factor App, config
         url: https://12factor.net/config
     quiz:
-      - q: Your Service exists, but curl hangs and `kubectl get endpointslices` shows no addresses. Most likely cause?
-        choices: ["DNS is broken", "The selector doesn't match the pods' labels, or no pod is ready", "The image is wrong", "port and targetPort are equal"]
-        answer: 1
-        why: A Service only sends traffic to ready pods that match its selector. No matches means nowhere to send it.
+      - q: What is a Service for?
+        choices: [One steady name for a group of pods, Building images, Watching the disk]
+        answer: 0
+        why: The taxi company.
       - q: The container listens on 8080 and clients should use port 80. Which is right?
-        choices: ["port 8080, targetPort 80", "port 80, targetPort 8080", "port 80 only", "nodePort 8080"]
+        choices: ['port 8080, targetPort 80', 'port 80, targetPort 8080', port 80 only, nodePort 8080]
         answer: 1
         why: targetPort is the container's port. port is what the Service shows to clients.
-      - q: Are Kubernetes Secrets encrypted?
-        choices: ["Yes, always", "No, they're base64. Who can read them (RBAC) is what protects them", "Only in k3s", "Only when mounted as files"]
-        answer: 1
-        why: "Anyone with `get secrets` can decode them. Encryption at rest is extra cluster setup, and tools like Sealed Secrets keep them out of Git."
+      - q: A Service has no pods behind it. What's a likely reason?
+        choices: [The sticker on the pods doesn't match, The name is too long, It's Sunday]
+        answer: 0
+        why: It looks for a label, and nobody has it.
     tasks:
       - mission: Give it a Service
       - mission: Config from a ConfigMap
 
   - id: rollouts
-    title: Rollouts, probes and limits
-    minutes: 30
-    teach: |
+    title: New version, no downtime
+    minutes: 9
+    deep: |
       > **In plain words:** Updating an app swaps old pods for new ones a few at a time, only moving on when the new ones say they are ready. Requests and limits tell Kubernetes how much CPU and memory each pod needs and may use.
 
       ### Rolling updates
@@ -559,26 +547,26 @@ lessons:
         url: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
     quiz:
       - q: A new image version crashes on start. The Deployment has a readiness probe. What do users see during the rollout?
-        choices: ["An outage", "Nothing: new pods never become ready, so old pods keep serving and the rollout stalls", "Half the requests fail", "The cluster rolls back by itself"]
+        choices: [An outage, 'Nothing: new pods never become ready, so old pods keep serving and the rollout stalls', Half the requests fail, The cluster rolls back by itself]
         answer: 1
         why: That's exactly why readiness probes matter. Then `rollout undo` cleans up.
+      - q: How do you go back to the last version?
+        choices: [kubectl rollout undo, kubectl delete, git push]
+        answer: 0
+        why: It takes a few seconds.
       - q: A container's memory limit is 64Mi and it tries to use 80Mi. What happens?
-        choices: ["It's slowed down", "It's killed (OOMKilled) and restarted", "The limit grows", "Nothing"]
+        choices: [It's slowed down, It's killed (OOMKilled) and restarted, The limit grows, Nothing]
         answer: 1
         why: Memory can't be throttled, so the kernel kills it. CPU over the limit is throttled instead.
-      - q: Why is checking the database in a liveness probe a bad idea?
-        choices: ["It's slow", "A database blip fails every pod's liveness at once, so they all restart together", "Probes can't use the network", "It needs a Secret"]
-        answer: 1
-        why: Liveness should only ask "is this process stuck?". Put dependency checks in readiness, if anywhere.
     tasks:
       - mission: Ship, then undo
       - mission: Add a readiness probe
       - mission: Set a memory limit
 
   - id: debug
-    title: Debugging, Jobs, RBAC and Helm
-    minutes: 30
-    teach: |
+    title: Fix a broken pod
+    minutes: 9
+    deep: |
       > **In plain words:** When something in the cluster is broken, go from the outside in: what state is it in (`get`), what happened to it (`describe`), what did it say (`logs`), and what does it look like inside (`exec`). The same loop solves most problems.
 
       ### The debugging loop
@@ -628,17 +616,17 @@ lessons:
         url: https://helm.sh/docs/intro/quickstart/
     quiz:
       - q: A pod is stuck in `Pending`. Where's the first place to look?
-        choices: ["kubectl logs", "The Events in kubectl describe pod (often no node has enough resources)", "The image registry", "kubectl exec"]
+        choices: [kubectl logs, The Events in kubectl describe pod (often no node has enough resources), The image registry, kubectl exec]
         answer: 1
         why: A Pending pod hasn't started, so it has no logs yet. The scheduler explains why in the events.
       - q: Your app crashed and restarted. How do you see the logs from before the restart?
-        choices: ["kubectl logs pod --previous", "kubectl describe", "They're gone", "kubectl get events"]
+        choices: [kubectl logs pod --previous, kubectl describe, They're gone, kubectl get events]
         answer: 0
         why: --previous shows the last terminated container's logs.
-      - q: What does a RoleBinding do?
-        choices: ["Makes a new user", "Gives a Role's permissions to a user, group or ServiceAccount in a namespace", "Binds a pod to a node", "Encrypts a Secret"]
-        answer: 1
-        why: A Role says what's allowed, and a binding says who gets it. ClusterRoleBindings do the same across the whole cluster.
+      - q: What does CrashLoopBackOff mean?
+        choices: [The app keeps starting and crashing, It can't get the image, It's done]
+        answer: 0
+        why: So read what it printed.
     tasks:
       - mission: Read the events
       - mission: A Job that runs once
@@ -646,9 +634,9 @@ lessons:
       - mission: Install with Helm
 
   - id: nodes
-    title: Nodes, scheduling and maintenance
-    minutes: 30
-    teach: |
+    title: Which computer does it run on?
+    minutes: 8
+    deep: |
       > **In plain words:** Nodes are the machines in the cluster. The scheduler decides which node each pod runs on, based on how much room there is and any rules you set. Before working on a machine you move its pods away (drain), then let them back (uncordon).
 
       Your cluster has three **nodes**: the mini PC (`minipc`, the control plane), the Pi 5 (`raspberrypi`) and the Pi 4 (`pi2`). This lesson is about where pods end up, and how to take a node away safely. That's exactly what the mini PC RAM upgrade needed.
@@ -711,22 +699,18 @@ lessons:
       - title: Kubernetes docs, safely drain a node
         url: https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/
     quiz:
-      - q: A node has 4 GB of memory, and its pods' memory **requests** add up to 3.8 GB (actual use is only 1 GB). A new pod requests 512Mi. What happens?
-        choices: ["It runs there, there's plenty of free memory", "The scheduler skips that node: requests, not actual use, decide what fits", "It runs and the other pods are slowed down", "It's OOMKilled"]
-        answer: 1
-        why: Scheduling is bookkeeping on requests. That's why setting honest requests matters.
-      - q: The control plane node is switched off. What happens to pods already running on the worker nodes?
-        choices: ["They stop at once", "They keep running, but nothing can be changed or rescheduled until it's back", "They move to another node", "They restart in a loop"]
-        answer: 1
-        why: Each kubelet keeps its own pods alive. It's the brain that's missing, not the hands.
+      - q: What does the scheduler do?
+        choices: [Picks a computer for each pod, Makes appointments, Restarts pods]
+        answer: 0
+        why: It looks at who has room.
       - q: What's the difference between `kubectl cordon` and `kubectl drain`?
-        choices: ["None", "Cordon stops new pods landing there; drain also evicts the pods already there", "Drain deletes the node", "Cordon reboots it"]
+        choices: [None, Cordon stops new pods landing there; drain also evicts the pods already there, Drain deletes the node, Cordon reboots it]
         answer: 1
         why: Drain cordons first, then evicts. Uncordon undoes both rules (evicted pods don't come back by themselves).
-      - q: You drain the Pi 5, but one pod goes Pending instead of moving. What's the most likely reason?
-        choices: ["The Pi 5 is too slow", "It's pinned to the Pi 5 (nodeSelector) or its data only lives there", "Drain is broken", "It needs a bigger limit"]
-        answer: 1
-        why: Pinned or node-local apps can't move. Plan their downtime, or move their data first.
+      - q: A pod is Pending because there's no room. What did the scheduler look at?
+        choices: [What pods asked for, What they really use, The time of day]
+        answer: 0
+        why: A computer can be "full" and still be quiet.
     tasks:
       - title: Find the brain
         text: "Which node is the control plane? Save its name to `~/answers/control-plane.txt`."
@@ -745,9 +729,9 @@ lessons:
         solve: "kubectl create deployment nowhere --image=nginxinc/nginx-unprivileged:1.28-alpine 2>/dev/null; kubectl patch deployment nowhere -p '{\"spec\":{\"template\":{\"spec\":{\"nodeSelector\":{\"disk\":\"nvme-gold\"}}}}}'; sleep 8; kubectl describe pod -l app=nowhere | grep -iE 'affinity|selector' | tail -1 > ~/answers/pending.txt; cat ~/answers/pending.txt"
 
   - id: storage
-    title: Storage and stateful apps
-    minutes: 30
-    teach: |
+    title: Storage that stays
+    minutes: 9
+    deep: |
       > **In plain words:** Pods lose their files when they're replaced, so data that must survive lives in a volume. A pod asks for space with a claim (PVC), and the cluster finds or makes a real piece of disk for it.
 
       ![Pod → PVC → StorageClass → PV.](img/pvc.svg)
@@ -799,22 +783,18 @@ lessons:
       - title: Kubernetes docs, StatefulSets
         url: https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/
     quiz:
-      - q: A pod writes a file to an `emptyDir` volume, then the pod is deleted and recreated. Is the file still there?
-        choices: ["Yes", "No: emptyDir lives and dies with the pod", "Only on the Pi 5", "Only if it's under 1Gi"]
-        answer: 1
-        why: emptyDir is scratch space. Use a PVC for anything you'd be sad to lose.
-      - q: Why couldn't Jellyfin just be rescheduled to the mini PC like the web pods?
-        choices: ["Jellyfin is too big", "Its data lived in a folder on the Pi 5's disk, so the data had to be copied first", "The mini PC is a different CPU type", "Argo CD wouldn't allow it"]
-        answer: 1
-        why: hostPath and local-path volumes are tied to one node's disk. Move the data, then the app.
-      - q: In a migration, why stop the app before the **final** copy?
-        choices: ["To save power", "So the data stops changing and the copy is complete and consistent", "rsync can't read open files", "It's not needed"]
-        answer: 1
-        why: A database copied while it's writing can be corrupt. The first copy while it runs makes the downtime short.
-      - q: Which is the best fit for a 3-copy database where each copy needs its own disk?
-        choices: ["Deployment", "StatefulSet", "DaemonSet", "CronJob"]
-        answer: 1
-        why: StatefulSets give each copy a stable name and its own PVC.
+      - q: What is a PVC?
+        choices: [A request for storage that stays, A kind of pod, A plastic pipe]
+        answer: 0
+        why: The locker.
+      - q: Where does a database on Kubernetes keep its data?
+        choices: [In a PVC, In the pod, In the image]
+        answer: 0
+        why: Otherwise it's gone after a restart.
+      - q: Your data lives on the disk of one computer. What do you also need?
+        choices: [Backups, A second keyboard, Nothing]
+        answer: 0
+        why: Disks die.
     tasks:
       - title: Claim some storage
         text: |

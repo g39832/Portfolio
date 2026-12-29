@@ -18,7 +18,7 @@ lessons:
   - id: desired
     title: Desired state
     minutes: 20
-    teach: |                # Markdown: paragraphs, ### headings, - and 1. lists, > tips, ``` code
+    deep: |                 # the long version, behind "Go deeper". Markdown: paragraphs, ### headings, - and 1. lists, > tips, ``` code
       ...                   # lines starting with "$ " in a code block get a Run button
     live:                   # optional "On your cluster, right now" panels
       - title: Everything running
@@ -42,19 +42,19 @@ lessons:
         lab: k8s                        # optional, defaults to the module's lab
 ```
 
-A lesson is done when it's been read, its quiz is passed and every task's check has passed once.
+A lesson is done when its quiz is passed (lessons without a quiz: when the steps and every task are done).
+Keep it small: `quiz` is 3 questions, all answered in the steps. The page asks nobody to read `deep`.
 
-## Chapters, diagrams and tables
+## The long version, diagrams and tables
 
-Lessons are written like college chapters: **Learning objectives**, a **Key terms** table, sections with
+`deep` is written like a college chapter: **Learning objectives**, a **Key terms** table, sections with
 diagrams, a **Worked example**, **Common mistakes**, **On the job** and a **Summary** (see `modules/00a-start.yaml`).
-`teach` (and walk-through `say`) Markdown also supports:
+`deep` (and a step's `say`) Markdown also supports:
 
 - tables: `| a | b |` rows with a `| --- | --- |` line under the header
 - figures: a line that is only `![Caption shown under it](img/name.svg)`. Click opens it full size.
 
-Every lesson's `teach` starts with a one-paragraph `> **In plain words:** ...` box: the whole idea in everyday
-words, with no new terms. The page shows it at the very top of the lesson, above the walk-through.
+A `**Do it on a real app:**` line in `deep` is also shown right under the quiz.
 
 Diagrams are drawn by code so they all match: add a `fig_<name>()` function to `diagrams/<unit>.py`
 (using the small kit in `diagrams/svg.py`: box, group, arrow, text, chip), then run
@@ -63,38 +63,50 @@ ready-made layouts in `svg.py`, filled in with words: `flow` (boxes left to righ
 (layers), `compare` (two columns), `cycle` (a loop of boxes) and `table`. Check new ones by eye: open the SVGs in
 a browser (headless Chrome `--screenshot` works) before committing.
 
-## Walk-throughs (`walks/<module>.yaml`)
+## The easy lesson (`walks/<module>.yaml`)
 
-Every lesson opens with a beginner-friendly walk-through: one small idea per step, with breaks to run a
-command in the terminal and see what it printed. They live apart from the module files so lesson ids and
-saved progress never move. Finishing the walk-through counts as reading the lesson; the full `teach` notes
-stay underneath as reference.
+This is the lesson people see: one idea, a comparison, the new words, 3 to 8 small steps, what to remember,
+3 questions. Everything else on the page is optional and folded away. It lives apart from the module files so
+lesson ids and saved progress never move.
 
 ```yaml
 module: linux
 lessons:
   around:                       # a lesson id in that module
-    - title: Where am I?        # optional, shown after "Step 3 of 14"
-      say: |                    # Markdown: the idea, in plain words. Define every new term.
-        ...
-      run: pwd                  # optional: "Your turn" box with a Run button (types it into the terminal)
-      see: |                    # optional: "What you should see", shown after Run (or on request)
-        ...
-      check: test -d ~/walk     # optional, needs run: bash in the lab's home; the step only counts once it
+    big: The whole idea in one or two sentences.
+    like: An everyday comparison. ("It's like this: ...")
+    words:                      # every new word in this lesson, explained without other new words
+      - [folder, a place that holds files]
+    steps:                      # 3 to 8, one idea each (more than 8 is a load error)
+      - title: Where am I?
+        say: |                  # Markdown, a few short sentences: why are we doing this?
+          ...
+        run: pwd                # optional: a Run button (types it into the terminal)
+        parts:                  # what each piece of the command means. Explain every new piece.
+          - [pwd, '"print working directory"']
+        see: |                  # "What you should see", shown after Run (or on request)
+          ...
+        check: test -d ~/walk   # optional, needs run: bash in the lab's home; the step only counts once it
                                 # exits 0 (the learner can still skip). Never sent to the page.
-      ask:                      # optional check-in question; Continue opens once it's answered right
-        q: ...
-        choices: [a, b, c]
-        answer: 0
-        why: ...
-      lab: k8s                  # optional, defaults to the module's lab (only used by check)
+        ask:                    # optional one-tap question; Next opens once it's answered right
+          q: ...
+          choices: [a, b, c]
+          answer: 0
+          why: ...
+        lab: k8s                # optional, defaults to the module's lab (only used by check)
+    remember:
+      - '`pwd` = where am I?'
 ```
 
-Test them all with `python3 test-labs.py --walks` in the pod (it runs every step's run and check, in order, in
+Writing rules: short sentences, plain words, "you". Never use a word before it's explained. If a command is
+long, put the file it needs in `../data/walk/` instead of printing it from the command line. `ask-prom` and
+`ask-logs` (in `cluster/sandbox/`) are small helpers for asking Prometheus and Loki something.
+
+Test them all with `python3 test-labs.py --walks` in the pod (add `--show` to compare every output with its `see`; it runs every step's run and check, in order, in
 a scratch WORK, and lists failing checks and steps that print "No such file"; read those, some break on purpose).
 
-Rules: walk-through files and cluster objects are named `walk*` (`~/walk/`, `walk-web`...) so they never touch
-a graded task, every walk-through cleans up after itself, and commands must work when re-run. Keep `run` and
+Rules: files made in steps and cluster objects are named `walk*` (`~/walk/`, `walk-web`...) so they never touch
+a graded task, every lesson cleans up after itself, and commands must work when re-run. Keep `run` and
 `check` as block strings (`|-`) when they contain `: ` or `#`. Test them all in the real pod: copy `modules/`
 and `walks/` in, then run each step's run + check in order with a scratch HOME per lab (seeded with
 `envs/<lab>/seed.sh`), and read every non-zero exit. Some steps fail on purpose ("watch it break").

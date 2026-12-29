@@ -5,9 +5,9 @@ lab: backups
 summary: restic, retention, safe database copies and real restores, the same tools as your nightly B2 backups.
 lessons:
   - id: restic
-    title: How backups really work
-    minutes: 25
-    teach: |
+    title: Backups you can trust
+    minutes: 9
+    deep: |
       > **In plain words:** A backup is a copy you can bring back after something goes wrong. restic takes snapshots that look complete each time but only store what changed, encrypts them, and lets you keep a sensible history.
 
       Nobody cares about backups. They care about **restores**. A backup you've never restored from is a hope, not a plan.
@@ -55,18 +55,18 @@ lessons:
       - title: Backblaze, the 3-2-1 backup strategy
         url: https://www.backblaze.com/blog/the-3-2-1-backup-strategy/
     quiz:
-      - q: Why can restic back up a 10 GB folder every night without using 10 GB each time?
-        choices: ["It compresses to 1%", "Deduplication: chunks it already has aren't stored again", "It only keeps one snapshot", "B2 does it"]
-        answer: 1
-        why: Only new or changed chunks are uploaded and stored.
+      - q: What does the 1 in 3-2-1 mean?
+        choices: [One copy somewhere else, One backup a year, One file]
+        answer: 0
+        why: In case your house burns down.
       - q: You lose the restic repository password. What happens?
-        choices: ["Reset it with restic reset", "The backups can't be read: they're encrypted with it", "B2 support can help", "Only the newest snapshot is lost"]
+        choices: [Reset it with restic reset, 'The backups can''t be read: they''re encrypted with it', B2 support can help, Only the newest snapshot is lost]
         answer: 1
         why: That's why the password is saved somewhere off the Pi.
-      - q: What does `forget` without `--prune` do?
-        choices: ["Deletes all data", "Removes the snapshot records, but the space isn't freed until prune", "Nothing", "Checks the repo"]
+      - q: Why can restic back up a 10 GB folder every night without using 10 GB each time?
+        choices: [It compresses to 1%, 'Deduplication: chunks it already has aren''t stored again', It only keeps one snapshot, B2 does it]
         answer: 1
-        why: prune is the step that throws away chunks no snapshot uses any more.
+        why: Only new or changed chunks are uploaded and stored.
     tasks:
       - mission: Look at an old backup
       - mission: Restore a lost file
@@ -75,9 +75,9 @@ lessons:
       - mission: Keep only what you need
 
   - id: verify
-    title: Live databases and trusting your backups
-    minutes: 20
-    teach: |
+    title: Backing up a database
+    minutes: 9
+    deep: |
       > **In plain words:** A backup only counts if you've proved you can restore it. Databases must be copied safely while they're in use, and you should know how much data you could lose (RPO) and how long a restore takes (RTO).
 
       ### Don't copy a database that's being written to
@@ -114,13 +114,17 @@ lessons:
         url: https://sre.google/sre-book/data-integrity/
     quiz:
       - q: Why use `sqlite3 db ".backup copy.db"` and not `cp db copy.db`?
-        choices: ["It's faster", "It makes a consistent copy even while the app is writing", "cp can't copy .db files", "It compresses the file"]
+        choices: [It's faster, It makes a consistent copy even while the app is writing, cp can't copy .db files, It compresses the file]
         answer: 1
         why: A plain copy can catch the file halfway through a write.
-      - q: Backups run nightly at 4:30. The disk dies at 4:00. What's your data loss (RPO in practice)?
-        choices: ["None", "About 23.5 hours of changes", "4 hours", "Everything"]
-        answer: 1
-        why: Everything since the last good backup is lost. Need less? Back up more often.
+      - q: You back up at night, and the disk dies in the evening. What do you lose?
+        choices: [That day's changes, Nothing, Everything ever]
+        answer: 0
+        why: Everything since the last backup.
+      - q: What does an integrity check do?
+        choices: [Looks if the copy is in one piece, Makes a copy, Deletes old ones]
+        answer: 0
+        why: It should say `ok`.
     tasks:
       - mission: Copy a live database safely
       - mission: Trust, but verify

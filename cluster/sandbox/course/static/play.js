@@ -123,7 +123,7 @@
         <span style="flex:1"><b>Learn it by doing: the ${D.esc(g.title)} lab</b><br><small class="muted">A real terminal with a step-by-step guide beside it. ${g.steps} small steps.</small></span><span>→</span></a>` : ""; })()}
       ${next ? `<a class="btn" href="#/l/${next.key}" style="margin-bottom:12px">${S().progress.lessons[next.key] && S().progress.lessons[next.key].read ? "Continue" : "Start"}: ${D.esc(next.l.title)} →</a>` : `<p class="muted">Every lesson here is done. ✓</p>`}
       <div class="lessons">${all.map(({ l, key }, li) => `<a class="card lesson-row ${done(key) ? "done" : ""}" href="#/l/${key}"><span class="st">${done(key) ? "✓" : ""}</span>
-        <span><b>${li + 1}. ${D.esc(l.title)}</b><br><small>${l.minutes || 15} min · ${l.tasks.length} tasks · ${l.quiz.length} questions</small></span><span class="muted">→</span></a>`).join("")}</div>
+        <span><b>${li + 1}. ${D.esc(l.title)}</b><br><small>${l.quiz.length ? `About ${l.minutes || 10} min · ` : ""}${l.walk.length} small steps</small></span><span class="muted">→</span></a>`).join("")}</div>
 
       <div class="hubrow">
         <a class="card row feedcard" href="#/feed/${mid}"><span style="flex:1"><b>Scroll this topic's Feed</b><br><small class="muted">${f.learned}/${f.total} cards learned. Phone-sized, no terminal needed.</small></span><span>→</span></a>

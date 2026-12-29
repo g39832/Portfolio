@@ -1,262 +1,260 @@
+# The easy lessons: what you see first on every lesson page. Written by hand, one small idea per step.
+# Format: README.md, "The easy lesson".
 module: ci
 lessons:
-  yaml:
-    - title: The languages of config
-      say: |
-        Nearly every DevOps tool is set up with **YAML** (Kubernetes, GitHub Actions, Docker Compose, Ansible) or talks in **JSON** (APIs, `kubectl -o json`). They hold the same kinds of data: keys with values, lists, and things nested inside things.
-
-        ![The same data as YAML and as JSON.](img/yaml-json.svg)
-    - title: YAML basics
-      say: |
-        Look at a small YAML file from this lab.
-      run: |-
-        cat ~/data/app.yaml
-      see: |
-        - `key: value` pairs
-        - **Indentation** (spaces, never tabs) shows what's inside what
-        - Lines starting with `- ` are items in a list
-        - `#` starts a comment
-    - title: The same thing as JSON
-      say: |
-        `yq` reads YAML and, in this lab, prints it back as JSON, so you can see they're two ways of writing the same data. (`yq -y` prints YAML instead.)
-      run: |-
-        yq . ~/data/app.yaml
-      see: |
-        The same data with `{ }` for objects, `[ ]` for lists, and quotes around every key. JSON is stricter and has no comments.
-    - title: Asking questions with jq
-      say: |
-        `jq` pulls values out of JSON. `.` is the whole thing, `.services` is one field, and `[]` goes through each item of a list.
-      run: |-
-        jq '.' ~/data/services.json | head -15
-      see: |
-        Nicely indented JSON. Now pick out just the names:
-    - title: Just the names
-      run: |-
-        jq -r '.services[].name' ~/data/services.json
-      say: |
-        `.services[].name` means: take the `services` list, go through each item, print its `name`. `-r` prints plain text instead of quoted strings.
-      see: |
-        One service name per line. You'll use this pattern with `kubectl get ... -o json | jq` all the time.
-    - title: A YAML trap
-      say: |
-        YAML guesses types. `1.10` becomes the **number** 1.1, and `no` can become `false`. Version numbers must be quoted: `"1.10"`.
-      run: "printf 'a: 1.10\\nb: \"1.10\"\\n' | yq ."
-      see: |
-        `"a": 1.1` and `"b": "1.10"`. A real outage has come from an unquoted version number.
-      ask:
-        q: "Why write `tag: \"1.10\"` with quotes?"
-        choices: ["Without quotes YAML reads it as the number 1.1", "Quotes make it faster", "Kubernetes requires quotes everywhere", "It's just style"]
-        answer: 0
-        why: Unquoted, it's a number and the trailing zero disappears, so you'd pull the wrong version.
-    - title: What you learned
-      say: |
-        - YAML: key: value, indentation, `- ` lists, `#` comments. Quote versions.
-        - JSON: `{}` and `[]`, no comments.
-        - `jq '.field'`, `jq -r '.services[].name'`, `yq .` (YAML in, JSON out).
-  actions:
-    - title: CI in one sentence
-      say: |
-        **Continuous integration** (CI): every time you push code, a robot builds and tests it automatically, so mistakes show up in minutes. **Continuous delivery/deployment** (CD): good builds are shipped automatically too.
-
-        **GitHub Actions** is GitHub's robot. Your homelab uses it to build every container image.
-
-        ![The parts of a GitHub Actions workflow.](img/workflow-anatomy.svg)
-    - title: The anatomy of a workflow
-      say: |
-        A workflow is a YAML file in `.github/workflows/`. Here's a broken one from this lab. Read the shape of it.
-      run: |-
-        cat ~/workflows/broken.yml
-      see: |
-        - `on:` **when** it runs (on a push, a pull request, a timer)
-        - `jobs:` one or more jobs, each on a fresh machine (`runs-on: ubuntu-latest`)
-        - `steps:` in order: `uses:` borrows a ready-made action (like checking out your code), `run:` runs shell commands
-
-        Something in it is wrong. Fixing it is a task.
-    - title: Check a workflow before pushing
-      say: |
-        **actionlint** checks workflow files, like ShellCheck does for scripts.
-      run: |-
-        actionlint ~/workflows/broken.yml || true
-      see: |
-        Errors with line numbers. These are the bugs to fix.
-    - title: Your real workflow
-      say: |
-        Here's the actual workflow that builds your homelab's images. Look at when it runs.
-      run: |-
-        yq '.on' ~/real/cluster-images.yml
-      see: |
-        `push` to `main`, but only when certain **paths** change (the site, the blog, `cluster/`). A push that only touches other files builds nothing, which saves time.
-    - title: Matrix builds
-      say: |
-        A **matrix** runs the same job several times with different values: here, once per image.
-      run: |-
-        yq '.jobs[].strategy.matrix' ~/real/cluster-images.yml
-      see: |
-        A list of images (web, blog, sandbox...). One job definition, many builds in parallel.
-      ask:
-        q: You push a commit that only changes a README outside the watched paths. What does the image workflow do?
-        choices: ["Nothing, it doesn't run", "Builds everything", "Builds only the README", "Fails"]
-        answer: 0
-        why: The `paths` filter means it only runs when matching files change.
-    - title: What you learned
-      say: |
-        - CI = build + test on every push. CD = ship good builds automatically.
-        - Workflow: `on` → `jobs` → `steps` (`uses` / `run`). Check with `actionlint`.
-        - `paths` filters and `matrix` builds keep it fast.
-  pipeline:
-    - title: Push to live, link by link
-      say: |
-        When you push to your Portfolio repo, a chain of machines takes over. Knowing every link is how you fix it when one breaks:
-
-        1. **GitHub Actions** builds the images (for ARM and x86) and pushes them to **ghcr.io**.
-        2. **Argo CD**, inside your cluster, notices the change in `cluster/k8s` and applies it.
-        3. **Kubernetes** rolls out new pods, waiting for each to be ready.
-        4. **Prometheus** watches, and alerts you if something breaks.
-
-        ![Your real pipeline, from git push to pods on the Pis.](img/real-pipeline.svg)
-    - title: Link 1, the build
-      say: |
-        Images are built for a **platform**: `linux/arm64` for the Pis, `linux/amd64` for the mini PC. Find that setting in the workflow.
-      run: |-
-        grep -n "platforms\|buildx\|ghcr" ~/real/cluster-images.yml | head
-      see: |
-        `platforms: linux/arm64` and the `ghcr.io` tags. This lab's copy is the **old** version that only built for the Pis. Your live workflow now builds `linux/arm64,linux/amd64`, so images also run on the mini PC. Making that change yourself is one of this lesson's tasks.
-    - title: Link 2, Argo CD
-      say: |
-        Argo CD runs in its own namespace and keeps the cluster matching Git.
-      run: |-
-        kubectl -n argocd get pods
-      see: |
-        Argo CD's server, repo server and application controller, all Running.
-    - title: Link 3, the rollout
-      say: |
-        After a deploy, Kubernetes swaps pods. The age of your website's pods tells you when it last rolled out.
-      run: |-
-        kubectl -n graysoncodes get pods -l app=web -o wide
-      see: |
-        The web pods and their `AGE`. A young pod = a recent deploy.
-    - title: Test before you build
-      say: |
-        A good pipeline runs **tests first** and only builds if they pass. In a workflow, one job waits for another with `needs:`. If tests fail, nothing ships.
-      ask:
-        q: Where should a broken unit test stop a bad change?
-        choices: ["In CI, before the image is built and deployed", "In production", "After users report it", "In the monitoring dashboard"]
-        answer: 0
-        why: The earlier a problem is caught, the cheaper it is. CI is the first gate.
-    - title: What you learned
-      say: |
-        - Push → Actions (multi-arch build, ghcr.io) → Argo CD (sync) → Kubernetes (rollout) → Prometheus (watch).
-        - `needs:` makes tests gate the build.
-
   why:
-    - title: Robots that check every change
-      say: |
-        Every time you push, a **pipeline** runs the same checks, in the same order, on a clean machine. If any step fails, nothing ships.
+    big: Every time you push code, a robot tests it. If something's wrong, it stops right there.
+    like: A spell checker for your whole project. And nothing gets printed until it's happy.
+    words:
+    - [CI, a robot that tests every change]
+    - [CD, a robot that puts good changes live]
+    - [pipeline, the list of things the robot does]
+    steps:
+    - title: What it does
+      say: |-
+        You push. The robot takes your code, tests it, builds it and ships it. If one step fails, it stops, and nothing goes live.
 
         ![A pipeline: every push runs the same steps, in order](img/cicd-pipeline.svg)
-    - title: Your real pipeline
-      run: |-
-        grep -nE '^(name|on|jobs):|^  [a-z-]+:$|runs-on|- name:' real/cluster-images.yml | head -20
-      say: |
-        The lab has a copy of your Portfolio's real "Cluster images" workflow. Look at its outline.
-      see: |
-        A name, the trigger (`on:` push to main), jobs, the machine they run on, and named steps: checkout, log in to GHCR, build and push.
-    - title: Exit codes run the show
-      run: |-
-        bash -c 'echo "step 1 ok"; false; echo "step 2 ran anyway"'; echo "exit: $?"
-      say: |
-        A pipeline step is red when a command exits non-zero. But a plain bash script keeps going after a failure.
-      see: |
-        `step 2 ran anyway` and exit 0: the failure was hidden. That would ship broken code.
-    - title: Stop the line
-      run: |-
-        bash -c 'set -e; echo "step 1 ok"; false; echo "step 2 ran anyway"'; echo "exit: $?"
-      say: |
-        `set -e` stops at the first failing command.
-      see: |
-        `step 1 ok`, then nothing, and `exit: 1`. The pipeline would go red right there.
+    - title: How does it know that something failed?
+      say: 'The exit code again. 0 is fine, anything else is not. But watch this:'
+      run: 'bash -c ''echo "step 1 ok"; false; echo "step 2 ran anyway"''; echo "exit: $?"'
+      parts:
+      - ['false', a command that always fails]
+      see: Step 2 ran anyway, and it says `0`. The robot would think everything's fine.
+    - title: Stop at the first mistake
+      say: One line fixes that. You know it from the Bash lessons.
+      run: 'bash -c ''set -e; echo "step 1 ok"; false; echo "step 2 ran anyway"''; echo "exit: $?"'
+      parts:
+      - [set -e, stop when something fails]
+      see: It stops, and it says `1`. Now the robot sees it.
       ask:
-        q: Why does set -e matter in CI scripts?
-        choices: [It stops at the first failure so the step goes red, It makes scripts faster, It hides errors]
+        q: How does a robot know that a step failed?
+        choices:
+        - The number isn't 0
+        - It reads the text
+        - It asks you
         answer: 0
-        why: Without it, failures in the middle are silently ignored.
-    - title: A fast check first
-      run: |-
-        jq empty data/services.json && echo "valid JSON"; echo '{"broken": ' | jq empty; echo "exit: $?"
-      say: |
-        Cheap checks go first. `jq empty` validates JSON in milliseconds.
-      see: |
-        `valid JSON` for the real file; a parse error and a non-zero exit for the broken one.
-    - title: A mini pipeline
-      run: |-
-        printf '#!/bin/bash\nset -euo pipefail\necho "== lint"; shellcheck scripts/check.sh\necho "== validate"; jq empty data/services.json\necho "== all green"\n' > walk-pipe.sh && bash walk-pipe.sh; echo "exit: $?"
-      say: |
-        A whole pipeline is just this: ordered commands, stop on failure.
-      see: |
-        Each stage printed, then `all green` and exit 0.
-    - title: Break it
-      run: |-
-        echo '{"oops":' > walk-bad.json && sed -i 's#data/services.json#walk-bad.json#' walk-pipe.sh && bash walk-pipe.sh; echo "exit: $?"; rm -f walk-pipe.sh walk-bad.json
-      say: |
-        Point the validate stage at a broken file.
-      see: |
-        Lint passes, validate fails, `all green` never prints, exit is non-zero. On GitHub that step would be red and the merge blocked.
-      ask:
-        q: Production should run…
-        choices: [The exact image that passed the tests, A fresh rebuild made for production, Whatever is on the developer's laptop]
-        answer: 0
-        why: Build once, deploy many.
-
-  tests:
-    - title: Code that checks code
-      say: |
-        A test runs your code and checks the answer. Many fast tests at the bottom, a few slow ones on top.
-
-        ![The test pyramid](img/test-pyramid.svg)
-    - title: Write a function and a test
-      run: |-
-        mkdir -p ~/walk-tests && printf 'import unittest\n\ndef double(n):\n    return n * 2\n\nclass TestDouble(unittest.TestCase):\n    def test_two(self):\n        self.assertEqual(double(2), 4)\n    def test_zero(self):\n        self.assertEqual(double(0), 0)\n' > ~/walk-tests/test_double.py && cat ~/walk-tests/test_double.py
-      say: |
-        A tiny function and two tests that check it.
-      see: |
-        Each `test_` method calls the function and asserts the answer.
-      check: |-
-        test -f ~/walk-tests/test_double.py
-    - title: Run the tests
-      run: |-
-        python3 -B -m unittest discover -s ~/walk-tests -v; echo "exit: $?"
-      say: |
-        `unittest discover` finds every `test_*.py` and runs it. (`-B` just stops Python saving a bytecode cache, so a quick edit is always picked up.)
-      see: |
-        `test_two ... ok`, `test_zero ... ok`, `OK`, exit 0.
-    - title: Introduce a bug
-      run: |-
-        sed -i 's/return n [*] 2/return n + 2/' ~/walk-tests/test_double.py && python3 -B -m unittest discover -s ~/walk-tests 2>&1 | tail -6
-      say: |
-        Change `n * 2` to `n + 2`: a typical small slip.
-      see: |
-        `double(2)` is still 4, so `test_two` passes, but `test_zero` catches it: `AssertionError: 2 != 0`, `FAILED`. That's why edge cases matter.
-      ask:
-        q: Why did test_two still pass?
-        choices: [2 + 2 and 2 * 2 are both 4, The test is broken, unittest skipped it]
-        answer: 0
-        why: One example can't catch every bug; test edge cases like 0.
-    - title: The exit code
-      run: |-
-        python3 -B -m unittest discover -s ~/walk-tests >/dev/null 2>&1; echo "exit: $?"
-      say: |
-        Pipelines only look at the exit code.
-      see: |
-        `exit: 1`. The step goes red.
-    - title: A linter, no running needed
-      run: |-
-        actionlint workflows/broken.yml; echo "exit: $?"
-      say: |
-        Linters read code without running it. `actionlint` checks GitHub Actions workflows.
-      see: |
-        Several findings in the lab's broken workflow, like the typo `ubuntu-lastest`, and a non-zero exit.
+        why: That's why exit codes matter.
+    - title: Your own little robot
+      say: Here's a script that checks something, then checks something else, and stops if one goes wrong.
+      run: 'cp $SANDBOX/data/walk/pipe.sh walk-pipe.sh && cat walk-pipe.sh && bash walk-pipe.sh; echo "exit: $?"'
+      parts:
+      - ['cp, cat', 'get the script, and show it']
+      - [bash walk-pipe.sh, run it]
+      see: 'Two checks, then `all green`. A pipeline is no more than that: steps in a row that stop when one fails.'
     - title: Clean up
-      run: |-
-        rm -rf ~/walk-tests
-      say: |
-        On GitHub, **branch protection** makes checks like these required, so a red test blocks the merge: a **quality gate**.
+      say: Put things back the way they were. Always tidy up after practice.
+      run: rm -f walk-pipe.sh
+    remember:
+    - CI tests every change, CD puts it live.
+    - A pipeline is steps in a row. One fails, everything stops.
+  yaml:
+    big: Almost every DevOps tool is set up with a YAML file. It's just names and values, with spaces.
+    like: An outline with bullet points. What's further to the right belongs to what's above it.
+    words:
+    - [YAML, settings with spaces and dashes]
+    - [jq, picks things out of JSON]
+    - [yq, the same for YAML]
+    steps:
+    - title: Read one
+      say: Look at a small one first. You can probably guess what it says.
+      run: cat ~/data/app.yaml
+      parts:
+      - ['name: value', a setting]
+      - ['-', one item of a list]
+      - ['#', a note for people]
+      see: A few settings. What's indented belongs to the line above it.
+    - title: The same as JSON
+      say: '![The same data as YAML and as JSON.](img/yaml-json.svg)'
+      run: yq . ~/data/app.yaml
+      parts:
+      - [yq ., read this YAML and show it as JSON]
+      see: The same data, but with `{ }` and quotes.
+    - title: Pick something out
+      say: These files get long. With `jq` you only take out what you need.
+      run: jq -r '.services[].name' ~/data/services.json
+      parts:
+      - [jq -r, 'pick from JSON, and print it plain']
+      - ['.services[]', go through the list called services]
+      - [.name, and take the name of each]
+      see: Only the names.
+      ask:
+        q: What does `jq '.port'` give you?
+        choices:
+        - The value under "port"
+        - All the ports on the computer
+        - An error
+        answer: 0
+        why: 'The dot means: go inside.'
+    - title: The trap
+      say: YAML guesses what you mean. Here are two versions, with and without quotes. Watch the first one.
+      run: 'printf ''a: 1.10\nb: "1.10"\n'' | yq .'
+      parts:
+      - ['a: 1.10', without quotes]
+      - ['b: "1.10"', with quotes]
+      - ['| yq .', 'read it, and show what YAML made of it']
+      see: The first became `1.1`. YAML thought it was a number. Put versions in quotes.
+      ask:
+        q: How do you write version 1.10 in YAML?
+        choices:
+        - '"1.10"'
+        - '1.10'
+        - one.ten
+        answer: 0
+        why: Without quotes, the zero is gone.
+    remember:
+    - Spaces show what belongs where. Never use tabs.
+    - '`jq ''.name''` picks a value.'
+    - Versions go in quotes.
+  actions:
+    big: You put a small file in your project, and GitHub runs it for you after each push.
+    like: 'A note on the fridge for the babysitter: when, what, in what order.'
+    words:
+    - [GitHub Actions, GitHub's robot]
+    - [workflow, the file with instructions]
+    - [job, a set of steps on one computer]
+    steps:
+    - title: Three words
+      say: |-
+        - `on` = **when** should it run?
+        - `jobs` = **what** should it do?
+        - `steps` = in what **order**?
+
+        ![The parts of a GitHub Actions workflow.](img/workflow-anatomy.svg)
+    - title: Look at one
+      say: Find those three words in this file.
+      run: cat ~/workflows/broken.yml
+      parts:
+      - [runs-on, which kind of computer to use]
+      - [uses, borrow a step that someone else made]
+      - [run, type this command]
+      see: You can find `on`, `jobs` and `steps`. There are a few mistakes in this one, and that's on purpose.
+      ask:
+        q: Which word says when it runs?
+        choices:
+        - 'on'
+        - jobs
+        - run
+        answer: 0
+        why: 'Like `on: push`.'
+    - title: Let a tool find the mistakes
+      say: You don't have to see them all yourself.
+      run: actionlint ~/workflows/broken.yml || true
+      parts:
+      - [actionlint, checks workflow files]
+      see: The line numbers and what's wrong. Much better than pushing and waiting.
+    - title: Your real one
+      say: This file ships your own website. When does it run?
+      run: yq '.on' ~/real/cluster-images.yml
+      parts:
+      - [yq '.on', only show the part called `on`]
+      - [~/real/cluster-images.yml, a copy of your own workflow]
+      see: It runs when you push to `main`, but only if something changed in these folders.
+    - title: Many at once
+      say: You have quite a few images. You don't want to write the same job for each of them.
+      run: yq '.jobs[].strategy.matrix' ~/real/cluster-images.yml
+      parts:
+      - [matrix, do this same job for each of these]
+      see: A list of your images. The robot builds them all at the same time.
+    remember:
+    - The file goes in `.github/workflows/`.
+    - '`on`, `jobs`, `steps`.'
+    - '`actionlint` checks it before you push.'
+  tests:
+    big: Tests check your code with answers you already know. If one's wrong, the change doesn't get in.
+    like: A bouncer with a checklist.
+    words:
+    - [unit test, a small test for one piece of code]
+    - [linter, a tool that reads your code and spots mistakes]
+    - [quality gate, 'no green, no entry']
+    steps:
+    - title: A function with two tests
+      say: A small function that doubles a number, and two things we're sure about.
+      run: mkdir -p ~/walk-tests && cp $SANDBOX/data/walk/test_double.py ~/walk-tests/ && cat ~/walk-tests/test_double.py
+      parts:
+      - ['assertEqual(double(2), 4)', double of 2 should be 4]
+      see: A small function, and two tests under it.
+      check: test -f ~/walk-tests/test_double.py
+    - title: Run them
+      say: Let Python find the tests and run them.
+      run: 'python3 -B -m unittest discover -s ~/walk-tests -v; echo "exit: $?"'
+      parts:
+      - [python3 -m unittest discover, find the tests and run them]
+      see: Two times `ok`.
+    - title: Break it
+      say: Now make a mistake on purpose. Does a test notice?
+      run: sed -i 's/return n [*] 2/return n + 2/' ~/walk-tests/test_double.py && python3 -B -m unittest discover -s ~/walk-tests 2>&1 | tail -6
+      parts:
+      - [sed -i 's/.../.../', change `n * 2` into `n + 2`]
+      see: 'One of them fails. Funny: 2 + 2 and 2 x 2 are both 4, so the first test didn''t notice. The second one did. That''s why you want more than one.'
+      ask:
+        q: Why write more than one test?
+        choices:
+        - One test can miss a mistake
+        - To look busy
+        - It's faster
+        answer: 0
+        why: You just saw it happen.
+    - title: What the robot sees
+      say: '![The test pyramid](img/test-pyramid.svg)'
+      run: 'python3 -B -m unittest discover -s ~/walk-tests >/dev/null 2>&1; echo "exit: $?"'
+      parts:
+      - ['>/dev/null 2>&1', throw away the text]
+      - ['echo "exit: $?"', and only show the number]
+      see: '`exit: 1`. Not zero, so the robot stops.'
+    - title: Keep the door shut
+      say: 'On GitHub you can say: this test **must** be green before anything goes into main. That''s a quality gate.'
+    - title: Clean up
+      say: Put things back the way they were. Always tidy up after practice.
+      run: rm -rf ~/walk-tests
+    remember:
+    - Small tests, and lots of them.
+    - Red test, no entry.
+  pipeline:
+    big: You push. Four robots in a row do the rest, until it runs on your Pis.
+    like: Dominoes. You tip the first one.
+    words:
+    - [Argo CD, the robot in your cluster that watches Git]
+    - [architecture, 'the kind of CPU: ARM (Pis) or x86 (mini PC)']
+    steps:
+    - title: The four
+      say: |-
+        1. **GitHub Actions** builds the image
+        2. **Argo CD** sees that something changed
+        3. **Kubernetes** swaps the pods
+        4. **Prometheus** keeps an eye on it
+
+        ![Your real pipeline, from git push to pods on the Pis.](img/real-pipeline.svg)
+    - title: For which computer?
+      say: Your Pis have a different kind of CPU than your mini PC. An image has to be built for both.
+      run: grep -n "platforms\|buildx\|ghcr" ~/real/cluster-images.yml | head
+      parts:
+      - [platforms, for which kinds of CPU]
+      see: '`linux/arm64` is for the Pis. `linux/amd64` is for the mini PC. (This is an older copy that only did the Pis. Fixing that is a task.)'
+      ask:
+        q: An app says "exec format error". What's wrong?
+        choices:
+        - It was built for another kind of CPU
+        - The disk is full
+        - Wrong password
+        answer: 0
+        why: A Pi can't run a PC program.
+    - title: Argo CD
+      say: See if the robot in your cluster is awake.
+      run: kubectl -n argocd get pods
+      parts:
+      - [-n argocd, look in the folder called argocd]
+      see: A few pods, all `Running`. They keep comparing Git with your cluster.
+    - title: When was the last time?
+      say: How long has this version of your site been running?
+      run: kubectl -n graysoncodes get pods -l app=web -o wide
+      parts:
+      - [-l app=web, only the ones with this sticker]
+      - [-o wide, also show which computer]
+      see: Look at `AGE`. That's how long ago your site was last updated.
+    - title: Test first
+      say: 'If the test comes **after** the build, you''ve already shipped the mistake. So: test, then build, then ship. In a workflow you write `needs: test`.'
+    remember:
+    - Push, build, sync, swap, watch.
+    - Build for ARM and x86.
+    - Test before you build.

@@ -4,12 +4,12 @@ badge: Flow Keeper
 lab: linux
 summary: The ideas behind every tool in this course. Culture, the delivery loop, how teams measure it, and how changes reach production safely.
 intro: |
-  Tools change every few years. The ideas in this module don't, and they're what interviewers and teams mean when they say "DevOps". Every later module is one part of the loop you'll meet here.
+  Three short lessons about what "DevOps" means. No commands to learn yet.
 lessons:
   - id: what
-    title: The problem DevOps solves
-    minutes: 20
-    teach: |
+    title: What DevOps is
+    minutes: 7
+    deep: |
       > **In plain words:** DevOps means the people who build software and the people who keep it running work as one team, with shared goals and lots of automation. Instead of throwing code over a wall, you ship small changes often, watch how they behave, and learn from it.
 
       ![Dev and Ops used to work on opposite sides of a wall. DevOps takes the wall down.](img/devops-wall.svg)
@@ -60,22 +60,18 @@ lessons:
       - title: AWS, what is DevOps?
         url: https://aws.amazon.com/devops/what-is-devops/
     quiz:
-      - q: Which is the best short description of DevOps?
-        choices: ["A team that runs the servers", "A way of working where building and running software are shared, automated and measured, so changes reach users quickly and safely", "Using Kubernetes", "Developers doing ops work so the company can hire fewer people"]
-        answer: 1
-        why: Tools come and go. DevOps is the practice of shared responsibility, automation and fast feedback.
-      - q: Why did big, rare releases cause so many outages?
-        choices: ["Servers were slower then", "Each release bundled months of changes, so it was hard to test, risky to deploy and hard to tell which change broke things", "Developers didn't test", "There was no internet"]
-        answer: 1
-        why: Small batches are easier to test, review, deploy and roll back. That's the Lean part of CALMS.
-      - q: In the Three Ways, what does "feedback" mean in practice?
-        choices: ["Customer surveys", "Finding out fast that something is wrong: tests on every push, alerts in production", "Code review comments only", "Annual performance reviews"]
-        answer: 1
-        why: The sooner you find a problem, the cheaper it is to fix.
-      - q: "\"You build it, you run it\" means:"
-        choices: ["Developers must buy their own servers", "The team that builds a service is also responsible for how it behaves in production, including on-call", "There's no ops team at all", "Every developer needs root on production"]
-        answer: 1
-        why: Owning production makes teams build things that are easy to run and debug.
+      - q: What is the best short description of DevOps?
+        choices: ['Building and running software together, with small changes that go out often', A program you install, A faster kind of server]
+        answer: 0
+        why: It's a way of working, not one tool.
+      - q: Why are big, rare releases risky?
+        choices: [So much changes at once that you can't tell what broke, They use more electricity, They're too small]
+        answer: 0
+        why: With one small change, you know where to look.
+      - q: What does "deploy" mean?
+        choices: [Put a new version on the servers, Delete a server, Write code]
+        answer: 0
+        why: After the deploy, people use the new version.
     tasks:
       - title: Draw the loop
         text: |
@@ -97,9 +93,9 @@ lessons:
         solve: "printf 'git code\\ndocker build\\npytest test\\nargocd deploy\\nprometheus monitor\\nansible operate\\n' > ~/answers/tools.txt"
 
   - id: dora
-    title: Measuring delivery (DORA metrics)
-    minutes: 25
-    teach: |
+    title: How teams measure themselves
+    minutes: 8
+    deep: |
       > **In plain words:** DORA metrics are four numbers that tell you how good a team is at shipping software: how often it ships, how fast a change gets out, how often a change breaks something, and how fast it gets fixed. The surprise is that fast teams are also the most stable ones.
 
       "Are we good at shipping software?" used to be a matter of opinion. For about ten years the **DORA** research program (DevOps Research and Assessment, now part of Google Cloud) has surveyed tens of thousands of teams every year and found a small set of measures that predict how well a team delivers. Interviewers and engineering managers use them constantly.
@@ -141,22 +137,18 @@ lessons:
       - title: Google Cloud blog, use Four Keys to measure your DevOps performance
         url: https://cloud.google.com/blog/products/devops-sre/using-the-four-keys-to-measure-your-devops-performance
     quiz:
-      - q: Which two DORA metrics measure speed?
-        choices: ["Change failure rate and recovery time", "Deployment frequency and change lead time", "Uptime and latency", "Lines of code and story points"]
-        answer: 1
-        why: Frequency and lead time are throughput. Failure rate and recovery time are stability.
-      - q: What did DORA's research find about speed and stability?
-        choices: ["You have to pick one", "The best teams are better at both, because small automated changes are fast AND safe", "Faster teams always break more", "Stability only matters for banks"]
-        answer: 1
-        why: It's the most quoted finding of the research.
-      - q: 20 deploys in 4 weeks, 3 of them caused failures. What's the change failure rate?
-        choices: ["3%", "15%", "20%", "60%"]
-        answer: 1
-        why: 3 / 20 = 0.15.
-      - q: A commit made Monday 09:00 reaches production Wednesday 09:00. What's its change lead time?
-        choices: ["2 hours", "48 hours", "It depends on the deploy frequency", "0, it's the same commit"]
-        answer: 1
-        why: Lead time runs from commit to running in production.
+      - q: Which two are about speed?
+        choices: [How often you ship and how long a change takes, How many break and how fast you fix, CPU and RAM]
+        answer: 0
+        why: The other two are about safety.
+      - q: Why can fast teams also be safe?
+        choices: [Small changes are easier to check and undo, They skip the tests, They work at night]
+        answer: 0
+        why: Small and often is the trick.
+      - q: A deploy breaks the site at 2:00 and it's fixed at 2:20. What's the recovery time?
+        choices: [20 minutes, 2 hours, '2:20']
+        answer: 0
+        why: It's the time from broken to working.
     tasks:
       - title: Change failure rate
         text: |
@@ -189,9 +181,9 @@ lessons:
         solve: "python3 -c \"import csv,datetime,os,statistics as s; r=list(csv.DictReader(open(os.environ['SANDBOX']+'/data/deploys.csv'))); t=datetime.datetime.fromisoformat; open(os.path.expanduser('~/answers/lead-hours.txt'),'w').write(str(round(s.median((t(x['deployed'])-t(x['committed'])).total_seconds()/3600 for x in r)))); open(os.path.expanduser('~/answers/recovery-min.txt'),'w').write(str(round(s.mean((t(x['restored'])-t(x['deployed'])).total_seconds()/60 for x in r if x['result']=='failed'))))\""
 
   - id: release
-    title: Environments and release strategies
-    minutes: 30
-    teach: |
+    title: Shipping without breaking things
+    minutes: 7
+    deep: |
       > **In plain words:** Code usually passes through practice copies (dev, staging) before the real one (production). When you swap the old version for the new one you can do it a little at a time, all at once with a quick way back, or for a few users first. Each way trades speed against risk.
 
       Shipping safely is a design problem, not luck. Teams use a few standard patterns, and you'll be asked about all of them.
@@ -244,26 +236,18 @@ lessons:
       - title: The Twelve-Factor App, config
         url: https://12factor.net/config
     quiz:
-      - q: Why should production run the exact image that was tested in staging?
-        choices: ["It's cheaper to store one image", "Rebuilding can produce something different (new base image, new dependency), so you'd ship something you never tested", "Kubernetes requires it", "Staging images are faster"]
-        answer: 1
-        why: Build once, deploy many. Only configuration differs between environments.
-      - q: Which strategy lets you switch ALL traffic to the new version at once, and back again just as fast?
-        choices: ["Rolling update", "Blue/green", "Recreate", "Canary"]
-        answer: 1
-        why: Both versions run side by side, and the switch is one change to the load balancer or Service.
-      - q: You want 5% of users on the new version first, watching error rates before going further. Which strategy?
-        choices: ["Blue/green", "Canary", "Recreate", "Big bang"]
-        answer: 1
-        why: A canary limits the blast radius and gives you real production feedback.
-      - q: A release renames a database column. Why not just rename it in one migration?
-        choices: ["SQL can't rename columns", "During the rollout the old version still runs, and it would break the moment its column disappears", "It's too slow", "Renames lose data"]
-        answer: 1
-        why: Expand, migrate, contract. Every step has to work with both versions.
-      - q: What do feature flags separate?
-        choices: ["Frontend and backend", "Deploying code from releasing a feature to users", "Dev and prod databases", "Tests and builds"]
-        answer: 1
-        why: The code can sit in production switched off, and turning it on is a separate, reversible decision.
+      - q: Which one flips everybody over at once, and back just as fast?
+        choices: [Blue/green, Canary, Rolling]
+        answer: 0
+        why: Both versions are running, so it's only a switch.
+      - q: Why not build the app again for production?
+        choices: [It could turn out different from what you tested, It costs money, It's not allowed]
+        answer: 0
+        why: Ship the exact thing that passed.
+      - q: What is staging?
+        choices: [A practice copy for final checks, The live site, A backup disk]
+        answer: 0
+        why: It's as close to the real one as you can get.
     tasks:
       - title: Blue/green with a Service
         lab: k8s

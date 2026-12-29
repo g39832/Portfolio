@@ -1,269 +1,267 @@
+# The easy lessons: what you see first on every lesson page. Written by hand, one small idea per step.
+# Format: README.md, "The easy lesson".
 module: observe
 lessons:
   signals:
-    - title: How do you know it's working?
-      say: |
-        You can't stare at servers all day. **Monitoring** watches them for you and answers "is it up?". **Observability** goes further and answers "**why** is it acting like this?".
-
-        Both come from three kinds of data, called **signals**: logs, metrics and traces.
+    big: Your apps leave clues. Logs say what happened, metrics say how much.
+    like: Your car. The dashboard shows numbers (metrics). The mechanic's report says what happened (logs).
+    words:
+    - [logs, lines of text about what happened]
+    - [metrics, 'numbers over time, like CPU or memory']
+    - [Prometheus, collects the numbers]
+    - [Grafana, draws them as charts]
+    - [Loki, keeps the logs]
+    steps:
+    - title: Logs
+      say: 'The latest visits to your website:'
+      run: kubectl -n graysoncodes logs deploy/web --tail=5
+      parts:
+      - [logs deploy/web, 'what did the web app print?']
+      see: One line for each visit.
+    - title: Metrics
+      say: |-
+        Who's using the most memory?
 
         ![Metrics, logs and traces answer different questions.](img/three-signals.svg)
-    - title: Logs
-      say: |
-        **Logs** are lines of text an app prints when something happens. In Kubernetes, `kubectl logs` reads them. Here's your website's.
-      run: |-
-        kubectl -n graysoncodes logs deploy/web --tail=5
-      see: |
-        The last five visits to graysoncodes.org: who, when, which page, and the status code.
-    - title: Metrics
-      say: |
-        **Metrics** are numbers over time: CPU %, memory, requests per second. Cheap to store, easy to graph and alert on. `kubectl top` shows the current ones.
-      run: |-
-        kubectl top pods -A --sort-by=memory | head -8
-      see: |
-        The pods using the most memory right now, across the whole cluster.
-    - title: Prometheus collects them
-      say: |
-        Your cluster runs **Prometheus**. Every 30 seconds it visits each app's `/metrics` page and saves the numbers. You ask it questions in a language called **PromQL**. Let's ask: "is each thing Prometheus watches up?" (1 = up, 0 = down).
-      run: "kubectl get --raw '/api/v1/namespaces/monitoring/services/monitoring-kube-prometheus-prometheus:http-web/proxy/api/v1/query?query=count(up==1)' | jq -r '.data.result[0].value[1] + \" targets up\"'"
-      see: |
-        A number like `25 targets up`: how many things Prometheus is scraping successfully right now.
-    - title: A real question in PromQL
-      say: |
-        "How much memory is each node using, in percent?" This query does the maths from two node metrics.
-      run: "kubectl get --raw '/api/v1/namespaces/monitoring/services/monitoring-kube-prometheus-prometheus:http-web/proxy/api/v1/query?query=round(100*(1-node_memory_MemAvailable_bytes/node_memory_MemTotal_bytes))' | jq -r '.data.result[] | .metric.instance + \": \" + .value[1] + \"%\"'"
-      see: |
-        Each node with its memory use. This is exactly what your Grafana dashboard draws as a graph.
-    - title: Traces
-      say: |
-        **Traces** follow one request through many services ("the page took 2 s: 1.8 s of it was the database"). Big systems with many small services need them; your homelab doesn't yet. The standard for all three signals is **OpenTelemetry**.
+      run: kubectl top pods -A --sort-by=memory | head -8
+      parts:
+      - [top pods, 'how much is each app using?']
+      - [--sort-by=memory, biggest first]
+      see: A top list of your cluster.
       ask:
-        q: You want an alert when the error rate goes over 5%. Which signal do you use?
-        choices: [Metrics, Logs, Traces, None]
+        q: '"How many visitors per minute?" Is that a log or a metric?'
+        choices:
+        - A metric
+        - A log
+        - Neither
         answer: 0
-        why: Metrics are numbers over time, perfect for thresholds and alerts. Logs explain what happened after you're alerted.
-    - title: Grafana and Loki
-      say: |
-        **Grafana** draws dashboards from Prometheus, and **Loki** stores logs from every pod so you can search them all at once. Both run in your `monitoring` namespace.
-      run: |-
-        kubectl -n monitoring get pods
-      see: |
-        Prometheus, Alertmanager, Grafana, Loki, node-exporter (one per node) and more, all Running. You built this.
-    - title: What you learned
-      say: |
-        - Logs (what happened), metrics (numbers over time), traces (one request's journey).
-        - Prometheus scrapes metrics, PromQL asks questions, Grafana graphs them, Loki keeps logs.
+        why: It's a number over time.
+    - title: Someone's keeping score
+      say: Every 30 seconds **Prometheus** asks each app for its numbers and saves them. This lab has a small helper to ask it things.
+      run: ask-prom 'count(up == 1)'
+      parts:
+      - [ask-prom, a helper in this lab that asks your Prometheus a question]
+      - [up == 1, the things that answered]
+      - [count( ), 'how many are there?']
+      see: One number. That's how many things it's watching.
+    - title: It's all running at your place
+      say: Everything you just read about runs on your own cluster.
+      run: kubectl -n monitoring get pods
+      parts:
+      - [-n monitoring, look in the folder called monitoring]
+      see: Prometheus, Grafana, Loki and friends.
+    remember:
+    - Logs = what happened. Metrics = how much.
+    - Prometheus collects, Grafana draws, Loki keeps logs.
+  prom:
+    big: Every app has a page with its numbers. Prometheus visits that page every 30 seconds.
+    like: The meter reader. Comes by, reads the meter, writes it down, goes to the next house.
+    words:
+    - [scrape, visit the page and copy the numbers]
+    - [target, something Prometheus visits]
+    - [counter, 'a number that only goes up, like visitors']
+    - [gauge, 'a number that goes up and down, like temperature']
+    steps:
+    - title: One of those pages
+      say: '![Your monitoring stack](img/prom-scrape.svg)'
+      run: curl -s http://monitoring-prometheus-node-exporter.monitoring.svc:9110/metrics | grep -A2 '^# HELP node_load1 '
+      parts:
+      - [node-exporter, a small app that knows how the computer is doing]
+      - [node_load1, how busy the computer is]
+      see: An explanation, the kind (`gauge`), and the number.
+    - title: Is everything answering?
+      say: '`up` is 1 if something answered and 0 if it didn''t.'
+      run: ask-prom 'up == 0'
+      parts:
+      - [up == 0, 'which ones didn''t answer?']
+      see: Hopefully `nothing matches`. If there's a name here, that thing is down.
+      ask:
+        q: What does `up` = 0 mean?
+        choices:
+        - It didn't answer
+        - It's on the ground floor
+        - All good
+        answer: 0
+        why: 1 is good, 0 is not.
+    - title: How much memory is left?
+      say: You can do sums with these numbers too.
+      run: ask-prom 'node_memory_MemAvailable_bytes / 1024 / 1024 / 1024'
+      parts:
+      - [node_memory_MemAvailable_bytes, 'free memory, in bytes']
+      - [/ 1024 / 1024 / 1024, turn bytes into GB]
+      see: One line for each computer.
+    - title: Up, or up and down?
+      say: A **counter** only goes up, like the number of visitors ever. A **gauge** goes up and down, like free memory.
+      ask:
+        q: 'Temperature: counter or gauge?'
+        choices:
+        - Gauge
+        - Counter
+        - Both
+        answer: 0
+        why: It can also go down.
+    - title: Look at it yourself
+      say: Open **http://192.168.1.35:30090** and click Status, then Targets. It's the same list.
+    remember:
+    - Prometheus visits every app and writes down the numbers.
+    - '`up` = 1 is good, 0 is down.'
+    - 'Counter: only up. Gauge: up and down.'
+  promql:
+    big: You type the name of a number, and then you narrow it down.
+    like: Ordering at a deli. "Ham." "Which one?" "The smoked one." "How much?" "Per slice."
+    words:
+    - [PromQL, the language you ask Prometheus in]
+    - [label, 'a sticker on a number, like which computer it''s from']
+    - [rate, how fast a counter is going up]
+    steps:
+    - title: Just the name
+      say: Type the name of a number, and you get it for every computer.
+      run: ask-prom 'node_load1'
+      parts:
+      - [node_load1, 'how busy is the computer?']
+      see: One line for each computer.
+    - title: Only one
+      say: '![A PromQL query built one piece at a time.](img/promql-steps.svg)'
+      run: ask-prom 'node_load1{instance="minipc"}'
+      parts:
+      - ['{instance="minipc"}', only the one with this sticker]
+      see: Just the mini PC.
+      ask:
+        q: What do the `{ }` do?
+        choices:
+        - Pick which ones you want
+        - Add them up
+        - Make a chart
+        answer: 0
+        why: They look at the stickers.
+    - title: A counter isn't very useful
+      say: This number counts how many seconds the CPU did nothing, ever.
+      run: ask-prom 'node_cpu_seconds_total{mode="idle",cpu="0"}'
+      parts:
+      - ['..._total', everything since it was switched on]
+      - [mode="idle", only the time it did nothing]
+      - [cpu="0", only the first core]
+      see: Huge numbers. So what? You want to know how it's going **now**.
+    - title: How fast?
+      say: '`rate` turns "how much ever" into "how fast right now".'
+      run: ask-prom 'rate(node_cpu_seconds_total{mode="idle",cpu="0"}[5m])'
+      parts:
+      - ['rate( ... [5m])', 'how fast did it go up in the last 5 minutes?']
+      see: Close to 1 means it was doing nothing almost all the time.
+      ask:
+        q: When do you use `rate()`?
+        choices:
+        - With a counter
+        - With a gauge
+        - Always
+        answer: 0
+        why: It turns "ever" into "how fast right now".
+    - title: Too much?
+      say: Compare with a number, and you only get what's over it.
+      run: ask-prom '100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 30'
+      parts:
+      - [1 - available / total, the part that's used]
+      - [100 *, as a percentage]
+      - ['> 30', only show it if it's over 30]
+      see: Only the computers that use more than 30% of their memory. Make it `> 90` and you have an alarm.
+    remember:
+    - Name, then `{label="value"}`, then `rate()` if it's a counter.
+    - Add `> 85` and you have an alarm.
+  loki:
+    big: When a pod goes away, so do its logs. Loki keeps a copy of all of them, and you can search it.
+    like: A shared mailbox where every app sends a copy of its diary.
+    words:
+    - [Loki, the place where all logs are kept]
+    - [LogQL, the language you ask in]
+    steps:
+    - title: Who's writing?
+      say: '![Logs: collected from every pod, searched in one place](img/loki-flow.svg)'
+      run: curl -s http://loki.monitoring.svc:3100/loki/api/v1/label/namespace/values | jq -r '.data[]' | head -12
+      parts:
+      - [curl, ask Loki]
+      - [/label/namespace/values, 'for which apps do you have logs?']
+      - [jq, only the names]
+      see: Your apps. All of their logs are in one place.
+    - title: Pick one
+      say: Always start by saying which app you want.
+      run: ask-logs '{namespace="graysoncodes"}'
+      parts:
+      - [ask-logs, a helper in this lab that asks your Loki]
+      - ['{namespace="graysoncodes"}', only from my website]
+      see: A few lines from your site.
+    - title: Look for a word
+      say: That's still a lot. Only keep the lines with a certain word.
+      run: ask-logs '{namespace="graysoncodes"} |= "GET"'
+      parts:
+      - ['|= "GET"', only lines with GET in them]
+      see: Only visits now. With `!=` instead, you'd get everything **without** it.
+      ask:
+        q: What does `|= "error"` do?
+        choices:
+        - Keeps lines with "error" in them
+        - Removes them
+        - Counts them
+        answer: 0
+        why: It's like grep.
+    - title: In a nice window
+      say: Open **http://192.168.1.35:30030**, click **Explore**, and choose **Loki**. Type the same thing there and you get colours and a chart.
+    - title: Why not just kubectl logs?
+      say: '`kubectl logs` only knows the pods that are there now. If one crashed and was replaced, its last words are gone. Loki still has them.'
+    remember:
+    - '`{namespace="..."}` picks an app, `|= "word"` searches.'
+    - Loki still has the logs of pods that are gone.
   alerts:
-    - title: What an alert is for
-      say: |
-        An alert should mean **"a person needs to do something now"**. If the right reaction is "ignore it", it trains you to ignore alerts. That's **alert fatigue**, and it's how real outages get missed.
+    big: 'An alarm means: someone has to do something, now. Anything else shouldn''t be an alarm.'
+    like: A smoke detector that goes off when you make toast. After a week you take the battery out.
+    words:
+    - [alert, a message that something needs you]
+    - [alert fatigue, so many alarms that you stop looking]
+    steps:
+    - title: Good or bad alarm?
+      say: |-
+        "The website has been down for 5 minutes." Good: someone has to fix it.
+
+        "The CPU was busy for a moment." Bad: so what?
+      ask:
+        q: Which one deserves an alarm?
+        choices:
+        - The site is down
+        - The CPU is at 80% for a second
+        - Someone visited
+        answer: 0
+        why: You'd get up for it.
+    - title: Your own alarms
+      say: You already have a few. Ask for their names.
+      run: ask-prom alarms
+      parts:
+      - [ask-prom alarms, 'the helper you know, asking for the list of alarms']
+      see: '`PiTooHot`, `BackupFailed` and a few more. You can guess what they do.'
+    - title: Is one going off now?
+      say: Those are all the alarms that exist. Which ones are ringing?
+      run: ask-prom 'count by (alertname) (ALERTS{alertstate="firing"})'
+      parts:
+      - ['ALERTS{alertstate="firing"}', the ones that are ringing]
+      - [count by (alertname), one line for each name]
+      see: '`Watchdog` always rings, on purpose. If it ever goes quiet, the alarm itself is broken. Do you see any others? Those are real, and worth a look.'
+    - title: From number to phone
+      say: |-
+        Prometheus sees that something's wrong. **Alertmanager** decides who hears about it. And then you get a message on Discord.
 
         ![From a number in Prometheus to a message on your phone.](img/alert-path.svg)
-    - title: Symptoms, not causes
-      say: |
-        Alert on what **users feel**: the site is down, errors are high, a backup didn't run. Not on every cause: CPU at 80% for a minute is usually fine.
-
-        Every alert should say what's wrong and link to the steps to fix it (a **runbook**).
+    - title: Anything not running?
+      say: 'You can also look yourself: is there an app that''s not okay?'
+      run: kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded
+      parts:
+      - [--field-selector=..., only pods that are NOT running or finished]
+      see: '`No resources found` is good news.'
       ask:
-        q: Which is the better alert?
-        choices: ["The website has returned errors for 5 minutes", "CPU went above 70% once", "A pod restarted one time", "Disk is at 40%"]
+        q: An alarm goes off every night and you always ignore it. What do you do?
+        choices:
+        - Fix it or delete it
+        - Keep ignoring it
+        - Turn off your phone
         answer: 0
-        why: It's a symptom users feel, and it has a time window, so a single blip doesn't wake you up.
-    - title: Your alert rules
-      say: |
-        Your cluster's own alert rules live in Prometheus. Let's list their names.
-      run: "kubectl get --raw '/api/v1/namespaces/monitoring/services/monitoring-kube-prometheus-prometheus:http-web/proxy/api/v1/rules?type=alert' | jq -r '.data.groups[].rules[].name' | grep -E '^(Pi|Backup|PodRestarting|ArgoCD)' | sort -u"
-      see: |
-        `PiTooHot`, `PiDiskAlmostFull`, `PiMemoryLow`, `BackupFailed`, `BackupMissing`, `PodRestartingALot`, `ArgoCDSyncFailed`... the ones you added for your homelab.
-    - title: Firing right now?
-      say: |
-        Ask Prometheus which alerts are firing at this moment.
-      run: "kubectl get --raw '/api/v1/namespaces/monitoring/services/monitoring-kube-prometheus-prometheus:http-web/proxy/api/v1/alerts' | jq -r '.data.alerts[] | select(.state==\"firing\") | .labels.alertname' | sort | uniq -c"
-      see: |
-        Probably just `Watchdog`. That one fires **on purpose**, all the time, to prove the alert pipeline works. Anything else is a real problem worth a look.
-    - title: Where alerts go
-      say: |
-        **Alertmanager** receives firing alerts, groups them (one message, not fifty), and sends them on. Yours goes to Discord and to your phone through ntfy.
-    - title: A health check script
-      say: |
-        A simple check you can write yourself: list pods that aren't Running or finished. `--field-selector` filters on the pod's phase.
-      run: |-
-        kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded
-      see: |
-        "No resources found" if everything is healthy. Your task turns this into a script that **exits 1** when something is wrong, which is what a monitoring tool needs.
-    - title: What you learned
-      say: |
-        - Alert only when a human must act. Symptoms over causes, with a time window.
-        - Prometheus rules → Alertmanager → Discord / phone. Watchdog proves the pipeline works.
-        - A check is just a command that exits 0 (fine) or non-zero (problem).
-
-  prom:
-    - title: Is it broken, and why?
-      say: |
-        Monitoring answers two questions: **is something broken?** and **why?** Your cluster already runs a full stack. This walk-through talks to it directly.
-
-        ![Your monitoring stack](img/prom-scrape.svg)
-    - title: A raw metrics page
-      run: |-
-        curl -s http://monitoring-prometheus-node-exporter.monitoring.svc:9110/metrics | grep -A2 '^# HELP node_load1 '
-      say: |
-        node-exporter serves plain-text metrics. Prometheus fetches this page every 30 seconds.
-      see: |
-        A `# HELP` line (what it means), a `# TYPE` line (`gauge`), and the value: one node's 1-minute load average.
-    - title: Labels make series
-      run: |-
-        curl -s http://monitoring-prometheus-node-exporter.monitoring.svc:9110/metrics | grep '^node_network_receive_bytes_total' | head -4
-      say: |
-        The same metric name with different **labels** is a different time series.
-      see: |
-        One line per network interface (`device="eth0"`, `lo`…). The name ends in `_total`: a **counter**, only ever going up.
-    - title: Ask Prometheus
-      run: |-
-        P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090; curl -s -G "$P/api/v1/query" --data-urlencode 'query=count(up)' | jq -r '.data.result[0].value[1] + " targets scraped"'
-      say: |
-        Prometheus has an HTTP API. `up` is a built-in metric: 1 if a target answered its last scrape, 0 if not.
-      see: |
-        How many targets your Prometheus watches.
-    - title: Anything down?
-      run: |-
-        P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090; curl -s -G "$P/api/v1/query" --data-urlencode 'query=up == 0' | jq -r '.data.result[] | .metric.job + "  " + .metric.instance'; echo "(end of list)"
-      say: |
-        Only targets where `up` is 0.
-      see: |
-        Ideally just `(end of list)`. Anything above it is a target that stopped answering.
-      ask:
-        q: How does Prometheus get metrics from node-exporter?
-        choices: [It pulls /metrics every scrape interval, node-exporter pushes them, Alloy sends them]
-        answer: 0
-        why: Prometheus scrapes (pulls) its targets.
-    - title: Memory per node, a gauge
-      run: |-
-        P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090; curl -s -G "$P/api/v1/query" --data-urlencode 'query=node_memory_MemAvailable_bytes / 1024 / 1024 / 1024' | jq -r '.data.result[] | .metric.instance + "  " + .value[1][0:4] + " GiB available"'
-      say: |
-        Gauges can be read directly, and PromQL can do maths on them.
-      see: |
-        Available memory on each node, in GiB. (The mini PC has the most.)
-    - title: In the browser
-      say: |
-        Everything here is also in Grafana at **http://192.168.1.35:30030** (dashboards and Explore) and Prometheus at **http://192.168.1.35:30090** (Graph and Status → Targets). Open Targets and you'll see the same `up` list.
-      ask:
-        q: Which golden signal is "how many requests fail"?
-        choices: [Errors, Saturation, Latency]
-        answer: 0
-        why: Latency, traffic, errors, saturation.
-
-  promql:
-    - title: Questions as queries
-      say: |
-        PromQL is how you ask Prometheus questions. We'll build a real query step by step, running each step against your cluster.
-
-        ![A PromQL query built one piece at a time.](img/promql-steps.svg)
-    - title: Select by name
-      run: |-
-        P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090; curl -s -G "$P/api/v1/query" --data-urlencode 'query=node_load1' | jq -r '.data.result[] | .metric.instance + "  " + .value[1]'
-      say: |
-        A bare metric name returns every series with that name.
-      see: |
-        One load value per node.
-    - title: Filter by label
-      run: |-
-        P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090; curl -s -G "$P/api/v1/query" --data-urlencode 'query=node_load1{instance="minipc"}' | jq -r '.data.result[] | .metric.instance + "  " + .value[1]'
-      say: |
-        `{label="value"}` keeps only matching series.
-      see: |
-        Just the mini PC.
-    - title: A raw counter is useless
-      run: |-
-        P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090; curl -s -G "$P/api/v1/query" --data-urlencode 'query=node_cpu_seconds_total{mode="idle",cpu="0"}' | jq -r '.data.result[] | .metric.instance + "  " + .value[1]'
-      say: |
-        `node_cpu_seconds_total` counts idle CPU seconds since boot.
-      see: |
-        Huge numbers that only grow. Nobody can read meaning from that.
-    - title: rate() gives the slope
-      run: |-
-        P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090; curl -s -G "$P/api/v1/query" --data-urlencode 'query=rate(node_cpu_seconds_total{mode="idle",cpu="0"}[5m])' | jq -r '.data.result[] | .metric.instance + "  " + .value[1][0:5]'
-      say: |
-        `rate(x[5m])` is the per-second increase over 5 minutes.
-      see: |
-        Numbers near 1: core 0 on each node was idle almost every second.
-      ask:
-        q: When should you use rate()?
-        choices: [On counters (names ending in _total), On gauges, On every query]
-        answer: 0
-        why: Counters only grow; rate shows how fast.
-    - title: Aggregate it
-      run: |-
-        P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090; curl -s -G "$P/api/v1/query" --data-urlencode 'query=100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])))' | jq -r '.data.result[] | .metric.instance + "  " + .value[1][0:5] + "% busy"'
-      say: |
-        Average the idle rate over all cores of each node (`avg by (instance)`), and turn idle into busy percent.
-      see: |
-        One line per node: CPU busy %. This is the query behind a typical dashboard panel.
-    - title: Count things
-      run: |-
-        P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090; curl -s -G "$P/api/v1/query" --data-urlencode 'query=sort_desc(count by (namespace) (kube_pod_info))' | jq -r '.data.result[] | .value[1] + "  " + .metric.namespace' | head -8
-      say: |
-        `count by (namespace)` counts series per namespace: here, pods.
-      see: |
-        Your busiest namespaces, with their pod counts.
-    - title: A comparison is an alert
-      run: |-
-        P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090; curl -s -G "$P/api/v1/query" --data-urlencode 'query=(1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100 > 10' | jq -r '.data.result[] | .metric.instance + "  " + .value[1][0:4] + "% full"'
-      say: |
-        Add `> threshold` and only series over the line come back. An alert rule is exactly this, with a sensible threshold (say 85).
-      see: |
-        Nodes whose root disk is over 10% full. With `> 85` the list would (hopefully) be empty, so nothing would fire.
-
-  loki:
-    - title: Every log, one place
-      say: |
-        Pods come and go, and their logs go with them. So your cluster ships every container's output to **Loki**.
-
-        ![Logs: collected from every pod, searched in one place](img/loki-flow.svg)
-    - title: Which labels exist?
-      run: |-
-        curl -s http://loki.monitoring.svc:3100/loki/api/v1/labels | jq -r '.data[]'
-      say: |
-        Loki indexes logs by **labels**, added by Alloy.
-      see: |
-        `namespace`, `pod`, `container`, `node`, `job`…
-    - title: Which namespaces send logs?
-      run: |-
-        curl -s http://loki.monitoring.svc:3100/loki/api/v1/label/namespace/values | jq -r '.data[]' | head -12
-      say: |
-        The values of one label.
-      see: |
-        Your app namespaces. Every one is searchable.
-    - title: Pick a stream
-      run: |-
-        curl -s -G http://loki.monitoring.svc:3100/loki/api/v1/query_range --data-urlencode 'query={namespace="graysoncodes"}' --data-urlencode limit=3 | jq -r '.data.result[].values[][1]' | cut -c1-150 | head -3
-      say: |
-        A selector in braces picks streams, like PromQL.
-      see: |
-        The newest lines from your website's namespace.
-    - title: Filter the text
-      run: |-
-        curl -s -G http://loki.monitoring.svc:3100/loki/api/v1/query_range --data-urlencode 'query={namespace="graysoncodes"} |= "GET" != "kube-probe"' --data-urlencode limit=3 | jq -r '.data.result[].values[][1]' | cut -c1-150 | head -3
-      say: |
-        `|= "GET"` keeps lines with GET; `!= "kube-probe"` drops Kubernetes health checks.
-      see: |
-        Real visitors' requests (and bots).
-      ask:
-        q: What does != do in LogQL?
-        choices: [Drops lines containing the text, Keeps only those lines, Compares numbers]
-        answer: 0
-        why: "|= keeps, != drops, |~ matches a regex."
-    - title: Logs into numbers
-      run: |-
-        curl -s -G http://loki.monitoring.svc:3100/loki/api/v1/query --data-urlencode 'query=sum by (namespace) (count_over_time({namespace=~"graysoncodes|sandbox"} [1h]))' | jq -r '.data.result[] | .value[1] + " lines in the last hour from " + .metric.namespace'
-      say: |
-        `count_over_time` turns matching lines into a count you can graph or alert on.
-      see: |
-        Line counts per namespace for the last hour.
-    - title: In Grafana
-      say: |
-        Open **http://192.168.1.35:30030**, go to **Explore**, pick **Loki**, and paste `{namespace="graysoncodes"} |= "404"`. You'll see the same lines, with a histogram on top.
-      ask:
-        q: An alert says errors are up. What do logs add?
-        choices: [The why: the actual error messages, A faster alert, Nothing, metrics are enough]
-        answer: 0
-        why: Metrics say that something is wrong; logs say why.
+        why: An alarm nobody looks at hides the real ones.
+    remember:
+    - Only for things someone has to act on.
+    - Prometheus sees it, Alertmanager sends it, you get it on Discord.

@@ -1,0 +1,194 @@
+# The easy lessons: what you see first on every lesson page. Written by hand, one small idea per step.
+# Format: README.md, "The easy lesson".
+module: projects
+lessons:
+  container:
+    big: You have a small program. Pack it in a container, so it runs anywhere.
+    like: Packing your own lunch box for the first time.
+    words:
+    - [checker, your program. It asks websites if they're up]
+    - [.env, a file with a password in it. It never goes into Git]
+    steps:
+    - title: Take your time
+      say: |-
+        This is a project. There's no "type this". You have a goal, and you can look everything up. It's **normal** to get stuck, and it's normal to need a few days.
+
+        ![One app that grows over five projects.](img/projects-path.svg)
+    - title: What you need to know
+      say: The first Docker lessons and the first Git lessons. If those feel shaky, do one again. That isn't cheating.
+    - title: Look at the program first
+      say: You can't pack something you've never seen.
+      run: cd ~/checker && ls -a && head -20 checker.py
+      parts:
+      - [head -20, the first 20 lines]
+      see: A Python program, its tests, and a `.env`. The top of the program says which settings it wants.
+    - title: Do it in this order
+      say: |-
+        1. Make a Git repo, and put `.env` in `.gitignore` **before** the first save
+        2. Write a `Dockerfile`: start small, `FROM`, `COPY`, `CMD`
+        3. Build it and run it
+        4. Then make it better: a normal user, and a small image
+
+        The tasks below check each step. Do one, press Check, take a break.
+      ask:
+        q: What do you do before your first commit?
+        choices:
+        - Put .env in .gitignore
+        - Push it
+        - Delete the tests
+        answer: 0
+        why: Once it's saved, it stays in the history.
+    remember:
+    - One step at a time. Press Check after each one.
+    - Stuck? Open one hint, not all of them.
+  database:
+    big: Your program forgets its answers. Put a database next to it that remembers them.
+    like: Giving someone a notebook.
+    words:
+    - [Compose, one file that starts several containers]
+    - [volume, where the database keeps its data]
+    steps:
+    - title: What you're making
+      say: |-
+        Two containers: your checker, and a Postgres database. The checker writes down every answer.
+
+        ![The checker asks the services and saves the answers in Postgres.](img/projects-stack.svg)
+    - title: What you need to know
+      say: Project 1, the Docker lesson "Keep your data", and the SQL lessons on Postgres and Python.
+    - title: Do it in this order
+      say: |-
+        1. Write a `compose.yaml` with only the **database**. Does it start?
+        2. Add your **checker**
+        3. Make a table called `checks`, and save one row
+        4. Then the rest: a volume, and the password from outside
+
+        Get one thing working before you start on the next.
+      ask:
+        q: Your database container is replaced. Where does the data have to be?
+        choices:
+        - In a volume
+        - In the container
+        - In the image
+        answer: 0
+        why: Then it's still there.
+    - title: What if the database is gone for a moment?
+      say: 'Your program shouldn''t fall over. Use `try` and `except`: say that it didn''t work, and try again next time.'
+    remember:
+    - First the database, then the checker, then the details.
+    - The full list of what it has to do is under "Go deeper".
+  pipeline:
+    big: You push, and GitHub tests and builds your program. You don't have to do it by hand anymore.
+    like: Hiring your first helper.
+    words:
+    - [workflow, the file that tells GitHub what to do]
+    - [pull request, '"here''s my change, please check it"']
+    steps:
+    - title: What you're making
+      say: |-
+        A robot that runs your tests after each push. Green? Then it builds the image and puts it in the library.
+
+        ![From a push to an image, with the tests as the gate.](img/projects-pipeline.svg)
+    - title: What you need to know
+      say: Project 1, and the CI/CD lessons.
+    - title: 'First: is it safe?'
+      say: 'Your repo will be public. **Everyone** can see it, also the old save points. So look for passwords first:'
+      run: cd ~/checker && git log --oneline | head
+      parts:
+      - [git log, every save point you made]
+      see: Your save points. To see everything in them, type `git log -p`, and press `q` to get out.
+    - title: Do it in this order
+      say: |-
+        1. Put your code on GitHub
+        2. A workflow that **only runs the tests**
+        3. Green? Then add building the image
+        4. Break a test on purpose, and see it go red
+      ask:
+        q: Why break a test on purpose?
+        choices:
+        - To see that the robot really stops you
+        - To annoy the robot
+        - By accident
+        answer: 0
+        why: Otherwise you don't know if it works.
+    remember:
+    - First only the tests, then the image.
+    - Look for passwords before you make it public.
+  cluster:
+    big: Your program moves to your own Pis, and Kubernetes keeps it running.
+    like: Your kid moves out. And you taught them to cook first.
+    words:
+    - [manifest, the file that tells Kubernetes what you want]
+    - [Secret, where the password goes]
+    steps:
+    - title: What you're making
+      say: Your checker and its database, in the `playground`. You can't break anything else from there.
+    - title: What you need to know
+      say: Projects 1 to 3, and the Kubernetes lessons up to "New version, no downtime".
+    - title: Is the playground empty?
+      say: Start with a clean playground.
+      run: kubectl -n playground get deployments,pods
+      parts:
+      - [-n playground, only look in the playground]
+      see: Hopefully empty. Something left over? The command `tidy` cleans it up.
+    - title: Do it in this order
+      say: |-
+        1. A Deployment with only your **checker**. Is it running?
+        2. Then the **database** with storage
+        3. Then the password in a **Secret**
+        4. Then the limits and the health check
+
+        Something wrong? `get`, `describe`, `logs`.
+      ask:
+        q: Your pod won't start. What do you type first?
+        choices:
+        - kubectl get pods, then describe
+        - rm -rf
+        - git push
+        answer: 0
+        why: Three questions, always the same order.
+    remember:
+    - 'One thing at a time: checker, database, password, limits.'
+    - '`get`, `describe`, `logs`.'
+  watch:
+    big: Your program shows its numbers, and your phone buzzes when something goes down.
+    like: A baby monitor.
+    words:
+    - [/metrics, the page where your program shows its numbers]
+    - [alert, the message on your phone]
+    steps:
+    - title: What you're making
+      say: |-
+        A chart in Grafana, and a message on Discord when a site is down.
+
+        ![From the checker to a message on your phone.](img/projects-watch.svg)
+    - title: What you need to know
+      say: Project 4, and the lessons about Prometheus and alarms.
+    - title: What a number looks like
+      say: |-
+        One line for each site. 1 is up, 0 is down:
+
+        ```
+        checker_up{service="blog"} 1
+        ```
+
+        That's all Prometheus needs.
+    - title: Do it in this order
+      say: |-
+        1. Give your program a `/metrics` page
+        2. Let Prometheus read it
+        3. Make an alarm, and **see it go off**
+        4. Make a chart
+        5. Write a README, so others understand what you built
+
+        That README is the thing people look at when you apply for a job.
+      ask:
+        q: How do you know that your alarm works?
+        choices:
+        - Make it go off once
+        - It's in the file
+        - You trust it
+        answer: 0
+        why: 'Same as with a backup: try it.'
+    remember:
+    - Numbers, alarm, chart, README.
+    - You built this. Show it to people.

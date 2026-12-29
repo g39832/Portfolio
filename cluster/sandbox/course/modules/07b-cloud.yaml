@@ -8,8 +8,8 @@ intro: |
 lessons:
   - id: models
     title: What the cloud is
-    minutes: 25
-    teach: |
+    minutes: 7
+    deep: |
       > **In plain words:** The cloud is renting someone else's computers by the hour instead of buying your own. The more of the work you hand over (servers, operating system, runtime), the less you have to look after, but the less you control.
 
       "The cloud" is someone else's data centres, rented by the minute and controlled through an **API**. That last part is what matters for DevOps: every server, network, database and permission can be created, changed and deleted by code, which is why infrastructure as code and CI/CD fit it so well.
@@ -69,26 +69,18 @@ lessons:
       - title: NIST, the definition of cloud computing (SP 800-145)
         url: https://csrc.nist.gov/pubs/sp/800/145/final
     quiz:
-      - q: Under the shared responsibility model, who is responsible for an S3 bucket being left open to the public?
-        choices: ["AWS", "The customer", "Nobody, it's a default", "The internet provider"]
-        answer: 1
-        why: AWS secures the service. Who can read your data is your configuration.
+      - q: What does IaaS give you?
+        choices: [An empty computer to rent, A finished app like Gmail, A free website]
+        answer: 0
+        why: You look after what's on it.
       - q: What is an availability zone?
-        choices: ["A country", "One or more separate data centres inside a region, with their own power and network", "A pricing tier", "A Kubernetes namespace"]
+        choices: [A country, 'One or more separate data centres inside a region, with their own power and network', A pricing tier, A Kubernetes namespace]
         answer: 1
         why: Spreading copies across AZs survives a data centre failure.
-      - q: Your app needs its server AND its database, each 99.9% available. Roughly how available is the app?
-        choices: ["99.9%", "99.8%", "99.99%", "100%"]
-        answer: 1
-        why: "Dependencies in a chain multiply: 0.999 × 0.999 ≈ 0.998."
-      - q: Which is the managed Kubernetes service on Azure?
-        choices: ["EKS", "GKE", "AKS", "ECS"]
-        answer: 2
-        why: Azure Kubernetes Service. EKS is AWS, GKE is Google, ECS is AWS's own (non-Kubernetes) container service.
-      - q: Going from IaaS to PaaS to serverless, what changes?
-        choices: ["Everything gets cheaper", "You manage less (OS, scaling, servers) and control less", "You need more servers", "Nothing, they're names for the same thing"]
-        answer: 1
-        why: It's a trade of control for convenience.
+      - q: Gmail is an example of...
+        choices: [SaaS, PaaS, IaaS]
+        answer: 0
+        why: You just use it.
     tasks:
       - title: Availability maths
         text: |
@@ -111,9 +103,9 @@ lessons:
         solve: "printf 'EC2 Compute-Engine\\nS3 Cloud-Storage\\nRDS Cloud-SQL\\n' > ~/answers/gcp.txt"
 
   - id: iam
-    title: IAM, least privilege in the cloud
-    minutes: 30
-    teach: |
+    title: Who may do what
+    minutes: 6
+    deep: |
       > **In plain words:** IAM is the cloud's list of who can do what. Every request is checked against it: if nothing says yes, the answer is no. Give each person and program only the rights its job needs.
 
       **IAM** (identity and access management) decides who can do what to which resource. In the cloud it's the most important security control there is, because everything, even deleting a database, is an API call that IAM checks.
@@ -169,21 +161,17 @@ lessons:
         url: https://docs.github.com/en/actions/security-for-github-actions/security-hardening-your-deployments/configuring-openid-connect-in-amazon-web-services
     quiz:
       - q: One policy allows `s3:*` on a bucket, another attached to the same role denies `s3:DeleteObject` on it. Can the role delete objects?
-        choices: ["Yes, the allow is broader", "No, an explicit deny always wins", "Only the newest policy counts", "Yes, if it has MFA"]
+        choices: ['Yes, the allow is broader', 'No, an explicit deny always wins', Only the newest policy counts, 'Yes, if it has MFA']
         answer: 1
         why: Explicit deny beats any allow.
-      - q: A policy allows `s3:ListBucket` and `s3:GetObject` on `arn:aws:s3:::app-logs/*` only. What fails?
-        choices: ["Reading a file", "Listing the bucket, because ListBucket acts on the bucket ARN without /*", "Nothing", "Everything"]
-        answer: 1
-        why: The bucket and its objects are different resources.
-      - q: What's the best way for a GitHub Actions pipeline to deploy to AWS?
-        choices: ["Store an admin user's access key as a repository secret", "OIDC: the pipeline assumes a role with short-lived credentials, and no key is stored", "Put the key in the workflow YAML", "Use the root account"]
-        answer: 1
-        why: No long-lived secret to leak, and the role can be limited to that one repo and branch.
       - q: A request matches no statement at all. What happens?
-        choices: ["It's allowed", "It's denied (implicit deny)", "It's logged and allowed", "It depends on the region"]
+        choices: [It's allowed, It's denied (implicit deny), It's logged and allowed, It depends on the region]
         answer: 1
         why: Default deny. You only get what something explicitly allows.
+      - q: What is least privilege?
+        choices: [Giving only the access that's needed, Giving nobody access, Sharing one password]
+        answer: 0
+        why: Then a leak does less harm.
     tasks:
       - title: Read the team policy
         text: |
@@ -212,9 +200,9 @@ lessons:
         solve: "mkdir -p ~/cloud && printf '%s\\n' '{\"Version\": \"2012-10-17\", \"Statement\": [' '{\"Effect\": \"Allow\", \"Action\": \"s3:ListBucket\", \"Resource\": \"arn:aws:s3:::app-logs\"},' '{\"Effect\": \"Allow\", \"Action\": \"s3:GetObject\", \"Resource\": \"arn:aws:s3:::app-logs/*\"}]}' > ~/cloud/reader.json"
 
   - id: build
-    title: Cost and many environments
-    minutes: 30
-    teach: |
+    title: What it costs
+    minutes: 7
+    deep: |
       > **In plain words:** In the cloud every running thing costs money by the minute, so cost is something engineers design for. The same code is used to build several copies of a setup (dev, staging, prod) so they stay alike.
 
       ### Cloud bills are an engineering problem
@@ -261,22 +249,18 @@ lessons:
       - title: OpenTofu docs, state locking and backends
         url: https://opentofu.org/docs/language/settings/backends/configuration/
     quiz:
+      - q: What do you pay for in the cloud?
+        choices: [Everything that's switched on, Only what you click, Nothing]
+        answer: 0
+        why: Also when nobody uses it.
       - q: A dev database averages 4% CPU and nobody uses it at night. Best first move?
-        choices: ["Buy a 3-year reservation for it", "Right-size it and stop it outside working hours", "Move it to a bigger instance", "Nothing, databases must run 24/7"]
+        choices: [Buy a 3-year reservation for it, Right-size it and stop it outside working hours, Move it to a bigger instance, 'Nothing, databases must run 24/7']
         answer: 1
         why: Reservations are for steady production load. Idle dev resources should shrink or switch off.
-      - q: Which work suits spot / preemptible machines?
-        choices: ["The production database", "CI runners and batch jobs that can be retried", "The only copy of the website", "DNS servers"]
-        answer: 1
-        why: Spot capacity can be taken back at short notice, so use it for work that can restart.
-      - q: Why does each environment get its own Terraform state?
-        choices: ["State files have a size limit", "So applying in dev can never change or destroy prod resources", "Terraform requires it", "To save money"]
-        answer: 1
-        why: Separate state limits the blast radius of any mistake.
-      - q: What does state locking prevent?
-        choices: ["Reading the state", "Two applies running at the same time and corrupting the state", "Secrets in state", "Drift"]
-        answer: 1
-        why: The backend holds a lock during plan/apply, so a second run waits or fails.
+      - q: What does right-size mean?
+        choices: [Pick a size that fits the work, Buy the biggest, Make a copy]
+        answer: 0
+        why: Most servers are too big.
     tasks:
       - title: Read the bill
         text: |

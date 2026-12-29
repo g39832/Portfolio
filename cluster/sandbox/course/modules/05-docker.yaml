@@ -7,9 +7,9 @@ intro: |
   This lab has its own private Docker engine (Docker-in-Docker next to the terminal), not the Pi 5's real one, so break whatever you like. `docker system prune -a --volumes` wipes it clean.
 lessons:
   - id: why
-    title: "Why containers: images, containers and registries"
-    minutes: 35
-    teach: |
+    title: Why containers?
+    minutes: 9
+    deep: |
       > **In plain words:** A container packs an app together with everything it needs, so it runs the same on your laptop, a Pi, or a cloud server. It's lighter than a whole virtual computer because it shares the machine's Linux kernel.
 
       ### Learning objectives
@@ -86,19 +86,15 @@ lessons:
         url: https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-registry/
     quiz:
       - q: What's the difference between an image and a container?
-        choices: ["An image is the read-only package; a container is a running copy of it", "They're the same thing", "A container is stored in a registry; an image runs", "An image is a VM"]
+        choices: [An image is the read-only package; a container is a running copy of it, They're the same thing, A container is stored in a registry; an image runs, An image is a VM]
         answer: 0
         why: You build and store images; you run containers from them.
-      - q: Why can't you run an amd64-only image on your Raspberry Pi?
-        choices: ["Containers share the host's kernel and CPU, so the code must be built for ARM", "Pis can't run Docker", "The image is too big", "Registries block Pis"]
+      - q: Why do people use containers?
+        choices: [The program runs the same everywhere, They look nice, They're free]
         answer: 0
-        why: A container is a process on the host CPU. It needs instructions for that CPU.
-      - q: Where does `docker pull nginx` download from by default?
-        choices: ["Docker Hub (docker.io)", "GitHub", "Your Pi", "Nowhere, it builds it"]
-        answer: 0
-        why: Without a registry name, Docker uses docker.io.
+        why: No more "works on my machine".
       - q: What does `--rm` do in `docker run --rm alpine date`?
-        choices: ["Deletes the container when it exits", "Removes the image", "Runs it as root", "Restarts it on failure"]
+        choices: [Deletes the container when it exits, Removes the image, Runs it as root, Restarts it on failure]
         answer: 0
         why: Handy for one-off commands so stopped containers don't pile up.
     tasks:
@@ -119,9 +115,9 @@ lessons:
         solve: "mkdir -p ~/answers && docker run --rm alpine uname -m > ~/answers/container-arch.txt"
 
   - id: run
-    title: Your first containers
-    minutes: 20
-    teach: |
+    title: Run a web server in one line
+    minutes: 9
+    deep: |
       > **In plain words:** `docker run` takes an image (the recipe) and starts a container (the meal). A handful of flags decide its name, whether it runs in the background, and which port on your machine reaches it.
 
       A **container** is a normal Linux process that the kernel fences off. It gets its own file system, process list and network, plus limits on CPU and memory. It isn't a virtual machine: there's no second kernel, which is why containers start in milliseconds.
@@ -174,18 +170,18 @@ lessons:
       - title: iximiuz Labs, Docker 101 challenges
         url: https://labs.iximiuz.com/challenges
     quiz:
-      - q: "`docker run -p 8080:80 nginx`. Which port do you curl from the host?"
-        choices: ["80", "8080", "Either one", "Neither, you need the container IP"]
+      - q: '`docker run -p 8080:80 nginx`. Which port do you curl from the host?'
+        choices: ['80', '8080', Either one, 'Neither, you need the container IP']
         answer: 1
         why: It's host:container. The host's 8080 forwards to the container's 80.
-      - q: What's the main difference between a container and a virtual machine?
-        choices: ["Containers are always smaller files", "Containers share the host's kernel, while VMs run their own", "VMs can't run Linux", "Containers can't use the network"]
-        answer: 1
-        why: A container is an isolated process on the same kernel. That's why it starts instantly and why it can't run a different OS kernel.
-      - q: Where should an app in a container write its logs?
-        choices: ["/var/log inside the container", "stdout/stderr, so `docker logs` and Kubernetes can collect them", "A volume", "Nowhere"]
-        answer: 1
-        why: That's one of the Twelve-Factor ideas. Files inside a container disappear with the container, and nobody tails them.
+      - q: How do you see what a container printed?
+        choices: [docker logs NAME, docker rm NAME, docker images]
+        answer: 0
+        why: The first place to look when something's off.
+      - q: What does `docker exec` do?
+        choices: [Runs a command inside a running container, Deletes it, Downloads an image]
+        answer: 0
+        why: Handy to look around.
     tasks:
       - mission: Hello World
       - mission: Nginx in the foreground
@@ -194,9 +190,9 @@ lessons:
       - mission: Logs, exec and inspect
 
   - id: lifecycle
-    title: "The container lifecycle: start, stop, restart, remove"
-    minutes: 30
-    teach: |
+    title: Start, stop, throw away
+    minutes: 9
+    deep: |
       > **In plain words:** A container is born (created), runs, stops, and is removed. Knowing which state it's in, and why it stopped, is most of what fixing containers is about.
 
       ### Learning objectives
@@ -288,21 +284,17 @@ lessons:
         url: https://docs.docker.com/engine/manage-resources/pruning/
     quiz:
       - q: Which restart policy brings a service back after a crash or a reboot, but not after you stop it on purpose?
-        choices: ["unless-stopped", "always", "on-failure", "no"]
+        choices: [unless-stopped, always, on-failure, 'no']
         answer: 0
         why: unless-stopped respects a manual stop; always would start it again at boot.
-      - q: "`docker run --name web nginx` fails with \"name is already in use\". Why?"
-        choices: ["An old (maybe exited) container still has that name", "nginx is broken", "Port 80 is taken", "You need sudo"]
+      - q: How do you see stopped containers?
+        choices: [docker ps -a, docker ps, docker images]
         answer: 0
-        why: Exited containers keep their names until removed. docker ps -a shows them.
+        why: a for all.
       - q: You wrote a file inside a container, then ran docker rm and started a new one. Where's the file?
-        choices: ["Gone: it lived in the removed container's layer", "In the image", "In /tmp on the host", "Docker keeps it for a day"]
+        choices: ['Gone: it lived in the removed container''s layer', In the image, In /tmp on the host, Docker keeps it for a day]
         answer: 0
         why: Each container's changes are thrown away with it. Use a volume for data.
-      - q: What does `docker stop` send first?
-        choices: ["SIGTERM, then SIGKILL after a timeout", "SIGKILL", "Ctrl+Z", "Nothing, it deletes the container"]
-        answer: 0
-        why: It gives the app 10 seconds to shut down cleanly.
     tasks:
       - title: A web server that heals itself
         text: |
@@ -322,9 +314,9 @@ lessons:
         solve: "mkdir -p ~/answers; docker rm -f lab-done >/dev/null 2>&1; docker run --name lab-done busybox:1.37 echo finished >/dev/null && docker logs lab-done > ~/answers/lab-done.log"
 
   - id: config
-    title: "Configuring containers: environment, limits and health"
-    minutes: 35
-    teach: |
+    title: Settings and limits
+    minutes: 8
+    deep: |
       > **In plain words:** The same image should work everywhere, so settings come from outside: environment variables, mounted files, and limits on how much CPU and memory it may use.
 
       ### Learning objectives
@@ -407,21 +399,17 @@ lessons:
         url: https://docs.docker.com/reference/dockerfile/#healthcheck
     quiz:
       - q: A container exits with code 137 and docker inspect shows OOMKilled true. What happened?
-        choices: ["It went over its memory limit and the kernel killed it", "It finished successfully", "Someone ran docker stop", "The image is broken"]
+        choices: [It went over its memory limit and the kernel killed it, It finished successfully, Someone ran docker stop, The image is broken]
         answer: 0
-        why: "137 = 128 + 9 (SIGKILL). OOMKilled confirms it was the memory limit."
+        why: 137 = 128 + 9 (SIGKILL). OOMKilled confirms it was the memory limit.
       - q: Where should a database password for a container come from?
-        choices: ["An environment variable or secret given at run time", "An ENV line in the Dockerfile", "A comment in the code", "The image name"]
+        choices: [An environment variable or secret given at run time, An ENV line in the Dockerfile, A comment in the code, The image name]
         answer: 0
         why: Anything baked into an image can be read by anyone who can pull it.
-      - q: A container goes over its CPU limit. What happens?
-        choices: ["It's slowed down (throttled)", "It's killed with 137", "It's moved to another machine", "Nothing"]
+      - q: What does `-e PORT=8080` do?
+        choices: [Gives the container a setting, Opens a door, Makes it faster]
         answer: 0
-        why: CPU is throttled; memory is the one that gets killed.
-      - q: Why add a health check if docker ps already says "Up"?
-        choices: ["Up only means the process exists; the app could be stuck", "Health checks make it faster", "docker ps is often wrong", "It's required to start"]
-        answer: 0
-        why: A health check asks the app itself if it's working.
+        why: e for environment.
     tasks:
       - title: Pass in a setting
         text: |
@@ -441,9 +429,9 @@ lessons:
         solve: "docker rm -f lab-small >/dev/null 2>&1; docker run -d --name lab-small --memory 64m nginx:1.29-alpine"
 
   - id: networks
-    title: Container networking
-    minutes: 25
-    teach: |
+    title: Containers that talk to each other
+    minutes: 8
+    deep: |
       > **In plain words:** Containers get their own little network. Put them on a network you create and they can find each other by name, like `api`. You only publish a port when something outside Docker needs to reach in.
 
       Docker networks are the same ideas as the Networking module (IPs, DNS, routes), packed into one machine.
@@ -484,18 +472,18 @@ lessons:
       - title: iximiuz, container networking from scratch
         url: https://labs.iximiuz.com/tutorials/container-networking-from-scratch
     quiz:
-      - q: Two containers on the default `bridge` network. Can one reach the other by container name?
-        choices: ["Yes, always", "No, the default bridge only works by IP", "Only with -p", "Only if both use --network host"]
-        answer: 1
-        why: Name lookups only work on user-defined networks, which have Docker's embedded DNS.
-      - q: What does `--network none` give a container?
-        choices: ["The host's network", "Only a loopback interface", "A random network", "Internet but no LAN"]
-        answer: 1
-        why: Just `lo`. Nothing can get in or out.
-      - q: With `--network host`, what happens to `-p 8080:80`?
-        choices: ["It works as usual", "It's ignored: the app listens on the host's ports directly", "Docker refuses to start", "It maps to 8080 inside"]
-        answer: 1
-        why: Host networking skips Docker's port mapping completely.
+      - q: What do you need so that containers can use each other's names?
+        choices: [Your own network, The same image, The same port]
+        answer: 0
+        why: Make one and put both on it.
+      - q: When do you need `-p`?
+        choices: [To reach a container from outside, To reach one container from another, Always]
+        answer: 0
+        why: On the same network they can already talk.
+      - q: What does `docker network create shop` do?
+        choices: [Makes a network called shop, Starts a shop, Lists networks]
+        answer: 0
+        why: Then you add containers to it.
     tasks:
       - mission: The default bridge has no names
       - mission: Your own network gets DNS
@@ -504,9 +492,9 @@ lessons:
       - mission: The host's network
 
   - id: data
-    title: Data and Compose
-    minutes: 25
-    teach: |
+    title: Keep your data
+    minutes: 9
+    deep: |
       > **In plain words:** Containers are meant to be thrown away and replaced, so anything worth keeping (databases, uploads) lives outside them in a volume. Compose writes a whole stack, with its volumes and networks, in one file.
 
       ### Containers are disposable, data isn't
@@ -552,16 +540,16 @@ lessons:
       - title: Docker docs, Compose file reference (services)
         url: https://docs.docker.com/reference/compose-file/services/
     quiz:
-      - q: You `docker rm` a Postgres container that stored data in its own file system (no volume). What happens to the data?
-        choices: ["It's kept in the image", "It's gone", "Docker backs it up first", "It moves to /var/lib/docker/backups"]
-        answer: 1
-        why: The writable layer is deleted with the container. Use a volume.
-      - q: In a Compose file, how does the `web` service reach the `api` service?
-        choices: ["By the IP you hard-code", "http://api, because the service name is a DNS name on the project network", "Only through localhost", "With docker link"]
-        answer: 1
-        why: Compose puts the services on a shared user-defined network with DNS.
+      - q: You remove a container that had no volume. What happens to its files?
+        choices: [They're gone, They're in the bin, They go to GitHub]
+        answer: 0
+        why: Use a volume for things you want to keep.
+      - q: What is Compose for?
+        choices: [Starting several containers from one file, Writing music, Making images smaller]
+        answer: 0
+        why: Instead of many long commands.
       - q: Which is better for live-editing a website's files without rebuilding?
-        choices: ["A named volume", "A bind mount of your folder", "COPY in a Dockerfile", "docker commit"]
+        choices: [A named volume, A bind mount of your folder, COPY in a Dockerfile, docker commit]
         answer: 1
         why: A bind mount shows the host folder inside the container, so edits show up right away.
     tasks:

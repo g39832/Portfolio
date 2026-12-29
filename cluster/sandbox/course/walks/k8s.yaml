@@ -1,588 +1,516 @@
+# The easy lessons: what you see first on every lesson page. Written by hand, one small idea per step.
+# Format: README.md, "The easy lesson".
 module: k8s
 lessons:
-  desired:
-    - title: Why Kubernetes exists
-      say: |
-        Docker runs containers on **one** machine. But real services need more: run 3 copies across several machines, restart them if they crash, move them if a machine dies, and update them without downtime.
-
-        **Kubernetes** (often written **k8s**: k, 8 letters, s) does all of that for a group of machines called a **cluster**. Your mini PC and two Pis are a cluster running **k3s**, a lightweight Kubernetes.
-
-        ![The control loop: compare desired with actual, fix the difference, repeat.](img/reconcile.svg)
-    - title: Tell it what you want
-      say: |
-        The big idea: you don't give Kubernetes step-by-step orders. You write down **what you want** ("3 copies of this web server, always"), and Kubernetes keeps working, forever, to make reality match.
-
-        It's like a thermostat. You set 70°F; it doesn't run the heater once, it keeps checking and correcting. This is called **desired state**.
-    - title: kubectl
-      say: |
-        `kubectl` ("kube-control") is the command for talking to Kubernetes. Start with the machines. Each one is a **node**.
-      run: |-
-        kubectl get nodes
-      see: |
-        `minipc`, `raspberrypi` and `pi2`, all `Ready`, with their age and Kubernetes version.
-    - title: Namespaces
-      say: |
-        A **namespace** is a folder for apps, so they don't get mixed up. Your website is in `graysoncodes`, Pi-hole in `pihole`, and so on.
-      run: |-
-        kubectl get namespaces
-      see: |
-        A list including `graysoncodes`, `ledger`, `monitoring`, `argocd`, and `playground`. **playground** is where this lab lets you create things. Everywhere else you can only look.
-    - title: Pods
-      say: |
-        A **pod** is Kubernetes' smallest unit: one container (sometimes a few) running on one node. `-n graysoncodes` looks in that namespace, and `-o wide` adds which node each pod is on.
-      run: |-
-        kubectl -n graysoncodes get pods -o wide
-      see: |
-        Your website (`web-...`), blog and tunnel pods, each `Running`, with a `NODE` column.
-    - title: Your first Deployment
-      say: |
-        You rarely create pods by hand. You create a **Deployment**, which says "keep N copies of this pod running". Let's make one in the playground with a small web server image.
-      run: |-
-        kubectl create deployment walk-hello --image=nginxinc/nginx-unprivileged:1.29-alpine
-      check: |-
-        kubectl -n playground get deploy walk-hello
-      see: |
-        `deployment.apps/walk-hello created`.
-    - title: Watch it appear
-      say: |
-        The Deployment asked for a pod. The **scheduler** picked a node, and that node pulled the image and started it.
-      run: |-
-        kubectl get deploy,pods -l app=walk-hello -o wide
-      see: |
-        The deployment `1/1` ready, and one pod `Running` (or `ContainerCreating` for a few seconds: run it again). `-l app=walk-hello` filters by **label**, a tag Kubernetes added automatically.
-    - title: Scale it
-      say: |
-        Change the desired state: 3 copies instead of 1.
-      run: |-
-        kubectl scale deployment walk-hello --replicas=3 && sleep 5 && kubectl get pods -l app=walk-hello -o wide
-      check: '[ "$(kubectl -n playground get deploy walk-hello -o jsonpath={.spec.replicas})" = 3 ]'
-      see: |
-        Three pods, possibly on different nodes. You didn't say where; the scheduler decided.
-    - title: Self-healing
-      say: |
-        Now break it on purpose. Delete one pod and immediately look again.
-      run: |-
-        kubectl delete $(kubectl get pods -l app=walk-hello -o name | head -1) --wait=false && kubectl get pods -l app=walk-hello
-      see: |
-        One pod `Terminating`, and a brand-new one already being created. You wanted 3, so Kubernetes made it 3 again. That's desired state at work.
-      ask:
-        q: A Deployment wants 3 replicas and a node with one of them dies. What happens?
-        choices: ["Kubernetes starts a replacement on another node", "Nothing until you fix the node", "The other two pods stop", "The Deployment is deleted"]
-        answer: 0
-        why: The controller sees 2 running instead of 3 and creates another one where there's room.
-    - title: It's all YAML underneath
-      say: |
-        Every object is stored as **YAML**, a text format. `-o yaml` shows it. This is what you'd keep in Git.
-      run: |-
-        kubectl get deployment walk-hello -o yaml | sed -n '/^spec:/,/^status:/p' | head -30
-      see: |
-        `replicas: 3`, the `selector` (which pods belong to it), and the `template`: the pod recipe with the image name. Your whole homelab is files like this in `cluster/k8s/`.
-    - title: Clean up
-      run: |-
-        kubectl delete deployment walk-hello
-      say: |
-        Delete it. Its pods go with it. (Your tasks make their own.)
-    - title: What you learned
-      say: |
-        - Cluster = nodes. Namespaces group apps. A pod = running container(s).
-        - Deployments keep N copies running (desired state + self-healing).
-        - `kubectl get`, `create deployment`, `scale`, `delete`, `-n`, `-o wide`, `-o yaml`, `-l label`.
-  services:
-    - title: Pods come and go
-      say: |
-        Every time a pod is replaced it gets a **new IP address**. So how does anything find it? A **Service** is a stable name and address in front of a group of pods. It sends traffic to whichever of them are healthy.
-
-        ![A Service: one steady name in front of changing pods.](img/service-routing.svg)
-    - title: Something to put a Service in front of
-      run: |-
-        kubectl create deployment walk-web --image=nginxinc/nginx-unprivileged:1.29-alpine --replicas=2 && kubectl rollout status deployment/walk-web --timeout=120s
-      say: |
-        Make 2 web server pods. (This image listens on port **8080**.)
-      check: |-
-        kubectl -n playground get deploy walk-web
-    - title: Expose it
-      say: |
-        `kubectl expose` creates a Service. `--port=80` is what callers use; `--target-port=8080` is where the pods actually listen.
-      run: |-
-        kubectl expose deployment walk-web --port=80 --target-port=8080 && kubectl get svc walk-web
-      check: |-
-        kubectl -n playground get svc walk-web
-      see: |
-        `walk-web` with a `CLUSTER-IP` like `10.43.x.x` and `80/TCP`.
-    - title: Which pods are behind it?
-      say: |
-        The Service finds pods by **label**: anything with `app=walk-web`. The list of real pod addresses is kept in an **EndpointSlice**.
-      run: |-
-        kubectl get endpointslices -l kubernetes.io/service-name=walk-web
-      see: |
-        Two pod IPs (`10.42.x.x`) on port 8080. Scale the Deployment and this list changes by itself.
-    - title: Call it by name
-      say: |
-        Inside the cluster, the Service has a DNS name: `walk-web.playground.svc.cluster.local`, or just `walk-web` from the same namespace.
-      run: |-
-        curl -s --max-time 10 http://walk-web.playground.svc.cluster.local | grep -i '<title>'
-      see: |
-        `<title>Welcome to nginx!</title>`. You reached a pod through the Service, without knowing any pod's IP.
-    - title: Config without rebuilding
-      say: |
-        Apps need settings. A **ConfigMap** stores them in the cluster, separate from the image, so the same image can run anywhere with different settings.
-      run: |-
-        kubectl create configmap walk-config --from-literal=GREETING=hello --from-literal=MODE=practice && kubectl get configmap walk-config -o yaml | sed -n '/^data:/,/^kind:/p'
-      check: |-
-        kubectl -n playground get configmap walk-config
-      see: |
-        `data:` with `GREETING: hello` and `MODE: practice`. A Deployment can hand these to its pods as environment variables or files. Secrets work the same way, for passwords.
-      ask:
-        q: Why use a Service instead of a pod's IP?
-        choices: ["Pod IPs change; the Service name and IP stay the same", "Services are faster", "Pods have no IP", "It's required for logs"]
-        answer: 0
-        why: Pods are replaced all the time and get new IPs. The Service is the stable front door, and it only sends traffic to ready pods.
-    - title: Clean up
-      run: |-
-        kubectl delete deployment,svc walk-web; kubectl delete configmap walk-config
-      say: |
-        Tidy up.
-    - title: What you learned
-      say: |
-        - Service = stable name + IP in front of pods, found by label. `port` (callers) vs `targetPort` (pods).
-        - DNS: `name.namespace.svc.cluster.local`.
-        - ConfigMaps (and Secrets) hold settings outside the image.
-  rollouts:
-    - title: Updating without downtime
-      say: |
-        Change a Deployment's image and Kubernetes does a **rolling update**: start a new pod, wait until it's **ready**, then stop an old one, and repeat. Users never see a gap.
-
-        ![A rolling update, step by step.](img/rolling-update.svg)
-    - title: Version 1
-      run: |-
-        kubectl create deployment walk-roll --image=nginxinc/nginx-unprivileged:1.28-alpine --replicas=2 && kubectl rollout status deployment/walk-roll
-      say: |
-        Start with nginx 1.28. `rollout status` waits until it's fully up.
-      check: |-
-        kubectl -n playground get deploy walk-roll
-      see: |
-        `deployment "walk-roll" successfully rolled out`.
-    - title: Ship version 2
-      say: |
-        `kubectl set image` changes the image. The `nginx-unprivileged` part is the container's name inside the pod.
-      run: |-
-        kubectl set image deployment/walk-roll nginx-unprivileged=nginxinc/nginx-unprivileged:1.29-alpine && kubectl rollout status deployment/walk-roll
-      see: |
-        "Waiting for deployment... 1 out of 2 new replicas have been updated", then "successfully rolled out". Old pods were swapped out one at a time.
-    - title: History
-      run: |-
-        kubectl rollout history deployment/walk-roll
-      say: |
-        Each version is a **revision**.
-      see: |
-        Revisions 1 and 2.
-    - title: Ship a broken version
-      say: |
-        Now ship an image that doesn't exist, like a typo in a version number.
-      run: |-
-        kubectl set image deployment/walk-roll nginx-unprivileged=nginxinc/nginx-unprivileged:9.99-typo && sleep 8 && kubectl get pods -l app=walk-roll
-      see: |
-        A new pod stuck on `ErrImagePull` or `ImagePullBackOff`, **and the old pods still Running**. The rolling update waits for the new pod to be ready, which never happens, so your site stays up. That's why rolling updates are safe.
-    - title: Undo
-      run: |-
-        kubectl rollout undo deployment/walk-roll && kubectl rollout status deployment/walk-roll
-      say: |
-        Roll back to the last good version.
-      see: |
-        Rolled out again. The broken pod is gone.
-    - title: Probes
-      say: |
-        How does Kubernetes know a pod is **ready**? A **readiness probe**: it calls a URL (or runs a command) every few seconds. Until that succeeds, the pod gets no traffic. A **liveness probe** restarts a pod that has frozen.
-
-        Look at the probes your real website uses:
-      run: |-
-        kubectl -n graysoncodes get deploy web -o jsonpath='{.spec.template.spec.containers[0].readinessProbe}'; echo
-      see: |
-        Something like `{"httpGet":{"path":"/","port":80},...}`, or nothing if it has none. One of your tasks adds a readiness probe.
-    - title: Requests and limits
-      say: |
-        Every container should say how much CPU and memory it **requests** (what the scheduler reserves for it) and its **limit** (the most it may use; go over the memory limit and it's killed: OOMKilled).
-      run: |-
-        kubectl -n graysoncodes get deploy web -o jsonpath='{.spec.template.spec.containers[0].resources}'; echo
-      see: |
-        `requests` and `limits` with values like `cpu: 50m` (50 thousandths of a core) and `memory: 64Mi`.
-      ask:
-        q: You ship a new image with a bug that makes it crash at startup. With a readiness probe and a rolling update, what do users see?
-        choices: ["Nothing: the old pods keep serving", "The site goes down", "Half the requests fail forever", "A maintenance page"]
-        answer: 0
-        why: The new pods never become ready, so the rollout stalls and old pods keep running. Then you `rollout undo`.
-    - title: Clean up
-      run: |-
-        kubectl delete deployment walk-roll
-      say: |
-        Tidy up.
-    - title: What you learned
-      say: |
-        - Rolling update: new pods become ready before old ones go. `set image`, `rollout status`, `rollout history`, `rollout undo`.
-        - Readiness probe = "may I get traffic?". Liveness = "am I frozen?".
-        - Requests (reserved) and limits (maximum). Over the memory limit = OOMKilled.
-  debug:
-    - title: Outside in
-      say: |
-        When something's broken, work from the outside in:
-
-        1. `kubectl get pods`: what's the **STATUS**?
-        2. `kubectl describe pod X`: the **Events** at the bottom say **why**.
-        3. `kubectl logs X`: what did the app print?
-        4. `kubectl exec -it X -- sh`: look around inside.
-
-        ![The debugging loop: get, describe, logs, exec, fix.](img/debug-loop.svg)
-    - title: Break something
-      run: |-
-        kubectl run walk-broken --image=nginx:does-not-exist --restart=Never && sleep 6 && kubectl get pod walk-broken
-      say: |
-        Start a pod with an image that doesn't exist.
-      check: |-
-        kubectl -n playground get pod walk-broken
-      see: |
-        `ErrImagePull` or `ImagePullBackOff`.
-    - title: Describe tells you why
-      run: |-
-        kubectl describe pod walk-broken | tail -8
-      say: |
-        Read the **Events** at the bottom.
-      see: |
-        `Failed to pull image "nginx:does-not-exist" ... not found`. The answer is almost always in the events.
-    - title: A crashing app
-      run: |-
-        kubectl run walk-crash --image=busybox:1.37 --restart=Always -- sh -c 'echo starting; echo "ERROR: cannot connect to database"; exit 1' && sleep 15 && kubectl get pod walk-crash
-      say: |
-        Now a pod whose program fails straight away.
-      see: |
-        `CrashLoopBackOff` or `Error`, with a `RESTARTS` count going up. Kubernetes keeps restarting it, waiting longer each time.
-    - title: Logs tell you what the app said
-      run: |-
-        kubectl logs walk-crash
-      say: |
-        Read what it printed.
-      see: |
-        `starting` and `ERROR: cannot connect to database`. For a crash loop, `kubectl logs --previous` shows the run before the current one.
-    - title: The status codes to know
-      say: |
-        - `Pending`: no node can take it (not enough CPU/memory, or a rule says no).
-        - `ErrImagePull` / `ImagePullBackOff`: wrong image name or tag, or no access.
-        - `CrashLoopBackOff`: the app keeps exiting. Read the logs.
-        - `OOMKilled`: it went over its memory limit.
-      ask:
-        q: A pod is `Pending` for 10 minutes. What do you run first?
-        choices: ["`kubectl describe pod` and read the Events", "`kubectl logs`", "Delete the cluster", "`kubectl exec`"]
-        answer: 0
-        why: A Pending pod never started, so it has no logs. The Events say why the scheduler couldn't place it.
-    - title: Clean up
-      run: |-
-        kubectl delete pod walk-broken walk-crash
-      say: |
-        Tidy up.
-    - title: Jobs, RBAC and Helm
-      say: |
-        Three more things your tasks use:
-
-        - A **Job** runs a pod until it finishes once (your nightly backups are CronJobs: Jobs on a timer).
-        - **RBAC** decides who may do what. `kubectl auth can-i` asks.
-        - **Helm** installs whole apps from packages called **charts**.
-      run: |-
-        kubectl auth can-i create deployments -n playground; kubectl auth can-i delete pods -n graysoncodes
-      see: |
-        `yes` for playground and `no` for your website's namespace. This lab's account can only change the playground.
-    - title: What you learned
-      say: |
-        - get → describe (Events) → logs (`--previous`) → exec.
-        - Pending, ImagePullBackOff, CrashLoopBackOff, OOMKilled.
-        - Jobs/CronJobs, `kubectl auth can-i`, Helm charts.
-  nodes:
-    - title: Who decides where pods go?
-      say: |
-        The **scheduler** picks a node for every new pod. It first throws out nodes that **can't** take it (not enough free CPU or memory, or a rule says no), then scores the rest and picks the best.
-
-        ![How the scheduler picks a node.](img/scheduler.svg)
-    - title: The control plane
-      say: |
-        The **control plane** is Kubernetes' brain: the API server, the scheduler, and the controllers. In your cluster it runs on the mini PC. Labels show each node's role.
-      run: |-
-        kubectl get nodes -L node-role.kubernetes.io/control-plane,kubernetes.io/arch
-      see: |
-        `minipc` has `true` under control-plane, and the `ARCH` column shows `amd64` for the mini PC and `arm64` for the Pis. Images must be built for both.
-    - title: How full is each node?
-      run: |-
-        kubectl top nodes
-      say: |
-        Live CPU and memory use per node.
-      see: |
-        CPU in **millicores** (`250m` = a quarter of a core) and memory, plus percentages.
-    - title: Reserved vs. used
-      run: |-
-        kubectl describe node pi2 | sed -n '/Allocated resources/,/Events/p'
-      say: |
-        The scheduler doesn't look at live use. It adds up the **requests** of every pod on a node.
-      see: |
-        Totals for CPU and memory **requests** and **limits** on the Pi 4. If requests reach 100%, no new pod can land there, even if the Pi looks idle.
-    - title: Pinning a pod to a node
-      say: |
-        A **nodeSelector** says "only on nodes with this label". Your Jellyfin uses `kubernetes.io/hostname: minipc`, because its files live on the mini PC.
-      run: |-
-        kubectl run walk-pin --image=busybox:1.37 --restart=Never --overrides='{"spec":{"nodeSelector":{"kubernetes.io/hostname":"pi2"}}}' -- sleep 300 && sleep 5 && kubectl get pod walk-pin -o wide
-      check: |-
-        kubectl -n playground get pod walk-pin
-      see: |
-        The pod on `pi2`, every time.
-    - title: Maintenance
-      say: |
-        To work on a node (like your RAM upgrade), you:
-
-        1. `kubectl cordon node`: no new pods may land there
-        2. `kubectl drain node`: move the pods off
-        3. Do the work, power back on
-        4. `kubectl uncordon node`: open it again
-
-        (This lab can't cordon your real nodes, on purpose.)
-      ask:
-        q: You need to reboot the Pi 4. What do you do first?
-        choices: ["Cordon and drain it", "Pull the power", "Delete its pods one by one", "Delete the node"]
-        answer: 0
-        why: Cordon stops new pods arriving and drain moves the running ones away cleanly, so apps keep working during the reboot.
-    - title: Clean up
-      run: |-
-        kubectl delete pod walk-pin
-      say: |
-        Tidy up.
-    - title: What you learned
-      say: |
-        - The scheduler filters by requests and rules, then scores nodes.
-        - `kubectl top nodes`, `describe node` (Allocated resources).
-        - nodeSelector pins pods. Maintenance = cordon, drain, work, uncordon.
-  storage:
-    - title: Pods forget too
-      say: |
-        Just like containers, when a pod is deleted its files are gone. Databases need storage that outlives pods. In Kubernetes you ask for it with a **PersistentVolumeClaim** (PVC): "I need 1 GB of disk".
-
-        ![Pod → PVC → StorageClass → PV.](img/pvc.svg)
-    - title: Storage on your cluster
-      run: |-
-        kubectl get pvc -A
-      say: |
-        Every claim in your cluster.
-      see: |
-        Claims for the ledger, blog, Grafana, Forgejo and more, each `Bound` (it got its disk), with a size and the `STORAGECLASS` `local-path`.
-    - title: Storage classes
-      run: |-
-        kubectl get storageclass
-      say: |
-        A **StorageClass** says how disks get made. k3s comes with `local-path`: a folder on the node's own disk.
-      see: |
-        `local-path (default)`. Simple and fast, but the data lives on **one** node, so the pod using it is tied to that node.
-    - title: Claim some storage
-      run: "printf 'apiVersion: v1\\nkind: PersistentVolumeClaim\\nmetadata:\\n  name: walk-data\\nspec:\\n  accessModes: [ReadWriteOnce]\\n  resources:\\n    requests:\\n      storage: 50Mi\\n' | kubectl apply -f - && kubectl get pvc walk-data"
-      say: |
-        Here's a tiny claim as YAML, sent straight to `kubectl apply`.
-      check: |-
-        kubectl -n playground get pvc walk-data
-      see: |
-        `walk-data` `Pending`. local-path waits until a pod actually uses the claim, then makes the folder on that pod's node.
-    - title: Use it
-      run: "kubectl run walk-writer --image=busybox:1.37 --restart=Never --overrides='{\"spec\":{\"volumes\":[{\"name\":\"d\",\"persistentVolumeClaim\":{\"claimName\":\"walk-data\"}}],\"containers\":[{\"name\":\"w\",\"image\":\"busybox:1.37\",\"command\":[\"sh\",\"-c\",\"echo kept > /data/note.txt\"],\"volumeMounts\":[{\"name\":\"d\",\"mountPath\":\"/data\"}]}]}}' && sleep 10 && kubectl get pvc walk-data"
-      say: |
-        A pod writes a file into the claim, then exits.
-      see: |
-        Now the claim is `Bound`.
-    - title: It survives
-      run: "kubectl delete pod walk-writer && kubectl run walk-reader --image=busybox:1.37 --restart=Never --overrides='{\"spec\":{\"volumes\":[{\"name\":\"d\",\"persistentVolumeClaim\":{\"claimName\":\"walk-data\"}}],\"containers\":[{\"name\":\"r\",\"image\":\"busybox:1.37\",\"command\":[\"cat\",\"/data/note.txt\"],\"volumeMounts\":[{\"name\":\"d\",\"mountPath\":\"/data\"}]}]}}' && sleep 10 && kubectl logs walk-reader"
-      say: |
-        Delete the writer. Start a **different** pod on the same claim and read the file.
-      see: |
-        `kept`. The data outlived the pod that wrote it.
-      ask:
-        q: Your Campaign Ledger's PVC uses local-path on the mini PC. The mini PC dies. What happens to the ledger?
-        choices: ["It's down until the mini PC is back, or you restore from backup", "It moves to a Pi with its data", "Nothing", "Kubernetes copies the data automatically"]
-        answer: 0
-        why: local-path data lives on one node's disk. That's why your nightly B2 backups matter.
-    - title: Clean up
-      run: |-
-        kubectl delete pod walk-reader --ignore-not-found; kubectl delete pvc walk-data
-      say: |
-        Tidy up.
-    - title: What you learned
-      say: |
-        - PVC = a request for storage. StorageClass = how it's made. local-path = one node's disk.
-        - Data in a PVC outlives pods, but local-path ties the app to that node.
-        - That's why backups exist.
-
   why:
-    - title: One machine is not enough
-      say: |
-        Docker runs containers on one machine. Kubernetes runs them across **many** machines, and keeps them the way you asked, even when things break.
+    big: Kubernetes runs your containers on several computers, and keeps them running, even when something breaks.
+    like: A restaurant manager with a few kitchens. A cook goes home sick? The manager puts someone else on it. You only said "I want three cooks".
+    words:
+    - [Kubernetes (k8s), the manager of your containers]
+    - [cluster, a group of computers that work together]
+    - [node, one of those computers]
+    - [kubectl, the command to talk to it]
+    steps:
+    - title: Why not just Docker?
+      say: |-
+        Docker runs containers on **one** computer. If it dies, your site is gone. Kubernetes watches over several. If one goes down, it starts your app on another.
 
         ![A Kubernetes cluster: the control plane and the nodes](img/k8s-arch.svg)
-    - title: Your nodes
-      run: |-
-        kubectl get nodes -o wide
-      say: |
-        `kubectl` talks to the cluster's API server. First question: which machines are in the cluster?
-      see: |
-        Your three machines, with their roles, Kubernetes version, internal IP and OS.
-    - title: The cluster's own pods
-      run: |-
-        kubectl get pods -n kube-system
-      say: |
-        Kubernetes runs its own helpers as pods, in the `kube-system` namespace.
-      see: |
-        `coredns` (names inside the cluster), `metrics-server`, `traefik` (the front door for web traffic), `local-path-provisioner` (disks).
-    - title: Namespaces
-      run: |-
-        kubectl get namespaces
-      say: |
-        Namespaces are folders for objects. Each of your apps has its own.
-      see: |
-        `graysoncodes`, `sandbox` (this course), `monitoring`, `playground` (where this lab may make things)…
+    - title: Your computers
+      say: Your cluster is real, and it's running right now. Ask which computers are in it.
+      run: kubectl get nodes -o wide
+      parts:
+      - [kubectl get nodes, 'which computers are in the cluster?']
+      - [-o wide, with more columns]
+      see: 'Three: your mini PC and two Pis.'
+    - title: Folders for apps
+      say: A **namespace** is like a folder. Each app has its own.
+      run: kubectl get namespaces
+      parts:
+      - [get namespaces, show all the folders]
+      see: '`graysoncodes` is your website. `playground` is where you may break things.'
       ask:
-        q: Which namespace can this lab create things in?
-        choices: [playground, kube-system, default]
+        q: What is a node?
+        choices:
+        - One computer in the cluster
+        - A container
+        - A folder
         answer: 0
-        why: The lab's permissions only allow changes in playground.
-    - title: What can I ask for?
-      run: |-
-        kubectl api-resources --no-headers | awk '{print $NF}' | sort -u | head -20
-      say: |
-        The API server knows many kinds of objects.
-      see: |
-        `ConfigMap`, `Deployment`, `Pod`, `Secret`, `Service`… Each is something you can declare.
-    - title: Desired state, live
-      run: |-
-        kubectl get deployments -A | head -8
-      say: |
-        Every Deployment records a **desired** number of pods and how many are **ready**.
-      see: |
-        Columns `READY 1/1`: wanted 1, have 1. If a pod dies, controllers notice `0/1` and start a new one.
+        why: You have three.
+    - title: Wanted and real
+      say: For every app, Kubernetes knows what you **want** and what there **is**.
+      run: kubectl get deployments -A | head -8
+      parts:
+      - [deployments, 'the apps, and how many copies you want']
+      - [-A, in every namespace]
+      see: '`1/1` means: you want one, and there is one. If it says `0/1`, Kubernetes is already working on it.'
       ask:
-        q: What keeps READY equal to the desired count?
-        choices: [Controllers running a reconcile loop, You running kubectl every minute, etcd]
+        q: Who makes sure that it stays 1/1?
+        choices:
+        - Kubernetes
+        - You
+        - GitHub
         answer: 0
-        why: Controllers compare wanted and actual state forever and fix differences.
-
+        why: All day and all night.
+    remember:
+    - Kubernetes keeps your containers running on several computers.
+    - Node = computer, namespace = folder, `kubectl` = how you talk to it.
   pods:
-    - title: The smallest unit
-      say: |
-        Kubernetes runs **pods**, not bare containers. A pod is one (sometimes more) containers sharing one IP.
-
-        ![Inside a pod](img/pod-anatomy.svg)
-    - title: Make a pod
-      run: |-
-        kubectl delete pod walk-pod --ignore-not-found >/dev/null; kubectl run walk-pod --image=nginx:1.29-alpine
-      say: |
-        `kubectl run` creates a single pod from an image.
-      see: |
-        `pod/walk-pod created`.
-      check: |-
-        kubectl get pod walk-pod >/dev/null 2>&1
-    - title: Watch it start
-      run: |-
-        kubectl wait --for=condition=Ready pod/walk-pod --timeout=90s; kubectl get pod walk-pod -o wide
-      say: |
-        Wait until it's ready, then list it with `-o wide` for more columns.
-      see: |
-        `Running`, an IP like `10.42.x.y`, and which node it landed on.
-    - title: Its story
-      run: |-
-        kubectl describe pod walk-pod | tail -8
-      say: |
-        `describe` ends with **events**: Kubernetes's diary for this pod.
-      see: |
-        `Scheduled` (a node was picked), `Pulled`, `Created`, `Started`. When a pod is stuck, the reason is here.
-    - title: Inside it
-      run: |-
-        kubectl exec walk-pod -- sh -c 'hostname; nginx -v'
-      say: |
-        `kubectl exec POD -- COMMAND` runs a command in the pod's container. Note the `--`.
-      see: |
-        The pod's name as its hostname, and nginx's version.
-    - title: Talk to it
-      run: |-
-        kubectl exec walk-pod -- wget -qO- http://localhost/ | head -4
-      say: |
-        Fetch nginx's page from inside the pod.
-      see: |
-        The start of `Welcome to nginx!`.
-    - title: Logs
-      run: |-
-        kubectl logs walk-pod | tail -3
-      say: |
-        Everything the container printed.
-      see: |
-        nginx's startup lines and the request you just made.
-    - title: Delete it
-      run: |-
-        kubectl delete pod walk-pod; kubectl get pods
-      say: |
-        Delete the pod and look again.
-      see: |
-        Gone, and **nothing** recreates it. A bare pod has no controller looking after it. Deployments (coming up) fix that.
+    big: A pod is one running copy of your app. It's the smallest thing Kubernetes works with.
+    like: A pea pod. Usually with one pea in it (one container), sometimes two.
+    words:
+    - [pod, 'one running copy, usually with one container in it']
+    - [events, 'the pod''s diary: what happened to it']
+    steps:
+    - title: Make one
+      say: Start with one pod, in the playground. It looks a lot like `docker run`.
+      run: kubectl delete pod walk-pod --ignore-not-found >/dev/null; kubectl run walk-pod --image=nginx:1.29-alpine
+      parts:
+      - [kubectl run walk-pod, start a pod called walk-pod]
+      - ['--image=nginx:1.29-alpine', with this image]
+      see: '`created`. It waits until the image is downloaded.'
+      check: kubectl get pod walk-pod >/dev/null 2>&1
+    - title: Is it up?
+      say: Starting takes a few seconds. Wait for it, and see where it ended up.
+      run: kubectl wait --for=condition=Ready pod/walk-pod --timeout=90s; kubectl get pod walk-pod -o wide
+      parts:
+      - [kubectl wait, wait until it's ready]
+      - [-o wide, also show which computer it's on]
+      see: '`Running`, and the name of one of your computers. You didn''t pick it. Kubernetes did.'
+    - title: Its diary
+      say: Kubernetes writes down what happens to each pod.
+      run: kubectl describe pod walk-pod | tail -8
+      parts:
+      - [describe, tell me everything about it]
+      - [tail -8, 'the last 8 lines, where the events are']
+      see: It picked a computer, got the image, and started it. When a pod won't start, the reason is in here.
       ask:
-        q: Why do real apps use Deployments instead of bare pods?
-        choices: [A Deployment recreates pods that die or get deleted, Pods are slower, Bare pods can't have IPs]
+        q: A pod won't start. Where do you look?
+        choices:
+        - kubectl describe pod, at the bottom
+        - On Google
+        - In the bin
         answer: 0
-        why: The Deployment's controller keeps the desired number of pods running.
-
+        why: The events say why.
+    - title: What did it print?
+      say: You know this one from Docker.
+      run: kubectl logs walk-pod | tail -3
+      parts:
+      - [logs, same idea as docker logs]
+      see: A few lines from nginx.
+    - title: Throw it away
+      say: '![Inside a pod](img/pod-anatomy.svg)'
+      run: kubectl delete pod walk-pod; kubectl get pods
+      parts:
+      - [delete pod walk-pod, remove it]
+      - [get pods, see what's left]
+      see: Gone, and it doesn't come back. Nobody was told to keep it running. In a later lesson you fix that with a Deployment.
+    remember:
+    - Pod = one running copy.
+    - '`get`, `describe`, `logs`, `delete`: four words for almost everything.'
   manifests:
-    - title: Files, not commands
-      say: |
-        Real clusters are described in YAML files kept in Git. Each file is a **manifest**.
+    big: You write what you want in a file, and hand it to Kubernetes. Change the file, hand it over again.
+    like: A shopping list. You don't explain how to walk to the store, you write what should be in the bag.
+    words:
+    - [manifest, a YAML file that says what you want]
+    - [apply, '"make it like this file"']
+    - [label, 'a sticker on something, like `app=web`']
+    steps:
+    - title: Every file has the same four parts
+      say: |-
+        - `apiVersion` = which version of the form
+        - `kind` = what it is
+        - `metadata` = its name
+        - `spec` = what you want
 
         ![Every Kubernetes object has the same four parts](img/manifest-anatomy.svg)
-    - title: Let kubectl write it
-      run: |-
-        kubectl create configmap walk-settings --from-literal=color=blue --from-literal=greeting=hi --dry-run=client -o yaml | tee ~/yaml/walk-settings.yaml
-      say: |
-        `--dry-run=client -o yaml` prints a manifest instead of creating anything. `tee` shows it and saves it.
-      see: |
-        `apiVersion: v1`, `kind: ConfigMap`, `metadata` with the name, and `data` with your two settings.
-      check: |-
-        test -f ~/yaml/walk-settings.yaml
-    - title: Apply it
-      run: |-
-        kubectl apply -f ~/yaml/walk-settings.yaml
-      say: |
-        `apply` makes the cluster match the file.
-      see: |
-        `configmap/walk-settings created`.
-    - title: Apply again
-      run: |-
-        kubectl apply -f ~/yaml/walk-settings.yaml
-      say: |
-        Same file, again.
-      see: |
-        `configmap/walk-settings unchanged`. apply only changes differences.
+    - title: Let kubectl write one
+      say: You don't have to write these files from nothing. kubectl can make you a first version.
+      run: kubectl create configmap walk-settings --from-literal=color=blue --from-literal=greeting=hi --dry-run=client -o yaml | tee ~/yaml/walk-settings.yaml
+      parts:
+      - [create configmap, a small thing that holds settings]
+      - [--dry-run=client -o yaml, 'don''t make it, just show me the file']
+      - [tee FILE, show it and save it]
+      see: A short file with your two settings.
+      check: test -f ~/yaml/walk-settings.yaml
+    - title: Hand it over
+      say: You have a file. Give it to Kubernetes.
+      run: kubectl apply -f ~/yaml/walk-settings.yaml
+      parts:
+      - [apply -f FILE, make it like this file]
+      see: '`created`.'
+    - title: Again
+      say: What happens if you hand over the same file twice?
+      run: kubectl apply -f ~/yaml/walk-settings.yaml
+      parts:
+      - [apply -f, make it like this file]
+      see: '`unchanged`. It was already like that. You can do this as often as you like.'
     - title: Change the file
-      run: |-
-        sed -i 's/color: blue/color: green/' ~/yaml/walk-settings.yaml && kubectl diff -f ~/yaml/walk-settings.yaml; kubectl apply -f ~/yaml/walk-settings.yaml
-      say: |
-        Edit the file, preview with `kubectl diff`, then apply.
-      see: |
-        A diff with `-  color: blue` and `+  color: green`, then `configured`.
+      say: Change something in the file, and first look at what it would do.
+      run: 'sed -i ''s/color: blue/color: green/'' ~/yaml/walk-settings.yaml && kubectl diff -f ~/yaml/walk-settings.yaml; kubectl apply -f ~/yaml/walk-settings.yaml'
+      parts:
+      - [sed -i 's/blue/green/', change the word in the file]
+      - [diff, 'what would change?']
+      see: Blue out, green in.
       ask:
-        q: How do you change an object managed by a file?
-        choices: [Edit the file and apply it again, kubectl delete and create, Edit it on the node]
+        q: You want to change something on the cluster. What do you do?
+        choices:
+        - Change the file and apply it again
+        - Restart the Pi
+        - Delete everything
         answer: 0
-        why: The file stays the source of truth; apply brings the cluster in line.
-    - title: Labels
-      run: |-
-        kubectl label configmap walk-settings app=walkdemo && kubectl get configmaps -l app=walkdemo --show-labels
-      say: |
-        A **label** is a tag; `-l` selects by label.
-      see: |
-        Only `walk-settings`, with `app=walkdemo`. Services find their pods exactly like this.
-    - title: Ask the cluster about fields
-      run: |-
-        kubectl explain configmap.data | head -12
-      say: |
-        Forgot what a field means? `kubectl explain` documents every field from the cluster itself.
-      see: |
-        A description of `data`.
+        why: The file is always right.
+    - title: Stickers
+      say: You can put stickers on things, and then search for them.
+      run: kubectl label configmap walk-settings app=walkdemo && kubectl get configmaps -l app=walkdemo --show-labels
+      parts:
+      - [label ... app=walkdemo, put a sticker on it]
+      - [-l app=walkdemo, show the ones with this sticker]
+      see: Only yours.
     - title: Clean up
-      run: |-
-        kubectl delete -f ~/yaml/walk-settings.yaml && rm ~/yaml/walk-settings.yaml
-      say: |
-        `delete -f` removes whatever the file describes.
+      say: Put things back the way they were. Always tidy up after practice.
+      run: kubectl delete -f ~/yaml/walk-settings.yaml && rm ~/yaml/walk-settings.yaml
+    remember:
+    - Kind, name, and what you want.
+    - '`kubectl apply -f FILE`. Change the file, apply again.'
+    - Labels are stickers you can search for.
+  desired:
+    big: You say "I want three". Kubernetes makes three, and keeps it at three.
+    like: A thermostat. You set it to 70. It keeps checking, and turns the heat on when it has to.
+    words:
+    - [Deployment, '"keep this many copies of this app running"']
+    - [replicas, how many copies]
+    steps:
+    - title: Make a Deployment
+      say: This time you don't make a pod. You say that you **want** one.
+      run: kubectl create deployment walk-hello --image=nginxinc/nginx-unprivileged:1.29-alpine
+      parts:
+      - [create deployment walk-hello, call it walk-hello]
+      - [--image=..., with this image]
+      see: '`created`.'
+      check: kubectl -n playground get deploy walk-hello
+    - title: What did it make?
+      say: You only asked for a Deployment. See what's there now.
+      run: kubectl get deploy,pods -l app=walk-hello -o wide
+      parts:
+      - ['deploy,pods', show both kinds]
+      - [-l app=walk-hello, only the ones with this sticker]
+      see: A Deployment, and a pod. The Deployment made the pod for you.
+    - title: I want three
+      say: 'Change your mind: from now on you want three.'
+      run: kubectl scale deployment walk-hello --replicas=3 && sleep 5 && kubectl get pods -l app=walk-hello -o wide
+      parts:
+      - [scale --replicas=3, make it three copies]
+      see: Three pods.
+      check: '[ "$(kubectl -n playground get deploy walk-hello -o jsonpath={.spec.replicas})" = 3 ]'
+    - title: Now break it
+      say: '![The control loop: compare desired with actual, fix the difference, repeat.](img/reconcile.svg)'
+      run: kubectl delete $(kubectl get pods -l app=walk-hello -o name | head -1) --wait=false && kubectl get pods -l app=walk-hello
+      parts:
+      - [delete ..., throw away the first pod]
+      see: One is going away, and there's already a new one. You wanted three, so you get three.
+      ask:
+        q: You delete a pod that belongs to a Deployment. What happens?
+        choices:
+        - A new one takes its place
+        - You have one less
+        - Everything stops
+        answer: 0
+        why: Like the thermostat.
+    - title: Clean up
+      say: Put things back the way they were. Always tidy up after practice.
+      run: kubectl delete deployment walk-hello
+    remember:
+    - A Deployment keeps the number of copies you asked for.
+    - '`kubectl scale deployment NAME --replicas=3`'
+  services:
+    big: Pods come and go, and their address changes. A Service gives them one name that always works.
+    like: The number of a taxi company. You don't call a driver, you call the company, and they send someone.
+    words:
+    - [Service, one steady name in front of a group of pods]
+    - [ConfigMap, 'settings, kept apart from the app']
+    steps:
+    - title: Two copies of an app
+      say: First an app with two copies, so there's something to choose between.
+      run: kubectl create deployment walk-web --image=nginxinc/nginx-unprivileged:1.29-alpine --replicas=2 && kubectl rollout status deployment/walk-web --timeout=120s
+      parts:
+      - [--replicas=2, two copies]
+      - [rollout status, wait until they're up]
+      see: '`successfully rolled out`. Both copies are running.'
+      check: kubectl -n playground get deploy walk-web
+    - title: One name for both
+      say: '![A Service: one steady name in front of changing pods.](img/service-routing.svg)'
+      run: kubectl expose deployment walk-web --port=80 --target-port=8080 && kubectl get svc walk-web
+      parts:
+      - [expose, make a Service for it]
+      - [--port=80, the door that callers use]
+      - [--target-port=8080, the door the app listens on]
+      see: '`walk-web`, with an address that won''t change.'
+      check: kubectl -n playground get svc walk-web
+    - title: Who's behind it?
+      say: The Service keeps a list of the pods it can send people to.
+      run: kubectl get endpointslices -l kubernetes.io/service-name=walk-web
+      parts:
+      - [endpointslices, that list]
+      - [-l ...=walk-web, only for the Service called walk-web]
+      see: Two addresses, your two pods. The Service finds them by their sticker.
+    - title: Call it
+      say: Use the name, not a number.
+      run: curl -s --retry 5 --retry-all-errors --max-time 5 http://walk-web.playground.svc.cluster.local | grep -i '<title>'
+      parts:
+      - [walk-web, the name of the Service]
+      - [.playground, the folder it's in]
+      - [.svc.cluster.local, '"inside this cluster"']
+      see: '`Welcome to nginx!` (A brand-new Service can take a few seconds.) You don''t know which of the two answered, and you don''t need to.'
+      ask:
+        q: Why don't you use the address of the pod itself?
+        choices:
+        - It changes when the pod is replaced
+        - It's a secret
+        - It's too long
+        answer: 0
+        why: The Service stays the same.
+    - title: Settings
+      say: You put settings next to the app, not in it.
+      run: kubectl create configmap walk-config --from-literal=GREETING=hello --from-literal=MODE=practice && kubectl get configmap walk-config -o yaml | sed -n '/^data:/,/^kind:/p'
+      parts:
+      - [--from-literal=GREETING=hello, one setting]
+      see: Your settings. The app can read them, and you never have to rebuild the image to change one. For passwords there's a **Secret**, which works the same way.
+      check: kubectl -n playground get configmap walk-config
+    - title: Clean up
+      say: Put things back the way they were. Always tidy up after practice.
+      run: kubectl delete deployment,svc walk-web; kubectl delete configmap walk-config
+    remember:
+    - A Service is a steady name in front of your pods.
+    - '`port` is for callers, `targetPort` is the app''s own door.'
+    - Settings go in a ConfigMap, passwords in a Secret.
+  rollouts:
+    big: Kubernetes swaps your pods one by one. If the new one doesn't work, the old ones stay.
+    like: Changing the tires while two others hold the car up. You never take all four off at once.
+    words:
+    - [rollout, swapping the old version for the new one]
+    - [readiness probe, '"are you ready for visitors?"']
+    steps:
+    - title: Version 1
+      say: Start with an old version, two copies.
+      run: kubectl create deployment walk-roll --image=nginxinc/nginx-unprivileged:1.28-alpine --replicas=2 && kubectl rollout status deployment/walk-roll
+      parts:
+      - [':1.28-alpine', the old version]
+      - [--replicas=2, two copies]
+      - [rollout status, wait until they're up]
+      see: Up and running, two copies.
+      check: kubectl -n playground get deploy walk-roll
+    - title: Version 2
+      say: '![A rolling update, step by step.](img/rolling-update.svg)'
+      run: kubectl set image deployment/walk-roll nginx-unprivileged=nginxinc/nginx-unprivileged:1.29-alpine && kubectl rollout status deployment/walk-roll
+      parts:
+      - [set image, use this new image]
+      - [rollout status, watch it happen]
+      see: It swaps them one at a time.
+    - title: A broken version
+      say: Now one that doesn't exist.
+      run: kubectl set image deployment/walk-roll nginx-unprivileged=nginxinc/nginx-unprivileged:9.99-typo && sleep 8 && kubectl get pods -l app=walk-roll
+      parts:
+      - [set image, use this image from now on]
+      - [':9.99...', a version that doesn't exist]
+      see: The new pod is stuck, and the **old ones are still running**. Your visitors don't notice a thing.
+      ask:
+        q: You ship a broken version. What do visitors see?
+        choices:
+        - Nothing, the old version stays up
+        - An error
+        - An empty page
+        answer: 0
+        why: The old ones only go when the new one is ready.
+    - title: Go back
+      say: Nobody noticed, but you do want to fix it.
+      run: kubectl rollout undo deployment/walk-roll && kubectl rollout status deployment/walk-roll
+      parts:
+      - [rollout undo, back to the last version]
+      see: All good again.
+    - title: How does it know?
+      say: |-
+        Kubernetes asks each pod "are you ready?" That's the **readiness probe**. No yes, no visitors.
+
+        There's a second one, the **liveness probe**: "are you still alive?" No answer means it gets restarted.
+    - title: Clean up
+      say: Put things back the way they were. Always tidy up after practice.
+      run: kubectl delete deployment walk-roll
+    remember:
+    - One by one, and only when the new one is ready.
+    - Broken? `kubectl rollout undo deployment/NAME`
+  debug:
+    big: 'Three questions, always in this order: how is it doing, what happened, and what did it say?'
+    like: A doctor. "How do you feel? What happened? Where does it hurt?"
+    words:
+    - [ImagePullBackOff, it can't get the image]
+    - [CrashLoopBackOff, 'it starts, crashes, starts, crashes...']
+    - [Pending, it can't find a computer to run on]
+    steps:
+    - title: The three questions
+      say: |-
+        1. `kubectl get pods`: how is it doing?
+        2. `kubectl describe pod NAME`: what happened? (look at the bottom)
+        3. `kubectl logs NAME`: what did it say?
+
+        ![The debugging loop: get, describe, logs, exec, fix.](img/debug-loop.svg)
+    - title: Patient one
+      say: 'We make a pod that can''t work. The first question: how is it doing?'
+      run: kubectl run walk-broken --image=nginx:does-not-exist --restart=Never && sleep 6 && kubectl get pod walk-broken
+      parts:
+      - ['--image=nginx:does-not-exist', an image that doesn't exist]
+      - [get pod, 'how is it doing?']
+      see: '`ErrImagePull` or `ImagePullBackOff`.'
+      check: kubectl -n playground get pod walk-broken
+    - title: What happened?
+      say: The second question. The answer is at the bottom.
+      run: kubectl describe pod walk-broken | tail -8
+      parts:
+      - [describe pod, tell me everything]
+      - [tail -8, only the last 8 lines]
+      see: It can't find that image. There's a typo in the name.
+      ask:
+        q: You see ImagePullBackOff. What's probably wrong?
+        choices:
+        - The name of the image
+        - The password of the Pi
+        - Too much memory
+        answer: 0
+        why: It can't download it.
+    - title: Patient two
+      say: Another one, with a different problem. This takes a few seconds.
+      run: 'kubectl run walk-crash --image=busybox:1.37 --restart=Always -- sh -c ''echo starting; echo "ERROR: cannot connect to database"; exit 1'' && sleep 15 && kubectl get pod walk-crash'
+      parts:
+      - [--restart=Always, start it again each time it stops]
+      - [sh -c '...', a small program that prints an error and stops]
+      see: '`CrashLoopBackOff` or `Error`, and the number under RESTARTS goes up.'
+    - title: What did it say?
+      say: The third question. It did start, so it may have told us something.
+      run: kubectl logs walk-crash
+      parts:
+      - [logs, 'what did it print?']
+      see: '`cannot connect to database`. So the pod is fine, and the app has a problem.'
+      ask:
+        q: CrashLoopBackOff. Which command do you want?
+        choices:
+        - kubectl logs
+        - kubectl get nodes
+        - kubectl apply
+        answer: 0
+        why: The app starts, so it can tell you why it stops.
+    - title: Clean up
+      say: Put things back the way they were. Always tidy up after practice.
+      run: kubectl delete pod walk-broken walk-crash
+    remember:
+    - '`get`, `describe`, `logs`. In that order.'
+    - ImagePull = wrong image. CrashLoop = read the logs. Pending = no room.
+  nodes:
+    big: Kubernetes picks a computer with enough room. You can also tell it which one to use.
+    like: A parking attendant. They send you to a spot that fits. Unless you say "I need the one by the door".
+    words:
+    - [scheduler, the part that picks a computer]
+    - [request, how much room a pod asks for]
+    - [drain, 'move everything off a computer, so you can work on it']
+    steps:
+    - title: How busy are they?
+      say: Look at how much work your computers have right now.
+      run: kubectl top nodes
+      parts:
+      - [top nodes, 'how much CPU and memory is each one using?']
+      see: One line for each computer.
+    - title: How does it choose?
+      say: |-
+        Every pod says how much it needs. The scheduler adds that up, and picks a computer that has room. It looks at what's been **asked for**, not at what's really used.
+
+        ![How the scheduler picks a node.](img/scheduler.svg)
+      ask:
+        q: A pod asks for more memory than any computer has free. What happens?
+        choices:
+        - It waits (Pending)
+        - It runs anyway
+        - It deletes another one
+        answer: 0
+        why: Until there's room.
+    - title: Tell it where to go
+      say: Sometimes you want one certain computer. Then you say so.
+      run: cat $SANDBOX/data/walk/pin.yaml && kubectl apply -f $SANDBOX/data/walk/pin.yaml && sleep 5 && kubectl get pod walk-pin -o wide
+      parts:
+      - [nodeSelector, only on the computer with this name]
+      see: It's on `pi2`, like you asked.
+      check: kubectl -n playground get pod walk-pin
+    - title: Work on a computer
+      say: |-
+        Before you turn one off:
+
+        1. `kubectl cordon pi2`: no new pods here
+        2. `kubectl drain pi2`: move what's there
+        3. Do your thing
+        4. `kubectl uncordon pi2`: open again
+
+        (This lab may not do that to your real computers.)
+      ask:
+        q: You want to restart the Pi. What do you do first?
+        choices:
+        - Drain it
+        - Pull the plug
+        - Delete the cluster
+        answer: 0
+        why: Then the pods move somewhere else first.
+    - title: Clean up
+      say: Put things back the way they were. Always tidy up after practice.
+      run: kubectl delete pod walk-pin
+    remember:
+    - The scheduler picks a computer with enough room.
+    - Cordon, drain, work, uncordon.
+  storage:
+    big: A pod forgets everything when it's replaced. A claim gives it storage that stays.
+    like: A locker at the gym. You leave, someone else comes, the locker still has your stuff.
+    words:
+    - [PVC (claim), '"I''d like this much storage, please"']
+    - [Bound, the claim got its storage]
+    steps:
+    - title: What you have now
+      say: Your own apps already use this. Look at what they have.
+      run: kubectl get pvc -A
+      parts:
+      - [get pvc, show the claims]
+      see: Your blog, your ledger, Grafana... Each has its own locker.
+    - title: Ask for one
+      say: You write a small file that says how much you need.
+      run: cat $SANDBOX/data/walk/claim.yaml && kubectl apply -f $SANDBOX/data/walk/claim.yaml && kubectl get pvc walk-data
+      parts:
+      - ['kind: PersistentVolumeClaim', I want storage]
+      - ['storage: 50Mi', this much]
+      see: '`Pending`. It waits until somebody uses it.'
+      check: kubectl -n playground get pvc walk-data
+    - title: Put something in it
+      say: Now a pod that uses it. The file says which locker, and where the pod can see it.
+      run: cat $SANDBOX/data/walk/writer.yaml && kubectl apply -f $SANDBOX/data/walk/writer.yaml && sleep 10 && kubectl get pvc walk-data
+      parts:
+      - [claimName, which locker]
+      - [mountPath /data, it shows up in this folder]
+      see: '`Bound`. The pod wrote a note and stopped.'
+    - title: Somebody else opens it
+      say: '![Pod → PVC → StorageClass → PV.](img/pvc.svg)'
+      run: kubectl delete pod walk-writer && kubectl apply -f $SANDBOX/data/walk/reader.yaml && sleep 10 && kubectl logs walk-reader
+      parts:
+      - [delete pod walk-writer, the first one goes away]
+      - [walk-reader, a new one that reads the note]
+      - [logs, 'what did it print?']
+      see: '`kept`. A different pod, the same note.'
+      ask:
+        q: The pod is gone. Is the data in the claim gone too?
+        choices:
+        - 'No'
+        - 'Yes'
+        - Half of it
+        answer: 0
+        why: That's what it's for.
+    - title: One catch
+      say: Your storage sits on the disk of **one** computer. If that one dies, so does the data. That's why you have backups.
+    - title: Clean up
+      say: Put things back the way they were. Always tidy up after practice.
+      run: kubectl delete pod walk-reader --ignore-not-found; kubectl delete pvc walk-data
+    remember:
+    - A PVC is storage that outlives the pod.
+    - On your cluster it lives on one computer, so keep backups.

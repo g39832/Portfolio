@@ -1,0 +1,7 @@
+#!/bin/bash
+# ask-logs '{namespace="blog"} |= "GET"' [how many]   the newest matching log lines from your Loki (last 6 hours)
+[ $# -ge 1 ] || { echo "usage: ask-logs '{namespace=\"blog\"}' [how many]" >&2; exit 2; }
+out="$(curl -sS -m 15 -G http://loki.monitoring.svc:3100/loki/api/v1/query_range --data-urlencode "query=$1" \
+  --data-urlencode "limit=${2:-5}" --data-urlencode since=6h)" || exit 1
+if ! jq -e .data >/dev/null 2>&1 <<<"$out"; then echo "Loki says: $out" >&2; exit 1; fi
+jq -r 'if (.data.result | length) == 0 then "nothing matches" else [.data.result[].values[]] | sort_by(.[0]) | .[][1][0:200] | rtrimstr("\n") end' <<<"$out"

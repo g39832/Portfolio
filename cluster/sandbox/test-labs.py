@@ -25,6 +25,7 @@ ap.add_argument("--clean", action="store_true", help="remove what the last run m
 ap.add_argument("--keep", action="store_true", help="don't wipe WORK first")
 ap.add_argument("--teach", action="store_true", help="instead: run every '$ ' command in the lessons' text, in order, and list the ones that fail")
 ap.add_argument("--walks", action="store_true", help="instead: run every walk-through step (run, then check) in order and list what fails")
+ap.add_argument("--show", action="store_true", help="with --walks: print what every step says, to compare with its 'see' text")
 ap.add_argument("only", nargs="*")
 a = ap.parse_args()
 SB, WORK = a.sandbox, a.work
@@ -78,7 +79,7 @@ if not os.path.exists(BEFORE):
 def env_for(lab):
     home = os.path.join(WORK, lab)
     env = dict(os.environ, LAB=lab, HOME=home, SANDBOX=SB, KUBECONFIG=os.path.join(WORK, ".kube", "config"))
-    env["PATH"] = f"{home}/bin:{SB}/data/cloud:" + env.get("PATH", "/usr/local/bin:/usr/bin:/bin")
+    env["PATH"] = f"{home}/bin:{SB}:{SB}/data/cloud:" + env.get("PATH", "/usr/local/bin:/usr/bin:/bin")
     if lab == "backups":
         env["RESTIC_PASSWORD_FILE"] = os.path.join(home, ".restic-pass")      # envs/backups/bashrc sets this in a terminal
     return env, home
@@ -137,7 +138,7 @@ if a.teach:
         for l in mod["lessons"]:
             if a.only and mod["id"] not in a.only and l["id"] not in a.only:
                 continue
-            cmds = [ln.strip()[2:] for ln in l["teach"].splitlines() if ln.strip().startswith("$ ")]
+            cmds = [ln.strip()[2:] for ln in l["deep"].splitlines() if ln.strip().startswith("$ ")]
             for c in cmds:
                 if SKIP.search(c):
                     print(f"skip {mod['id']}/{l['id']}: {c}"); continue
@@ -183,7 +184,7 @@ if a.walks:
         for l in mod["lessons"]:
             if a.only and mod["id"] not in a.only and l["id"] not in a.only:
                 continue
-            for n, st in enumerate(walks.get(l["id"], []), 1):
+            for n, st in enumerate(walks.get(l["id"], {}).get("steps", []), 1):
                 if not st.get("run"):
                     continue
                 lab, where = st.get("lab", mod["lab"]), f"{mod['id']}/{l['id']} step {n}"
@@ -192,6 +193,8 @@ if a.walks:
                 if os.environ.get("TL_VERBOSE"):
                     print(f"..   {where}: {st['run'][:80]}", flush=True)
                 rc, out, _ = run(lab, st["run"], 120)
+                if a.show:
+                    print(f"\n=== {where} · {st.get('title')}\n$ {st['run'][:160]}\n{out.strip()[-700:]}\n(expected: {st.get('see', '')})", flush=True)
                 missing = re.search(r"No such file or directory|cannot access|not found", out) and "command not found" not in out
                 if rc or missing:
                     warns.append(where)

@@ -1,394 +1,354 @@
+# The easy lessons: what you see first on every lesson page. Written by hand, one small idea per step.
+# Format: README.md, "The easy lesson".
 module: docker
 lessons:
-  run:
-    - title: The problem containers solve
-      say: |
-        "It works on my machine" is the oldest excuse in software. An app needs the right language version, the right libraries and the right settings, and every computer is a little different.
-
-        A **container** packs an app **together with everything it needs** into one bundle that runs the same way everywhere: your PC, a Pi, or a cloud server.
-
-        ![docker run, one flag at a time.](img/docker-run-flags.svg)
-    - title: Image vs. container
-      say: |
-        Two words you'll use constantly:
-
-        - An **image** is the packed bundle: files plus instructions for how to start. Like a recipe, or an app installer. It never changes.
-        - A **container** is a running copy of an image. Like a meal cooked from the recipe. You can start many containers from one image.
-
-        A container isn't a full virtual machine. It's a normal program that Linux fences off, which is why it starts in milliseconds.
-    - title: Is Docker ready?
-      say: |
-        **Docker** is the tool that builds images and runs containers. `docker version` shows that both halves are working: the **client** (the command you type) and the **server** (the engine that does the work).
-      run: |-
-        docker version --format 'client {{.Client.Version}}, engine {{.Server.Version}}'
-      see: |
-        Two version numbers. If it says it can't connect, the engine is still starting: wait 10 seconds and try again.
-    - title: Your first container
-      say: |
-        `docker run` downloads an image (if needed) and starts a container from it. `hello-world` is a tiny test image that prints a message and exits. `--rm` deletes the container when it's done.
-      run: |-
-        docker run --rm hello-world
-      see: |
-        `Unable to find image... Pulling from library/hello-world` the first time (it's downloading), then `Hello from Docker!` and a short explanation of what just happened.
-    - title: Images you have
-      say: |
-        Downloaded images stay on the machine, so the next run is instant. `docker images` lists them.
-      run: |-
-        docker images
-      see: |
-        `hello-world` with its tag (`latest`), ID and size (tiny, a few KB).
-    - title: A real web server
-      say: |
-        Now something useful: **nginx**, a web server.
-
-        - `-d`: run in the background (**d**etached)
-        - `--name walk-web`: give it a name
-        - `-p 8090:80`: connect port 8090 on this machine to port 80 inside the container
-      run: |-
-        docker run -d --name walk-web -p 8090:80 nginx:1.29-alpine
-      check: |-
-        docker ps --format '{{.Names}}' | grep -qx walk-web
-      see: |
-        A long ID. The container is running in the background.
-    - title: Is it running?
-      say: |
-        `docker ps` lists running containers.
-      run: |-
-        docker ps
-      see: |
-        `walk-web` with `Up X seconds` and `0.0.0.0:8090->80/tcp`: the port mapping.
-    - title: Visit it
-      say: |
-        `curl` fetches a web page from the terminal. `localhost` means this machine.
-      run: |-
-        curl -s localhost:8090 | head -5
-      see: |
-        The start of nginx's welcome page (`<title>Welcome to nginx!</title>`). You just ran a web server without installing anything.
-    - title: Logs
-      say: |
-        A container's output (its **logs**) is kept by Docker. `docker logs` shows it.
-      run: |-
-        docker logs walk-web | tail -3
-      see: |
-        nginx's startup messages, and a line for the visit you just made with `curl` (`"GET / HTTP/1.1" 200`).
-    - title: Going inside
-      say: |
-        `docker exec` runs a command **inside** a running container. Let's ask it which Linux it is.
-      run: |-
-        docker exec walk-web cat /etc/os-release | head -2
-      see: |
-        `Alpine Linux`. The container has its own small Linux file system, separate from this lab's.
-    - title: Stop and remove
-      say: |
-        `docker rm -f` stops and deletes a container in one go. Containers are meant to be **disposable**: throw them away and start fresh ones.
-      run: |-
-        docker rm -f walk-web && docker ps -a
-      check: "! docker ps -a --format '{{.Names}}' | grep -qx walk-web"
-      see: |
-        `walk-web`, then a list without it.
-      ask:
-        q: "In `-p 8090:80`, which number is the port **inside** the container?"
-        choices: ["80", "8090", "Both", "Neither"]
-        answer: 0
-        why: "It's always host:container. 8090 is on this machine, 80 is inside the container."
-    - title: What you learned
-      say: |
-        - Image = the recipe. Container = a running copy.
-        - `docker run --rm`, `-d`, `--name`, `-p host:container`.
-        - `docker ps`, `docker images`, `docker logs`, `docker exec`, `docker rm -f`.
-  networks:
-    - title: Containers need to talk
-      say: |
-        Real apps are made of several containers: a website, an API, a database. They need to find each other. Docker gives containers their own little networks, using the same ideas as the networking module: IP addresses and DNS.
-
-        ![Containers on your own network find each other by name.](img/docker-networks.svg)
-    - title: The networks you have
-      run: |-
-        docker network ls
-      say: |
-        Let's list Docker's networks.
-      see: |
-        `bridge` (the default), `host` and `none`. Containers join `bridge` unless you say otherwise.
-    - title: Make your own network
-      say: |
-        On the **default** bridge, containers can only reach each other by IP address. On a network **you** create, Docker adds a DNS server, so containers find each other **by name**. Always make your own.
-      run: |-
-        docker network create walk-net
-      check: |-
-        docker network inspect walk-net >/dev/null 2>&1
-      see: |
-        An ID. The network exists.
-    - title: Put a server on it
-      run: |-
-        docker run -d --name walk-api --network walk-net nginx:1.29-alpine
-      say: |
-        Start nginx on that network, named `walk-api`. No `-p` this time: other containers can reach it directly, without going through the host.
-      check: |-
-        docker ps --format '{{.Names}}' | grep -qx walk-api
-    - title: Call it by name
-      say: |
-        Start a throwaway container (`busybox`, a tiny toolbox image) on the same network and fetch `http://walk-api`.
-      run: |-
-        docker run --rm --network walk-net busybox wget -qO- http://walk-api | head -4
-      see: |
-        nginx's welcome page. The name `walk-api` worked because Docker's DNS turned it into the container's IP.
-    - title: Not on the default bridge
-      say: |
-        Same thing from the default network:
-      run: |-
-        docker run --rm busybox sh -c 'wget -qO- -T 3 http://walk-api || echo "could not find walk-api"'
-      see: |
-        `bad address 'walk-api'` and `could not find walk-api`. Different network, no shared DNS. Docker Compose and Kubernetes both give you name-based DNS automatically, which is why apps there use names instead of IPs.
-      ask:
-        q: Two containers are on a network you created. How should one reach the other?
-        choices: ["By the other container's name", "By guessing its IP", "Through localhost", "They can't"]
-        answer: 0
-        why: User-defined networks have DNS, so container names work as hostnames. IPs change whenever a container is recreated.
-    - title: Clean up
-      run: |-
-        docker rm -f walk-api && docker network rm walk-net
-      say: |
-        Remove the container and the network.
-    - title: What you learned
-      say: |
-        - `docker network create`, `--network name`.
-        - On your own networks, containers reach each other by name. The default bridge has no names.
-        - No `-p` needed between containers: `-p` is only for reaching a container from outside.
-  data:
-    - title: Containers forget
-      say: |
-        When you delete a container, every file it wrote is deleted with it. That's on purpose: containers are disposable. But a database's data must survive. So data lives **outside** the container, in a **volume**.
-
-        ![Data lives in volumes, outside the disposable container.](img/volumes.svg)
-    - title: Prove it forgets
-      say: |
-        Write a file inside a throwaway container, then start a fresh one and look for it.
-      run: "docker run --rm alpine sh -c 'echo hi > /note.txt; cat /note.txt'; docker run --rm alpine sh -c 'cat /note.txt || echo GONE'"
-      see: |
-        `hi` from the first container, then `GONE` from the second. Each container started fresh from the image.
-    - title: A volume remembers
-      say: |
-        `-v walk-notes:/data` attaches a **volume** called `walk-notes` at the folder `/data` inside the container. Docker creates it the first time.
-      run: "docker run --rm -v walk-notes:/data alpine sh -c 'echo saved > /data/note.txt'; docker run --rm -v walk-notes:/data alpine cat /data/note.txt"
-      check: |-
-        docker volume inspect walk-notes >/dev/null 2>&1
-      see: |
-        `saved`. A brand-new container found the file, because it lives in the volume, not in the container.
-    - title: Bind mounts
-      say: |
-        A **bind mount** puts a folder from **this machine** inside the container. Great for config files, or a web page you're editing. `:ro` makes it read-only inside.
-      run: 'mkdir -p ~/walk-site && echo "<h1>My own page</h1>" > ~/walk-site/index.html && docker run -d --name walk-site -p 8091:80 -v ~/walk-site:/usr/share/nginx/html:ro nginx:1.29-alpine && sleep 1 && curl -s localhost:8091'
-      check: |-
-        curl -s localhost:8091 | grep -q "My own page"
-      see: |
-        `<h1>My own page</h1>`: nginx is serving **your** file.
-    - title: Edit live
-      say: |
-        Change the file on this machine. The container sees it straight away.
-      run: |-
-        echo "<h1>Edited without restarting</h1>" > ~/walk-site/index.html && curl -s localhost:8091
-      see: |
-        The new text. No rebuild, no restart.
-    - title: Compose
-      say: |
-        Typing long `docker run` commands gets old. **Docker Compose** describes several containers in one YAML file, and `docker compose up -d` starts them all. Look at the one in this lab.
-      run: |-
-        cat ~/stack/compose.yaml
-      see: |
-        Two **services**: `whoami` (2 copies) and `proxy` (nginx in front). Making it work is your last task.
-      ask:
-        q: Where should a database container keep its data?
-        choices: ["In a volume", "Inside the container", "In the image", "In /tmp"]
-        answer: 0
-        why: Volumes outlive containers. Anything written inside the container is lost when it's removed, and images are read-only.
-    - title: Clean up
-      run: |-
-        docker rm -f walk-site; docker volume rm walk-notes; rm -rf ~/walk-site
-      say: |
-        Tidy up what this walk-through made.
-    - title: What you learned
-      say: |
-        - Containers forget. Volumes (`-v name:/path`) remember.
-        - Bind mounts (`-v /host/folder:/path:ro`) share a folder from the host.
-        - Compose: many containers in one YAML file, started with `docker compose up -d`.
-
   why:
-    - title: Works on my machine
-      say: |
-        An app runs on your laptop and breaks on the server: different versions, missing libraries. **Containers** ship the app together with everything it needs.
+    big: A container is a program packed together with everything it needs, so it runs the same everywhere.
+    like: A lunch box. Everything's in there. It doesn't matter what kitchen you eat it in.
+    words:
+    - [image, 'the packed box, ready to use']
+    - [container, a box that's open and running]
+    - [Docker, the tool that packs and runs them]
+    steps:
+    - title: The problem
+      say: |-
+        "It works on my machine." Then you put it on a server, and something's missing or a version is different. With a container you ship the program **and** everything around it.
 
         ![From a Dockerfile to a running container](img/docker-flow.svg)
-    - title: Images on this machine
-      say: |
-        `docker images` lists the images stored locally: frozen packages, ready to run.
-      run: |-
-        docker images --format 'table {{.Repository}}\t{{.Tag}}\t{{.Size}}' | head -8
-      see: |
-        Names, tags and sizes. `alpine` is a whole tiny Linux in a few MB.
-    - title: Run one command in a container
-      say: |
-        `docker run IMAGE COMMAND` starts a container and runs the command in it. `--rm` throws the container away afterwards.
-      run: |-
-        docker run --rm alpine cat /etc/os-release
-      see: |
-        `Alpine Linux`, even though this lab itself is Debian. The container has its **own** files.
+    - title: The boxes on this computer
+      say: First see which packed boxes are already here.
+      run: docker images --format 'table {{.Repository}}\t{{.Tag}}\t{{.Size}}' | head -8
+      parts:
+      - [docker images, 'which packed boxes do I have here?']
+      see: A few names and sizes. `alpine` is a complete tiny Linux, only a few MB.
+    - title: Open one
+      say: Open a box and look at something inside.
+      run: docker run --rm alpine cat /etc/os-release
+      parts:
+      - [docker run, open a box and run something in it]
+      - [--rm, throw it away when it's done]
+      - [alpine, which box]
+      - [cat /etc/os-release, what to run inside]
+      see: '`Alpine Linux`. This lab is a different Linux. So the box has its own files.'
       ask:
-        q: The lab is Debian, the container says Alpine. Why?
-        choices: [The container sees the image's files, not the host's, Docker converts Debian to Alpine, The lab is secretly Alpine]
+        q: What's the difference between an image and a container?
+        choices:
+        - The image is the package, the container is one that's running
+        - They're the same
+        - A container is bigger
         answer: 0
-        why: Each container gets the filesystem from its image.
-    - title: Same kernel, though
-      say: |
-        Now ask the container for its **kernel** version, and compare with the host.
-      run: |-
-        echo "host:      $(uname -r)"; echo "container: $(docker run --rm alpine uname -r)"
-      see: |
-        **Identical.** Containers aren't virtual machines: they share the host's kernel. Only the files are different.
-    - title: A language without installing it
-      run: |-
-        docker run --rm python:3.13-slim python -c "import sys; print('Python', sys.version.split()[0], 'says', 2**100)"
-      say: |
-        Need Python 3.13 for one command? Run it from an image.
-      see: |
-        A Python version and a huge number. Nothing was installed on the machine.
-    - title: Running containers
-      say: |
-        `docker ps` lists running containers. Start one in the background (`-d`) and look.
-      run: |-
-        docker run -d --name walk-sleeper alpine sleep 120 && docker ps --format '{{.Names}}  {{.Image}}  {{.Status}}' | grep walk-
-      see: |
-        `walk-sleeper  alpine  Up 1 second`.
-      check: |-
-        docker inspect walk-sleeper >/dev/null 2>&1
-    - title: It's just a process
-      say: |
-        `docker top` shows the processes inside a container.
-      run: |-
-        docker top walk-sleeper; docker rm -f walk-sleeper
-      see: |
-        One process: `sleep 120`. A container is a fenced-off process, nothing more. Then we remove it.
+        why: You can open many containers from one image.
+    - title: Use something you never installed
+      say: Need a program just once? Borrow it from a box.
+      run: docker run --rm python:3.13-slim python -c "import sys; print('Python', sys.version.split()[0], 'says', 2**100)"
+      parts:
+      - ['python:3.13-slim', a box with Python in it]
+      see: Python did some math. You didn't install anything.
+    - title: One that keeps running
+      say: Those boxes closed again right away. This one stays open.
+      run: docker run -d --name walk-sleeper alpine sleep 120 && docker ps --format '{{.Names}}  {{.Image}}  {{.Status}}' | grep walk-
+      parts:
+      - [-d, in the background]
+      - [--name, give it a name]
+      - [docker ps, 'which ones are running?']
+      see: '`walk-sleeper`, and `Up`.'
+      check: docker inspect walk-sleeper >/dev/null 2>&1
+    - title: Throw it away
+      say: Done with it? Then get rid of it.
+      run: docker rm -f walk-sleeper
+      parts:
+      - [rm -f, stop it and remove it]
+      see: The name comes back. It's gone, and you can start a new one any time.
+    remember:
+    - Image = the package. Container = one that's running.
+    - '`docker run IMAGE`, `docker ps`, `docker rm -f NAME`.'
+  run:
+    big: One command downloads a web server and starts it. You don't install anything.
+    like: Ordering a food truck. It arrives complete, does its job, and drives off again.
+    words:
+    - [nginx, a popular web server (say "engine-x")]
+    - [detached, running in the background]
+    - [port mapping, connecting a door on your computer to a door in the container]
+    steps:
+    - title: Say hello
+      say: The very first one everybody runs. It only prints a message.
+      run: docker run --rm hello-world
+      parts:
+      - [docker run, open a box and run it]
+      - [--rm, throw it away when it's done]
+      - [hello-world, which box]
+      see: '`Hello from Docker!` The first time, it downloads the box.'
+    - title: Start a web server
+      say: '![docker run, one flag at a time.](img/docker-run-flags.svg)'
+      run: docker run -d --name walk-web -p 8090:80 nginx:1.29-alpine
+      parts:
+      - [-d, in the background]
+      - [--name walk-web, call it walk-web]
+      - ['-p 8090:80', door 8090 here goes to door 80 inside]
+      - ['nginx:1.29-alpine', which box]
+      see: A long code. That's its ID, and it's running now.
+      check: docker ps --format '{{.Names}}' | grep -qx walk-web
       ask:
-        q: What is a container, really?
-        choices: [A fenced-off process sharing the host kernel, A small virtual machine, A zip file]
+        q: In `-p 8090:80`, which door do you knock on from outside?
+        choices:
+        - '8090'
+        - '80'
+        - Both
         answer: 0
-        why: Namespaces fence it off, cgroups limit it, the kernel is shared.
-
+        why: Left is outside, right is inside.
+    - title: Visit it
+      say: It's running. Ask it for its page, like a browser would.
+      run: curl -s localhost:8090 | head -5
+      parts:
+      - [curl -s, get a page]
+      - ['localhost:8090', 'this computer, door 8090']
+      - [head -5, only the first 5 lines]
+      see: 'The start of a web page: "Welcome to nginx!"'
+    - title: What did it say?
+      say: A container in the background still writes things down. You can read that.
+      run: docker logs walk-web | tail -3
+      parts:
+      - [docker logs, 'what did this container print?']
+      see: A line about your visit.
+    - title: Look inside
+      say: Sometimes you want to see what's in there.
+      run: docker exec walk-web cat /etc/os-release | head -2
+      parts:
+      - [docker exec, run a command **inside** a running container]
+      see: It's Alpine Linux in there.
+    - title: Get rid of it
+      say: Remove it, and check that it's gone.
+      run: docker rm -f walk-web && docker ps -a
+      parts:
+      - [docker rm -f, stop and remove]
+      - [docker ps -a, show everything that's left]
+      see: Gone. That's normal. Containers are meant to be thrown away.
+      check: '! docker ps -a --format ''{{.Names}}'' | grep -qx walk-web'
+    remember:
+    - '`docker run -d --name NAME -p OUTSIDE:INSIDE IMAGE`'
+    - '`docker logs`, `docker exec`, `docker rm -f`.'
   lifecycle:
-    - title: Born, stopped, gone
-      say: |
-        Containers move through states: running, exited, removed.
+    big: A stopped container still exists. It's gone only when you remove it.
+    like: A parked car. The engine is off, but it's still on your driveway.
+    words:
+    - [exited, 'stopped, but still there']
+    - [restart policy, what Docker should do when it falls over]
+    steps:
+    - title: Start one
+      say: The web server from the last lesson again. (The first part removes an old one, if there is one.)
+      run: docker rm -f walk-web >/dev/null 2>&1; docker run -d --name walk-web nginx:1.29-alpine && docker ps --format '{{.Names}} {{.Status}}' | grep walk-web
+      parts:
+      - [docker run -d --name walk-web, 'start it in the background, called walk-web']
+      - [docker ps --format '...', show only name and status]
+      see: '`Up`.'
+      check: docker inspect walk-web >/dev/null 2>&1
+    - title: Stop it
+      say: Now turn it off, and look for it in the list.
+      run: docker stop walk-web && docker ps -a --format '{{.Names}} {{.Status}}' | grep walk-web
+      parts:
+      - [docker stop, please stop]
+      - [docker ps -a, show the stopped ones too]
+      see: '`Exited`. Stopped, but it''s still in the list. Plain `docker ps` wouldn''t show it.'
+    - title: Start it again
+      say: It still exists, so you can turn it back on.
+      run: docker start walk-web && docker ps --format '{{.Names}} {{.Status}}' | grep walk-web
+      parts:
+      - [docker start, turn on one that already exists. `docker run` makes a **new** one]
+      see: '`Up` again. Same container.'
+    - title: The name is taken
+      say: Try to make a second one with the same name.
+      run: docker run -d --name walk-web nginx:1.29-alpine
+      parts:
+      - [--name walk-web, that name is already used]
+      see: '`Conflict`. There''s already one with that name. You''ll see this a lot. Remove the old one first with `docker rm -f NAME`.'
+      ask:
+        q: You see "name is already in use", but `docker ps` is empty. Why?
+        choices:
+        - There's a stopped one with that name
+        - Docker is broken
+        - The name is too short
+        answer: 0
+        why: '`docker ps -a` shows it.'
+    - title: What if it crashes?
+      say: |-
+        By default it stays down. With one option Docker picks it up again.
 
         ![A container's life](img/container-states.svg)
-    - title: Start a server
-      run: |-
-        docker rm -f walk-web >/dev/null 2>&1; docker run -d --name walk-web nginx:1.29-alpine && docker ps --format '{{.Names}} {{.Status}}' | grep walk-web
-      say: |
-        `-d` runs it in the background; `--name` gives it a name instead of a random one.
-      see: |
-        `walk-web Up ...`.
-      check: |-
-        docker inspect walk-web >/dev/null 2>&1
-    - title: Stop it
-      run: |-
-        docker stop walk-web && docker ps -a --format '{{.Names}} {{.Status}}' | grep walk-web
-      say: |
-        `docker stop` sends SIGTERM, waits up to 10 seconds, then SIGKILL.
-      see: |
-        `Exited (0)`. It's stopped but **still exists**: `docker ps -a` shows it.
-    - title: Start it again
-      run: |-
-        docker start walk-web && docker ps --format '{{.Names}} {{.Status}}' | grep walk-web
-      say: |
-        An exited container can be started again, with its own files intact.
-      see: |
-        `Up` again.
-    - title: Name already taken
-      run: |-
-        docker run -d --name walk-web nginx:1.29-alpine
-      say: |
-        Try to create another container with the same name.
-      see: |
-        `Conflict. The container name "/walk-web" is already in use`. Names are unique; remove the old one first.
-    - title: A crash, with no restart policy
-      run: |-
-        docker exec walk-web kill 1; sleep 2; docker ps -a --format '{{.Names}} {{.Status}}' | grep walk-web
-      say: |
-        Simulate the app dying: `docker exec` runs `kill 1` **inside** the container, which ends nginx (PID 1 in there).
-      see: |
-        `Exited (0)`. It stays down: the default restart policy is `no`.
-    - title: Now with unless-stopped
-      run: |-
-        docker rm -f walk-web >/dev/null; docker run -d --name walk-web --restart unless-stopped nginx:1.29-alpine >/dev/null; sleep 1; docker exec walk-web kill 1; sleep 3; docker ps --format '{{.Names}} {{.Status}}' | grep walk-web
-      say: |
-        Same crash, but with a restart policy.
-      see: |
-        `Up 1 second` (or 2): Docker brought it back by itself. (A `docker stop` or `docker kill` from outside counts as stopping it on purpose, so those are **not** restarted.)
-      ask:
-        q: Which policy restarts after crashes and reboots, but not after docker stop?
-        choices: [unless-stopped, always, "no"]
-        answer: 0
-        why: unless-stopped respects a deliberate stop.
+      run: docker rm -f walk-web >/dev/null; docker run -d --name walk-web --restart unless-stopped nginx:1.29-alpine >/dev/null; sleep 1; docker exec walk-web kill 1; sleep 3; docker ps --format '{{.Names}} {{.Status}}' | grep walk-web
+      parts:
+      - [--restart unless-stopped, 'start it again after a crash, unless I stopped it myself']
+      - [kill 1, make it crash on purpose]
+      see: '`Up 1 second`. It crashed, and it''s already back.'
     - title: Clean up
-      run: |-
-        docker rm -f walk-web && docker ps -a --format '{{.Names}}' | grep -c walk- || true
-      say: |
-        `docker rm -f` stops and removes in one step.
-      see: |
-        `walk-web`, then `0`: nothing left.
-
+      say: Put things back the way they were. Always tidy up after practice.
+      run: docker rm -f walk-web
+    remember:
+    - '`docker ps` = running, `docker ps -a` = stopped ones too.'
+    - Name taken? `docker rm -f NAME`.
+    - '`--restart unless-stopped` brings it back after a crash.'
   config:
-    - title: One image, many settings
-      say: |
-        The same image runs in test and in production. What changes is **configuration**, passed in from outside.
-
-        ![Limits: one machine's CPU and memory, shared out](img/container-limits.svg)
-    - title: Environment variables
-      run: |-
-        docker run --rm -e GREETING=hello -e WHO=Grayson alpine sh -c 'echo "$GREETING, $WHO"'
-      say: |
-        `-e NAME=value` sets an environment variable inside the container. (Single quotes so the **container's** shell expands them, not yours.)
-      see: |
-        `hello, Grayson`.
-    - title: An env file
-      run: |-
-        printf 'PORT=8080\nDEBUG=false\n' > walk.env && docker run --rm --env-file walk.env alpine env | grep -E 'PORT|DEBUG'; rm walk.env
-      say: |
-        Many settings live in an env file, one `NAME=value` per line.
-      see: |
-        `PORT=8080` and `DEBUG=false`, inside the container.
-    - title: Usage right now
-      run: |-
-        docker run -d --name walk-lim --memory 64m --cpus 0.5 nginx:1.29-alpine >/dev/null && docker stats --no-stream walk-lim --format '{{.Name}}  mem {{.MemUsage}}  cpu {{.CPUPerc}}'
-      say: |
-        Start nginx with a 64 MB memory limit and half a CPU, then read `docker stats`.
-      see: |
-        Memory used out of **64MiB**: the limit is enforced by the kernel (cgroups).
-      check: |-
-        docker inspect walk-lim >/dev/null 2>&1
-    - title: Over the limit
-      run: |-
-        docker rm -f walk-lim >/dev/null; docker run --name walk-oom --memory 16m --memory-swap 16m busybox:1.37 sh -c 'head -c 100m /dev/zero | tail'; echo "exit code: $?"
-      say: |
-        Now a container that tries to hold 100 MB with only 16 MB allowed.
-      see: |
-        `Killed` and `exit code: 137`.
-    - title: Confirm it was memory
-      run: |-
-        docker inspect -f 'exit={{.State.ExitCode}} OOMKilled={{.State.OOMKilled}}' walk-oom; docker rm walk-oom >/dev/null
-      say: |
-        `docker inspect` shows the container's final state.
-      see: |
-        `exit=137 OOMKilled=true`. When a pod restarts with OOMKilled, this is what happened.
+    big: You use the same image everywhere, and give it different settings from outside. You can also say how much memory it may use.
+    like: A rental car. Same car for everyone, but you set the seat and the mirrors. And there's a speed limit.
+    words:
+    - [environment variable, a setting you pass in from outside]
+    - [memory limit, the most it may use]
+    - [OOMKilled, '"out of memory, killed"']
+    steps:
+    - title: Pass in a setting
+      say: You hand it a value from outside, and the program inside can use it.
+      run: docker run --rm -e GREETING=hello alpine sh -c 'echo "$GREETING"'
+      parts:
+      - [-e GREETING=hello, give it a setting called GREETING]
+      - [sh -c '...', run this inside]
+      see: '`hello`. The box is the same, but you changed what it does.'
+    - title: A whole list of settings
+      say: With many settings, put them in a file.
+      run: printf 'PORT=8080\nDEBUG=false\n' > walk.env && docker run --rm --env-file walk.env alpine env | grep -E 'PORT|DEBUG'; rm walk.env
+      parts:
+      - [walk.env, a file with one setting per line]
+      - [--env-file, use all of them]
+      see: Both settings came through.
       ask:
-        q: A container keeps exiting with 137 and OOMKilled=true. What are the two fixes?
-        choices: [Fix the memory leak or raise the memory limit, Change the port or the name, Use --rm or -d]
+        q: Where should a password for a container come from?
+        choices:
+        - From outside, when you start it
+        - Inside the image
+        - On a sticky note
         answer: 0
-        why: It's using more memory than allowed. Use less, or allow more.
-    - title: A health check
-      run: |-
-        docker run -d --name walk-health --health-cmd 'wget -qO- http://localhost/ >/dev/null || exit 1' --health-interval 2s nginx:1.29-alpine >/dev/null; sleep 5; docker ps --format '{{.Names}}  {{.Status}}' | grep walk-health; docker rm -f walk-health >/dev/null
-      say: |
-        A health check is a command Docker runs regularly inside the container.
-      see: |
-        `Up 5 seconds (healthy)`: Docker now knows nginx is actually answering, not just running.
-
+        why: Anyone who has the image could read it.
+    - title: Set a limit
+      say: A container can take all the memory it wants, unless you set a limit.
+      run: docker run -d --name walk-lim --memory 64m --cpus 0.5 nginx:1.29-alpine >/dev/null && docker stats --no-stream walk-lim --format '{{.Name}}  mem {{.MemUsage}}  cpu {{.CPUPerc}}'
+      parts:
+      - [--memory 64m, use at most 64 MB]
+      - [--cpus 0.5, at most half a CPU core]
+      - [docker stats, 'how much is it using?']
+      see: A little bit, out of `64MiB`.
+      check: docker inspect walk-lim >/dev/null 2>&1
+    - title: Go over it
+      say: This one may use 16 MB, and tries to take more. Watch.
+      run: 'docker rm -f walk-lim >/dev/null; docker run --name walk-oom --memory 16m --memory-swap 16m busybox:1.37 sh -c ''head -c 100m /dev/zero | tail''; echo "exit code: $?"'
+      parts:
+      - [--memory 16m, at most 16 MB]
+      - [the rest, a small program that keeps eating memory]
+      see: '`exit code: 137`. It wanted more memory than it was allowed.'
+      ask:
+        q: A container stops with code 137. What probably happened?
+        choices:
+        - It used too much memory
+        - It finished its work
+        - It had no internet
+        answer: 0
+        why: Give it more memory, or find out why it uses so much.
+    - title: Clean up
+      say: '![Limits: one machine''s CPU and memory, shared out](img/container-limits.svg)'
+      run: docker rm -f walk-lim walk-oom
+    remember:
+    - '`-e NAME=value` for one setting, `--env-file` for many.'
+    - '`--memory` and `--cpus` set limits.'
+    - 'Exit code 137 usually means: out of memory.'
+  networks:
+    big: Put containers on the same network and they can call each other by name.
+    like: A group chat. Everyone in it can reach everyone by name. If you're not in it, you can't.
+    words:
+    - [Docker network, a group chat for containers]
+    steps:
+    - title: Make a network
+      say: First make the group chat.
+      run: docker network create walk-net
+      parts:
+      - [docker network create, make a new group]
+      see: A long code. It exists.
+      check: docker network inspect walk-net >/dev/null 2>&1
+    - title: Put a web server on it
+      say: Now start a web server and let it join.
+      run: docker run -d --name walk-api --network walk-net nginx:1.29-alpine
+      parts:
+      - [--network walk-net, join this group]
+      see: Running. We didn't open any door to the outside.
+      check: docker ps --format '{{.Names}}' | grep -qx walk-api
+    - title: Call it by name
+      say: '![Containers on your own network find each other by name.](img/docker-networks.svg)'
+      run: docker run --rm --network walk-net busybox wget -qO- http://walk-api | head -4
+      parts:
+      - [busybox, a tiny box with handy tools]
+      - ['wget -qO- http://walk-api', get the page from the one called walk-api]
+      see: The nginx page. It found the other container by its **name**.
+    - title: From outside the group
+      say: The same question, but from a container that didn't join.
+      run: docker run --rm busybox sh -c 'wget -qO- -T 3 http://walk-api || echo "could not find walk-api"'
+      parts:
+      - [wget -T 3, try for 3 seconds at most]
+      - ['|| echo "..."', 'if it fails, say this']
+      see: '`could not find walk-api`. Not in the group, no name.'
+      ask:
+        q: How do two containers on the same network find each other?
+        choices:
+        - By name
+        - By phone
+        - They can't
+        answer: 0
+        why: Docker keeps a little phone book for each network.
+    - title: Clean up
+      say: Put things back the way they were. Always tidy up after practice.
+      run: docker rm -f walk-api && docker network rm walk-net
+    remember:
+    - '`docker network create NAME`, then `--network NAME` on each container.'
+    - They find each other by name.
+    - You only need `-p` to reach one from outside.
+  data:
+    big: A container forgets everything when it's removed. A volume keeps your files safe outside of it.
+    like: A hotel room. They clean it out when you leave. So your valuables go in the safe.
+    words:
+    - [volume, 'a safe place for files, outside the container']
+    - [bind mount, sharing a folder of your computer with the container]
+    - [Docker Compose, a file that describes several containers]
+    steps:
+    - title: It forgets
+      say: Two boxes, one after the other. The first writes a note. The second looks for it.
+      run: docker run --rm alpine sh -c 'echo hi > /note.txt; cat /note.txt'; docker run --rm alpine sh -c 'cat /note.txt || echo GONE'
+      parts:
+      - [echo hi > /note.txt, write a note]
+      - [cat /note.txt, read the note]
+      see: '`hi`, then `GONE`. The second one is a fresh box. It never saw the note.'
+    - title: A safe
+      say: '![Data lives in volumes, outside the disposable container.](img/volumes.svg)'
+      run: docker run --rm -v walk-notes:/data alpine sh -c 'echo saved > /data/note.txt'; docker run --rm -v walk-notes:/data alpine cat /data/note.txt
+      parts:
+      - ['-v walk-notes:/data', the safe called walk-notes shows up inside as /data]
+      see: '`saved`. The first container is gone, but the note is still there.'
+      check: docker volume inspect walk-notes >/dev/null 2>&1
+      ask:
+        q: Where does a database keep its data?
+        choices:
+        - In a volume
+        - In the container
+        - In the image
+        answer: 0
+        why: Otherwise it's gone with the container.
+    - title: Share a folder
+      say: You can also let a container look into a folder of yours. Handy when you're working on a website.
+      run: mkdir -p ~/walk-site && echo "<h1>My own page</h1>" > ~/walk-site/index.html && docker run -d --name walk-site -p 8091:80 -v ~/walk-site:/usr/share/nginx/html:ro nginx:1.29-alpine && sleep 1 && curl -s localhost:8091
+      parts:
+      - ['-v ~/walk-site:/usr/share/nginx/html', my folder shows up as the website's folder]
+      - [':ro', the container may only read it]
+      see: Your own page, served by nginx.
+      check: curl -s localhost:8091 | grep -q "My own page"
+    - title: Change it
+      say: Change the file on your side, and ask for the page again.
+      run: echo "<h1>Edited without restarting</h1>" > ~/walk-site/index.html && curl -s localhost:8091
+      parts:
+      - [echo "..." > index.html, put new text in the page]
+      see: The new text, straight away. You didn't restart anything.
+    - title: Many containers, one file
+      say: Long commands get annoying. With **Compose** you write them down once and start everything with `docker compose up -d`.
+      run: cat ~/stack/compose.yaml
+      parts:
+      - ['services:', the list of containers]
+      see: Two containers, described in one short file.
+    - title: Clean up
+      say: Put things back the way they were. Always tidy up after practice.
+      run: docker rm -f walk-site; docker volume rm walk-notes; rm -rf ~/walk-site
+    remember:
+    - '`-v NAME:/folder` keeps data. `-v ~/folder:/folder` shares yours.'
+    - '`docker compose up -d` starts everything in the file.'

@@ -1,562 +1,574 @@
+# The easy lessons: what you see first on every lesson page. Written by hand, one small idea per step.
+# Format: README.md, "The easy lesson".
 module: net
 lessons:
-  dns:
-    - title: Computers talk in numbers
-      say: |
-        Every device on a network has an **IP address**, like `192.168.1.35` (your Pi 5 at home). Computers connect to addresses, not names.
-
-        People remember names like `graysoncodes.org`, though. **DNS** (the Domain Name System) is the internet's phone book: it turns a name into an address.
-
-        ![A DNS lookup, step by step.](img/dns-resolve.svg)
-    - title: Your first lookup
-      say: |
-        `dig` asks DNS a question. `+short` means "just give me the answer".
-      run: |-
-        dig +short graysoncodes.org
-      see: |
-        One or two IP addresses. These belong to **Cloudflare**, not your house. Cloudflare sits in front of your site, so your home address stays hidden.
-    - title: The full answer
-      say: |
-        Without `+short`, `dig` shows everything. Look for the **ANSWER SECTION**.
-      run: |-
-        dig graysoncodes.org | sed -n '/ANSWER SECTION/,/^$/p'
-      see: |
-        Lines like `graysoncodes.org.  300  IN  A  104.21.x.x`. Reading left to right: the name, the **TTL** (how many seconds others may remember this answer), `IN` (internet), the record **type** (`A` = an IPv4 address), and the address.
-    - title: Record types
-      say: |
-        DNS holds different kinds of records:
-
-        - **A**: name → IPv4 address. **AAAA**: name → IPv6 address.
-        - **CNAME**: name → another name (an alias).
-        - **MX**: where email for the domain goes.
-        - **TXT**: notes, often used to prove you own a domain.
-
-        Let's ask for the mail records of a big domain.
-      run: |-
-        dig +short MX gmail.com
-      see: |
-        A few mail servers with numbers in front (lower number = try first).
-    - title: Asking a specific server
-      say: |
-        Your device normally asks its own **resolver** (at home, your Pi-hole). You can ask any DNS server directly with `@`. `1.1.1.1` is Cloudflare's public resolver.
-      run: |-
-        dig @1.1.1.1 +short example.com
-      see: |
-        example.com's address, straight from Cloudflare's resolver.
-    - title: DNS inside your cluster
-      say: |
-        Kubernetes runs its **own** DNS server, called **CoreDNS**, so apps can find each other by name. A Service called `web` in the namespace `graysoncodes` gets the name `web.graysoncodes.svc.cluster.local`.
-      run: |-
-        dig +short web.graysoncodes.svc.cluster.local
-      see: |
-        An address starting with `10.43.`. That's the Service's address inside the cluster. Your Cloudflare tunnel uses exactly this name to reach your website.
-      ask:
-        q: A site works by IP address but not by its name. What's the most likely problem?
-        choices: [DNS, The web server, The network cable, The browser]
-        answer: 0
-        why: If the IP works, the network and server are fine. Turning the name into the address is what's broken, so it's DNS. ("It's always DNS.")
-    - title: What you learned
-      say: |
-        - DNS turns names into IP addresses. `dig +short name` asks.
-        - Record types: A, AAAA, CNAME, MX, TXT. TTL is how long an answer may be cached.
-        - `dig @server name` asks a specific DNS server. Inside Kubernetes, CoreDNS answers `service.namespace.svc.cluster.local`.
-  routes:
-    - title: Addresses and ports
-      say: |
-        An **IP address** gets a packet to the right **machine**. A **port** (a number from 1 to 65535) gets it to the right **program** on that machine. Web servers listen on 80 (HTTP) and 443 (HTTPS), SSH on 22, DNS on 53.
-
-        Think of an apartment building: the IP is the street address, the port is the apartment number.
-
-        ![The routing decision: deliver locally, or hand to the gateway.](img/route-decision.svg)
-    - title: Your addresses
-      say: |
-        `ip addr` lists this machine's network cards (**interfaces**) and their addresses. `-brief` keeps it short.
-      run: |-
-        ip -brief addr
-      see: |
-        `lo` (loopback, `127.0.0.1`: the machine talking to itself), and `eth0` with an address starting `10.42.`. That's this lab's **pod** address inside your cluster.
-    - title: Routes
-      say: |
-        A **routing table** says where to send packets: "for this range of addresses, go this way". Anything that matches nothing goes to the **default gateway**, the way out.
-      run: |-
-        ip route
-      see: |
-        A line starting `default via 10.42.x.1`: that's this pod's way out to everything else. At home, your PC's default gateway is your Orbi router.
-    - title: The path to the internet
-      say: |
-        `traceroute` shows each **hop** (router) between you and an address. `-n` skips name lookups so it's faster. `-m 8` stops after 8 hops.
-      run: |-
-        traceroute -n -m 8 1.1.1.1
-      see: |
-        Numbered lines, one per router, with how long each one took to answer (in milliseconds). The first hops are inside your Pi and your home network; later ones are your internet provider. `* * *` just means that router didn't answer, which is normal.
-    - title: Who's listening?
-      say: |
-        `ss` shows network connections. `-tln` = **T**CP, **l**istening, **n**umbers instead of names. It lists which ports have a program waiting for connections.
-      run: |-
-        ss -tln
-      see: |
-        A few lines like `LISTEN 0 ... 0.0.0.0:7681`: those are this lab's own servers (the terminal and the course). `0.0.0.0` means "on every address"; `127.0.0.1` means "only from this machine".
-      ask:
-        q: A web app is listening on `127.0.0.1:8080`. Can another computer reach it?
-        choices: ["No, it only accepts connections from the same machine", "Yes, on port 8080", "Only over HTTPS", "Yes, but slowly"]
-        answer: 0
-        why: "127.0.0.1 is loopback. To accept outside connections it has to listen on 0.0.0.0 (or a real interface's address). That's a very common \"works on my machine\" bug."
-    - title: Ports on your cluster
-      say: |
-        Your homelab apps are reachable on **NodePorts**: a port opened on every node, like `30030` for Grafana. This lists the services that have one.
-      run: |-
-        kubectl get svc -A | grep NodePort | head -10
-      see: |
-        Services with `PORT(S)` like `80:30030/TCP`: port 80 inside the cluster, port 30030 on every node.
-    - title: What you learned
-      say: |
-        - IP = which machine, port = which program. 22 SSH, 53 DNS, 80 HTTP, 443 HTTPS.
-        - `ip -brief addr`, `ip route` (default gateway = the way out), `traceroute -n`, `ss -tln`.
-        - `127.0.0.1` = this machine only; `0.0.0.0` = every address.
-  subnets:
-    - title: What a subnet is
-      say: |
-        A **subnet** is a block of neighbouring addresses. Devices in the same subnet talk directly; to reach anything outside, they go through a router.
-
-        Subnets are written in **CIDR** notation: `192.168.1.0/24`. The number after the slash says how much of the address is the **network** part. The rest is for **devices**.
-
-        ![Reading a CIDR: network bits and host bits.](img/cidr.svg)
-    - title: Counting addresses
-      say: |
-        An IPv4 address is 32 **bits** (ones and zeros). In a `/24`, 24 bits are the network, so 32 − 24 = **8 bits** are left for devices. 2⁸ = **256 addresses**.
-
-        The rule: **addresses = 2 ^ (32 − the number after the slash)**.
-
-        - `/24` → 256
-        - `/16` → 65,536
-        - `/30` → 4
-    - title: Let a tool do the maths
-      say: |
-        `ipcalc` explains any CIDR block. Let's look at your home network.
-      run: |-
-        ipcalc 192.168.1.0/24
-      see: |
-        The **netmask** (`255.255.255.0`), the first and last usable addresses, the **broadcast** address, and how many hosts fit: 254. (Two of the 256 are reserved: the network address itself, `.0`, and the broadcast, `.255`.)
-    - title: A smaller block
-      say: |
-        Make the slash number **bigger** and the block gets **smaller**. A `/26` is a quarter of a `/24`.
-      run: |-
-        ipcalc 192.168.1.0/26
-      see: |
-        64 addresses, 62 usable: `.1` to `.62`.
-      ask:
-        q: How many addresses are in a `/28`?
-        choices: ["16", "28", "256", "4"]
-        answer: 0
-        why: 32 − 28 = 4 host bits, and 2⁴ = 16.
-    - title: Your cluster's subnets
-      say: |
-        Your homelab uses several address spaces that never overlap:
-
-        - `192.168.1.0/24`: your home network
-        - `100.64.0.0/10`: Tailscale
-        - `10.42.0.0/16`: Kubernetes **pods**
-        - `10.43.0.0/16`: Kubernetes **services**
-
-        Let's see real pod addresses across the cluster.
-      run: |-
-        kubectl get pods -A -o wide | awk 'NR==1 || NR%6==0' | head -10
-      see: |
-        Each pod's `IP` starts with `10.42.`, and the `NODE` column shows which machine it runs on. Each node gets its own slice, like `10.42.0.x` and `10.42.1.x`.
-    - title: What you learned
-      say: |
-        - CIDR: `address/prefix`. Addresses = 2^(32 − prefix). `/24` = 256, `/26` = 64, `/30` = 4.
-        - Bigger prefix number = smaller block. `ipcalc` does the maths.
-        - Your cluster: home `192.168.1.0/24`, pods `10.42.0.0/16`, services `10.43.0.0/16`.
-  nat:
-    - title: Not enough addresses
-      say: |
-        There are only about 4 billion IPv4 addresses, and far more devices. So your whole house shares **one public address** from your internet provider, and every device inside uses a **private** one (`192.168.x.x`, `10.x.x.x` or `172.16–31.x.x`). Private addresses can't be reached directly from the internet.
-
-        ![NAT: many private devices share one public address.](img/nat.svg)
-    - title: How NAT works
-      say: |
-        When your laptop visits a website, the router rewrites the packet's **sender address** from the laptop's private address to the house's public one, and notes it in a table. When the reply comes back, it looks at the table and passes it to the laptop.
-
-        That rewrite is **NAT** (network address translation). Going out it's called **source NAT** or **masquerade**.
-    - title: See your public address
-      say: |
-        This asks a website "what address do you see me coming from?"
-      run: 'curl -s https://ifconfig.me; echo'
-      see: |
-        One public address: your home's (or your provider's). It is **not** the `10.42.x` pod address this lab has inside. Every pod, Pi and phone in your house shows up as this same address. That's NAT.
-    - title: Port forwarding is NAT too
-      say: |
-        **Port forwarding** (destination NAT) is the other direction: "anything arriving on public port 443, send to 192.168.1.35". It's how people used to put home servers online, and it means opening a hole in your router.
-
-        Your homelab uses **no** port forwards. The `cloudflared` pods connect **out** to Cloudflare, and visitors come back down that connection.
-      run: |-
-        kubectl -n graysoncodes get pods -l app=cloudflared -o wide
-      see: |
-        Your tunnel pods, `Running`. Outgoing connections are allowed through NAT by default, so nothing needs opening.
-      ask:
-        q: Why does a Cloudflare Tunnel need no port forward?
-        choices: ["The connection starts from inside the house and goes out", "Cloudflare knows your router password", "It uses port 22", "NAT is switched off"]
-        answer: 0
-        why: NAT lets outgoing connections and their replies through. The tunnel is an outgoing connection that stays open, so visitors' requests ride back down it.
-    - title: The lab for this lesson
-      say: |
-        This lab can build tiny pretend networks out of containers, with a router doing NAT. `netlab status` shows what's running. Your tasks turn NAT on with `netlab nat up` and catch the address being rewritten.
-      run: |-
-        netlab status
-      see: |
-        Which practice networks are up (probably none yet).
-    - title: What you learned
-      say: |
-        - Private addresses inside, one public address outside. NAT rewrites the sender on the way out.
-        - Port forwarding = NAT in the other direction, and it opens a hole.
-        - Your cluster's tunnel connects outward, so no ports are open.
-  firewalls:
-    - title: What a firewall does
-      say: |
-        A **firewall** looks at each packet and decides: **accept** it, **drop** it (silently ignore), or **reject** it (refuse, and tell the sender).
-
-        Rules are checked **top to bottom, and the first match wins**. If nothing matches, the **default policy** decides.
-
-        ![Rules are read top to bottom; the first match wins.](img/firewall-rules.svg)
-    - title: Default deny
-      say: |
-        The safe pattern is **default deny**: block everything, then allow only what you need (an **allowlist**). For a web server that's: allow 443, allow SSH from your own network, drop the rest.
-
-        Modern firewalls are **stateful**: once a connection is allowed, its replies are allowed automatically. You don't need a rule for the answer.
-      ask:
-        q: Rule 1 accepts everything from `10.0.0.5`. Rule 2 drops everything from `10.0.0.0/24`. What happens to a packet from `10.0.0.5`?
-        choices: ["Accepted, because the first match wins", "Dropped, because drop is stronger", "Both rules apply", "Rejected"]
-        answer: 0
-        why: Rules are read in order and the first matching rule decides. Order matters.
-    - title: Testing if a port is open
-      say: |
-        `nc -zv host port` ("netcat") tries to connect without sending anything. `-z` = just test, `-v` = tell me what happened. `-w 3` gives up after 3 seconds.
-      run: |-
-        nc -zv -w 3 graysoncodes.org 443; nc -zv -w 3 graysoncodes.org 8080
-      see: |
-        `443 ... succeeded` (open: Cloudflare accepts HTTPS), and the 8080 one times out or is refused (nothing allowed there).
-    - title: Firewalls for pods
-      say: |
-        In Kubernetes, the firewall for pods is called a **NetworkPolicy**: "only pods labelled `app=web` may talk to the database on port 5432". Let's see if any exist on your cluster.
-      run: |-
-        kubectl get networkpolicy -A
-      see: |
-        Probably only a few, or none. Without a NetworkPolicy, every pod can talk to every other pod. One of your tasks writes one in the playground.
-    - title: The lab for this lesson
-      say: |
-        `netlab fw up` builds a small network with an admin machine and a web server, so you can write real firewall rules and test them. Your tasks start there.
-      run: |-
-        netlab status
-    - title: What you learned
-      say: |
-        - Accept, drop, reject. First match wins. Default deny, then allow what you need.
-        - Stateful: replies to allowed connections get through on their own.
-        - `nc -zv -w 3 host port` tests a port. In Kubernetes, NetworkPolicies are the pod firewall.
-  vpc:
-    - title: A network in the cloud
-      say: |
-        A **VPC** (virtual private cloud) is your own private network inside AWS, Google Cloud or Azure. It's nothing new: it's subnets, routes, NAT and firewalls, made by clicking or by code instead of cables.
-
-        Your house already **is** one. Let's match them up.
-
-        ![Your home network drawn as a cloud VPC.](img/home-vpc.svg)
-    - title: The pieces, matched to your home
-      say: |
-        - **VPC CIDR** (like `10.0.0.0/16`) = your `192.168.1.0/24`
-        - **Internet gateway** = your Orbi's connection to the internet
-        - **NAT gateway** = your Orbi doing NAT for every device
-        - **Route table** (`0.0.0.0/0 → gateway`) = "anything not local goes to the Orbi"
-        - **Security group** = a firewall on each machine (allow rules only, stateful)
-        - **Public subnet**: has a route to the internet gateway. **Private subnet**: doesn't, so nothing outside can reach in.
-      ask:
-        q: Your database should never be reachable from the internet. Which subnet does it go in?
-        choices: [A private subnet, A public subnet, Any subnet with a big CIDR, The internet gateway]
-        answer: 0
-        why: A private subnet has no route from the internet. Only your app servers inside the VPC can reach it.
-    - title: Plan with ipcalc
-      say: |
-        Cloud networks are planned by splitting a big block into smaller ones. Here, a `/16` split into `/24` subnets. `ipcalc` with two blocks shows the first subnet.
-      run: |-
-        ipcalc 10.0.0.0/16 | grep -E 'Network|Hosts'; ipcalc 10.0.1.0/24 | grep -E 'Network|Hosts'
-      see: |
-        The `/16` holds 65,534 hosts, and each `/24` subnet 254. A `/16` has room for 256 of them, e.g. `10.0.1.0/24` public, `10.0.2.0/24` private, and so on.
-    - title: What you learned
-      say: |
-        - VPC = your own network in the cloud: CIDR, subnets, route tables, internet gateway, NAT gateway, security groups.
-        - Public subnet = routed to the internet. Private = not reachable from outside.
-        - You already run all of these ideas at home.
-  k8spath:
-    - title: One click, many steps
-      say: |
-        When someone opens `https://graysoncodes.org`, a lot happens in under a second. We'll follow that request step by step, checking each step on your real cluster.
-
-        ![One request's path through the cluster.](img/request-path.svg)
-    - title: 1. DNS
-      say: |
-        The browser asks DNS for the address. Cloudflare answers with **its own** address, not your house's.
-      run: |-
-        dig +short graysoncodes.org
-      see: |
-        Cloudflare addresses (`104.x` or `172.x`).
-    - title: 2. HTTPS at Cloudflare
-      say: |
-        The browser connects to Cloudflare on port 443 and they set up **TLS** (the padlock). Cloudflare holds the certificate. `curl -sI` fetches just the **headers** of the reply.
-      run: |-
-        curl -sI https://graysoncodes.org | grep -iE '^(HTTP|server|cf-ray)'
-      see: |
-        `HTTP/2 200`, `server: cloudflare`, and a `cf-ray` ID. The reply came through Cloudflare.
-    - title: 3. Down the tunnel
-      say: |
-        Cloudflare passes the request down the tunnel your `cloudflared` pods keep open. Their config sends it to `http://web.graysoncodes.svc.cluster.local:80`.
-      run: |-
-        kubectl -n graysoncodes get pods -o wide | grep -E 'NAME|cloudflared'
-      see: |
-        The cloudflared pods and which node each one runs on.
-    - title: 4. A name inside the cluster
-      say: |
-        cloudflared asks **CoreDNS** for that name and gets the Service's address (the **ClusterIP**).
-      run: |-
-        dig +short web.graysoncodes.svc.cluster.local; kubectl -n graysoncodes get svc web
-      see: |
-        The same `10.43.x.x` address twice: once from DNS, once in the Service's `CLUSTER-IP` column.
-    - title: 5. From Service to pod
-      say: |
-        A Service is a stable address in front of pods that come and go. Kubernetes keeps a list of the real pod addresses behind it, called **EndpointSlices**.
-      run: |-
-        kubectl -n graysoncodes get endpointslices -l kubernetes.io/service-name=web
-      see: |
-        The real pod address (`10.42.x.x`) and port the traffic finally goes to.
-    - title: 6. The pod answers
-      say: |
-        nginx in the `web` pod sends back the page, and the reply goes back up the same path: pod → cloudflared → tunnel → Cloudflare → browser. Here's nginx's own log of recent visits.
-      run: |-
-        kubectl -n graysoncodes logs deploy/web --tail=5
-      see: |
-        Recent requests, each with a status code. One of them might be you.
-      ask:
-        q: Visitors get a `502 Bad Gateway` from Cloudflare. Which step is most likely broken?
-        choices: ["Cloudflare can't reach your app (tunnel or pod down)", "DNS", "The visitor's Wi-Fi", "The certificate"]
-        answer: 0
-        why: 502 means the proxy (Cloudflare) answered but couldn't get a reply from the server behind it. Check the cloudflared pods and the web pod.
-    - title: What you learned
-      say: |
-        DNS → Cloudflare (TLS) → tunnel → cloudflared → CoreDNS → Service (ClusterIP) → EndpointSlice → pod. When something breaks, walk this list in order and check each step, just like you did here.
-  http:
-    - title: HTTP is just text
-      say: |
-        **HTTP** is how browsers and servers talk. The browser sends a few lines of text, like `GET / HTTP/1.1` and `Host: graysoncodes.org`. The server answers with a **status code**, some **headers**, a blank line, and then the page.
-
-        ![HTTPS: the TLS handshake first, then normal HTTP inside it.](img/https.svg)
-    - title: Status codes
-      say: |
-        The first digit tells you who's at fault:
-
-        - **2xx** success: `200 OK`
-        - **3xx** go somewhere else: `301`, `302` redirects
-        - **4xx** the **client's** mistake: `404` not found, `401` not logged in, `403` not allowed
-        - **5xx** the **server's** mistake: `500` crashed, `502` bad gateway, `503` unavailable
-      ask:
-        q: You get a `503` from your site. Whose problem is it?
-        choices: [The server's, Yours (the client), DNS, The browser's cache]
-        answer: 0
-        why: 5xx codes are always the server side. 503 usually means nothing was ready to answer, e.g. all pods were restarting.
-    - title: Just the status
-      say: |
-        `curl` fetches web pages from the terminal. This prints only the status code and how long it took. (`-s` = quiet, `-o /dev/null` = throw the page away, `-w` = print this format.)
-      run: "curl -s -o /dev/null -w '%{http_code} in %{time_total}s\\n' https://graysoncodes.org"
-      see: |
-        `200 in 0.1s` or similar. That's exactly what a monitoring tool checks every minute.
-    - title: The headers
-      say: |
-        `-I` asks only for the headers.
-      run: |-
-        curl -sI https://graysoncodes.org
-      see: |
-        The status line, then headers like `content-type: text/html`, `server: cloudflare` and `cache-control`. Headers are how browsers and servers pass extra information about the reply.
-    - title: The padlock (TLS)
-      say: |
-        HTTPS = HTTP inside **TLS** encryption. The server proves who it is with a **certificate**, signed by an authority the browser trusts. `openssl` can show you the certificate.
-      run: |-
-        echo | openssl s_client -connect graysoncodes.org:443 -servername graysoncodes.org 2>/dev/null | openssl x509 -noout -subject -issuer -dates
-      see: |
-        `subject` (who it's for), `issuer` (who signed it, e.g. Google Trust Services or Let's Encrypt) and the `notBefore` / `notAfter` dates. An expired certificate is a classic outage.
-    - title: HTTP by hand
-      say: |
-        Let's speak HTTP ourselves to `example.com`, without a browser. `printf` writes the request, `nc` sends it to port 80 and prints the reply.
-      run: |-
-        printf 'GET / HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n\r\n' | nc example.com 80 | head -8
-      see: |
-        `HTTP/1.1 200 OK` and headers. You just did what a browser does. Under the hood it really is this simple.
-    - title: What you learned
-      say: |
-        - Request: method + path + headers. Reply: status + headers + body.
-        - 2xx OK, 3xx redirect, 4xx client mistake, 5xx server mistake.
-        - `curl -sI`, `curl -w '%{http_code}'`, and `openssl s_client` for certificates.
-
   layers:
-    - title: A letter inside envelopes
-      say: |
-        Sending data is like posting a letter inside several envelopes. Each envelope has its own address for its own job.
+    big: Your message gets wrapped in a few envelopes. Each envelope has one job, like finding the computer or finding the program.
+    like: A letter in an envelope, in a mail bag, in a truck. The truck driver doesn't read your letter.
+    words:
+    - [packet, a small piece of data travelling over a network]
+    - [layer, one of the envelopes]
+    - [ping, '"are you there?"']
+    steps:
+    - title: The envelopes
+      say: |-
+        From the inside out: your message, then "which program", then "which computer", then "which cable or Wi-Fi".
+
+        You don't need the official names yet. What matters: **each layer can break on its own**, so you can check them one by one.
 
         ![Layers: each one wraps the one above it](img/net-layers.svg)
-    - title: "Link layer: your network card"
-      say: |
-        `ip -br link` lists network interfaces with their **MAC** (hardware) addresses.
-      run: |-
-        ip -br link
-      see: |
-        `lo` (loopback, talks only to itself) and `eth0`, with a MAC like `66:60:8a:...`. MACs only matter on the local network.
-    - title: "Internet layer: your IP"
-      say: |
-        `ip -br addr` shows the IP addresses.
-      run: |-
-        ip -br addr
-      see: |
-        `eth0` has an address like `10.42.0.x/24`: this lab is a pod, and pods get addresses from your cluster's pod network.
-    - title: Packet size
-      say: |
-        Every link has an **MTU**: the biggest packet it carries.
-      run: |-
-        ip link show eth0 | head -1
-      see: |
-        `mtu 1450`, not the usual 1500. Your cluster wraps pod traffic in an extra VXLAN header (50 bytes) to carry it between Pis.
-      ask:
-        q: Why is the MTU smaller inside the cluster?
-        choices: [The overlay network adds its own header, Pis are slow, Kubernetes compresses packets]
-        answer: 0
-        why: Flannel wraps each packet for the trip between nodes, using 50 bytes of every 1500.
-    - title: Can I reach the outside?
-      say: |
-        `ping` sends a tiny packet and waits for the echo. It tests the IP layer.
-      run: |-
-        ping -c 3 1.1.1.1
-      see: |
-        Three replies with times in milliseconds, and `0% packet loss`.
-    - title: Does naming work?
-      say: |
-        DNS is an application-layer service. `dig +short` asks for a name's address.
-      run: |-
-        dig +short example.com
-      see: |
-        One or more IP addresses.
+    - title: Can I reach the internet at all?
+      say: Start at the bottom. Don't use any names yet, only a number.
+      run: ping -c 3 1.1.1.1
+      parts:
+      - [ping, 'send a tiny "are you there?"']
+      - [-c 3, three times]
+      - [1.1.1.1, a computer on the internet that always answers]
+      see: Three answers, with the time in milliseconds (1000 of those is a second).
+    - title: Do names work?
+      say: 'The way out works. Now one step up: can we look up a name?'
+      run: dig +short example.com
+      parts:
+      - [dig +short, look up the number for this name]
+      see: One or more numbers. The phone book works.
     - title: Does the web work?
-      say: |
-        Top of the stack: an HTTP request.
-      run: |-
-        curl -sI https://example.com | head -1
-      see: |
-        `HTTP/2 200`. Every layer worked: link, IP, DNS, TCP, TLS and HTTP.
+      say: 'The last step: ask a real website for its page.'
+      run: curl -sI https://example.com | head -1
+      parts:
+      - [curl -sI, 'ask a website, show only the start of the answer']
+      see: A line with `200`. Everything works, from cable to website.
       ask:
-        q: ping works but dig returns nothing. Which layer is broken?
-        choices: [DNS (application), The link, IP routing]
+        q: Ping works, but names don't. What's broken?
+        choices:
+        - The phone book (DNS)
+        - The cable
+        - The whole internet
         answer: 0
-        why: Ping proves link and IP. Names failing points at DNS.
+        why: You got through to a number, so only the names are the problem.
+    remember:
+    - Data travels in envelopes, one job each.
+    - 'No internet? Check in order: `ping 1.1.1.1`, then `dig NAME`, then `curl`.'
+  dns:
+    big: DNS turns a name like graysoncodes.org into the number a computer needs.
+    like: The contacts on your phone. You tap "Mom", the phone dials the number.
+    words:
+    - [DNS, the internet's phone book]
+    - [record, one line in that phone book]
+    - [TTL, how long others may remember the answer]
+    steps:
+    - title: Look up your own site
+      say: '![A DNS lookup, step by step.](img/dns-resolve.svg)'
+      run: dig +short graysoncodes.org
+      parts:
+      - [dig, ask DNS]
+      - [+short, only the answer]
+      see: Numbers that belong to **Cloudflare**. They stand in front of your house, so nobody sees your home address.
+    - title: Different kinds of lines
+      say: |-
+        The phone book has a few kinds of lines. Three to know:
 
+        - **A**: a name and its number
+        - **CNAME**: a nickname for another name
+        - **MX**: where the email goes
+      run: dig +short MX gmail.com
+      parts:
+      - [MX, I want the mail line]
+      see: Gmail's mail servers.
+    - title: Ask someone else
+      say: At home, your Pi-hole answers these questions. You can also ask a different one.
+      run: dig @1.1.1.1 +short example.com
+      parts:
+      - ['@1.1.1.1', ask this one (Cloudflare's)]
+      see: The same kind of answer, from another phone book.
+      ask:
+        q: A site works by number but not by name. What's wrong?
+        choices:
+        - DNS
+        - The site is down
+        - Your keyboard
+        answer: 0
+        why: The number works, so the site is fine.
+    - title: Remembering answers
+      say: Your computer remembers an answer for a while, so it doesn't have to keep asking. That's why a change can take minutes or hours before everybody sees it.
+    - title: Your cluster has its own
+      say: Inside your cluster, apps find each other by name too.
+      run: dig +short web.graysoncodes.svc.cluster.local
+      parts:
+      - [web, the name of the app]
+      - [graysoncodes, the folder it's in]
+      - [svc.cluster.local, '"inside this cluster"']
+      see: A number that starts with `10.43`. Only your cluster knows this name.
+    remember:
+    - DNS = names to numbers. `dig +short NAME` asks it.
+    - A = number, CNAME = nickname, MX = mail.
+    - Changes take a while, because answers are remembered.
+  routes:
+    big: 'Your computer talks to its neighbours directly. Everything else goes through one door: the router.'
+    like: Living in an apartment. You can walk to your neighbour. For everything else you go out the front door.
+    words:
+    - [router, the box that connects your home to the rest of the world]
+    - [gateway, the door out. At home that's your router]
+    - [hop, one stop along the way]
+    steps:
+    - title: Your addresses
+      say: A computer can have more than one address. Ask for the list.
+      run: ip -brief addr
+      parts:
+      - [ip addr, show my addresses]
+      - [-brief, the short version]
+      see: '`lo` is the computer talking to itself. The line with `eth0` has this lab''s address. Ignore the rest.'
+    - title: The way out
+      say: '![The routing decision: deliver locally, or hand to the gateway.](img/route-decision.svg)'
+      run: ip route
+      parts:
+      - [ip route, 'where do I send things?']
+      see: The line with `default via` is your door out. It's where everything goes that isn't a neighbour.
+      ask:
+        q: A packet is going somewhere your computer doesn't know. Where does it go?
+        choices:
+        - To the gateway
+        - Nowhere
+        - To the printer
+        answer: 0
+        why: The router will know what to do.
+    - title: Follow a packet
+      say: You can see every stop your message makes on the way.
+      run: traceroute -n -m 8 1.1.1.1
+      parts:
+      - [traceroute, show every stop on the way]
+      - [-m 8, 8 stops at most]
+      see: One line for each stop. First your own house, then your internet provider, and then further away. Stars mean "that one didn't answer", and that's fine.
+    - title: Who's listening?
+      say: 'Now the other side: what''s waiting for visitors on this computer?'
+      run: ss -tln
+      parts:
+      - [ss -tln, 'which doors (ports) have somebody waiting behind them?']
+      see: |-
+        The part after the `:` is the door number.
+
+        `127.0.0.1` in front means only this computer may knock. `0.0.0.0` means everyone may.
+    - title: Well-known doors
+      say: '**22** is SSH (logging in), **53** is DNS, **80** is http, **443** is https. Your own apps use numbers like 30300.'
+    remember:
+    - Neighbours directly, the rest through the gateway.
+    - '`ip route` = the way out, `traceroute` = every stop, `ss -tln` = open doors.'
+    - 22 SSH, 53 DNS, 80 and 443 websites.
   tcpudp:
-    - title: Phone calls and postcards
-      say: |
-        **TCP** is a phone call: set up the line, confirm everything, hang up politely. **UDP** is a postcard: just send it.
+    big: TCP checks that everything arrived. UDP just sends and hopes for the best.
+    like: 'TCP is a phone call: "Hello?" "Yes, I hear you." UDP is a postcard: you drop it in the box and that''s it.'
+    words:
+    - [TCP, 'careful sending, with a hello first']
+    - [UDP, 'fast sending, without checking']
+    - [connection refused, 'the computer is there, but nobody''s behind that door']
+    steps:
+    - title: When you use which
+      say: |-
+        **TCP** for things that must be complete: websites, email, files.
+
+        **UDP** for things that must be quick: video calls, games, DNS. A lost bit of a video call isn't worth sending again.
 
         ![TCP: a three-way handshake, then data, then goodbye](img/tcp-handshake.svg)
-    - title: Who is listening here?
-      say: |
-        `ss -tln` lists **t**CP ports that are **l**istening, as **n**umbers.
-      run: |-
-        ss -tln
-      see: |
-        Lines with `LISTEN`: this pod runs a terminal server, the course and nginx, each on its own port.
-    - title: Open a port yourself
-      say: |
-        `nc -l` makes a tiny server that listens on a port. We start one in the background on 9099 and look again.
-      run: |-
-        (nc -l -p 9099 > /tmp/walk-nc.txt &) ; sleep 0.5; ss -tln | grep 9099
-      see: |
-        `LISTEN ... *:9099` or `0.0.0.0:9099`: your listener.
-    - title: Connect to it
-      say: |
-        `nc host port` connects as a client. We send one line, then read what the server received.
-      run: |-
-        echo "hello over TCP" | nc -q 1 127.0.0.1 9099; sleep 0.3; cat /tmp/walk-nc.txt; rm -f /tmp/walk-nc.txt
-      see: |
-        `hello over TCP`: a handshake, your data, and a goodbye, all in a blink.
-    - title: Refused vs open
-      say: |
-        `nc -zv` only checks whether a port accepts connections.
-      run: |-
-        nc -zv -w 2 127.0.0.1 9099; nc -zv -w 2 127.0.0.1 9098
-      see: |
-        Nothing listens on either any more, so both say **Connection refused**. Refused means the machine answered "nobody here". A firewall would make it **time out** instead.
       ask:
-        q: Connection refused means…
-        choices: [The machine answered but nothing listens on that port, The machine is off, A firewall dropped the packet]
+        q: Which one for downloading a file?
+        choices:
+        - TCP
+        - UDP
+        - Neither
         answer: 0
-        why: Refused is an active reply. A silent drop gives a timeout.
-    - title: Speak HTTP by hand
-      say: |
-        HTTP is just text over TCP. Send a request yourself with nc.
-      run: |-
-        printf 'HEAD / HTTP/1.0\r\nHost: example.com\r\n\r\n' | timeout 10 nc example.com 80 | head -5
-      see: |
-        `HTTP/1.1 200 OK` and headers. That's what your browser does under the hood (plus TLS for https).
-    - title: The path across the internet
-      say: |
-        `traceroute` shows each router (hop) between here and a destination.
-      run: |-
-        traceroute -n -m 6 -w 1 1.1.1.1
-      see: |
-        Hop 1 is the cluster's pod gateway (`10.42.0.1`), hop 2 your home router (`192.168.1.1`), then your internet provider.
+        why: You want every single piece.
+    - title: Open a door yourself
+      say: '`nc` is a tiny tool that can wait behind a door, or knock on one. First let it wait.'
+      run: (nc -l -p 9099 > /tmp/walk-nc.txt &) ; sleep 0.5; ss -tln | grep 9099
+      parts:
+      - [nc -l -p 9099, wait behind door 9099]
+      see: A line with `9099` in it. That's you.
+    - title: Knock on it
+      say: Somebody's waiting there now. Send them something.
+      run: echo "hello over TCP" | nc -q 1 127.0.0.1 9099; sleep 0.3; cat /tmp/walk-nc.txt; rm -f /tmp/walk-nc.txt
+      parts:
+      - [echo "..." | nc ..., send this text to door 9099]
+      see: Your message came out on the other side. You just made two programs talk.
+    - title: Knock on an empty door
+      say: And if nobody's there?
+      run: nc -zv -w 2 127.0.0.1 9099; nc -zv -w 2 127.0.0.1 9098
+      parts:
+      - [nc -zv, 'is this door open?']
+      see: '`Connection refused`. The computer answered: "nobody here".'
+    - title: Refused or silence?
+      say: 'There''s a difference. **Refused**: the computer is there, but the program isn''t running. **Silence** (a timeout): something in between is blocking you, often a firewall.'
+      ask:
+        q: You get "connection refused". What do you check?
+        choices:
+        - If the program is running
+        - If the computer is on
+        - If you have internet
+        answer: 0
+        why: The computer answered, so it's on.
+    remember:
+    - TCP = careful, UDP = quick.
+    - '`nc -zv HOST PORT` checks a door.'
+    - Refused = nobody behind the door. Timeout = something's blocking.
+  subnets:
+    big: A subnet is a group of addresses that belong together. The number after the slash says how big the group is.
+    like: A street. Everyone on the same street has almost the same address, only the house number is different.
+    words:
+    - [subnet, a group of neighbouring addresses]
+    - [/24, 'a group of 256 addresses, the most common size']
+    steps:
+    - title: Your street at home
+      say: |-
+        Your devices are all `192.168.1.something`. That's one street, written as `192.168.1.0/24`.
 
+        The first three numbers are the street. The last one is the house.
+
+        ![Reading a CIDR: network bits and host bits.](img/cidr.svg)
+    - title: What about that /24?
+      say: |-
+        It tells you the size. Remember it like this: **a bigger number means a smaller group.**
+
+        - `/24` = 256 addresses
+        - `/25` = 128
+        - `/26` = 64
+
+        Each step cuts it in half.
+      ask:
+        q: Which one is bigger?
+        choices:
+        - /24
+        - /26
+        - They're the same
+        answer: 0
+        why: Smaller number, bigger group.
+    - title: Let a tool do the math
+      say: Nobody does this in their head.
+      run: ipcalc 192.168.1.0/24
+      parts:
+      - [ipcalc, explain this group of addresses]
+      see: 'Look at `HostMin` and `HostMax`: the first and last address you can use. 254 in total, because two are kept apart.'
+    - title: A smaller one
+      say: The same street, but only a quarter of it.
+      run: ipcalc 192.168.1.0/26
+      parts:
+      - [/26, 'the smaller size, 64 addresses']
+      see: 62 addresses you can use.
+    - title: The streets in your house
+      say: |-
+        You have a few:
+
+        - `192.168.1.x`: your home Wi-Fi
+        - `10.42.x.x`: apps on your cluster
+        - `10.43.x.x`: the names those apps use
+        - `100.x.x.x`: Tailscale
+
+        They don't overlap, so nothing gets lost.
+    remember:
+    - A subnet is a street of addresses.
+    - /24 = 256. Bigger number, smaller group.
+    - '`ipcalc` does the math.'
+  nat:
+    big: All your devices share one public address. The router remembers who asked for what.
+    like: An office with one phone number. The front desk knows which desk to connect the call to.
+    words:
+    - [public address, the one the internet sees]
+    - [private address, one that only works inside your house]
+    - [NAT, the router swapping your private address for the public one]
+    - [port forward, '"calls for this door go to that computer"']
+    steps:
+    - title: Two kinds of addresses
+      say: |-
+        Everything starting with `192.168` or `10.` is private. Millions of houses use the same ones. The internet can't send anything there.
+
+        ![NAT: many private devices share one public address.](img/nat.svg)
+    - title: What does the internet see?
+      say: Let's ask a website what address you seem to have.
+      run: curl -s https://ifconfig.me; echo
+      parts:
+      - ['curl -s https://ifconfig.me', ask a website what my address looks like]
+      see: One public address. Every phone, laptop and Pi in the house has this same one, seen from outside.
+    - title: The front desk
+      say: You ask for a website. The router swaps your address for the public one and writes down that it was you. The answer comes back, it looks in its notes, and passes it on.
+      ask:
+        q: How does the router know who gets the answer?
+        choices:
+        - It wrote down who asked
+        - It guesses
+        - It sends it to everyone
+        answer: 0
+        why: Like the front desk.
+    - title: And the other way around?
+      say: 'Someone outside can''t just call your Pi. The front desk doesn''t know who they want. Unless you make a **port forward**: "door 443 goes to the Pi". That opens a hole in your wall.'
+    - title: You don't need one
+      say: Your website works without a hole. A small program on your cluster calls Cloudflare **from the inside**, and visitors come back over that line.
+      run: kubectl -n graysoncodes get pods -l app=cloudflared -o wide
+      parts:
+      - [-n graysoncodes, look at your website]
+      - [-l app=cloudflared, only the tunnel]
+      see: Two `cloudflared` apps. They keep the line open.
+      ask:
+        q: Why doesn't your website need a port forward?
+        choices:
+        - The connection starts from inside your house
+        - It has no visitors
+        - Cloudflare guessed your password
+        answer: 0
+        why: Going out is always allowed.
+    remember:
+    - Private inside, public outside. NAT swaps them.
+    - A port forward opens a hole. Your tunnel doesn't need one.
+  firewalls:
+    big: A firewall is a list of rules. For each knock on the door it says yes or no.
+    like: A bouncer with a guest list. They read from the top, and the first line about you decides.
+    words:
+    - [firewall, the bouncer]
+    - [rule, one line on the list]
+    - [default deny, 'not on the list? Then no']
+    steps:
+    - title: How the list works
+      say: |-
+        It reads from top to bottom. **The first rule that fits wins.** Nothing fits? Then the last line decides, and that should be "no".
+
+        ![Rules are read top to bottom; the first match wins.](img/firewall-rules.svg)
+      ask:
+        q: 'Rule 1: let Sam in. Rule 2: nobody gets in. Does Sam get in?'
+        choices:
+        - Yes, the first match wins
+        - 'No'
+        - Only halfway
+        answer: 0
+        why: Rule 1 fits, so rule 2 isn't even read.
+    - title: Say no unless
+      say: Good firewalls start with "no" and then add what's needed. A website needs door 443 open. The rest can stay shut.
+    - title: Try two doors
+      say: Knock on two doors of a computer on the internet. One's open, the other isn't.
+      run: nc -zv -w 3 graysoncodes.org 443; nc -zv -w 3 graysoncodes.org 9999
+      parts:
+      - [nc -zv, 'is this door open?']
+      - [-w 3, give up after 3 seconds]
+      see: '`succeeded` for 443. The other one stays silent for 3 seconds, and then `timed out`.'
+    - title: No, or silence
+      say: A firewall can **reject** ("no!") or **drop** (it says nothing, and you wait). Most drop, because a stranger then learns nothing.
+    - title: Firewalls for apps
+      say: In Kubernetes a firewall is called a **NetworkPolicy**. It says which app may talk to which. Do you have any?
+      run: kubectl get networkpolicy -A
+      parts:
+      - [networkpolicy, the firewall lists]
+      - [-A, of every app]
+      see: A few, or none. Without one, every app can talk to every other app.
+    remember:
+    - The first rule that fits wins.
+    - Say no to everything, then allow what you need.
+    - In Kubernetes it's called a NetworkPolicy.
   ssh:
-    - title: Remote shells
-      say: |
-        SSH is how you reach every server: an encrypted terminal on another machine. You use it for your Pis already.
-
-        ![SSH key login: prove you hold the private key, never send it](img/ssh-keys.svg)
-    - title: Make a key pair
-      say: |
-        `ssh-keygen` makes a private and a public key. We make a throwaway pair in `/tmp`.
-      run: |-
-        rm -f /tmp/walk_key /tmp/walk_key.pub; ssh-keygen -q -t ed25519 -f /tmp/walk_key -N '' -C walk-demo && ls -l /tmp/walk_key*
-      see: |
-        Two files. The private one is `-rw-------` (600): only you can read it.
-      check: |-
-        test -f /tmp/walk_key.pub
-    - title: The public half
-      say: |
-        The `.pub` file is one line, safe to share. This is what you paste into GitHub or a server's `authorized_keys`.
-      run: |-
-        cat /tmp/walk_key.pub
-      see: |
-        `ssh-ed25519 AAAA... walk-demo`: type, the key, and a comment.
-    - title: The private half
-      say: |
-        Look at the private key's first line only. Never paste the whole thing anywhere.
-      run: |-
-        head -1 /tmp/walk_key
-      see: |
-        `-----BEGIN OPENSSH PRIVATE KEY-----`. If this ever leaks, delete the key everywhere it's authorized and make a new one.
+    big: SSH gives you a terminal on another computer, safely. Instead of a password you use a key.
+    like: A padlock and its key. You can hand out padlocks to everyone. Only you have the key that opens them.
+    words:
+    - [SSH, a safe terminal on another computer]
+    - [public key, the padlock. You can share it]
+    - [private key, the key. Never share it]
+    steps:
+    - title: You already use this
+      say: '`ssh grayson@192.168.1.35` means: log in as grayson, on that computer. From then on, everything you type happens over there. Type `exit` to come back.'
+    - title: Make a pair
+      say: '![An SSH key pair: the public half on the server, the private half stays with you.](img/ssh-keys.svg)'
+      run: rm -f /tmp/walk_key /tmp/walk_key.pub; ssh-keygen -q -t ed25519 -f /tmp/walk_key -N '' -C walk-demo && ls -l /tmp/walk_key*
+      parts:
+      - [ssh-keygen, make keys]
+      - [-t ed25519, the modern kind]
+      - [-N '', no extra password (fine for practice)]
+      see: Two files. The one that ends in `.pub` is the padlock. The other one is your key.
+      check: test -f /tmp/walk_key.pub
+    - title: The padlock
+      say: This is the half you may share. Look at it.
+      run: cat /tmp/walk_key.pub
+      parts:
+      - [cat, show the file]
+      - [.pub, '"public", the one you can share']
+      see: One line. You paste this into GitHub, or onto a server you want to get into.
       ask:
-        q: Which file goes onto the server?
-        choices: [walk_key.pub (the public key), walk_key (the private key), Both]
+        q: Which one do you give to a server?
+        choices:
+        - The .pub one
+        - The other one
+        - Both
         answer: 0
-        why: The server only needs the public key to check your signatures.
-    - title: A fingerprint
-      say: |
-        Keys are long, so people compare **fingerprints**: a short hash of the key.
-      run: |-
-        ssh-keygen -lf /tmp/walk_key.pub
-      see: |
-        `256 SHA256:... walk-demo (ED25519)`. Host keys are shown like this the first time you connect to a server.
-    - title: A config entry
-      say: |
-        `~/.ssh/config` gives machines short names. `ssh -G name` prints the settings SSH would use, without connecting.
-      run: |-
-        printf 'Host walkpi\n  HostName 192.168.1.35\n  User grayson\n  IdentityFile /tmp/walk_key\n' > /tmp/walk_sshcfg; ssh -F /tmp/walk_sshcfg -G walkpi | grep -E '^(hostname|user|port|identityfile) '
-      see: |
-        `hostname 192.168.1.35`, `user grayson`, `port 22` and the key file. With this in your real `~/.ssh/config`, `ssh walkpi` would be enough.
+        why: The padlock goes out, the key stays home.
+    - title: The key
+      say: The other file stays on your computer. Never paste it in a chat, never put it in Git. If it leaks, throw the pair away and make a new one.
+    - title: Short names
+      say: |-
+        You don't have to type the address each time. In the file `~/.ssh/config` you can give a computer a short name:
+
+        ```
+        Host pi5
+          HostName 192.168.1.35
+          User grayson
+        ```
+
+        Then `ssh pi5` is enough.
     - title: Clean up
-      run: |-
-        rm -f /tmp/walk_key /tmp/walk_key.pub /tmp/walk_sshcfg
-      say: |
-        Remove the throwaway key. (On your laptop, your real key in `~/.ssh/id_ed25519` is what lets you into your Pis.)
+      say: Put things back the way they were. Always tidy up after practice.
+      run: rm -f /tmp/walk_key /tmp/walk_key.pub /tmp/walk_sshcfg
+    remember:
+    - '`ssh USER@COMPUTER` logs you in, `exit` leaves.'
+    - '`.pub` = share it. The other one = never.'
+    - '`scp FILE pi5:/tmp/` copies a file over.'
+  vpc:
+    big: Companies rent a private network in the cloud. It has the same parts as the network in your house.
+    like: Renting an office floor. You get your own rooms, your own front door, and your own rules about who gets in.
+    words:
+    - [VPC, your own private network in the cloud]
+    - [public subnet, a part the internet can reach]
+    - [private subnet, a part it can't]
+    steps:
+    - title: Same parts, new names
+      say: |-
+        - Your home network = the **VPC**
+        - Your router's internet side = the **internet gateway**
+        - Your router swapping addresses = the **NAT gateway**
+        - A firewall on each computer = a **security group**
+
+        ![Your home network drawn as a cloud VPC.](img/home-vpc.svg)
+      ask:
+        q: What's a VPC?
+        choices:
+        - A private network in the cloud
+        - A kind of computer
+        - A password tool
+        answer: 0
+        why: Virtual private cloud.
+    - title: A front room and a back room
+      say: Put the website in the front room (public), so people can reach it. Put the database in the back room (private), so they can't.
+      ask:
+        q: Where does the database go?
+        choices:
+        - Private subnet
+        - Public subnet
+        - On your phone
+        answer: 0
+        why: Only the website needs to talk to it.
+    - title: Rooms have sizes
+      say: Cloud people start with one big group of addresses and cut it into rooms.
+      run: ipcalc 10.0.0.0/16 | grep -E 'Network|Hosts'; ipcalc 10.0.1.0/24 | grep -E 'Network|Hosts'
+      parts:
+      - [10.0.0.0/16, the whole floor]
+      - [10.0.1.0/24, one room]
+      - [grep -E, only show these lines]
+      see: The `/16` has over 65,000 addresses. The `/24` is one room in it, with 254.
+    - title: One tip
+      say: Don't use the same addresses as your house. If you ever connect the two, they clash. Two streets with the same name.
+    remember:
+    - VPC = your own network in the cloud.
+    - Website in the public part, database in the private part.
+  k8spath:
+    big: One click goes through six steps before your page shows up. If you know the steps, you know where to look when it breaks.
+    like: A pizza order. Phone, front desk, kitchen, oven, driver, your door. No pizza? Ask at each step.
+    words:
+    - [Service, a steady name in front of an app on your cluster]
+    - [pod, the running app itself]
+    steps:
+    - title: The whole trip
+      say: |-
+        Name lookup, Cloudflare, the tunnel, the Service, the pod, and back. We'll check each one on your real site.
+
+        ![One request's path through the cluster.](img/request-path.svg)
+    - title: 1. The name
+      say: First your browser looks up the number behind the name.
+      run: dig +short graysoncodes.org
+      parts:
+      - [dig +short, only show the number]
+      see: Cloudflare's numbers.
+    - title: 2. Cloudflare answers the door
+      say: That number belongs to Cloudflare. They answer first.
+      run: curl -sI https://graysoncodes.org | grep -iE '^(HTTP|server|cf-ray)'
+      parts:
+      - [grep -iE '...', only show these lines]
+      see: '`200`, and `server: cloudflare`.'
+    - title: 3. The tunnel into your house
+      say: Cloudflare sends the visitor to your house through a tunnel. This is your end of it.
+      run: kubectl -n graysoncodes get pods -o wide | grep -E 'NAME|cloudflared'
+      parts:
+      - [-n graysoncodes, only look at your website]
+      - [grep cloudflared, only show the tunnel]
+      see: The `cloudflared` apps. They hold the line between Cloudflare and your cluster.
+    - title: 4. The Service
+      say: In your cluster the visitor arrives at a Service. It knows where the app is.
+      run: dig +short web.graysoncodes.svc.cluster.local; kubectl -n graysoncodes get svc web
+      parts:
+      - [get svc web, show the Service called web]
+      see: 'The same number twice: once by name, once from the cluster itself.'
+    - title: 5. The pod
+      say: The app writes down each visit.
+      run: kubectl -n graysoncodes logs deploy/web --tail=5
+      parts:
+      - [logs, 'what did this app print?']
+      - [--tail=5, the last 5 lines]
+      see: The latest visits. One of them could be you.
+      ask:
+        q: Visitors see "502 Bad Gateway" from Cloudflare. What does it mean?
+        choices:
+        - Cloudflare works, but can't reach your app
+        - The visitor typed it wrong
+        - DNS is broken
+        answer: 0
+        why: So look at the tunnel and the pod.
+    remember:
+    - Name, Cloudflare, tunnel, Service, pod.
+    - Broken? Walk through them in order and check each one.
+  http:
+    big: Your browser sends a few lines of text, and the server sends a few lines and the page back. The first line has a number that says how it went.
+    like: Asking a librarian. "Here you go" (200), "it moved to that shelf" (301), "we don't have it" (404), "the library is on fire" (500).
+    words:
+    - [HTTP, the language of websites]
+    - [status code, the number that says how it went]
+    - [HTTPS, 'the same, but nobody in between can read it']
+    steps:
+    - title: The numbers
+      say: |-
+        The first digit says enough:
+
+        - **2..** it worked
+        - **3..** go look over there
+        - **4..** **you** made a mistake
+        - **5..** the **server** made a mistake
+      ask:
+        q: You get 503. Whose fault is it?
+        choices:
+        - The server's
+        - Yours
+        - Nobody's
+        answer: 0
+        why: Everything that starts with 5 is the server.
+    - title: Just the number
+      say: Ask for a page, but only show how it went.
+      run: curl -s -o /dev/null -w '%{http_code} in %{time_total}s\n' https://graysoncodes.org
+      parts:
+      - [-o /dev/null, throw the page away]
+      - [-w '...', 'and print this: the number and how long it took']
+      see: '`200`, in a fraction of a second.'
+    - title: The extra lines
+      say: Along with the page you get some lines about the page. Your browser hides them.
+      run: curl -sI https://graysoncodes.org
+      parts:
+      - [-I, only the lines before the page]
+      see: '`content-type` says what kind of page it is. These lines are called **headers**.'
+    - title: The padlock
+      say: |-
+        HTTPS proves two things: this really is that website, and nobody can read along. The proof is a **certificate**, and it has an end date.
+
+        ![HTTPS: the TLS handshake first, then normal HTTP inside it.](img/https.svg)
+      run: echo | openssl s_client -connect graysoncodes.org:443 -servername graysoncodes.org 2>/dev/null | openssl x509 -noout -subject -issuer -dates
+      parts:
+      - [openssl ..., show me the certificate]
+      see: Who it's for, who signed it, and until when. If it's past that date, your browser shows a big warning.
+      ask:
+        q: What does the padlock mean?
+        choices:
+        - Nobody in between can read it, and the site is who it says it is
+        - The site is honest
+        - The site is fast
+        answer: 0
+        why: A crook can also have a padlock. It only proves the name.
+    remember:
+    - 2 = good, 3 = moved, 4 = your mistake, 5 = the server's mistake.
+    - '`curl -I ADDRESS` shows the headers.'
+    - Certificates run out. Watch the date.

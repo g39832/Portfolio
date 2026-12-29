@@ -1,135 +1,162 @@
+# The easy lessons: what you see first on every lesson page. Written by hand, one small idea per step.
+# Format: README.md, "The easy lesson".
 module: security
 lessons:
   secrets:
-    - title: How breaches really happen
-      say: |
-        Most break-ins aren't clever hacks. They're a password left in a Git repo, a key printed in a log, or an account that could do far more than it needed to. Good habits stop almost all of it.
+    big: Most break-ins aren't clever. Somebody left a password lying around.
+    like: A key under the doormat. That's the first place they look.
+    words:
+    - [secret, 'a password, key or token']
+    - [base64, another way to write something. It's **not** a lock]
+    - [rotate, throw the old password away and make a new one]
+    steps:
+    - title: It looks scrambled
+      say: Kubernetes keeps passwords in a thing called a Secret.
+      run: cat ~/files/secret.yaml
+      parts:
+      - [cat, show the file]
+      see: A line with `password:` and a jumble of letters. Looks safe, right?
+    - title: It isn't
+      say: Here's another password that's written that way. One small command turns it back.
+      run: echo 'aHVudGVyMg==' | base64 -d; echo
+      parts:
+      - [base64 -d, write it back the normal way]
+      see: '`hunter2`. Anyone can do that. It''s not a lock, it''s another alphabet.'
+      ask:
+        q: Is base64 safe for a password?
+        choices:
+        - No, anyone can read it
+        - 'Yes'
+        - Only at night
+        answer: 0
+        why: It's only written differently.
+    - title: Find a leaked key
+      say: Keys for Amazon always start with `AKIA`. Is there one in this project?
+      run: grep -rn "AKIA" ~/project
+      parts:
+      - [grep -rn, 'look in every file, and show the line number']
+      see: There it is. Robots search GitHub for these all day, and find them within minutes.
+    - title: Now what?
+      say: |-
+        1. **Make a new one**, and switch the old one off
+        2. Then remove it from the files
+        3. Then find out how it got there
 
         ![When a secret leaks: revoke first, clean up second.](img/secret-leak.svg)
-    - title: Kubernetes Secrets aren't secret
-      say: |
-        A Kubernetes **Secret** stores passwords, but only **base64-encoded**. That's a way of writing data, not encryption. Look at this one.
-      run: |-
-        cat ~/files/secret.yaml
-      see: |
-        A `data:` section with values like `aHVudGVyMg==`. Looks scrambled, but isn't.
-    - title: Decode it
-      run: |-
-        echo 'aHVudGVyMg==' | base64 -d; echo
-      say: |
-        `base64 -d` decodes.
-      see: |
-        `hunter2`. Anyone who can read the Secret can read the password. That's why access to Secrets must be tightly limited. (This lab's account can't read your cluster's Secrets, on purpose.)
-    - title: Finding leaked keys
-      say: |
-        Leaked cloud keys have a recognisable shape. AWS access keys start with `AKIA`. `grep -r` searches every file in a folder.
-      run: |-
-        grep -rn "AKIA" ~/project
-      see: |
-        A file in `config/` with an AWS key in it. In a real repo you'd now: **1.** disable the key, **2.** make a new one, **3.** clean it out of the code and history. Scanners like **gitleaks** do this check on every push.
       ask:
-        q: Your teammate says "it's fine, the repo is private". Is the leaked key safe?
-        choices: ["No, rotate it now", "Yes, private repos are safe", "Only if nobody cloned it", "Yes, if you delete the file"]
+        q: You find your password on GitHub. What's first?
+        choices:
+        - Change the password
+        - Delete the file
+        - Tell nobody
         answer: 0
-        why: Private repos get shared, cloned and leaked, and history keeps the key even after you delete the file. Rotate first.
-    - title: What you learned
-      say: |
-        - base64 is not encryption. Limit who can read Secrets.
-        - Leaked key? Rotate first, clean up second. Scan with tools like gitleaks.
+        why: It's in the history, so deleting doesn't help.
+    remember:
+    - base64 is not a lock.
+    - Leaked? Change it first, clean up later.
   keys:
-    - title: Keys beat passwords
-      say: |
-        An **SSH key** is a pair: a **private** key that never leaves your computer, and a **public** key you can give to any server. The server checks you hold the private half without it ever being sent. It can't be guessed like a password.
-
-        ![Encoding, hashing, encryption and signing are different things.](img/hash-vs-encrypt.svg)
-    - title: Make a key pair
-      say: |
-        `ssh-keygen` makes one. `-t ed25519` is the modern type. `-N ""` means no passphrase (fine for practice). We'll put it in a scratch folder.
-      run: |-
-        mkdir -p ~/walk-keys && ssh-keygen -t ed25519 -N "" -C walk -f ~/walk-keys/id_walk -q && ls -l ~/walk-keys
-      check: |-
-        test -f ~/walk-keys/id_walk.pub
-      see: |
-        `id_walk` (private, `-rw-------`) and `id_walk.pub` (public, `-rw-r--r--`). ssh-keygen set the safe permissions for you.
-    - title: The public half
-      run: |-
-        cat ~/walk-keys/id_walk.pub
-      say: |
-        This is what you'd paste into GitHub or a server's `~/.ssh/authorized_keys`.
-      see: |
-        One line: `ssh-ed25519 AAAA... walk`. Safe to share.
-    - title: Hashes
-      say: |
-        A **hash** is a fingerprint of a file. Change one byte and the hash is completely different. Download pages publish hashes so you can check a file wasn't tampered with.
-      run: |-
-        sha256sum ~/files/release.tar.gz; echo "a" > ~/walk-keys/t.txt; sha256sum ~/walk-keys/t.txt; echo "b" > ~/walk-keys/t.txt; sha256sum ~/walk-keys/t.txt
-      see: |
-        Three long hex strings. The two tiny files differ by one letter, and their hashes share nothing.
-    - title: Strong random passwords
-      run: |-
-        openssl rand -base64 24
-      say: |
-        For passwords machines use, let the computer pick.
-      see: |
-        32 random characters. Your backup password was made this way.
+    big: A key pair proves who you are. A hash proves that a file wasn't changed.
+    like: 'A key pair is a padlock with its key. A hash is a wax seal: if it''s broken, somebody opened the letter.'
+    words:
+    - [public key, 'the padlock, share it']
+    - [private key, 'the key, never share it']
+    - [hash, the fingerprint of a file]
+    steps:
+    - title: Make a pair
+      say: The same as in the SSH lesson. One command, two files.
+      run: mkdir -p ~/walk-keys && ssh-keygen -t ed25519 -N "" -C walk -f ~/walk-keys/id_walk -q && ls -l ~/walk-keys
+      parts:
+      - [ssh-keygen -t ed25519, make a modern key pair]
+      see: Two files. `.pub` is the padlock.
+      check: test -f ~/walk-keys/id_walk.pub
       ask:
-        q: Which file do you put on a server so you can log in with your key?
-        choices: ["The `.pub` (public) key", "The private key", "Both", "Neither, SSH uses passwords"]
+        q: Which one do you put on GitHub?
+        choices:
+        - The .pub one
+        - The other one
+        - Both
         answer: 0
-        why: The public key goes on the server. The private key never leaves your machine.
+        why: The padlock goes out.
+    - title: The fingerprint of a file
+      say: '![Encoding, hashing, encryption and signing are different things.](img/hash-vs-encrypt.svg)'
+      run: sha256sum ~/files/release.tar.gz; echo "a" > ~/walk-keys/t.txt; sha256sum ~/walk-keys/t.txt; echo "b" > ~/walk-keys/t.txt; sha256sum ~/walk-keys/t.txt
+      parts:
+      - [sha256sum, give me the fingerprint]
+      - ['"a", then "b"', a file that changes by one letter]
+      see: Three codes. One letter changed, and the whole fingerprint is different.
+    - title: What's that good for?
+      say: A website puts the fingerprint next to a download. You make one of your file too. The same? Then nobody changed it on the way.
+      ask:
+        q: The fingerprints don't match. What do you do?
+        choices:
+        - Don't use the file
+        - Use it anyway
+        - Rename it
+        answer: 0
+        why: It's not the file they meant to give you.
+    - title: A good password
+      say: Don't make one up. Let the computer do it.
+      run: openssl rand -base64 24
+      parts:
+      - [openssl rand, something random]
+      see: Nobody will ever guess that. Keep it in a password manager.
     - title: Clean up
-      run: |-
-        rm -rf ~/walk-keys
-      say: |
-        Delete the practice keys.
-    - title: What you learned
-      say: |
-        - SSH keys: private stays home, public goes on servers. Use ed25519.
-        - `sha256sum` fingerprints files. `openssl rand -base64 24` makes strong secrets.
+      say: Put things back the way they were. Always tidy up after practice.
+      run: rm -rf ~/walk-keys
+    remember:
+    - '`.pub` = share, the other one = never.'
+    - Same fingerprint, same file.
   least:
-    - title: Two big ideas
-      say: |
-        **Least privilege**: everything (people, apps, accounts) gets only the access it needs.
+    big: Give everyone only what they need, and don't trust one lock to do it all.
+    like: 'A castle: a moat, a wall, a gate, a guard. Getting past one isn''t enough.'
+    words:
+    - [least privilege, only the access you need]
+    - [defense in depth, several locks in a row]
+    steps:
+    - title: What may you do here?
+      say: You can ask Kubernetes what you're allowed to do.
+      run: 'for ns in playground graysoncodes; do echo "$ns: create pods=$(kubectl auth can-i create pods -n $ns), read secrets=$(kubectl auth can-i get secrets -n $ns)"; done'
+      parts:
+      - [kubectl auth can-i, 'am I allowed to...?']
+      see: '`yes` for the playground, `no` for the rest. If someone breaks into this lab, they can''t touch your website.'
+      ask:
+        q: Why may this lab only change the playground?
+        choices:
+        - So a mistake or a break-in can't do much
+        - It's slower otherwise
+        - To annoy you
+        answer: 0
+        why: That's least privilege.
+    - title: Not as root
+      say: And who are you on this computer?
+      run: id
+      parts:
+      - [id, 'who am I, and in which groups?']
+      see: '`uid=1000`. You''re a normal user. A program that''s hacked is then a normal user too.'
+    - title: Your own castle
+      say: |-
+        You have quite a few locks:
 
-        **Defence in depth**: several layers of protection, so when one fails, the next still holds.
+        - **Cloudflare tunnel**: no open door at home
+        - **CrowdSec**: throws out troublemakers
+        - **Tailscale**: only your devices reach the control panels
+        - **Backups**: for when it goes wrong anyway
 
         ![Defense in depth: several layers, each assuming the outer one failed.](img/defense-depth.svg)
-    - title: Least privilege on your cluster
-      say: |
-        This lab's account was set up with least privilege. Ask what it may do.
-      run: "for ns in playground graysoncodes; do echo \"$ns: create pods=$(kubectl auth can-i create pods -n $ns), read secrets=$(kubectl auth can-i get secrets -n $ns)\"; done"
-      see: |
-        It can create pods only in `playground`, and read Secrets nowhere. If this terminal were hacked, the damage stops there.
-    - title: Not running as root
-      say: |
-        Containers should run as a normal user, not **root** (user 0). Check which user this lab runs as.
-      run: |-
-        id
-      see: |
-        `uid=1000(learner)`: not root.
-    - title: Your layers
-      say: |
-        Your homelab has many layers already:
-
-        1. **Cloudflare Tunnel**: no ports open on your router.
-        2. **CrowdSec**: reads logs, bans attackers at Cloudflare.
-        3. **Tailscale**: admin tools are only reachable from your own devices.
-        4. **RBAC**: accounts like this one can only touch what they need.
-        5. **Non-root containers** and pod security rules.
-        6. **Backups**: if everything else fails, you can restore.
-
-        Let's see the watchman, CrowdSec.
-      run: |-
-        kubectl -n crowdsec get pods -o wide
-      see: |
-        An agent on every node reading logs, and the LAPI that makes ban decisions.
+    - title: Meet the guard
+      say: CrowdSec watches who's knocking. See if it's awake.
+      run: kubectl -n crowdsec get pods -o wide
+      parts:
+      - [-n crowdsec, look in the folder called crowdsec]
+      see: '`crowdsec` runs on each computer and reads along in the logs.'
       ask:
-        q: An attacker finds a bug in your website. What stops them reaching your Pi-hole admin page?
-        choices: ["It's only reachable over Tailscale, not the internet", "Nothing", "The website's password", "Cloudflare's cache"]
+        q: One lock breaks. Why isn't that a disaster?
+        choices:
+        - There are others behind it
+        - It is a disaster
+        - Locks don't break
         answer: 0
-        why: Defence in depth. Only the website is public; everything else needs your Tailscale network.
-    - title: What you learned
-      say: |
-        - Least privilege: `kubectl auth can-i` shows what an account may do.
-        - Run containers as non-root.
-        - Defence in depth: tunnel, CrowdSec, Tailscale, RBAC, non-root, backups.
+        why: That's why you have several.
+    remember:
+    - Only what's needed, for people and for programs.
+    - Several locks, so one can fail.

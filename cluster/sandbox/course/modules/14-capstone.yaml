@@ -9,9 +9,9 @@ intro: |
   Each project is a real piece of a professional platform. Write down what you did in the Portfolio repo (YAML in `cluster/k8s/`, a README section) and commit it. That's part of the job too.
 lessons:
   - id: gitops
-    title: "Project: GitOps with Argo CD"
-    minutes: 60
-    teach: |
+    title: 'Project: Git runs the show'
+    minutes: 7
+    deep: |
       > **In plain words:** GitOps means Git is the single source of truth for the cluster. Argo CD watches the repository and makes the cluster match it, so every change is a commit and rolling back is a revert.
 
       ![GitOps: Argo CD makes the cluster match Git.](img/gitops.svg)
@@ -69,9 +69,9 @@ lessons:
         check: "kubectl get deploy,svc,cm -A -o json 2>/dev/null | jq -e '[.items[] | select(.metadata.namespace != \"argocd\") | select((.metadata.annotations // {}) | has(\"argocd.argoproj.io/tracking-id\")) ] | length > 0' >/dev/null || kubectl get deploy -A -l app.kubernetes.io/instance --no-headers 2>/dev/null | grep -v '^argocd ' | grep -q ."
 
   - id: metrics
-    title: "Project: metrics and dashboards in the cluster"
-    minutes: 60
-    teach: |
+    title: 'Project: your own dashboards'
+    minutes: 6
+    deep: |
       > **In plain words:** This project installs the full monitoring stack with one Helm chart: Prometheus to collect numbers, Grafana to graph them, and Alertmanager to tell you when something is wrong.
 
       ![What kube-prometheus-stack installs and how the parts connect.](img/monitoring-stack.svg)
@@ -124,9 +124,9 @@ lessons:
         check: "kubectl get svc -A -l app.kubernetes.io/name=grafana -o jsonpath='{.items[*].spec.type}' 2>/dev/null | grep -q NodePort"
 
   - id: sealed
-    title: "Project: secrets that can live in Git"
-    minutes: 40
-    teach: |
+    title: 'Project: passwords that can go in Git'
+    minutes: 9
+    deep: |
       > **In plain words:** Normal Secrets can't go in Git because anyone can decode them. Sealed Secrets locks a secret with the cluster's public key so the locked version is safe to commit; only the cluster can unlock it.
 
       ![Sealed Secrets: encrypt with the public key, only the cluster can open it.](img/sealed-secrets.svg)
@@ -172,9 +172,9 @@ lessons:
         solve: "skip"
 
   - id: postmortem
-    title: "Project: break it on purpose, then write the postmortem"
-    minutes: 45
-    teach: |
+    title: 'Project: break it on purpose'
+    minutes: 6
+    deep: |
       > **In plain words:** Here you break something on purpose, in a safe place, with a plan, then write up what happened like a real incident. Practising when it's calm is how you stay calm when it's real.
 
       Things will break. What makes someone senior is how they respond, and what they change afterwards. **Chaos engineering** means breaking things on purpose, in a controlled way, to find weak spots before they find you.

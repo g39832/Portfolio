@@ -1,411 +1,332 @@
+# The easy lessons: what you see first on every lesson page. Written by hand, one small idea per step.
+# Format: README.md, "The easy lesson".
 module: bash
 lessons:
-  safe:
-    - title: What Bash is
-      say: |
-        **Bash** is the program that reads what you type in the terminal and runs it. It's called a **shell**. A **Bash script** is just those same commands saved in a file, so a computer can run them for you, the same way every time.
+  first:
+    big: A script is a list of commands saved in a file, so the computer can run them all for you.
+    like: A morning routine written on a sticky note. You don't have to remember it, you just follow the note.
+    words:
+    - [script, a file with commands in it]
+    - [bash, 'the program that reads your commands, in the terminal and in scripts']
+    - [comment, 'a line that starts with `#`. It''s a note for people, bash skips it']
+    steps:
+    - title: Write one
+      say: This makes a file with three lines in it.
+      run: printf '#!/bin/bash\n# my first script\necho "Hello from a script"\n' > walk-hi.sh; cat walk-hi.sh
+      parts:
+      - [printf '...', print this text. `\n` means "new line"]
+      - ['> walk-hi.sh', put it in this file]
+      see: Line 1 says "read me with bash". Line 2 is a comment. Line 3 prints something.
+      check: test -f walk-hi.sh
+    - title: Run it
+      say: You have a file with commands in it. Now let bash read it and do what it says.
+      run: bash walk-hi.sh
+      parts:
+      - [bash walk-hi.sh, 'bash, please read this file and do what it says']
+      see: '`Hello from a script`. That''s your first one.'
+    - title: Run it like a program
+      say: Real programs don't need the word `bash` in front. Give the file permission to run, and then call it by name.
+      run: chmod +x walk-hi.sh && ./walk-hi.sh
+      parts:
+      - [chmod +x, this file may be run]
+      - [./, the one right here in this folder]
+      see: The same hello.
+      ask:
+        q: '`./walk-hi.sh` says "Permission denied". What''s missing?'
+        choices:
+        - chmod +x
+        - A comment
+        - The internet
+        answer: 0
+        why: The file needs permission to run.
+    - title: Put an answer inside a sentence
+      say: '`$( )` runs a command and drops its answer right there in the text.'
+      run: echo "This computer has $(nproc) cores"
+      parts:
+      - [echo, print]
+      - [$(nproc), 'run nproc, and put its answer here']
+      see: The sentence, with a real number in it.
+    - title: Clean up
+      say: Put things back the way they were. Always tidy up after practice.
+      run: rm -f walk-hi.sh
+      parts:
+      - [rm -f, 'delete, and don''t complain if it''s already gone']
+    remember:
+    - A script is commands in a file. The first line is `#!/bin/bash`.
+    - '`chmod +x FILE`, then `./FILE`.'
+    - '`$(command)` puts a command''s answer into your text.'
+  vars:
+    big: A variable is a box with a name on it. You put something in, and use the name later.
+    like: A labelled jar in the kitchen. The label says SUGAR. What's inside can change, the label stays.
+    words:
+    - [variable, a name that holds a value]
+    - [value, what's in the box]
+    steps:
+    - title: Make one, use one
+      say: You give the box a name and put something in it. With a `$` you get it out again.
+      run: server=pihole; echo "checking $server"
+      parts:
+      - [server=pihole, put "pihole" in a box called server]
+      - [$server, what's in the box]
+      see: '`checking pihole`. Bash swapped `$server` for what''s inside.'
+    - title: The mistake everyone makes
+      say: Put spaces around the `=` and it breaks.
+      run: server = pihole
+      parts:
+      - [server = pihole, with spaces around the `=`. That's the mistake]
+      see: '`server: command not found`. Bash thinks `server` is a command. So: **no spaces around the `=`**.'
+    - title: Put quotes around it
+      say: If the value has a space in it, bash cuts it in two. Quotes keep it in one piece.
+      run: f="my notes.txt"; printf '[%s]\n' $f; printf '[%s]\n' "$f"
+      parts:
+      - ['printf ''[%s]\n''', print each thing it gets between brackets]
+      - [$f, without quotes]
+      - ['"$f"', with quotes]
+      see: First two pieces, `[my]` and `[notes.txt]`. Then one piece, `[my notes.txt]`. So always write `"$f"`.
+      ask:
+        q: Which one is safe if the name has a space in it?
+        choices:
+        - rm "$f"
+        - rm $f
+        - rm f
+        answer: 0
+        why: The quotes keep the name in one piece.
+    - title: Fill a box with a command's answer
+      say: You don't have to type what goes in. A command can fill the box for you.
+      run: n=$(wc -l < data/servers.txt); echo "There are $n servers"
+      parts:
+      - [wc -l < data/servers.txt, count the lines in this file]
+      - [n=$( ... ), put the answer in a box called n]
+      see: '`There are 5 servers`.'
+    - title: A backup value
+      say: Sometimes a box might be empty. `:-` gives it a backup.
+      run: unset PORT; echo "port ${PORT:-8080}"
+      parts:
+      - [unset PORT, empty the box]
+      - ['${PORT:-8080}', 'use PORT, or 8080 if there isn''t one']
+      see: '`port 8080`. You''ll see this in a lot of real scripts.'
+    remember:
+    - '`name=value`, no spaces. Use it as `"$name"`, with quotes.'
+    - '`n=$(command)` stores an answer.'
+    - '`${NAME:-backup}` has a plan B.'
+  ifs:
+    big: '`if` runs a command and looks at one thing: did it work? Yes goes one way, no goes the other.'
+    like: Checking the fridge. Is there milk? Then make cereal. If not, go to the store.
+    words:
+    - [exit code, 'the number a command leaves behind. 0 = it worked, anything else = it didn''t']
+    - ['`$?`', the exit code of the last command]
+    steps:
+    - title: Every command says yes or no
+      say: When a command is done, it leaves a number. You don't see it, unless you ask.
+      run: 'ls /etc > /dev/null; echo "ls /etc: $?"; ls /nope 2>/dev/null; echo "ls /nope: $?"'
+      parts:
+      - [ls /etc, this folder exists]
+      - [ls /nope, this one doesn't]
+      - ['$?', 'did the last one work?']
+      see: '`0` for the first one, `2` for the second. Remember: **0 is good**.'
+    - title: Use it in an if
+      say: |-
+        Is pihole in the list of servers?
 
-        Almost every DevOps job runs on small scripts like these: deploy steps, backup jobs, CI pipelines. This lesson is about writing them so they fail **safely** instead of doing damage.
+        ![if runs a command and looks at its exit code](img/if-flow.svg)
+      run: if grep -q pihole data/servers.txt; then echo "pihole is listed"; else echo "pihole is missing"; fi
+      parts:
+      - [if ... ; then, 'if this works, do the next part']
+      - [grep -q, 'search quietly, just say yes or no']
+      - [else, otherwise]
+      - [fi, the end of the if (it's "if" backwards)]
+      see: '`pihole is listed`.'
+    - title: Ask about a file
+      say: Square brackets ask a question. `-f` means "is this a file?"
+      run: if [ -f data/servers.txt ]; then echo "it's there"; else echo "it's not there"; fi
+      parts:
+      - ['[ -f NAME ]', 'is there a file with this name?']
+      see: '`it''s there`. Other questions: `-d` is it a folder, `-eq` are these numbers equal, `-gt` is it greater than.'
+      ask:
+        q: What does `[ -d backups ]` ask?
+        choices:
+        - Is there a folder called backups?
+        - Delete backups?
+        - Is backups empty?
+        answer: 0
+        why: d for directory, another word for folder.
+    - title: Mind the spaces
+      say: Brackets need space around them, inside and outside.
+      run: x=1; [$x = 1] ; echo "---"; [ "$x" = 1 ] && echo "ok with spaces"
+      parts:
+      - ['[$x = 1]', 'no space after the `[`. Wrong']
+      - ['[ "$x" = 1 ]', spaces inside the brackets. Right]
+      see: The first one fails with an odd error. The second works. If you get `command not found` with a `[` in it, you forgot a space.
+    - title: Tell others it failed
+      say: Your script leaves a number behind too. End it with `exit 1` when something went wrong.
+      run: bash -c 'echo "doing work"; exit 3'; echo "the script returned $?"
+      parts:
+      - [exit 3, stop here and leave the number 3]
+      see: '`the script returned 3`. Other programs look at this number to see if your script worked.'
+    remember:
+    - 0 = worked, anything else = didn't.
+    - '`if COMMAND; then ... else ... fi`'
+    - '`[ -f FILE ]` with spaces. `exit 1` = "I failed".'
+  loops:
+    big: A loop does the same thing for every item in a list, so you don't type it ten times.
+    like: Handing out flyers. The same move at every door, until you run out of doors.
+    words:
+    - [loop, commands that repeat]
+    - [function, 'a few commands with a name, so you can reuse them']
+    steps:
+    - title: Your first loop
+      say: '![A for loop runs the same lines once per item](img/loop-flow.svg)'
+      run: for s in web blog ledger; do echo "checking $s"; done
+      parts:
+      - [for s in web blog ledger, 'take each word, one at a time, and call it s']
+      - [do ... done, the part that repeats]
+      - [$s, the word whose turn it is]
+      see: Three lines, one for each word.
+    - title: Go through files
+      say: A star makes the list for you.
+      run: 'for f in scripts/*.sh; do echo "script: $f"; done'
+      parts:
+      - [scripts/*.sh, every file in scripts that ends in .sh]
+      see: One line for each script. Swap `echo` for a real command and you've done something to all of them.
+    - title: Go through the lines of a file
+      say: A file with one thing on each line, and you want to do something with every line.
+      run: 'while read -r s; do echo "server: $s"; done < data/servers.txt'
+      parts:
+      - [while read -r s, 'read one line, call it s, until there are no more']
+      - [< data/servers.txt, read from this file]
+      see: One line for each server.
+      ask:
+        q: You have a file with 50 server names, one per line. Which loop?
+        choices:
+        - while read
+        - if
+        - You type it 50 times
+        answer: 0
+        why: It reads one line at a time.
+    - title: Give commands a name
+      say: A **function** is a small command you make yourself.
+      run: greet() { echo "Hello, $1"; }; greet Pi5; greet minipc
+      parts:
+      - ['greet() { ... }', make a command called greet]
+      - [$1, the first word you put after it]
+      see: '`Hello, Pi5`, then `Hello, minipc`. Same function, different word.'
+    remember:
+    - '`for x in a b c; do ... done`'
+    - '`while read -r line; do ... done < FILE` goes line by line.'
+    - A function is your own command. `$1` is the first word after it.
+  safe:
+    big: By default a script keeps going after an error. One line at the top makes it stop instead.
+    like: Building a shelf. If step 2 goes wrong, you don't want someone to carry on with step 3 and hang it on the wall.
+    words:
+    - [strict mode, 'the line `set -euo pipefail`, which makes a script stop at the first problem']
+    - [shellcheck, a tool that reads your script and points out mistakes]
+    steps:
+    - title: Read this script
+      say: It should go into a folder and put something there.
+      run: cat scripts/deploy.sh
+      parts:
+      - [cat, 'show the file, don''t run it']
+      see: Look at the `cd` line. That folder doesn't exist.
+    - title: Watch it go wrong
+      say: Now run it, and look at what it does **after** the mistake.
+      run: 'bash scripts/deploy.sh; echo "exit code: $?"'
+      parts:
+      - [bash scripts/deploy.sh, run it]
+      - ['$?', 'did it work?']
+      see: 'An error, and then it **carries on**, in the wrong folder. Then it says `0`: "all fine!" That''s the worst kind of broken. Nobody notices.'
+      ask:
+        q: The folder didn't exist. What did the script do?
+        choices:
+        - Kept going in the wrong folder
+        - Stopped
+        - Made the folder
+        answer: 0
+        why: That's what bash does unless you tell it to stop.
+    - title: One line fixes it
+      say: |-
+        Make a copy with strict mode at the top.
 
         ![What strict mode (set -euo pipefail) changes.](img/strict-mode.svg)
-    - title: Variables
-      say: |
-        A **variable** is a named box holding some text. You set one with `name=value` (no spaces around `=`), and read it with `$name`.
-      run: 'city="Bowling Green"; echo "I live in $city"'
-      see: |
-        `I live in Bowling Green`. Bash swapped `$city` for what's in the box.
-    - title: Why quotes matter
-      say: |
-        Without quotes, Bash splits a variable's value on spaces. `ls $city` would look for two things, `Bowling` and `Green`. With quotes, `"$city"` stays one piece.
-
-        `printf '[%s]\n'` prints each argument it gets inside brackets, so we can count them:
-      run: 'city="Bowling Green"; printf "[%s]\n" $city; echo ---; printf "[%s]\n" "$city"'
-      see: |
-        Without quotes: two lines, `[Bowling]` and `[Green]`. With quotes: one line, `[Bowling Green]`. Now imagine `rm -rf $folder` where the folder name has a space in it. **Always quote your variables.**
-    - title: Exit codes
-      say: |
-        Every command finishes with a number called an **exit code**: `0` means it worked, anything else means it failed. `$?` holds the last command's code.
-      run: |-
-        ls ~ > /dev/null; echo "ls exit code: $?"; ls /nope 2> /dev/null; echo "failed ls exit code: $?"
-      see: |
-        `0` for the `ls` that worked, then a non-zero number (usually `2`) for the one that failed. `/dev/null` is a black hole: anything sent there disappears.
-
-        CI systems, Kubernetes health checks and `if` statements all decide "did it work?" by looking at this number.
-    - title: The dangerous script
-      say: |
-        Look at this pretend deploy script. Read it carefully.
-      run: |-
-        cat scripts/deploy.sh
-      see: |
-        It tries to `cd` into a folder that doesn't exist, then carries on "deploying" anyway. If the next line were `rm -rf *`, it would delete files in **the wrong folder**.
-    - title: Watch it carry on
-      say: |
-        Run it, then print its exit code.
-      run: 'bash scripts/deploy.sh; echo "exit code: $?"'
-      see: |
-        An error from `cd`, and then `deploying from /work/bash`. It kept going in the wrong place and **exited 0**, so anything running it thinks it worked. That's the worst kind of failure: a silent one.
-    - title: Strict mode
-      say: |
-        Put this line right under the shebang of every script:
-
-        ```
-        set -euo pipefail
-        ```
-
-        - `-e`: stop at the first command that fails
-        - `-u`: using a variable that was never set is an error (catches typos)
-        - `-o pipefail`: in `a | b`, fail if **any** part fails, not just the last
-
-        Let's make a safe copy of the deploy script with strict mode added. `sed` edits text: here it inserts a line after line 1.
-      run: |-
-        sed '1a set -euo pipefail' scripts/deploy.sh > ~/walk-deploy.sh && head -3 ~/walk-deploy.sh
-      check: |-
-        grep -q 'set -euo pipefail' ~/walk-deploy.sh
-      see: |
-        The shebang, then `set -euo pipefail`, then the `cd` line.
-    - title: Now it stops
-      say: |
-        Run the safe copy the same way.
+      run: sed '1a set -euo pipefail' scripts/deploy.sh > ~/walk-deploy.sh && head -3 ~/walk-deploy.sh
+      parts:
+      - [sed '1a ...', add this line after line 1]
+      - [set -e, stop at the first error]
+      - [-u, stop if a variable is empty (often a typo)]
+      - [-o pipefail, stop if any part of a pipe fails]
+      see: The new line is right under the `#!/bin/bash`. Put it in every script you write.
+      check: grep -q 'set -euo pipefail' ~/walk-deploy.sh
+    - title: Run the safe one
+      say: The same script, but now with that one line at the top. See if it stops this time.
       run: 'bash ~/walk-deploy.sh; echo "exit code: $?"'
-      see: |
-        The `cd` error, and then it **stops**. No "deploying" line, and a non-zero exit code. A pipeline running this would turn red, and someone would look. That's what you want.
-    - title: A robot that reads your scripts
-      say: |
-        **ShellCheck** reads a script and points out mistakes, each with a code like `SC2086`. Let's run it on the broken copy script.
-      run: |-
-        shellcheck scripts/broken.sh
-      see: |
-        Several warnings, each with a line number, a code and a short explanation. SC2086 means "double-quote this to stop it splitting". Fixing them is your first task. Search "shellcheck SC2086" any time you want the full explanation.
-      ask:
-        q: A script runs `cd /backups` (which fails), then `rm -rf old/`. What stops the `rm` from running in the wrong folder?
-        choices: ["`set -e` at the top", "Running it with `sudo`", "Putting it in a folder called scripts", "`echo` before each line"]
-        answer: 0
-        why: "With `set -e`, the failed `cd` stops the script right there. (Even safer: `cd /backups || exit 1`.)"
+      parts:
+      - [bash ~/walk-deploy.sh, run the script]
+      - ['echo "exit code: $?"', show the number it left behind]
+      see: The error, and then it **stops**. And the number isn't 0, so everyone can see it failed.
+    - title: Let a tool check it
+      say: You don't have to spot every mistake yourself. There's a tool that reads your script and warns you.
+      run: shellcheck scripts/broken.sh
+      parts:
+      - [shellcheck, read this script and tell me what's wrong]
+      see: A few warnings with line numbers. Mostly "put quotes around this".
     - title: Clean up
-      say: |
-        Remove the copy you made, so your home folder stays tidy.
-      run: |-
-        rm ~/walk-deploy.sh && ls ~
-    - title: What you learned
-      say: |
-        - Variables: `name=value`, read with `"$name"`. **Always quote.**
-        - Exit codes: `0` = worked. `$?` holds the last one.
-        - Start every script with `#!/bin/bash` and `set -euo pipefail`.
-        - Run `shellcheck` on your scripts and fix what it says.
+      say: Put things back the way they were. Always tidy up after practice.
+      run: rm ~/walk-deploy.sh
+    remember:
+    - 'Line 1: `#!/bin/bash`. Line 2: `set -euo pipefail`.'
+    - A script that stops is better than one that carries on wrong.
+    - Run `shellcheck FILE` on everything.
   tools:
-    - title: Scripts need input
-      say: |
-        A useful script works on whatever you give it: a server name, a file, a setting. There are three main ways to get input in: **arguments** (words after the script's name), **environment variables**, and **files**.
-
-        ![Where a script's inputs come from, and its exit code going out.](img/script-inputs.svg)
-    - title: Arguments
-      say: |
-        Inside a script, `$1` is the first word after its name, `$2` the second, and `$#` how many there are. Let's write a tiny script that greets whoever you name.
-      run: |-
-        mkdir -p ~/walk && printf '#!/bin/bash\nset -euo pipefail\necho "Hello, $1! You gave me $# argument(s)."\n' > ~/walk/greet.sh && chmod +x ~/walk/greet.sh && ~/walk/greet.sh Grayson
-      check: |-
-        test -x ~/walk/greet.sh
-      see: |
-        `Hello, Grayson! You gave me 1 argument(s).`
-    - title: Forgetting the argument
-      say: |
-        Run it again with nothing after it.
-      run: |-
-        ~/walk/greet.sh
-      see: |
-        An error like `$1: unbound variable`. That's strict mode's `-u` catching it. Better than greeting nobody, but the message isn't friendly. Good scripts check first and print a **usage** line.
-    - title: Checking the input
-      say: |
-        `if [ $# -lt 1 ]` means "if the number of arguments is **l**ess **t**han 1". `>&2` sends the message to the error stream, and `exit 1` reports failure.
-      run: |-
-        printf '#!/bin/bash\nset -euo pipefail\nif [ $# -lt 1 ]; then echo "usage: greet.sh NAME" >&2; exit 1; fi\necho "Hello, $1!"\n' > ~/walk/greet.sh && ~/walk/greet.sh; echo "exit code: $?"
-      see: |
-        `usage: greet.sh NAME` and exit code `1`. Clear, and it fails properly.
-    - title: Environment variables
-      say: |
-        **Environment variables** are settings handed to a program from outside. Docker and Kubernetes configure apps this way. `${APP_ENV:-dev}` means "use `APP_ENV` if it's set, otherwise use `dev`".
-      run: "bash -c 'echo \"env=${APP_ENV:-dev}\"'; APP_ENV=prod bash -c 'echo \"env=${APP_ENV:-dev}\"'"
-      see: |
-        `env=dev` the first time (nothing set, so the default), then `env=prod`. Putting `APP_ENV=prod` in front of a command sets it for that one command only.
-    - title: Loops over a file
-      say: |
-        This lab has a list of server names, one per line. A `while read` loop handles one line at a time.
-      run: 'while read -r name; do echo "checking $name"; done < data/servers.txt'
-      see: |
-        `checking web`, `checking blog` and so on, one per server. `< file` feeds the file into the loop. Swap `echo` for a real health check and you have a monitoring script.
-    - title: Loops over a list
-      say: |
-        A `for` loop goes through a list of words you type out.
-      run: 'for n in 1 2 3; do echo "round $n"; done'
-      see: |
-        `round 1`, `round 2`, `round 3`.
-    - title: Temp files and cleanup
-      say: |
-        Scripts often need a scratch file. `mktemp` makes one with a unique name. `trap '...' EXIT` runs a command when the script ends, however it ends (finished, failed or Ctrl+C), so the scratch file is always removed.
-      run: "bash -c 'tmp=$(mktemp); trap \"rm -f $tmp; echo cleaned up $tmp\" EXIT; echo working in $tmp; false'"
-      see: |
-        `working in /tmp/tmp.XXXX`, then `cleaned up /tmp/tmp.XXXX`, even though the script failed (`false` always fails). Your backup jobs on the cluster use this same pattern, so a half-finished backup is never left lying around.
+    big: A good script works on whatever you give it. You put words after its name, and it picks them up as `$1`, `$2` and so on.
+    like: A vending machine. The machine is always the same. What you get depends on the button you press.
+    words:
+    - [argument, a word you put after the script's name]
+    - [environment variable, a setting given to a program from outside]
+    steps:
+    - title: Give it a name
+      say: '![Where a script''s inputs come from, and its exit code going out.](img/script-inputs.svg)'
+      run: mkdir -p ~/walk && printf '#!/bin/bash\nset -euo pipefail\necho "Hello, $1! You gave me $# argument(s)."\n' > ~/walk/greet.sh && chmod +x ~/walk/greet.sh && ~/walk/greet.sh Grayson
+      parts:
+      - [$1, the first word after the script's name]
+      - [$#, how many words there were]
+      see: '`Hello, Grayson!` You put the name in from outside.'
+      check: test -x ~/walk/greet.sh
+    - title: Forget the name
+      say: Now run it with nothing behind it. What does it do?
+      run: ~/walk/greet.sh
+      parts:
+      - [~/walk/greet.sh, 'the script, with no name after it']
+      see: An error about `$1`. It stopped, which is good. But the message doesn't help anyone. Let's fix that.
+    - title: Say what you need
+      say: Check first, and explain how to use it.
+      run: 'printf ''#!/bin/bash\nset -euo pipefail\nif [ $# -lt 1 ]; then echo "usage: greet.sh NAME" >&2; exit 1; fi\necho "Hello, $1!"\n'' > ~/walk/greet.sh && ~/walk/greet.sh; echo "exit code: $?"'
+      parts:
+      - ['if [ $# -lt 1 ]', if there's fewer than 1 word]
+      - ['>&2', print it as an error message]
+      - [exit 1, 'stop, and say it failed']
+      see: '`usage: greet.sh NAME`. Now anybody knows what to do.'
       ask:
-        q: "Your script needs a `PORT` setting, and should use `8080` if none is given. Which line does that?"
-        choices: ['port="${PORT:-8080}"', 'port="$PORT 8080"', 'port=8080 || $PORT', 'port="${8080:-PORT}"']
+        q: What does `$1` hold in `./greet.sh Sam`?
+        choices:
+        - Sam
+        - greet.sh
+        - '1'
         answer: 0
-        why: "`${PORT:-8080}` uses `PORT` when it's set, and `8080` when it isn't."
-    - title: What you learned
-      say: |
-        - `$1`, `$2`, `$#`, `"$@"`: arguments. Check them, and print a usage line to `>&2`.
-        - `${VAR:-default}`: settings from the environment, with a fallback.
-        - `while read -r line; do ...; done < file` and `for x in a b c; do ...; done`.
-        - `mktemp` + `trap '...' EXIT` to always clean up.
-
-  first:
-    - title: From typing to automating
-      say: |
-        So far you've typed commands one at a time. A **script** is just those commands saved in a file, so the computer can type them for you, the same way every time.
-
-        ![What happens when you run ./hello.sh](img/script-run.svg)
-    - title: Write a tiny script
-      say: |
-        `printf` writes text into a file; `\n` means "new line". This makes a three-line script in a scratch file.
-      run: |-
-        printf '#!/bin/bash\n# my first script\necho "Hello from a script"\n' > walk-hi.sh; cat walk-hi.sh
-      see: |
-        The shebang (`#!/bin/bash`), a comment, and one command.
-      check: |-
-        test -f walk-hi.sh
-    - title: Run it with bash
-      say: |
-        `bash file` reads the file and runs its lines. No special permission needed.
-      run: |-
-        bash walk-hi.sh
-      see: |
-        `Hello from a script`.
-    - title: Run it directly
-      say: |
-        Now try running the file itself with `./`.
-      run: |-
-        ./walk-hi.sh
-      see: |
-        `Permission denied`. The file isn't marked as a program yet.
-      ask:
-        q: What's missing?
-        choices: [The execute bit (chmod +x), A .exe extension, sudo]
-        answer: 0
-        why: Linux runs a file directly only if it has the x permission.
-    - title: Give it the execute bit
-      run: |-
-        chmod +x walk-hi.sh && ./walk-hi.sh
-      say: |
-        `chmod +x` adds execute permission. Then `./` runs it: the kernel reads the shebang and hands the file to bash.
-      see: |
-        `Hello from a script`. It's now a program.
-    - title: Command substitution
-      say: |
-        `$(command)` runs a command and puts its output into the line. Scripts use it constantly.
-      run: |-
-        echo "This machine has $(nproc) cores and runs kernel $(uname -r)"
-      see: |
-        Real values filled in where the `$( )` parts were.
-    - title: Where commands come from
-      say: |
-        When you type `ls`, bash searches the folders in `$PATH`. `type` shows where it found a command.
-      run: |-
-        echo "$PATH" | tr ':' '\n'; type ls nproc
-      see: |
-        The PATH folders, one per line, then where `ls` and `nproc` live (`/usr/bin`). The current folder isn't in PATH, which is why you need `./`.
-    - title: Clean up
-      run: |-
-        rm -f walk-hi.sh; ls scripts
-      say: |
-        Remove the scratch script and look at the lab's `scripts` folder, where your task scripts will go.
-      see: |
-        The lab's own scripts. Next, the chapter, then write `hello.sh` for real in the tasks.
-
-  vars:
-    - title: Boxes with names
-      say: |
-        A **variable** is a name holding some text. Bash replaces `$name` with the value before it runs the line.
-    - title: Make one
-      say: |
-        No spaces around `=`.
-      run: |-
-        server=pihole; echo "checking $server"
-      see: |
-        `checking pihole`.
-    - title: The classic mistake
-      say: |
-        Now with spaces around `=`.
-      run: |-
-        server = pihole
-      see: |
-        `server: command not found`. Bash thought `server` was a command. **No spaces around `=`.**
-    - title: Three kinds of quotes
-      say: |
-        ![Quotes decide what bash does to your text](img/quoting.svg)
-
-        Watch the same variable with no quotes, double quotes and single quotes.
-      run: |-
-        f="my notes.txt"; printf '[%s]\n' $f; printf '[%s]\n' "$f"; printf '[%s]\n' '$f'
-      see: |
-        Unquoted: **two** items, `[my]` and `[notes.txt]`. Double quotes: **one** item `[my notes.txt]`. Single quotes: the literal text `[$f]`.
-      ask:
-        q: Which form should you use for nearly every variable?
-        choices: ["\"$f\" (double quotes)", "$f (no quotes)", "'$f' (single quotes)"]
-        answer: 0
-        why: Double quotes expand the value but keep it as one word.
-    - title: Command output in a variable
-      say: |
-        `$( )` can fill a variable too.
-      run: |-
-        n=$(wc -l < data/servers.txt); echo "There are $n servers"
-      see: |
-        `There are 5 servers`.
-    - title: Simple maths
-      say: |
-        `$(( ))` does whole-number arithmetic.
-      run: |-
-        n=$(wc -l < data/servers.txt); echo "$(( n * 2 )) checks, $(( 7 / 2 )) is whole-number division"
-      see: |
-        `10 checks, 3 is whole-number division`. Bash maths has no decimals.
-    - title: Defaults
-      say: |
-        `${VAR:-default}` uses the variable if set, else the default. Watch it with PORT unset, then set for one command.
-      run: |-
-        unset PORT; echo "port ${PORT:-8080}"; PORT=9090 bash -c 'echo "port ${PORT:-8080}"'
-      see: |
-        `port 8080`, then `port 9090`. That second form sets an **environment variable** for one command only, exactly how Docker and Kubernetes hand settings to apps.
-    - title: export
-      say: |
-        A plain variable stays in your shell. `export` passes it to programs you start.
-      run: |-
-        color=blue; bash -c 'echo "child sees: [$color]"'; export color; bash -c 'echo "child sees: [$color]"'
-      see: |
-        Empty brackets first, then `[blue]` after `export`.
-      ask:
-        q: How does a program you start see your variable?
-        choices: [You export it, You quote it, You put it in capitals]
-        answer: 0
-        why: export makes it an environment variable, inherited by child programs.
-
-  ifs:
-    - title: Every command says yes or no
-      say: |
-        When a command finishes, it returns an **exit code**. `$?` shows the last one. **0 means success.**
-      run: |-
-        ls /etc > /dev/null; echo "ls /etc: $?"; ls /nope 2>/dev/null; echo "ls /nope: $?"
-      see: |
-        `0` for the folder that exists, `2` for the one that doesn't.
-    - title: grep's yes or no
-      say: |
-        `grep -q` prints nothing; it only answers with its exit code. 0 found, 1 not found.
-      run: |-
-        grep -q pihole data/servers.txt; echo "pihole: $?"; grep -q nginx data/servers.txt; echo "nginx: $?"
-      see: |
-        `pihole: 0`, `nginx: 1`.
-    - title: if runs a command
-      say: |
-        ![if runs a command and looks at its exit code](img/if-flow.svg)
-
-        `if` runs the command and picks a branch from its exit code.
-      run: |-
-        if grep -q pihole data/servers.txt; then echo "pihole is listed"; else echo "pihole is missing"; fi
-      see: |
-        `pihole is listed`.
-    - title: Tests with [ ]
-      say: |
-        `[ ]` is a command that only sets an exit code. `-f` asks "is this a file?".
-      run: |-
-        [ -f data/servers.txt ]; echo "file: $?"; [ -d data ]; echo "folder: $?"; [ -f nope ]; echo "nope: $?"
-      see: |
-        `0`, `0`, `1`.
-      ask:
-        q: What does [ -d data ] check?
-        choices: [That data is a folder, That data is a file, That data is empty]
-        answer: 0
-        why: "-d is directory, -f is regular file, -x executable."
-    - title: Numbers vs text
-      say: |
-        `=` compares **text**, `-eq` compares **numbers**.
-      run: |-
-        [ 010 = 10 ] && echo "same text" || echo "different text"; [ 010 -eq 10 ] && echo "same number" || echo "different number"
-      see: |
-        `different text`, then `same number`. The `&& … || …` form is a one-line if/else.
-    - title: Spaces matter
-      run: |-
-        x=1; [$x = 1] ; echo "---"; [ "$x" = 1 ] && echo "ok with spaces"
-      say: |
-        `[` is a command, so it needs spaces around it like any command.
-      see: |
-        `[1: command not found`, then `ok with spaces`.
-    - title: A script's own exit code
-      say: |
-        `exit N` ends a script with that code. This one-liner fails on purpose.
-      run: |-
-        bash -c 'echo "doing work"; exit 3'; echo "the script returned $?"
-      see: |
-        `the script returned 3`. CI pipelines, cron and Kubernetes all judge your scripts by this number.
-      ask:
-        q: Your deploy script hits an error. What should it do?
-        choices: [Exit with a non-zero code, Print the error and exit 0, Keep going]
-        answer: 0
-        why: A non-zero exit is how automation knows something failed.
-
-  loops:
-    - title: Do it again
-      say: |
-        Loops run the same commands many times: once per server, per file, per line.
-
-        ![A for loop runs the same lines once per item](img/loop-flow.svg)
-    - title: for over a list
-      run: |-
-        for s in web blog ledger; do echo "checking $s"; done
-      say: |
-        The variable `s` takes each value in turn.
-      see: |
-        Three lines, one per item.
-    - title: Lists you didn't type
-      say: |
-        `{1..5}` makes numbers; `*.sh` makes a list of matching files.
-      run: |-
-        for i in {1..5}; do printf '%s ' "$i"; done; echo; for f in scripts/*.sh; do echo "script: $f"; done
-      see: |
-        `1 2 3 4 5`, then every script in the folder.
-    - title: Line by line
-      say: |
-        `while read -r` reads a file one line at a time. The file goes in at the end with `<`.
-      run: |-
-        while read -r s; do echo "server: $s"; done < data/servers.txt
-      see: |
-        One line per server in the file.
-    - title: Why not for + cat?
-      say: |
-        Let's add a line with a space in it and compare.
-      run: |-
-        printf 'web one\nblog\n' > walk-list.txt; for l in $(cat walk-list.txt); do echo "for: [$l]"; done; while read -r l; do echo "while: [$l]"; done < walk-list.txt; rm walk-list.txt
-      see: |
-        `for` splits `web one` into two items; `while read` keeps lines whole.
-      ask:
-        q: To process a file line by line, use…
-        choices: ["while read -r line; do …; done < file", "for line in $(cat file)", "cat file | for"]
-        answer: 0
-        why: while read keeps each line whole.
-    - title: Retry with a limit
-      say: |
-        `until` repeats until a command succeeds. Here we wait for a file that appears on the third try, and give up after 5.
-      run: |-
-        rm -f walk-ready; tries=0; until [ -f walk-ready ]; do tries=$((tries+1)); echo "try $tries"; [ "$tries" -eq 3 ] && touch walk-ready; [ "$tries" -ge 5 ] && break; done; echo "ready after $tries tries"; rm -f walk-ready
-      see: |
-        `try 1`, `try 2`, `try 3`, then `ready after 3 tries`.
-    - title: A function
-      say: |
-        A function is a named group of commands. Its arguments are `$1`, `$2`…
-      run: |-
-        greet() { local who="$1"; echo "Hello, $who"; }; greet Pi5; greet minipc
-      see: |
-        `Hello, Pi5` and `Hello, minipc`.
-    - title: Functions return codes too
-      say: |
-        `return` sets a function's exit code, so you can use it in `if`.
-      run: |-
-        is_listed() { grep -qx "$1" data/servers.txt; }; for s in pihole nginx; do if is_listed "$s"; then echo "$s yes"; else echo "$s no"; fi; done
-      see: |
-        `pihole yes`, `nginx no`. Functions plus loops are most of real-world scripting.
+        why: It's the first word after the script's name.
+    - title: Settings from outside
+      say: Some settings come in through the environment. Docker and Kubernetes do it this way.
+      run: bash -c 'echo "env=${APP_ENV:-dev}"'; APP_ENV=prod bash -c 'echo "env=${APP_ENV:-dev}"'
+      parts:
+      - ['${APP_ENV:-dev}', 'use APP_ENV, or "dev" if it''s not set']
+      - [APP_ENV=prod bash ..., 'set it, only for this one command']
+      see: '`env=dev`, and then `env=prod`. Same script, different setting.'
+    - title: Always clean up
+      say: Scripts often make a temporary file. `trap` promises to delete it at the end, even if the script crashes.
+      run: bash -c 'tmp=$(mktemp); trap "rm -f $tmp; echo cleaned up $tmp" EXIT; echo working in $tmp; false'
+      parts:
+      - [mktemp, make a temporary file with a unique name]
+      - [trap "..." EXIT, 'do this when the script ends, no matter how']
+      see: It says `cleaned up`, although the script failed on purpose.
+    remember:
+    - '`$1` is the first word after the script''s name. Check that it''s there.'
+    - '`${NAME:-backup}` for settings.'
+    - '`trap ''...'' EXIT` always cleans up.'

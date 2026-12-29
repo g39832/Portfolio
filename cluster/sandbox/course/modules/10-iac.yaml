@@ -5,9 +5,9 @@ lab: iac
 summary: Ansible to set up machines, OpenTofu to manage resources. Describe it once, apply it forever.
 lessons:
   - id: why
-    title: "Infrastructure as code from zero"
-    minutes: 30
-    teach: |
+    title: Write your servers down
+    minutes: 9
+    deep: |
       > **In plain words:** Infrastructure as Code means your servers and settings are described in files instead of set up by hand. The files live in Git, so the setup can be reviewed, repeated and rebuilt from scratch.
 
       ### Learning objectives
@@ -85,21 +85,17 @@ lessons:
         url: https://martinfowler.com/bliki/InfrastructureAsCode.html
     quiz:
       - q: You run the same playbook twice. What should the second run report?
-        choices: ["changed=0: everything is already right", "The same changes again", "An error", "It deletes everything first"]
+        choices: ['changed=0: everything is already right', The same changes again, An error, It deletes everything first]
         answer: 0
         why: Idempotence means repeat runs change nothing.
-      - q: Which tool family answers "which VMs and DNS records exist?"
-        choices: ["Provisioning, like OpenTofu", "Configuration, like Ansible", "Monitoring, like Prometheus", "CI, like GitHub Actions"]
+      - q: What is infrastructure as code?
+        choices: [Your servers described in files, Code that runs on servers, A kind of cable]
         answer: 0
-        why: Provisioning tools create the resources; config tools set up what's on them.
-      - q: Someone changes a DNS record by hand. What will the next tofu plan show?
-        choices: ["Drift: a change to put it back to what the code says", "Nothing", "An error forever", "It updates the code"]
+        why: A tool makes it real.
+      - q: Why not just do it by hand?
+        choices: ['You forget steps, and nobody can see what you did', It's not allowed, It's too fast]
         answer: 0
-        why: Plan compares code, state and the real world.
-      - q: Why is "fix it by hand just this once" a problem?
-        choices: ["The code no longer describes reality, and the next apply may undo the fix", "It's slower", "It's against the law", "Ansible can't run afterwards"]
-        answer: 0
-        why: Change the code, then apply.
+        why: A file remembers for you.
     tasks:
       - title: An idempotent playbook
         text: |
@@ -144,9 +140,9 @@ lessons:
           cd ~/iac-start && tofu init -input=false >/dev/null && tofu apply -auto-approve -input=false >/dev/null
 
   - id: ansible
-    title: Ansible, idempotence and playbooks
-    minutes: 25
-    teach: |
+    title: Ansible sets up your computers
+    minutes: 8
+    deep: |
       > **In plain words:** Ansible logs into your servers over SSH and makes them match a list of desired settings (a playbook). Running it again changes nothing if everything is already right, which makes it safe to run any time.
 
       Setting up a server by hand works once. The second time, you forget a step. **Infrastructure as code** writes the setup down as files that a tool applies the same way every time. They're reviewed in Git like any code.
@@ -198,15 +194,15 @@ lessons:
         url: https://docs.ansible.com/ansible/latest/playbook_guide/playbooks_checkmode.html
     quiz:
       - q: You run a correct playbook twice in a row. What should the second run say?
-        choices: ["changed=all tasks", "changed=0", "failed=1", "It refuses to run"]
+        choices: [changed=all tasks, changed=0, failed=1, It refuses to run]
         answer: 1
         why: That's idempotence. Nothing is different from the described end state, so there's nothing to change.
-      - q: Which task is NOT idempotent?
-        choices: ["copy with content:", "file with state: directory", "shell: echo hi >> ~/log.txt", "apt with state: present"]
-        answer: 2
-        why: Appending adds another line every run. Modules that describe an end state are safe to run again.
+      - q: What is an inventory?
+        choices: [The list of computers, The list of tasks, A backup]
+        answer: 0
+        why: Ansible needs to know where to go.
       - q: What does `--check --diff` do?
-        choices: ["Runs twice", "Shows what would change, and how, without changing anything", "Checks the YAML syntax only", "Compares two hosts"]
+        choices: [Runs twice, 'Shows what would change, and how, without changing anything', Checks the YAML syntax only, Compares two hosts]
         answer: 1
         why: It's a dry run with a preview of the changes.
     tasks:
@@ -215,9 +211,9 @@ lessons:
       - mission: Loops
 
   - id: tofu
-    title: OpenTofu, plan and apply
-    minutes: 25
-    teach: |
+    title: OpenTofu makes new things
+    minutes: 8
+    deep: |
       > **In plain words:** OpenTofu (like Terraform) builds cloud and service resources from code. You write what you want, `plan` shows exactly what it would change, and `apply` does it. It keeps a state file to remember what it made.
 
       **OpenTofu** (the open-source fork of Terraform) manages *resources*: DNS records, cloud servers, buckets, Cloudflare settings, or here, local files. You declare them in `.tf` files, and Tofu works out the steps.
@@ -262,17 +258,17 @@ lessons:
         url: https://registry.terraform.io/providers/cloudflare/cloudflare/latest/docs
     quiz:
       - q: What is the state file for?
-        choices: ["It holds your passwords", "It's Tofu's record of what it created, so it can tell what changed", "A backup of your .tf files", "Logs of every apply"]
+        choices: [It holds your passwords, 'It''s Tofu''s record of what it created, so it can tell what changed', A backup of your .tf files, Logs of every apply]
         answer: 1
         why: Without state, Tofu couldn't map a resource in your code to the real thing it made. (It can hold secrets too, so protect it.)
+      - q: What do you do before `tofu apply`?
+        choices: [Read the plan, Restart, Delete the state]
+        answer: 0
+        why: Then you know what's about to happen.
       - q: Someone edited a DNS record in the Cloudflare dashboard. What does the next `tofu plan` do?
-        choices: ["Nothing", "It shows the drift and plans to change the record back to what the code says", "It updates your .tf files", "It fails"]
+        choices: [Nothing, It shows the drift and plans to change the record back to what the code says, It updates your .tf files, It fails]
         answer: 1
         why: The code is the source of truth. To keep the hand change, put it in the code.
-      - q: In a plan, what does `-/+` next to a resource mean?
-        choices: ["An in-place update", "It will be destroyed and re-created (replaced)", "It's being imported", "No change"]
-        answer: 1
-        why: Replacement can mean downtime or lost data. Always look for it.
     tasks:
       - mission: Plan, then apply
       - mission: Change a variable
@@ -280,9 +276,9 @@ lessons:
       - mission: Outputs
 
   - id: hcl
-    title: "The OpenTofu language: variables, for_each and outputs"
-    minutes: 35
-    teach: |
+    title: Tofu with less typing
+    minutes: 9
+    deep: |
       > **In plain words:** HCL is the language Tofu files are written in. It is mostly blocks of `name = value` settings, with variables for the parts that change and outputs for the results you want to see.
 
       ### Learning objectives
@@ -376,22 +372,18 @@ lessons:
       - title: OpenTofu docs, input variables
         url: https://opentofu.org/docs/language/values/variables/
     quiz:
+      - q: What does `for_each` do?
+        choices: [Makes one for every item in a list, Runs a test, Deletes everything]
+        answer: 0
+        why: The cookie cutter.
       - q: Inside a resource with for_each, how do you get the current item?
-        choices: ["each.key (and each.value)", "var.item", "count.index", "self.name"]
+        choices: [each.key (and each.value), var.item, count.index, self.name]
         answer: 0
         why: for_each sets each.key and each.value.
-      - q: Why prefer for_each over count for a list of apps?
-        choices: ["Removing one app doesn't shift and rebuild the others", "count is slower", "count can't make files", "for_each needs no provider"]
-        answer: 0
-        why: for_each addresses by key; count by position.
-      - q: "A plan shows `-/+` next to your database. What does that mean?"
-        choices: ["It will be destroyed and recreated", "It will be backed up", "Nothing changes", "It will be renamed"]
+      - q: A plan shows `-/+` next to your database. What does that mean?
+        choices: [It will be destroyed and recreated, It will be backed up, Nothing changes, It will be renamed]
         answer: 0
         why: Replace. Stop and check before applying.
-      - q: How does one codebase serve dev and prod?
-        choices: ["Different variable values, e.g. separate .tfvars files", "Copying the folder and editing it", "Two providers", "Running apply twice"]
-        answer: 0
-        why: Same code, different inputs.
     tasks:
       - title: One file per app
         text: |

@@ -5,9 +5,9 @@ lab: net
 summary: DNS, IPs, subnets, routing, NAT, firewalls, VPCs, Kubernetes networking, HTTP and TLS, on your real network and cluster.
 lessons:
   - id: layers
-    title: "Layers and packets: how data really travels"
-    minutes: 35
-    teach: |
+    title: How data travels
+    minutes: 7
+    deep: |
       > **In plain words:** Sending data over a network is like posting a letter inside several envelopes: the app's message, inside an envelope saying which program, inside one saying which computer, inside one for the next hop on the wire. Each layer only reads its own envelope.
 
       ### Learning objectives
@@ -86,22 +86,18 @@ lessons:
       - title: Julia Evans, networking zines and posts (free blog)
         url: https://jvns.ca/categories/networking/
     quiz:
-      - q: Which layer uses port numbers?
-        choices: ["Transport (TCP/UDP)", "Link (Ethernet)", "Internet (IP)", "Application (HTTP)"]
+      - q: What does `ping 1.1.1.1` tell you?
+        choices: [If you can reach the internet, Your password, How fast your CPU is]
         answer: 0
-        why: Ports pick the program on a computer, which is the transport layer's job.
-      - q: As a packet crosses three routers, which addresses change at each hop?
-        choices: ["The MAC addresses", "The IP addresses", "The ports", "Nothing changes"]
+        why: An answer means the way out works.
+      - q: Ping works, but websites don't load by name. What do you check?
+        choices: [DNS, The power cable, The screen]
         answer: 0
-        why: Each hop re-wraps the packet for the next link. IPs stay the same end to end (unless NAT rewrites them).
-      - q: ping 1.1.1.1 works but the website doesn't load and dig gets no answer. Which layer is the likely problem?
-        choices: ["DNS (application layer)", "The cable", "Your IP address", "The MTU"]
+        why: The numbers work, the names don't.
+      - q: What is a packet?
+        choices: [A small piece of data on its way, A program, A cable]
         answer: 0
-        why: Ping proves the lower layers work. No DNS answer means names can't be turned into addresses.
-      - q: What is the MTU?
-        choices: ["The biggest packet a link will carry", "The number of hops", "The speed of the link", "A type of address"]
-        answer: 0
-        why: Usually 1500 bytes; tunnels lower it because they add headers.
+        why: Big things are cut into many packets.
     tasks:
       - title: Your card's hardware address
         text: |
@@ -121,9 +117,9 @@ lessons:
         solve: "mkdir -p ~/answers && cat /sys/class/net/eth0/mtu > ~/answers/mtu.txt"
 
   - id: dns
-    title: Names to addresses (DNS)
-    minutes: 20
-    teach: |
+    title: 'DNS: the phone book'
+    minutes: 8
+    deep: |
       > **In plain words:** DNS is the internet's phone book: you ask for a name (blog.example.com) and get back a number (an IP address). Your resolver asks around for you and remembers answers for a while, which is why changes can take time to show up.
 
       "It's always DNS" is a DevOps joke because it's true. Before anything connects anywhere, a name has to turn into an IP address.
@@ -174,27 +170,27 @@ lessons:
       - title: How DNS works (a free comic)
         url: https://howdns.works/
     quiz:
-      - q: You changed a DNS record, but some devices still go to the old IP for an hour. Most likely cause?
-        choices: ["The DNS change failed", "Resolvers cached the old answer for its TTL", "The devices need new IPs", "HTTPS is caching it"]
-        answer: 1
-        why: Answers are cached for the record's TTL. Lower the TTL before planned changes.
-      - q: From a pod in namespace `ledger`, which name reaches the `web` Service in `graysoncodes`?
-        choices: ["web", "web.graysoncodes", "graysoncodes.web", "web.cluster"]
-        answer: 1
-        why: Plain `web` only works inside graysoncodes. The search domains finish `web.graysoncodes` off as `web.graysoncodes.svc.cluster.local`.
-      - q: What does your Pi-hole answer for a blocked ad domain?
-        choices: ["The real IP, but slowly", "0.0.0.0 (nowhere)", "An error page", "Cloudflare's IP"]
-        answer: 1
-        why: The browser tries to connect to 0.0.0.0, gets nothing, and the ad is gone.
+      - q: What does DNS do?
+        choices: [Turns names into numbers, Makes Wi-Fi faster, Stores websites]
+        answer: 0
+        why: The phone book of the internet.
+      - q: You changed a DNS record, but some people still get the old site. Why?
+        choices: [Their computer still remembers the old answer, You broke the internet, They need a new phone]
+        answer: 0
+        why: That's the TTL at work.
+      - q: Which record sends email to the right place?
+        choices: [MX, A, CNAME]
+        answer: 0
+        why: M for mail.
     tasks:
       - mission: Look up a name
       - mission: Cluster DNS
       - mission: Watch Pi-hole block an ad
 
   - id: routes
-    title: IPs, routes and ports
-    minutes: 20
-    teach: |
+    title: The way out
+    minutes: 8
+    deep: |
       > **In plain words:** An IP address says which computer, a port says which program on it. A route is a signpost: if the address is on my own network, deliver it directly; otherwise hand it to the router (the gateway) and let it find the way.
 
       ### Addresses and networks
@@ -241,18 +237,18 @@ lessons:
       - title: Julia Evans, networking zines (free posts)
         url: https://jvns.ca/categories/networking/
     quiz:
-      - q: How many addresses does a /24 network have?
-        choices: ["24", "256", "65,536", "1,024"]
-        answer: 1
-        why: 32 - 24 = 8 bits left for hosts, and 2^8 = 256 (two of them are the network and broadcast addresses).
-      - q: Why does your start page answer on port 30300 on BOTH Pis, even though its pod runs on only one?
-        choices: ["It runs two copies", "A NodePort Service opens the port on every node and forwards to the pod wherever it is", "Tailscale copies it", "DNS round-robin"]
-        answer: 1
-        why: kube-proxy sets up the same port on each node.
-      - q: A packet is going to an IP that matches no route in the table. Where does it go?
-        choices: ["It's dropped", "To the default gateway", "Back to the sender", "To 127.0.0.1"]
-        answer: 1
-        why: That's what the default route is for.
+      - q: What is the default gateway?
+        choices: ['The door out, usually your router', A website, A password]
+        answer: 0
+        why: Everything that isn't local goes there.
+      - q: Which port do https sites use?
+        choices: ['443', '22', '53']
+        answer: 0
+        why: And 80 is for plain http.
+      - q: A program listens on `127.0.0.1:8080`. Who can reach it?
+        choices: [Only this same computer, Everyone, The neighbours]
+        answer: 0
+        why: 127.0.0.1 means "me".
     tasks:
       - mission: Your way out
       - mission: NodePorts
@@ -263,9 +259,9 @@ lessons:
         text: "Trace the route to 1.1.1.1 and count the hops. Then ping your Pi 4 (192.168.1.36) and the internet and compare the times. Nothing to save: press Check when you've looked."
 
   - id: tcpudp
-    title: "TCP, UDP and testing connections"
-    minutes: 35
-    teach: |
+    title: 'Two ways to send: TCP and UDP'
+    minutes: 8
+    deep: |
       > **In plain words:** TCP is like a phone call: it sets up a connection, checks every piece arrived, and resends what got lost. UDP is like shouting across a room: faster, but nobody checks. Websites use TCP; DNS and video calls often use UDP.
 
       ### Learning objectives
@@ -344,22 +340,18 @@ lessons:
       - title: ss(8) manual page
         url: https://man7.org/linux/man-pages/man8/ss.8.html
     quiz:
-      - q: Why does DNS usually use UDP?
-        choices: ["One small question and answer; if it's lost, just ask again", "UDP is encrypted", "TCP can't carry names", "UDP is more reliable"]
+      - q: Which one checks that everything arrived?
+        choices: [TCP, UDP, DNS]
         answer: 0
-        why: A handshake would cost more than the whole lookup.
-      - q: "`nc -zv 10.0.0.5 5432` says Connection refused. What does that tell you?"
-        choices: ["The machine answered, but nothing is listening on 5432", "The machine is switched off", "A firewall dropped it silently", "DNS failed"]
+        why: The phone call.
+      - q: A connection just hangs and then times out. What could it be?
+        choices: [A firewall, A typo in the text, Too much RAM]
         answer: 0
-        why: Refused is an active answer from the host. A timeout would suggest a firewall or a dead machine.
-      - q: In `ss -tlnp`, a database shows `127.0.0.1:5432`. Who can connect?
-        choices: ["Only programs on the same machine", "Anyone on the internet", "Only computers on the LAN", "Nobody"]
+        why: Firewalls often stay silent.
+      - q: What does "connection refused" mean?
+        choices: ['The computer is there, but no program is listening', The computer is off, Wrong password]
         answer: 0
-        why: 127.0.0.1 is the loopback address, reachable only from the machine itself.
-      - q: What does the TCP three-way handshake do?
-        choices: ["Opens a connection before any data is sent", "Encrypts the data", "Looks up the IP", "Closes the connection"]
-        answer: 0
-        why: SYN, SYN-ACK, ACK sets up the connection. TLS does the encrypting.
+        why: Somebody had to say no.
     tasks:
       - title: HTTP by hand
         text: |
@@ -379,9 +371,9 @@ lessons:
         solve: "mkdir -p ~/answers && traceroute -n -m 6 -w 1 1.1.1.1 > ~/answers/hops.txt 2>&1"
 
   - id: subnets
-    title: Subnets and CIDR math
-    minutes: 25
-    teach: |
+    title: 'Subnets: neighbourhoods of addresses'
+    minutes: 8
+    deep: |
       > **In plain words:** A subnet is a block of addresses that belong together, like all the houses on one street. The `/24` in `192.168.1.0/24` says how much of the address is the street name; the rest is the house number.
 
       A **subnet** is a block of addresses that sit "next to each other": devices in it talk directly, and anything outside goes through a router. Splitting a network into subnets is how you keep things apart (home devices, pods, a database tier) and how you decide what's allowed to talk to what.
@@ -434,22 +426,18 @@ lessons:
       - title: Kubernetes docs, cluster networking
         url: https://kubernetes.io/docs/concepts/cluster-administration/networking/
     quiz:
+      - q: How many addresses are in a /24?
+        choices: ['256', '24', '1000']
+        answer: 0
+        why: The size of most home networks.
+      - q: Are `192.168.1.20` and `192.168.1.35` on the same /24?
+        choices: ['Yes', 'No', Only on Wi-Fi]
+        answer: 0
+        why: The first three numbers match.
       - q: How many addresses are in a /26?
-        choices: ["26", "64", "128", "256"]
+        choices: ['26', '64', '128', '256']
         answer: 1
         why: 32 - 26 = 6 host bits, and 2^6 = 64 (62 usable).
-      - q: Is `192.168.1.200` inside `192.168.1.128/25`?
-        choices: ["Yes: a /25 starting at .128 covers .128 to .255", "No: /25 only covers .128 to .153", "No: it would need a /24", "Only if the router allows it"]
-        answer: 0
-        why: A /25 is 128 addresses. Starting at .128, that's .128 through .255.
-      - q: A pod has the IP `10.42.1.17`. Which machine is it running on?
-        choices: ["raspberrypi", "pi2", "minipc", "You can't tell from the IP"]
-        answer: 1
-        why: k3s gave pi2 the slice `10.42.1.0/24`, and every pod on pi2 gets an address from it.
-      - q: Which is the BIGGER network?
-        choices: ["10.0.0.0/24", "10.0.0.0/16", "They're the same size", "It depends on the router"]
-        answer: 1
-        why: Fewer network bits means more host bits. /16 = 65,536 addresses, /24 = 256.
     tasks:
       - title: Your four address spaces
         text: |
@@ -484,9 +472,9 @@ lessons:
         solve: "printf '10.10.0.0/26\\n10.10.0.64/26\\n10.10.0.128/26\\n10.10.0.192/26\\n' > ~/answers/split.txt"
 
   - id: nat
-    title: "NAT: many devices, one address"
-    minutes: 30
-    teach: |
+    title: One address for the whole house
+    minutes: 8
+    deep: |
       > **In plain words:** NAT is the trick that lets every device in your home share one public internet address. The router swaps addresses on the way out and remembers who asked, so it can send replies back to the right device.
 
       ![NAT: many private devices share one public address.](img/nat.svg)
@@ -533,22 +521,18 @@ lessons:
       - title: Tailscale, how NAT traversal works
         url: https://tailscale.com/blog/how-nat-traversal-works
     quiz:
-      - q: Before you turn on NAT, the laptop's ping reaches the internet server, but no reply ever comes back. Why?
-        choices: ["The server's firewall blocks pings", "The server answers the laptop's private 10.10.0.10, and it has no route back to that network", "The router drops all ICMP", "DNS isn't set up"]
-        answer: 1
-        why: Private addresses mean nothing outside. NAT swaps in the router's address so the reply has somewhere to go.
-      - q: "`docker run -p 8080:80 nginx` adds which kind of NAT?"
-        choices: ["Source NAT (masquerade)", "Destination NAT (port forwarding)", "No NAT, just a route", "DNS-based NAT"]
-        answer: 1
-        why: It rewrites the destination of packets arriving on port 8080 to the container's IP and port 80.
+      - q: Which one is a private address?
+        choices: [192.168.1.35, 1.1.1.1, 8.8.8.8]
+        answer: 0
+        why: 192.168 is for homes.
+      - q: What does NAT do?
+        choices: [Lets a whole house share one public address, Makes names into numbers, Blocks ads]
+        answer: 0
+        why: The router swaps the addresses.
       - q: Why didn't your public website need a port forward on the Orbi?
-        choices: ["Cloudflare scans your router", "The cloudflared pods connect out to Cloudflare, and requests come back over that connection", "Port 80 is always open", "Tailscale forwards it"]
+        choices: [Cloudflare scans your router, 'The cloudflared pods connect out to Cloudflare, and requests come back over that connection', Port 80 is always open, Tailscale forwards it]
         answer: 1
         why: Outbound connections pass through NAT on their own, and the replies follow the connection back in.
-      - q: In AWS, how does a server in a private subnet download updates without having a public IP?
-        choices: ["It can't", "Through a NAT gateway, which does source NAT for it", "Through the internet gateway directly", "Through a security group"]
-        answer: 1
-        why: Same as your router. The NAT gateway sits in a public subnet and masquerades the private servers' traffic.
     tasks:
       - title: Turn on NAT
         text: |
@@ -588,9 +572,9 @@ lessons:
         solve: "docker rm -f pf-web >/dev/null 2>&1; docker run -d --name pf-web -p 8088:80 nginx:1.29-alpine >/dev/null && docker run --rm --net host --cap-add NET_ADMIN nicolaka/netshoot:v0.14 iptables -t nat -S DOCKER | grep 8088 > ~/answers/dnat.txt; docker rm -f pf-web >/dev/null; cat ~/answers/dnat.txt"
 
   - id: firewalls
-    title: Firewalls and network policies
-    minutes: 30
-    teach: |
+    title: 'Firewalls: who gets in'
+    minutes: 8
+    deep: |
       > **In plain words:** A firewall is a bouncer with a list of rules: it checks each connection against the list from the top and the first rule that matches decides whether it gets in. Anything not allowed is dropped.
 
       A firewall reads each packet and decides: **accept**, **drop** (silently ignore) or **reject** (refuse, and tell the sender). Everything else in security sits on top of getting this right.
@@ -653,22 +637,18 @@ lessons:
       - title: AWS docs, security groups
         url: https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html
     quiz:
-      - q: "A chain has `tcp dport 22 drop` on line 1 and `tcp dport 22 ip saddr 192.168.1.20 accept` on line 2. Can 192.168.1.20 SSH in?"
-        choices: ["Yes, the more specific rule wins", "No: the first matching rule wins, and line 1 drops it", "Yes, accept always beats drop", "Only after a restart"]
-        answer: 1
-        why: Rules are read top to bottom and stop at the first match. Put the specific accept above the general drop.
+      - q: Two rules fit. Which one counts?
+        choices: [The first one, The last one, Both]
+        answer: 0
+        why: Top to bottom, first match.
+      - q: What does "default deny" mean?
+        choices: [Everything is blocked unless you allow it, Everything is allowed, The firewall is off]
+        answer: 0
+        why: Not on the list, not getting in.
       - q: What's the difference between drop and reject?
-        choices: ["None", "Drop ignores the packet (the sender waits and times out). Reject sends back a refusal straight away", "Reject is only for UDP", "Drop also logs it"]
+        choices: [None, Drop ignores the packet (the sender waits and times out). Reject sends back a refusal straight away, Reject is only for UDP, Drop also logs it]
         answer: 1
         why: That's why a dropped curl hangs until its timeout, while a rejected one fails instantly.
-      - q: Why do Kubernetes NetworkPolicies select pods by label instead of by IP?
-        choices: ["Labels are faster", "Pod IPs change whenever pods are recreated. Labels stay the same", "IPs aren't allowed in YAML", "Because of Tailscale"]
-        answer: 1
-        why: A rollout gives every pod a new IP, but the app's label stays.
-      - q: Your server's security group allows port 443 in. Do you also need a rule to let the replies go back out?
-        choices: ["Yes, for every port", "No: security groups are stateful, so replies to allowed connections are let through", "Only for HTTPS", "Only in a private subnet"]
-        answer: 1
-        why: Stateful firewalls track connections. (AWS network ACLs are the stateless kind, where you do need both directions.)
     tasks:
       - title: Only the admin gets in
         text: |
@@ -707,9 +687,9 @@ lessons:
         solve: "kubectl create deployment web --image=nginx:1.29-alpine 2>/dev/null; kubectl expose deployment web --port 80 2>/dev/null; printf 'apiVersion: networking.k8s.io/v1\\nkind: NetworkPolicy\\nmetadata: {name: web-admins-only}\\nspec:\\n  podSelector: {matchLabels: {app: web}}\\n  policyTypes: [Ingress]\\n  ingress:\\n    - from:\\n        - podSelector: {matchLabels: {role: admin}}\\n      ports: [{port: 80}]\\n' > ~/policy.yaml && kubectl apply -f ~/policy.yaml"
 
   - id: ssh
-    title: "SSH: logging in to other computers"
-    minutes: 35
-    teach: |
+    title: 'SSH: use another computer from here'
+    minutes: 9
+    deep: |
       > **In plain words:** SSH is a secure remote control: it gives you a terminal on another computer over an encrypted connection. Key pairs replace passwords: the public half goes on the server, the private half never leaves your machine.
 
       ### Learning objectives
@@ -791,22 +771,18 @@ lessons:
       - title: ssh_config(5) manual page
         url: https://man7.org/linux/man-pages/man5/ssh_config.5.html
     quiz:
-      - q: Which file do you put on the server so you can log in with your key?
-        choices: ["Your public key, in ~/.ssh/authorized_keys", "Your private key, in ~/.ssh/authorized_keys", "Your private key, in known_hosts", "Your password, in ~/.ssh/config"]
+      - q: What does SSH give you?
+        choices: [A terminal on another computer, Faster internet, A website]
         answer: 0
-        why: The server only ever needs the public key.
-      - q: "SSH warns REMOTE HOST IDENTIFICATION HAS CHANGED after you re-flashed the Pi's SD card. What's going on?"
-        choices: ["The reinstall made a new host key; remove the old one with ssh-keygen -R", "Your private key expired", "The Pi's IP changed", "SSH is broken"]
+        why: And nobody can listen in.
+      - q: Your private key ended up in a chat. What now?
+        choices: [Make a new pair and remove the old one, Nothing, Rename the file]
         answer: 0
-        why: A fresh install generates new host keys. If you know that's why, it's safe to replace the entry.
-      - q: "What does `scp app.log pi5:/tmp/` do?"
-        choices: ["Copies app.log from here to /tmp on pi5", "Copies /tmp from pi5 to here", "Moves app.log on pi5", "Logs in to pi5"]
+        why: Whoever has it can get in as you.
+      - q: What does `scp app.log pi5:/tmp/` do?
+        choices: [Copies app.log from here to /tmp on pi5, Copies /tmp from pi5 to here, Moves app.log on pi5, Logs in to pi5]
         answer: 0
-        why: "host:path is the remote side; the source comes first."
-      - q: Why are SSH keys safer than passwords?
-        choices: ["They can't be guessed or phished, and the private key never leaves your machine", "They're longer to type", "They expire daily", "They work without encryption"]
-        answer: 0
-        why: Only a signature crosses the network, and the key is far too long to guess.
+        why: host:path is the remote side; the source comes first.
     tasks:
       - title: Make a key pair
         text: |
@@ -826,9 +802,9 @@ lessons:
         solve: "mkdir -p ~/.ssh && printf 'Host pi5\\n  HostName 192.168.1.35\\n  User grayson\\n  IdentityFile ~/.ssh/lab_key\\n' >> ~/.ssh/config && chmod 600 ~/.ssh/config"
 
   - id: vpc
-    title: Your home as a VPC
-    minutes: 25
-    teach: |
+    title: Your house, but in the cloud
+    minutes: 7
+    deep: |
       > **In plain words:** A VPC is a private network you build inside a cloud. It has the same parts as your home network: an address range, a public side and a private side, and a gateway to the internet.
 
       ![Your home network drawn as a cloud VPC.](img/home-vpc.svg)
@@ -871,22 +847,18 @@ lessons:
       - title: AWS docs, NAT gateways
         url: https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html
     quiz:
-      - q: What makes a subnet "public" in AWS?
-        choices: ["Its name", "Its route table sends 0.0.0.0/0 to an internet gateway", "It has a security group", "It's in the first availability zone"]
-        answer: 1
-        why: Public vs. private is only about where the default route goes.
-      - q: Your database must not be reachable from the internet, but it needs OS updates. Where does it go?
-        choices: ["Public subnet with a public IP", "Private subnet, with its default route to a NAT gateway", "Directly on the internet gateway", "In a security group with no rules"]
-        answer: 1
-        why: Outbound only. The NAT gateway lets it reach out, and nothing can start a connection in.
-      - q: Why spread subnets across two or more availability zones?
-        choices: ["It's cheaper", "So one data centre failing doesn't take the whole app down", "AWS requires it for every VPC", "To get more IP addresses"]
-        answer: 1
-        why: Each AZ is a separate building with separate power. Run copies in at least two.
-      - q: You plan a VPC at `192.168.0.0/16` and want to reach it from home over a VPN later. What's the problem?
-        choices: ["None", "It overlaps your home 192.168.1.0/24, so traffic for those addresses can't be routed to the right place", "/16 is too small", "VPNs need public IPs"]
-        answer: 1
-        why: Overlapping ranges can't be routed between. Pick ranges that don't clash with anything you might connect.
+      - q: What makes a subnet private?
+        choices: [The internet can't reach it, It has a password, It's smaller]
+        answer: 0
+        why: There's no way in from outside.
+      - q: What at home does the same job as a NAT gateway?
+        choices: [Your router, Your phone, Your keyboard]
+        answer: 0
+        why: It lets everyone out with one address.
+      - q: What does a security group do?
+        choices: [Works like a firewall for a server, Hires guards, Makes backups]
+        answer: 0
+        why: It says which doors are open.
     tasks:
       - title: Plan a VPC that fits your homelab
         text: |
@@ -908,9 +880,9 @@ lessons:
         solve: "echo no > ~/answers/inbound.txt"
 
   - id: k8spath
-    title: Follow one request through your cluster
-    minutes: 25
-    teach: |
+    title: What happens when someone opens your site
+    minutes: 9
+    deep: |
       > **In plain words:** A request to an app in your cluster passes through several stops: DNS, the node's port, a Service, then a pod. When something is unreachable, check each stop in order until you find the one that fails.
 
       ![One request's path through the cluster.](img/request-path.svg)
@@ -961,22 +933,18 @@ lessons:
       - title: k3s docs, basic network options (flannel)
         url: https://docs.k3s.io/networking/basic-network-options
     quiz:
-      - q: A Service exists, but `kubectl get endpointslices` shows no endpoints for it. Most likely cause?
-        choices: ["CoreDNS is down", "The Service's selector matches no Ready pods", "The ClusterIP range is full", "Cloudflare is down"]
-        answer: 1
-        why: Endpoints are the Ready pods whose labels match the selector. No match means nowhere to send traffic.
-      - q: Which component turns a ClusterIP into a pod IP?
-        choices: ["CoreDNS", "kube-proxy, with NAT rules on every node", "flannel", "cloudflared"]
-        answer: 1
-        why: DNS gives you the ClusterIP. kube-proxy's DNAT rules swap it for a real endpoint.
-      - q: A pod on minipc sends a packet to a pod at 10.42.1.9. How does it get there?
-        choices: ["Through the Orbi's NAT", "flannel wraps it in VXLAN and sends it to pi2, which owns 10.42.1.0/24", "Through Cloudflare", "It can't: pods can only talk on one node"]
-        answer: 1
-        why: Each node has a route for every other node's pod slice through flannel.1.
-      - q: "The Service has `port: 80` and `targetPort: 8080`. What's on 8080?"
-        choices: ["The Service", "The container inside the pod", "kube-proxy", "The node"]
-        answer: 1
-        why: Clients use the Service's port (80). It forwards to targetPort, the port the container listens on.
+      - q: What do you do when your site is down?
+        choices: [Check each step in order, Restart everything, Buy a new Pi]
+        answer: 0
+        why: You'll find the first one that's broken.
+      - q: What does a Service do?
+        choices: [Gives an app one steady name and address, Prints logs, Stores files]
+        answer: 0
+        why: The pods behind it can change.
+      - q: What does cloudflared do?
+        choices: [Keeps a line open from your house to Cloudflare, Stores your site, Blocks ads]
+        answer: 0
+        why: That's the tunnel.
     tasks:
       - title: The Service's real backends
         text: |
@@ -1003,9 +971,9 @@ lessons:
         solve: "ip=$(kubectl -n graysoncodes get endpointslices -l kubernetes.io/service-name=web -o jsonpath='{.items[0].endpoints[0].addresses[0]}'); tp=$(kubectl -n graysoncodes get svc web -o jsonpath='{.spec.ports[0].targetPort}'); curl -s -m 5 -o /dev/null -w '%{http_code}' http://$ip:$tp/ > ~/answers/direct.txt"
 
   - id: http
-    title: HTTP and TLS
-    minutes: 20
-    teach: |
+    title: How the web talks
+    minutes: 7
+    deep: |
       > **In plain words:** HTTP is how browsers and servers talk: plain text requests ("GET /blog") and replies ("200 OK" plus the page). HTTPS wraps that same conversation in encryption so nobody in between can read or change it.
 
       ### HTTP is just text
@@ -1048,18 +1016,18 @@ lessons:
       - title: Cloudflare Learning, what is TLS?
         url: https://www.cloudflare.com/learning/ssl/transport-layer-security-tls/
     quiz:
-      - q: Your site returns 502 Bad Gateway. What does that usually mean?
-        choices: ["Your browser sent a bad request", "A proxy in front (Cloudflare, nginx) couldn't get a good answer from the app behind it", "The page doesn't exist", "TLS expired"]
-        answer: 1
-        why: The proxy is up and talking. The thing behind it is down, crashing or unreachable.
+      - q: What does 404 mean?
+        choices: [That page doesn't exist, The server crashed, It worked]
+        answer: 0
+        why: You asked for something it doesn't have.
       - q: Which family of status codes means the client did something wrong?
-        choices: ["2xx", "3xx", "4xx", "5xx"]
+        choices: [2xx, 3xx, 4xx, 5xx]
         answer: 2
-        why: "4xx: bad path, not logged in, not allowed. 5xx is the server's fault."
-      - q: What does a TLS certificate prove?
-        choices: ["That the site is safe to use", "That the server owns the name you connected to, vouched for by a certificate authority", "That the site is fast", "That the site uses Cloudflare"]
-        answer: 1
-        why: It proves identity and lets the connection be encrypted. It says nothing about whether the site is trustworthy.
+        why: '4xx: bad path, not logged in, not allowed. 5xx is the server''s fault.'
+      - q: What does the S in HTTPS give you?
+        choices: [Nobody can read along, More speed, Better pictures]
+        answer: 0
+        why: S for secure.
     tasks:
       - mission: HTTP status codes
       - mission: Read the headers

@@ -257,7 +257,7 @@
       ${nx ? `<a class="continue" href="#/l/${nx.key}" style="text-decoration:none;color:inherit">
         <span class="eyebrow">${isDone(nx.key) ? "Review" : lessonState(nx.key).read ? "Continue" : "Up next"} · ${esc(nx.m.title)}</span>
         <h2>${esc(nx.l.title)}</h2>
-        <span class="muted">${nx.l.minutes || 15} min · ${nx.l.tasks.length} task${nx.l.tasks.length === 1 ? "" : "s"} · ${nx.l.quiz.length} questions</span>
+        <span class="muted">${nx.l.quiz.length ? `About ${nx.l.minutes || 10} min · ` : ""}${nx.l.walk.length} small steps</span>
         <span class="btn">${lessonState(nx.key).read ? "Pick up where you left off" : "Start lesson"} →</span></a>`
         : `<div class="continue"><h2>You finished the whole course.</h2><span class="muted">Keep your streak going in Review, or redo the capstone.</span></div>`}
       <div class="tiles">
@@ -315,50 +315,53 @@
     lessonPage(true); showTab("lesson"); setTerm(m.lab);
     api("open", { lesson: key }).catch(() => {});
     const s = lessonState(key), all = allLessons(), idx = all.findIndex((y) => y.key === key), nextL = all[idx + 1];
-    // The "In plain words" box opens the lesson, above the walk-through; the chapter keeps the rest.
-    const pm = /^(> \*\*In plain words[^\n]*(?:\n>[^\n]*)*)\n*(\*\*Do it on a real app:\*\*[^\n]*\n*)?/.exec(l.teach || "");
-    const plainMd = pm ? pm[1] + (pm[2] ? "\n\n" + pm[2].trim() : "") : "", teachMd = pm ? l.teach.slice(pm[0].length) : l.teach;
-    const hasWalk = !!(l.walk && l.walk.length), read = hasWalk ? (s.walk || 0) >= l.walk.length : !!s.read, quizPassed = !!(s.quiz && s.quiz.passed), tasksDone = l.tasks.filter((t) => s.tasks && s.tasks[t.id]).length;
+    // One thing at a time: the idea, the words, small steps, what to remember, 3 questions. The rest is optional.
+    const hasQuiz = !!l.quiz.length, read = (s.walk || 0) >= l.walk.length, quizPassed = !!(s.quiz && s.quiz.passed), tasksDone = l.tasks.filter((t) => s.tasks && s.tasks[t.id]).length;
+    const real = /^\*\*Do it on a real app:\*\*[^\n]*/m.exec(l.deep || "");
     view.innerHTML = `
       <div class="crumbs"><a href="#/topics">Topics</a><span>/</span><a href="#/t/${m.id}">${esc(m.title)}</a><span>/</span><span>Lesson ${li + 1} of ${m.lessons.length}</span></div>
       <h1 class="page-title">${esc(l.title)}</h1>
-      <div class="row muted" style="font-size:14px">${l.minutes || 15} min · terminal: ${esc(LAB_NAMES[m.lab] || m.lab)}
+      <div class="row muted" style="font-size:14px">${hasQuiz ? `About ${l.minutes || 10} min · ` : ""}${l.walk.length} small steps${hasQuiz ? ` · ${l.quiz.length} questions` : ""}
         <button type="button" class="btn ghost small open-term">Show terminal</button></div>
-      <div class="steps"><span class="${read ? "on" : ""}">${read ? "✓" : "1"} ${hasWalk ? (read ? "Walk-through" : "New walk-through") : "Learn"}</span>${l.quiz.length ? `<span class="${quizPassed ? "on" : ""}">${quizPassed ? "✓" : "2"} Quiz</span>` : ""}<span class="${tasksDone === l.tasks.length ? "on" : ""}">${tasksDone === l.tasks.length ? "✓" : "3"} Tasks ${tasksDone}/${l.tasks.length}</span></div>
+      <div class="steps"><span class="${read ? "on" : ""}">${read ? "✓" : "1"} Steps</span>${hasQuiz ? `<span class="${quizPassed ? "on" : ""}">${quizPassed ? "✓" : "2"} Quiz</span>` : ""}<span class="${tasksDone === l.tasks.length ? "on" : ""}">${tasksDone === l.tasks.length ? "✓ " : ""}${hasQuiz ? "Extra" : "Tasks"} ${tasksDone}/${l.tasks.length}</span></div>
 
-      ${plainMd ? `<article class="prose" style="margin-top:16px">${md(plainMd)}</article>` : ""}
-      ${l.walk && l.walk.length ? `<section class="section walk" id="walk" aria-label="Step-by-step walk-through"></section>
-      <details class="section notes" open><summary>The chapter: read it in full (diagrams, key terms, examples)</summary>
-        <article class="prose" style="margin-top:12px">${md(teachMd)}</article></details>`
-      : `<article class="prose section" style="margin-top:18px">${md(teachMd)}</article>`}
+      <section class="card idea" aria-label="The idea">
+        <p class="idea-big">${inline(l.big)}</p>
+        <p class="idea-like"><b>It's like this:</b> ${inline(l.like)}</p>
+        <p class="walk-label">New words</p>
+        <dl class="words">${l.words.map(([w, d]) => `<div><dt>${esc(w)}</dt><dd>${inline(d)}</dd></div>`).join("")}</dl>
+      </section>
 
-      ${l.live.length ? `<section class="section"><h2>On your cluster, right now</h2>
-        <p class="muted" style="margin-top:-6px">Pulled live from your Pis when you open the lesson (read-only).</p>
-        ${l.live.map((v, n) => `<div class="card live" data-live="${n}"><header><b>${esc(v.title)}</b><button type="button" class="btn ghost small" data-refresh="${n}">Refresh</button></header>
-          ${v.note ? `<p class="note">${inline(v.note)}</p>` : ""}<div class="cmd"></div><pre><span class="spin"></span> asking the cluster…</pre></div>`).join("")}</section>` : ""}
+      <section class="section walk" id="walk" aria-label="Steps"></section>
 
-      ${l.sources && l.sources.length ? `<section class="section"><h2>Where this comes from</h2>
-        <p class="muted" style="margin-top:-6px">The lesson is drawn from these. Open one when you want the full story.</p>
-        <div class="sources">${l.sources.map((src) => `<a class="card" href="${esc(src.url)}" target="_blank" rel="noopener"><span>${esc(src.title)}<small>${esc(src.url.replace(/^https?:\/\//, ""))}</small></span><span>↗</span></a>`).join("")}</div></section>` : ""}
-
-      <div class="section">${read || (l.walk && l.walk.length) ? "" : `<button type="button" class="btn" id="readbtn">I've read it, on to the ${l.quiz.length ? "quiz" : "tasks"} →</button>`}</div>
-
-      ${l.quiz.length ? `<section class="section" id="quiz"><h2>Quiz</h2><p class="muted" style="margin-top:-6px">Get them all right to pass and complete the lesson. Wrong answers come back later in Review.</p>
+      ${hasQuiz ? `<details class="section drawer" id="quiz" ${read || quizPassed ? "open" : ""}><summary>Quiz: ${l.quiz.length} questions</summary>
+        <p class="muted">Get them all right and the lesson is done. You can try as often as you like.</p>
         <form id="quizform">${l.quiz.map((q, qi) => `<div class="card q" data-q="${qi}"><fieldset><legend>${qi + 1}. ${inline(q.q)}</legend>
           ${q.choices.map((c, ci) => `<label class="choice"><input type="radio" name="q${qi}" value="${ci}"><span>${inline(c)}</span></label>`).join("")}
           </fieldset><div class="why" hidden></div></div>`).join("")}
-          <div class="row"><button class="btn" type="submit">Check answers</button><span class="result" id="quizres">${quizPassed ? `<span class="result ok">✓ Passed (${s.quiz.best}/${s.quiz.of})</span>` : ""}</span></div></form></section>` : ""}
-
-      <section class="section" id="tasks"><h2>Hands-on tasks</h2>
-        <p class="muted" style="margin-top:-6px">Do these in the terminal${isPhone() ? " (the Terminal tab below)" : " on the right"}, then press Check: it looks at what you really did.${l.quiz.length ? " Extra practice: the lesson already counts as complete once the quiz is passed." : ""}</p>
-        ${l.tasks.map((t) => taskCard(key, t, s)).join("")}</section>
+          <div class="row"><button class="btn" type="submit">Check answers</button><span class="result" id="quizres">${quizPassed ? `<span class="result ok">✓ Passed</span>` : ""}</span></div></form></details>` : ""}
       <div id="finish"></div>
+
+      ${hasQuiz ? `<p class="muted optional-note">That's the whole lesson. Everything below is optional.</p>` : ""}
+      ${real ? `<div class="prose">${md(real[0])}</div>` : ""}
+      ${hasQuiz ? "" : `<details class="section drawer" open><summary>${m.id === "projects" ? "The full assignment" : "The full project"}</summary><article class="prose" style="margin-top:12px">${md(l.deep)}</article></details>`}
+      <details class="section drawer" id="tasks" ${hasQuiz ? "" : "open"}><summary>${hasQuiz ? `Practice on your own (${l.tasks.length})` : "The tasks"}</summary>
+        <p class="muted">Do ${l.tasks.length === 1 ? "it" : "these"} in the terminal${isPhone() ? " (the Terminal tab below)" : " on the right"}, then press Check: it looks at what you really did.</p>
+        ${l.tasks.map((t) => taskCard(key, t, s)).join("")}</details>
+      ${hasQuiz || l.live.length || (l.sources || []).length ? `<details class="section drawer" id="deeper"><summary>Go deeper</summary>
+        ${hasQuiz ? `<p class="muted">The long version, with more detail. Skip it for now if you like, and come back when you're curious.</p><article class="prose" style="margin-top:12px">${md(l.deep)}</article>` : ""}
+        ${l.live.length ? `<section class="section"><h2>On your cluster, right now</h2>
+          ${l.live.map((v, n) => `<div class="card live" data-live="${n}"><header><b>${esc(v.title)}</b><button type="button" class="btn ghost small" data-refresh="${n}">Refresh</button></header>
+            ${v.note ? `<p class="note">${inline(v.note)}</p>` : ""}<div class="cmd"></div><pre><span class="spin"></span> asking the cluster…</pre></div>`).join("")}</section>` : ""}
+        ${l.sources && l.sources.length ? `<section class="section"><h2>Where this comes from</h2>
+          <div class="sources">${l.sources.map((src) => `<a class="card" href="${esc(src.url)}" target="_blank" rel="noopener"><span>${esc(src.title)}<small>${esc(src.url.replace(/^https?:\/\//, ""))}</small></span><span>↗</span></a>`).join("")}</div></section>` : ""}
+      </details>` : ""}
       <div class="row section" style="justify-content:space-between">
         ${idx > 0 ? `<a class="btn ghost" href="#/l/${all[idx - 1].key}">← ${esc(all[idx - 1].l.title)}</a>` : "<span></span>"}
         ${nextL ? `<a class="btn ghost" href="#/l/${nextL.key}">${esc(nextL.l.title)} →</a>` : ""}</div>`;
     window.scrollTo(0, 0);
     paintFinish(key);
-    if (l.walk && l.walk.length) paintWalk(key);
+    paintWalk(key);
 
     // live panels
     const loadLive = async (n) => {
@@ -370,16 +373,9 @@
         card.querySelector("pre").textContent = r.out;
       } catch { card.querySelector("pre").textContent = "Couldn't reach the cluster just now. Try Refresh."; }
     };
-    l.live.forEach((_, n) => loadLive(n));
+    const deeper = $("#deeper");         // the live panels only ask the cluster once you open the drawer
+    if (deeper) deeper.addEventListener("toggle", () => { if (deeper.open && !deeper.dataset.loaded) { deeper.dataset.loaded = "1"; l.live.forEach((_, n) => loadLive(n)); } });
     view.querySelectorAll("[data-refresh]").forEach((b) => b.addEventListener("click", () => loadLive(+b.dataset.refresh)));
-
-    const rb = $("#readbtn");
-    if (rb) rb.addEventListener("click", async () => {
-      await api("read", { lesson: key }); await refresh();
-      rb.remove(); view.querySelector(".steps span").className = "on"; view.querySelector(".steps span").textContent = "✓ Learn";
-      ($("#quiz") || $("#tasks")).scrollIntoView({ behavior: "smooth", block: "start" });
-      paintFinish(key);
-    });
 
     const qf = $("#quizform");
     if (qf) qf.addEventListener("submit", async (e) => {
@@ -394,7 +390,7 @@
         why.hidden = false; why.className = "why " + (res.right ? "right" : "wrong");
         why.innerHTML = (res.right ? "<b>Right.</b> " : "<b>Not quite.</b> ") + inline(res.why);
       });
-      $("#quizres").innerHTML = r.passed ? `<span class="result ok">✓ ${r.score}/${r.of}: passed!</span>` : `<span class="result bad">${r.score}/${r.of}. Read the notes, then try again.</span>`;
+      $("#quizres").innerHTML = r.passed ? `<span class="result ok">✓ ${r.score}/${r.of}: passed!</span>` : `<span class="result bad">${r.score} of ${r.of}. Read why, then try again.</span>`;
       await refresh(); paintSteps(key); paintFinish(key);
       if (r.passed) toast("Quiz passed");
     });
@@ -415,23 +411,28 @@
     const total = steps.length, shown = steps.slice(0, Math.min(pos + 1, total));
     const stepHtml = (st, i) => {
       const done = i < pos;
-      const ask = st.ask ? `<div class="walk-ask" data-ask="${i}"><p class="walk-label">Quick check</p><p>${inline(st.ask.q)}</p>
+      const ask = st.ask ? `<div class="walk-ask" data-ask="${i}"><p class="walk-label">Quick question</p><p>${inline(st.ask.q)}</p>
         ${st.ask.choices.map((c, ci) => `<button type="button" class="choice-btn" data-pick="${ci}">${inline(c)}</button>`).join("")}<div class="why" hidden></div></div>` : "";
-      const run = st.run ? `<div class="walk-run"><p class="walk-label">Your turn: run this in the terminal</p>
-        <div class="walk-cmd"><code>${esc(st.run)}</code><button type="button" class="btn small" data-run="${esc(st.run)}" data-walkran="${i}">Run it ▸</button></div>
+      const long = st.run && st.run.length > 170;
+      const run = st.run ? `<div class="walk-run"><p class="walk-label">Your turn: run this</p>
+        <div class="walk-cmd"><code class="${long ? "clip" : ""}">${esc(st.run)}</code><button type="button" class="btn small" data-run="${esc(st.run)}" data-walkran="${i}">Run it ▸</button></div>
+        ${long ? `<p class="muted small">This one's long because it does a few things in a row. You don't have to read all of it. <button type="button" class="linkish" data-unclip>Show all</button></p>` : ""}
+        ${(st.parts || []).length ? `<dl class="parts">${st.parts.map(([c, d]) => `<div><dt><code>${esc(c)}</code></dt><dd>${inline(d)}</dd></div>`).join("")}</dl>` : ""}
         ${isPhone() ? `<p class="muted small">It opens the Terminal tab. Come back with the Lesson tab.</p>` : ""}</div>` : "";
       const see = st.see ? `<div class="walk-see" ${done ? "" : "hidden"} data-see="${i}"><p class="walk-label">What you should see</p><div class="prose">${md(st.see)}</div></div>` : "";
-      const cont = done ? "" : `<div class="row walk-next"><button type="button" class="btn ${st.ask ? "" : ""}" data-next="${i}" ${st.ask ? "disabled" : ""}>${i === total - 1 ? "Finish the walk-through ✓" : st.run ? "I ran it, keep going →" : "Got it, keep going →"}</button>
-        ${st.see && st.run ? `<button type="button" class="btn ghost small" data-peek="${i}">Show what I should see</button>` : ""}<span class="result" data-wres="${i}"></span></div>`;
-      return `<div class="card walk-step ${done ? "done" : "current"}" data-step="${i}">
-        <div class="walk-n">${done ? "✓ " : ""}Step ${i + 1} of ${total}${st.title ? ` · <b>${esc(st.title)}</b>` : ""}</div>
-        <div class="prose">${md(st.say)}</div>${run}${see}${ask}${cont}</div>`;
+      const cont = done ? "" : `<div class="row walk-next"><button type="button" class="btn" data-next="${i}" ${st.ask ? "disabled" : ""}>${i === total - 1 ? "Done ✓" : "Next →"}</button>
+        ${st.see && st.run ? `<button type="button" class="btn ghost small" data-peek="${i}">What should I see?</button>` : ""}<span class="result" data-wres="${i}"></span></div>`;
+      const body = `<div class="prose">${md(st.say)}</div>${run}${see}${ask}${cont}`;
+      // Steps you've done fold away, so only one thing asks for your attention.
+      return done ? `<details class="card walk-step done" data-step="${i}"><summary>✓ ${inline(st.title || `Step ${i + 1}`)}</summary>${body}</details>`
+        : `<div class="card walk-step current" data-step="${i}"><div class="walk-n">Step ${i + 1} of ${total}</div>${st.title ? `<h3 class="walk-title">${inline(st.title)}</h3>` : ""}${body}</div>`;
     };
-    box.innerHTML = `<h2>Walk-through</h2><p class="muted" style="margin-top:-6px">One small idea at a time. When a step says <b>Your turn</b>, run the command, look at what it printed, then keep going.</p>
-      <div class="bar ok walk-bar"><i style="width:${Math.round((100 * pos) / total)}%"></i></div>
+    box.innerHTML = `<div class="bar ok walk-bar"><i style="width:${Math.round((100 * pos) / total)}%"></i></div>
       ${shown.map(stepHtml).join("")}
-      ${pos >= total ? `<div class="card walk-step done"><p style="margin:0"><b>Walk-through done.</b> ${l.quiz.length ? "Now the quiz below" : "Now the tasks below"}: same ideas, no hand-holding.</p>
-        <button type="button" class="btn ghost small" data-walkredo>Do the walk-through again</button></div>` : ""}`;
+      ${pos >= total ? `<div class="card remember" data-step="${total}"><p class="walk-label">Remember</p><ul>${l.remember.map((x) => `<li>${inline(x)}</li>`).join("")}</ul>
+        <button type="button" class="btn ghost small" data-walkredo>Do the steps again</button></div>` : ""}`;
+    if (pos >= total && $("#quiz")) $("#quiz").open = true;
+    box.querySelectorAll("[data-unclip]").forEach((b) => b.addEventListener("click", () => { const c = b.closest(".walk-run").querySelector("code.clip"); if (c) c.classList.remove("clip"); b.remove(); }));
     if (scrollTo != null) { const el = box.querySelector(`[data-step="${scrollTo}"]`) || box.lastElementChild; el && el.scrollIntoView({ behavior: "smooth", block: "start" }); }
     box.querySelectorAll("[data-walkran]").forEach((b) => b.addEventListener("click", () => { const s = box.querySelector(`[data-see="${b.dataset.walkran}"]`); if (s) s.hidden = false; }));
     box.querySelectorAll("[data-peek]").forEach((b) => b.addEventListener("click", () => { box.querySelector(`[data-see="${b.dataset.peek}"]`).hidden = false; b.remove(); }));
@@ -464,8 +465,8 @@
       S.progress.lessons[key].walk = r.pos;
       paintWalk(key, i + 1); paintSteps(key); paintFinish(key);
       if (!wasRead && lessonState(key).read) {
-        const sp = view.querySelector(".steps span"); sp.className = "on"; sp.textContent = "✓ Walk-through";
-        toast("Walk-through done");
+        const sp = view.querySelector(".steps span"); sp.className = "on"; sp.textContent = "✓ Steps";
+        toast("Steps done");
       }
     } catch { res.innerHTML = '<span class="result bad">That didn\'t save. Try again.</span>'; btn.disabled = false; }
   };
@@ -505,7 +506,7 @@
     let i = 1;
     if (x.l.quiz.length) { const ok = !!(s.quiz && s.quiz.passed); spans[i].className = ok ? "on" : ""; spans[i].textContent = (ok ? "✓" : "2") + " Quiz"; i++; }
     const d = x.l.tasks.filter((t) => s.tasks && s.tasks[t.id]).length, all = d === x.l.tasks.length;
-    spans[i].className = all ? "on" : ""; spans[i].textContent = `${all ? "✓" : "3"} Tasks ${d}/${x.l.tasks.length}`;
+    spans[i].className = all ? "on" : ""; spans[i].textContent = `${all ? "✓ " : ""}${x.l.quiz.length ? "Extra" : "Tasks"} ${d}/${x.l.tasks.length}`;
   };
   const paintFinish = (key) => {
     const box = $("#finish"); if (!box) return;
@@ -615,7 +616,7 @@
       ${v.practice.length ? `<section class="section"><h2>Practice in the course</h2><p class="muted" style="margin-top:-6px">${s.watched ? "Open now. Each one ends with checked tasks on your real cluster." : "These open when you mark the video watched."}</p>
         <div class="lessons">${v.practice.map((k) => { const x = find(k); if (!x) return ""; const done = isDone(k), open = isOpen(k);
           return `<a class="card lesson-row ${done ? "done" : ""} ${open ? "" : "locked"}" href="#/l/${k}"><span class="st">${done ? "✓" : open ? "" : "🔒"}</span>
-            <span><b>${esc(x.l.title)}</b><br><small>${esc(x.m.title)} · ${x.l.minutes || 15} min · ${x.l.tasks.length} tasks</small></span><span class="muted">→</span></a>`; }).join("")}</div></section>` : ""}
+            <span><b>${esc(x.l.title)}</b><br><small>${esc(x.m.title)} · ${x.l.walk.length} small steps</small></span><span class="muted">→</span></a>`; }).join("")}</div></section>` : ""}
 
       ${hasTasks ? `<section class="section" id="tasks"><h2>Practice from your plan</h2>
         <p class="muted" style="margin-top:-6px">Do it in the terminal${isPhone() ? " (the Terminal tab below)" : " on the right"}, then press Check.</p>
@@ -644,7 +645,7 @@
           why.hidden = false; why.className = "why " + (res.right ? "right" : "wrong");
           why.innerHTML = (res.right ? "<b>Right.</b> " : "<b>Not quite.</b> ") + inline(res.why);
         });
-        $("#quizres").innerHTML = r.passed ? `<span class="result ok">✓ ${r.score}/${r.of}: passed!</span>` : `<span class="result bad">${r.score}/${r.of}. Read the notes, then try again.</span>`;
+        $("#quizres").innerHTML = r.passed ? `<span class="result ok">✓ ${r.score}/${r.of}: passed!</span>` : `<span class="result bad">${r.score} of ${r.of}. Read why, then try again.</span>`;
         await refresh();
         const st = view.querySelectorAll(".steps span")[1];
         if (st && r.passed) { st.className = "on"; st.textContent = "✓ Check"; toast("Check passed"); }

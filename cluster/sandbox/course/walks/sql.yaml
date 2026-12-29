@@ -1,370 +1,408 @@
+# The easy lessons: what you see first on every lesson page. Written by hand, one small idea per step.
+# Format: README.md, "The easy lesson".
 module: sql
 lessons:
   select:
-    - title: Meet the database
-      say: |
-        A **database** keeps data in **tables**: rows and columns, like a spreadsheet. This lab has one about a homelab. `.tables` lists what's in it. (`db` is a small helper that opens it for you.)
+    big: A database keeps data in tables. You ask it questions in a language that's almost English.
+    like: A spreadsheet with a very good assistant. "Show me the names, but only the ones on port 80."
+    words:
+    - [database, a program that keeps data safe and finds it fast]
+    - [table, 'rows and columns, like a spreadsheet']
+    - [SQL, the language you ask in]
+    - ['NULL', 'an empty spot, "we don''t know"']
+    steps:
+    - title: What's in here?
+      say: First see which tables there are.
       run: db ".tables"
-      see: |
-        Five tables: `deploys`, `incidents`, `nodes`, `requests` and `services`.
-    - title: Show me everything
-      say: |
-        `SELECT *` means every column. `FROM` says which table.
+      parts:
+      - [db, a small helper in this lab that opens the database]
+      - ['".tables"', list the tables]
+      see: Five tables about a homelab.
+    - title: Show everything
+      say: Pick one table and show all of it.
       run: db "SELECT * FROM services"
-      see: |
-        Seven services. `old-wiki` has empty spots for its node and port: that's **NULL**, "no value".
+      parts:
+      - [SELECT *, show all columns]
+      - [FROM services, from this table]
+      see: Seven rows. One has empty spots.
     - title: Only some columns
-      say: |
-        Name the columns you want instead of `*`.
+      say: You usually don't need all the columns. Name the ones you want.
       run: db "SELECT name, port FROM services"
-      see: |
-        The same seven rows, now with two columns.
+      parts:
+      - ['SELECT name, port', only these two]
+      see: The same rows, but narrower.
     - title: Only some rows
-      say: |
-        `WHERE` keeps the rows that match.
-
-        ![A query, piece by piece.](img/sql-select.svg)
+      say: '![A query, piece by piece.](img/sql-select.svg)'
       run: db "SELECT name, port FROM services WHERE port > 30100"
-      see: |
-        `ledger` and `pihole`.
-    - title: Sort and cut off
-      say: |
-        `ORDER BY` sorts, `DESC` puts the highest first, and `LIMIT` stops after that many rows.
+      parts:
+      - [WHERE port > 30100, only rows where this is true]
+      see: Two rows left.
+      ask:
+        q: Which word picks rows?
+        choices:
+        - WHERE
+        - SELECT
+        - FROM
+        answer: 0
+        why: SELECT picks columns, WHERE picks rows.
+    - title: Put them in order
+      say: Who has the most memory? Sort them.
       run: db "SELECT name, ram_gb FROM nodes ORDER BY ram_gb DESC LIMIT 2"
-      see: |
-        `minipc` with 38, then `spare` with 16.
-    - title: The NULL trap
-      say: |
-        Two incidents have no known cause. Look for them in the obvious way.
-      run: db "SELECT * FROM incidents WHERE cause = NULL"
-      see: |
-        Nothing at all, and no error either. Nothing is ever equal to NULL.
-      ask:
-        q: What should it have been?
-        choices: ["WHERE cause IS NULL", "WHERE cause == NULL", "WHERE cause = ''"]
-        answer: 0
-        why: NULL means unknown, so it has its own test, IS NULL.
-    - title: The right way
-      say: |
-        Now with `IS NULL`.
+      parts:
+      - [ORDER BY ram_gb, sort by this column]
+      - [DESC, biggest first]
+      - [LIMIT 2, only the first two]
+      see: The two computers with the most memory.
+    - title: Looking for empty spots
+      say: You can't write `= NULL`. An empty spot isn't equal to anything. Use `IS NULL`.
       run: db "SELECT * FROM incidents WHERE cause IS NULL"
-      see: |
-        Two incidents, and one of them took 240 minutes. Somebody should look into that.
-    - title: Your turn
-      say: |
-        In the tasks you save a query in a file with `nano queries/public.sql`, and try it with `db < queries/public.sql`.
-
+      parts:
+      - [WHERE cause IS NULL, only rows where this spot is empty]
+      see: Two rows where nobody wrote down the cause.
+    remember:
+    - '`SELECT columns FROM table WHERE something`'
+    - '`ORDER BY column DESC LIMIT 5` = the top five.'
+    - Empty is `IS NULL`.
   group:
+    big: The database can count and add up for you, for everything at once or per group.
+    like: Sorting laundry into piles, and then counting each pile.
+    words:
+    - [COUNT, how many]
+    - [AVG, the average]
+    - [GROUP BY, make piles]
+    steps:
     - title: How many?
-      say: |
-        `COUNT(*)` counts rows instead of showing them.
+      say: This table has a line for every visit to a website. How many lines is that?
       run: db "SELECT COUNT(*) FROM requests"
-      see: |
-        `60000`. You wouldn't want to scroll through those.
-    - title: Name the answer
-      say: |
-        `AS` gives a column a readable name. You can ask for several totals at once.
+      parts:
+      - [COUNT(*), count the rows]
+      see: '`60000`. Good thing you didn''t ask to see them.'
+    - title: A few sums at once
+      say: You can ask for more than one sum in the same question.
       run: db "SELECT COUNT(*) AS deploys, AVG(seconds) AS average, MAX(seconds) AS slowest FROM deploys"
-      see: |
-        24 deploys, an average of around 115 seconds, and one that took 420.
-    - title: One line per pile
-      say: |
-        `GROUP BY` puts rows with the same value in one pile, and gives a line for each pile.
-
-        ![GROUP BY puts rows with the same value in one pile and gives one line per pile.](img/sql-group.svg)
+      parts:
+      - [AVG(seconds), the average]
+      - [MAX(seconds), the biggest]
+      - [AS slowest, call this column "slowest"]
+      see: One line with three answers.
+    - title: Make piles
+      say: '![GROUP BY puts rows with the same value in one pile and gives one line per pile.](img/sql-group.svg)'
       run: db "SELECT status, COUNT(*) AS deploys, AVG(seconds) AS average FROM deploys GROUP BY status"
-      see: |
-        Three lines. Failed deploys take far longer than good ones: they hang until something gives up.
-    - title: Before the piles
-      say: |
-        `WHERE` picks rows before they're grouped. Which services had failed deploys?
+      parts:
+      - [GROUP BY status, one pile for each status]
+      see: Three lines, one for each kind. The failed ones took much longer.
+      ask:
+        q: '`SELECT status, COUNT(*) FROM deploys GROUP BY status`. What do you get?'
+        choices:
+        - One line for each status, with a count
+        - One number
+        - Every deploy
+        answer: 0
+        why: One line per pile.
+    - title: Only some rows go in the piles
+      say: Which services fail the most? Then you only want the failed ones in your piles.
       run: db "SELECT service_id, COUNT(*) AS failed FROM deploys WHERE status = 'failed' GROUP BY service_id"
-      see: |
-        Services 1, 3 and 4. Service 3 has two.
-    - title: After the piles
-      say: |
-        `HAVING` picks piles after counting. Only services with more than one failure:
+      parts:
+      - [WHERE status = 'failed', first keep only the failed ones]
+      see: Which services had failures, and how many.
+    - title: Only some piles
+      say: And if you only want to see the big piles?
       run: db "SELECT service_id, COUNT(*) AS failed FROM deploys WHERE status = 'failed' GROUP BY service_id HAVING COUNT(*) > 1"
-      see: |
-        Only service 3. Which one is that? The next lesson puts names to the numbers.
-      ask:
-        q: "Why not simply `WHERE COUNT(*) > 1`?"
-        choices: ["WHERE runs before anything has been counted", "COUNT isn't allowed in SQL", "It needs brackets"]
-        answer: 0
-        why: Rows are filtered first, then grouped, then counted. HAVING comes after the counting.
-
+      parts:
+      - [HAVING COUNT(*) > 1, only piles with more than one in it]
+      see: One service left. `WHERE` picks rows before you make piles, `HAVING` picks piles after.
+    remember:
+    - '`COUNT`, `AVG`, `MAX`, `SUM`.'
+    - '`GROUP BY` gives one line per pile.'
+    - '`WHERE` before the piles, `HAVING` after.'
   joins:
+    big: Data is spread over several tables. A JOIN puts the matching rows next to each other.
+    like: 'Two lists: students with a room number, and room numbers with a building. Put them side by side and you know who''s where.'
+    words:
+    - [id, a number that belongs to one row]
+    - [JOIN, put matching rows of two tables together]
+    - [foreign key, a column that points to a row in another table]
+    steps:
     - title: Numbers instead of names
-      say: |
-        Each service stores the **id** of its node, not the node's name.
+      say: '![The tables in the lab, and how they point at each other.](img/sql-tables.svg)'
       run: db "SELECT name, node_id FROM services" "SELECT id, name FROM nodes"
-      see: |
-        Two lists. `blog` has node 3, and node 3 is `minipc`.
-
-        ![The tables in the lab, and how they point at each other.](img/sql-tables.svg)
-    - title: Lay them side by side
-      say: |
-        `JOIN` matches rows of two tables, and `ON` says which ones belong together. `s` and `n` are short names for the tables.
+      parts:
+      - ['SELECT name, node_id', 'each service, and the number of its computer']
+      - ['SELECT id, name', 'each computer, with its number']
+      see: The first list says `blog` is on node 3. The second says node 3 is `minipc`. You can work it out, but it's annoying.
+    - title: Let the database do it
+      say: The number in one table is the `id` in the other. Tell the database that, and it puts them together.
       run: db "SELECT s.name, n.name AS node FROM services s JOIN nodes n ON n.id = s.node_id"
-      see: |
-        Every service with its machine. Count them: there are six, not seven.
-      ask:
-        q: Which service is missing, and why?
-        choices: ["old-wiki, because it has no node to match with", "web, because it's first", "pihole, because it isn't public"]
-        answer: 0
-        why: A plain JOIN only keeps rows that have a match.
-    - title: Keep them all
-      say: |
-        `LEFT JOIN` keeps every row of the first table.
-      run: db "SELECT s.name, n.name AS node FROM services s LEFT JOIN nodes n ON n.id = s.node_id"
-      see: |
-        Seven rows. `old-wiki` is there, with nothing next to it.
+      parts:
+      - [services s, 'the services table, call it s for short']
+      - [JOIN nodes n, put the nodes table next to it]
+      - [ON n.id = s.node_id, these two have to match]
+      see: Names next to names. But there are six, and we have seven services.
+    - title: Where's the seventh?
+      say: |-
+        `old-wiki` isn't on any computer. No match, so it's left out. Use `LEFT JOIN` to keep it.
 
         ![JOIN drops the service without a node, LEFT JOIN keeps it with an empty spot.](img/sql-joins.svg)
+      run: db "SELECT s.name, n.name AS node FROM services s LEFT JOIN nodes n ON n.id = s.node_id"
+      parts:
+      - [LEFT JOIN, 'keep everything from the first table, match or no match']
+      see: Seven rows. One has an empty spot.
+      ask:
+        q: You want ALL services, also the ones without a match. Which one?
+        choices:
+        - LEFT JOIN
+        - JOIN
+        - ORDER BY
+        answer: 0
+        why: It keeps everything from the first table.
     - title: Find what's missing
-      say: |
-        Turn it around: all nodes, and keep only the ones **without** a service.
+      say: 'Now turn it around: which computer has nothing on it?'
       run: db "SELECT n.name FROM nodes n LEFT JOIN services s ON s.node_id = n.id WHERE s.id IS NULL"
-      see: |
-        `spare`. A machine that's on and does nothing.
-    - title: Join, then count
-      say: |
-        Now the answer from last lesson with a name: which service fails most?
-      run: db "SELECT s.name, COUNT(*) AS failed FROM deploys d JOIN services s ON s.id = d.service_id WHERE d.status = 'failed' GROUP BY s.id ORDER BY failed DESC"
-      see: |
-        `ledger` with 2, then `web` and `jellyfin` with 1.
-    - title: Forget the ON
-      say: |
-        See what happens without a condition.
-      run: db "SELECT COUNT(*) AS n FROM services JOIN deploys"
-      see: |
-        `168`: each of the 7 services paired with each of the 24 deploys. If a result is far too long, look for a missing `ON`.
-
+      parts:
+      - [WHERE s.id IS NULL, only the ones without a match]
+      see: '`spare`. A computer that isn''t doing anything.'
+    - title: Don't forget the ON
+      say: Without `ON`, every row is paired with every other row. If you suddenly get thousands of rows, that's why.
+    remember:
+    - '`FROM a JOIN b ON a.b_id = b.id`'
+    - '`LEFT JOIN` keeps the ones without a match.'
   change:
-    - title: A copy to play with
-      say: |
-        We're going to break things, so work on a copy. `cp` makes one, and `DB=` tells the `db` helper to use it.
+    big: You can add, change and delete rows. Before you delete, look. And use a transaction, so you can take it back.
+    like: Writing in pencil. Only when you're sure do you go over it in pen.
+    words:
+    - [INSERT, add a row]
+    - [UPDATE, change rows]
+    - [DELETE, remove rows]
+    - [transaction, 'pencil. `COMMIT` is the pen, `ROLLBACK` is the eraser']
+    steps:
+    - title: Work on a copy
+      say: You're going to change and delete things. So make a copy first.
       run: mkdir -p ~/walk && cp data/homelab.db walk/play.db && DB=walk/play.db db "SELECT COUNT(*) AS incidents FROM incidents"
+      parts:
+      - [cp, make a copy]
+      - [DB=walk/play.db, 'use the copy, not the real one']
+      see: '`7`. We''ll only touch the copy.'
       check: test -f ~/walk/play.db
-      see: |
-        `7` incidents in the copy.
-    - title: Add a row
-      say: |
-        `INSERT INTO` adds one. You don't have to give an id; the database picks the next one.
+    - title: Add
+      say: Put a new computer in the table, and look.
       run: DB=walk/play.db db "INSERT INTO nodes (name, arch, ram_gb) VALUES ('nas', 'amd64', 8)" "SELECT * FROM nodes"
-      see: |
-        Five nodes now, and `nas` got id 5.
-    - title: Change it
-      say: |
-        `UPDATE` changes rows that match the `WHERE`.
+      parts:
+      - [INSERT INTO nodes (...), 'add a row, with these columns']
+      - [VALUES (...), 'and this goes in them, in the same order']
+      see: '`nas` is in there, and it got a number by itself.'
+    - title: Change
+      say: The new one got more memory. Change its row.
       run: DB=walk/play.db db "UPDATE nodes SET ram_gb = 16 WHERE name = 'nas'" "SELECT * FROM nodes WHERE name = 'nas'"
-      see: |
-        `nas` has 16 now, and the others are untouched.
-    - title: The famous mistake
-      say: |
-        Now a delete **without** a `WHERE`. We put it in a **transaction**: nothing is final until `COMMIT`.
+      parts:
+      - [SET ram_gb = 16, the new value]
+      - [WHERE name = 'nas', only this row]
+      see: Only `nas` changed.
+      ask:
+        q: What happens if you forget the WHERE in an UPDATE?
+        choices:
+        - Every row changes
+        - Nothing
+        - It asks if you're sure
+        answer: 0
+        why: No WHERE means all of them.
+    - title: The big mistake, in pencil
+      say: '![Several changes between BEGIN and COMMIT: all of them, or none.](img/sql-transaction.svg)'
       run: DB=walk/play.db db "BEGIN; DELETE FROM incidents; SELECT COUNT(*) AS left_now FROM incidents; ROLLBACK; SELECT COUNT(*) AS after_rollback FROM incidents;"
-      see: |
-        `0`, and then `7`. `ROLLBACK` brought all of them back.
-
-        ![Several changes between BEGIN and COMMIT: all of them, or none.](img/sql-transaction.svg)
-      ask:
-        q: What if that had said COMMIT instead of ROLLBACK?
-        choices: ["All incidents would be gone for good", "They'd come back later", "The database would ask if you're sure"]
-        answer: 0
-        why: COMMIT makes it final. After that only a backup helps.
-    - title: The database protects you
-      say: |
-        Try to delete a node that still runs services.
-      run: DB=walk/play.db db "DELETE FROM nodes WHERE name = 'minipc'"
-      see: |
-        `FOREIGN KEY constraint failed`. Services still point to it, so the database refuses.
-    - title: Look before you delete
-      say: |
-        The safe habit: write it as a `SELECT` first.
+      parts:
+      - [BEGIN, start in pencil]
+      - [DELETE FROM incidents, 'no WHERE, so everything goes!']
+      - [ROLLBACK, erase what I did]
+      see: '`0`, then `7`. They were all gone, and you got them back.'
+    - title: The safe habit
+      say: First look at which rows you'd hit. Only then change `SELECT *` into `DELETE`.
       run: db "SELECT id, version, deployed_at FROM deploys WHERE status = 'failed' AND deployed_at < '2026-07-01'"
-      see: |
-        Two rows, 3 and 8. Exactly what the second task asks you to remove.
+      parts:
+      - [SELECT ..., only look]
+      - [WHERE ... AND ..., with exactly the rule you'd use to delete]
+      see: Two rows. If that's what you expected, go ahead.
     - title: Clean up
-      say: |
-        Throw the copy away. If you ever damage the real one, `db-reset` rebuilds it.
+      say: Put things back the way they were. Always tidy up after practice.
       run: rm -r ~/walk && ls
-
+    remember:
+    - Never `UPDATE` or `DELETE` without a `WHERE`.
+    - First a `SELECT` with the same `WHERE`.
+    - '`BEGIN`, then `COMMIT` to keep it or `ROLLBACK` to undo it.'
   design:
-    - title: A table without rules
-      say: |
-        Make a new, empty database with a table that accepts anything.
-      run: |-
-        mkdir -p ~/walk && rm -f walk/t.db && DB=walk/t.db db "CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT)" "INSERT INTO users (email) VALUES ('a@example.org'), ('a@example.org'), (NULL)" "SELECT * FROM users"
+    big: Give a table rules, and it refuses bad data by itself.
+    like: A form that won't let you continue until you've filled in your email.
+    words:
+    - [NOT NULL, you have to fill this in]
+    - [UNIQUE, no two rows may have the same one]
+    - [primary key, 'the column that tells rows apart, usually `id`']
+    steps:
+    - title: No rules, big mess
+      say: First a table without any rules. Watch what it accepts.
+      run: mkdir -p ~/walk && rm -f walk/t.db && DB=walk/t.db db "CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT)" "INSERT INTO users (email) VALUES ('a@example.org'), ('a@example.org'), (NULL)" "SELECT * FROM users"
+      parts:
+      - [CREATE TABLE users (...), make a table with these columns]
+      see: The same person twice, and one without an email. The table took it all.
       check: test -f ~/walk/t.db
-      see: |
-        The same address twice, and a user without one. Which of the two gets the password reset?
-    - title: The same table, with rules
-      say: |
-        `NOT NULL` means it has to be filled in. `UNIQUE` means never the same twice.
-      run: |-
-        DB=walk/t.db db "DROP TABLE users" "CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE)" "INSERT INTO users (email) VALUES ('a@example.org')" "SELECT * FROM users"
-      see: |
-        One good row.
+    - title: With rules
+      say: The same table, but now you say what's allowed.
+      run: DB=walk/t.db db "DROP TABLE users" "CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE)" "INSERT INTO users (email) VALUES ('a@example.org')" "SELECT * FROM users"
+      parts:
+      - [TEXT, text goes in here]
+      - [NOT NULL UNIQUE, 'has to be there, and only once']
+      see: One good row.
     - title: Try to break it
-      say: |
-        The same address again.
-      run: |-
-        DB=walk/t.db db "INSERT INTO users (email) VALUES ('a@example.org')"
-      see: |
-        `UNIQUE constraint failed: users.email`. No app needed to check that: the table does.
-    - title: And without an address
-      say: |
-        Now leave it empty.
-      run: |-
-        DB=walk/t.db db "INSERT INTO users (email) VALUES (NULL)"
-      see: |
-        `NOT NULL constraint failed: users.email`.
-
-        ![Bad rows bounce off the rules of the table.](img/sql-constraints.svg)
+      say: Add the same email again.
+      run: DB=walk/t.db db "INSERT INTO users (email) VALUES ('a@example.org')"
+      parts:
+      - [INSERT INTO users, add a row]
+      - ['''a@example.org''', this one is already in there]
+      see: '`UNIQUE constraint failed`. It said no.'
+    - title: And an empty one
+      say: '![Bad rows bounce off the rules of the table.](img/sql-constraints.svg)'
+      run: DB=walk/t.db db "INSERT INTO users (email) VALUES (NULL)"
+      parts:
+      - [VALUES (NULL), put nothing in it]
+      see: No again.
       ask:
-        q: The app already checks all this. Why have the table do it too?
-        choices: ["Scripts, other apps and people also write to it", "To slow down attackers", "Apps can't check for empty text"]
+        q: What does `NOT NULL` do?
+        choices:
+        - You have to fill it in
+        - It deletes empty rows
+        - It makes it unique
         answer: 0
-        why: A rule in the database holds for everyone, also for code that hasn't been written yet.
-    - title: Read a real design
-      say: |
-        `.schema` shows how a table was made. Find the `CHECK` and the `REFERENCES`.
+        why: An empty spot isn't allowed.
+    - title: Look at a real one
+      say: This is how a table in your lab was made.
       run: db ".schema deploys"
-      see: |
-        `status` can only be one of three words, and `service_id` has to exist in `services`.
+      parts:
+      - [.schema, 'how was this table made?']
+      - [CHECK, only these values are allowed]
+      - [REFERENCES services(id), this has to be a service that exists]
+      see: You can read most of it now.
     - title: Clean up
-      say: |
-        In the task you design a table for certificates, with all of these rules.
+      say: Put things back the way they were. Always tidy up after practice.
       run: rm -r ~/walk && ls
-
+    remember:
+    - '`NOT NULL`, `UNIQUE`, `CHECK`, `REFERENCES`: rules in the table.'
+    - The table says no, even if your program forgot to check.
   index:
-    - title: A copy to work on
-      say: |
-        Indexes change the database, so use a copy again.
+    big: Without an index, the database reads every row. With one, it jumps straight to the right place.
+    like: The index at the back of a book. Without it you'd read all the pages to find one word.
+    words:
+    - [index, a sorted list that says where things are]
+    - [SCAN, reading everything]
+    - [SEARCH, jumping to the right spot]
+    steps:
+    - title: Work on a copy
+      say: You'll change something, so take a copy again.
       run: mkdir -p ~/walk && cp data/homelab.db walk/play.db && ls -lh walk
+      parts:
+      - [cp, copy]
+      - [ls -lh, 'show the file, with its size']
+      see: One file, `play.db`. That's your copy.
       check: test -f ~/walk/play.db
-      see: |
-        A file of a few megabytes.
-    - title: Ask for the plan
-      say: |
-        `EXPLAIN QUERY PLAN` doesn't run the query. It tells you how the database would do it.
-      run: |-
-        DB=walk/play.db db "EXPLAIN QUERY PLAN SELECT * FROM requests WHERE path = '/login' AND status = 500"
-      see: |
-        `SCAN requests`: it's going to read all 60,000 rows.
-    - title: Time it
-      say: |
-        Run it 200 times in a row, the way a busy website would.
-      run: |-
-        python3 -c '
-        import sqlite3, time
-        con = sqlite3.connect("walk/play.db")
-        t = time.time()
-        for _ in range(200):
-            con.execute("SELECT * FROM requests WHERE path = ? AND status = 500", ("/login",)).fetchall()
-        print(round(1000 * (time.time() - t) / 200, 2), "ms each")
-        '
-      see: |
-        A few milliseconds each. Remember the number.
+    - title: How would you do it?
+      say: You can ask the database what its plan is.
+      run: DB=walk/play.db db "EXPLAIN QUERY PLAN SELECT * FROM requests WHERE path = '/login' AND status = 500"
+      parts:
+      - [EXPLAIN QUERY PLAN, 'don''t do it, just tell me how you would']
+      see: '`SCAN`. It would read all 60,000 rows. Slow.'
     - title: Add an index
-      say: |
-        An index is a sorted list that points to the rows. This one is on both columns the query looks at.
-      run: |-
-        DB=walk/play.db db "CREATE INDEX requests_path_status ON requests (path, status)" "EXPLAIN QUERY PLAN SELECT * FROM requests WHERE path = '/login' AND status = 500"
-      check: |-
-        sqlite3 walk/play.db "SELECT 1 FROM sqlite_master WHERE name = 'requests_path_status'" | grep -q 1
-      see: |
-        `SEARCH requests USING INDEX requests_path_status (path=? AND status=?)`. It goes straight to the right rows.
-
-        ![A scan reads all rows, a search goes straight to the right ones.](img/sql-index.svg)
-    - title: Time it again
-      say: |
-        The same 200 queries.
-      run: |-
-        python3 -c '
-        import sqlite3, time
-        con = sqlite3.connect("walk/play.db")
-        t = time.time()
-        for _ in range(200):
-            con.execute("SELECT * FROM requests WHERE path = ? AND status = 500", ("/login",)).fetchall()
-        print(round(1000 * (time.time() - t) / 200, 2), "ms each")
-        '
-      see: |
-        Many times faster. With 60 million rows it would be minutes against milliseconds.
-    - title: When it doesn't help
-      say: |
-        The index is sorted by path first. Ask only for the status:
-      run: |-
-        DB=walk/play.db db "EXPLAIN QUERY PLAN SELECT * FROM requests WHERE status = 500"
-      see: |
-        Back to `SCAN`.
+      say: '![A scan reads all rows, a search goes straight to the right ones.](img/sql-index.svg)'
+      run: DB=walk/play.db db "CREATE INDEX requests_path_status ON requests (path, status)" "EXPLAIN QUERY PLAN SELECT * FROM requests WHERE path = '/login' AND status = 500"
+      parts:
+      - [CREATE INDEX, make a sorted list]
+      - ['ON requests (path, status)', for these two columns]
+      see: Now it says `SEARCH ... USING INDEX`. Straight to the right rows.
+      check: sqlite3 walk/play.db "SELECT 1 FROM sqlite_master WHERE name = 'requests_path_status'" | grep -q 1
       ask:
-        q: Why can't it use the index here?
-        choices: ["It's sorted by path first, so the 500s are spread all over it", "Numbers can't be indexed", "An index works only once"]
+        q: The plan says SCAN on a huge table. What could help?
+        choices:
+        - An index
+        - More tables
+        - A new password
         answer: 0
-        why: Like a phone book sorted by last name when you only know the first name.
+        why: Then it doesn't have to read everything.
+    - title: Why not put one on everything?
+      say: Each index has to be kept up to date. Every time you add a row, the database updates them all. So only add them where you search a lot.
     - title: Clean up
-      say: |
-        In the task you design the index for a query with a date in it.
+      say: Put things back the way they were. Always tidy up after practice.
       run: rm -r ~/walk && ls
-
+    remember:
+    - '`EXPLAIN QUERY PLAN` shows how it searches.'
+    - SCAN reads everything, SEARCH jumps.
+    - An index makes reading fast, and writing a bit slower.
   postgres:
-    - title: Start a server
-      say: |
-        **Postgres** is a database server. This starts one in a container, with a password and a first database. The loop waits until it's ready.
-      run: |-
-        docker rm -f walk-pg >/dev/null 2>&1; docker run -d --name walk-pg -e POSTGRES_PASSWORD=practice -e POSTGRES_DB=homelab postgres:17-alpine; until docker exec walk-pg pg_isready -h 127.0.0.1; do sleep 1; done
+    big: Postgres is a database that runs as a server, so many programs can use it at the same time.
+    like: A notebook on your desk is for you (SQLite). A library with a front desk is for everybody (Postgres).
+    words:
+    - [Postgres, a popular database server]
+    - [psql, the command to talk to it]
+    - [role, a user inside the database]
+    steps:
+    - title: Start one
+      say: It's a container, so you don't have to install it. The last part waits until it's ready.
+      run: docker rm -f walk-pg >/dev/null 2>&1; docker run -d --name walk-pg -e POSTGRES_PASSWORD=practice -e POSTGRES_DB=homelab postgres:17-alpine; until docker exec walk-pg pg_isready -h 127.0.0.1; do sleep 1; done
+      parts:
+      - [-e POSTGRES_PASSWORD=practice, set the password]
+      - [-e POSTGRES_DB=homelab, make a first database]
+      - [pg_isready, 'are you ready yet?']
+      see: It ends with `accepting connections`.
       check: docker exec walk-pg pg_isready -q -h 127.0.0.1
-      see: |
-        A long container id, maybe `no response` a few times, then `accepting connections`.
     - title: Say hello
-      say: |
-        `psql` is the Postgres command line, and it's in the same container. `-c` runs one command.
+      say: Log in to it, and ask which version it is.
       run: docker exec walk-pg psql -U postgres -d homelab -c "SELECT version()"
-      see: |
-        `PostgreSQL 17` and some details about the machine.
+      parts:
+      - [docker exec walk-pg, inside that container...]
+      - [psql -U postgres -d homelab, '...open the database as user postgres']
+      - [-c "...", and run this]
+      see: '`PostgreSQL 17`.'
     - title: Make a table
-      say: |
-        The same SQL as before. `GENERATED ALWAYS AS IDENTITY` is how Postgres numbers rows for you.
-      run: |-
-        docker exec walk-pg psql -U postgres -d homelab -c "CREATE TABLE notes (id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, body TEXT NOT NULL)" -c "INSERT INTO notes (body) VALUES ('first'), ('second')" -c "SELECT * FROM notes"
+      say: The same SQL as before.
+      run: docker exec walk-pg psql -U postgres -d homelab -c "CREATE TABLE notes (id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, body TEXT NOT NULL)" -c "INSERT INTO notes (body) VALUES ('first'), ('second')" -c "SELECT * FROM notes"
+      parts:
+      - [CREATE TABLE notes, make a table]
+      - [GENERATED ALWAYS AS IDENTITY, number the rows by itself]
+      - [-c, 'you can give it several, one after the other']
+      see: Your two rows.
       check: docker exec walk-pg psql -U postgres -d homelab -tAc "SELECT count(*) FROM notes" | grep -q 2
-      see: |
-        `CREATE TABLE`, `INSERT 0 2`, and your two rows.
-    - title: Look around
-      say: |
-        `\dt` lists tables, and `\d notes` describes one.
-      run: |-
-        docker exec walk-pg psql -U postgres -d homelab -c '\dt' -c '\d notes'
-      see: |
-        One table, owned by `postgres`, with its columns, types and rules.
-    - title: A user with less power
-      say: |
-        Make a role that may only read, then let it try to delete everything.
+    - title: Someone with fewer rights
+      say: |-
+        Make a user who may only look.
 
         ![Each app connects with its own user, and that user can do only its own job.](img/sql-roles.svg)
-      run: |-
-        docker exec walk-pg psql -U postgres -d homelab -c "CREATE ROLE viewer LOGIN" -c "GRANT SELECT ON notes TO viewer"; docker exec walk-pg psql -U viewer -d homelab -c "SELECT count(*) FROM notes" -c "DELETE FROM notes"
-      see: |
-        A count of 2, then `permission denied for table notes`.
+      run: docker exec walk-pg psql -U postgres -d homelab -c "CREATE ROLE viewer LOGIN" -c "GRANT SELECT ON notes TO viewer"; docker exec walk-pg psql -U viewer -d homelab -c "SELECT count(*) FROM notes" -c "DELETE FROM notes"
+      parts:
+      - [CREATE ROLE viewer LOGIN, make a user called viewer]
+      - [GRANT SELECT, they may read]
+      see: 'Reading works. Deleting doesn''t: `permission denied`.'
       ask:
-        q: A dashboard only shows numbers. Which user should it log in as?
-        choices: ["One that can only SELECT", "postgres, to be on the safe side", "Any user, it makes no difference"]
+        q: A screen only shows numbers from the database. What may its user do?
+        choices:
+        - Only read
+        - Everything
+        - Delete
         answer: 0
-        why: If someone breaks into the dashboard, they can read, but not change or delete.
-    - title: Gone with the container
-      say: |
-        Remove the container. There was no volume, so the data goes too.
-      run: |-
-        docker rm -f walk-pg; docker ps -a --filter name=walk-pg
-      see: |
-        An empty list. In the task you start your own, called `sql-pg`, and keep it for the last lessons.
-
+        why: Then a hacked screen can't destroy anything.
+    - title: Throw it away
+      say: It's a practice database, so away with it.
+      run: docker rm -f walk-pg; docker ps -a --filter name=walk-pg
+      parts:
+      - [docker rm -f walk-pg, stop and remove it]
+      - [docker ps -a --filter ..., check that it's gone]
+      see: Gone, and the data with it. We didn't use a volume, remember?
+    remember:
+    - Postgres is a server, so many programs can use it at once.
+    - '`psql -U USER -d DATABASE -c "SQL"`'
+    - Give each app its own user with only the rights it needs.
   code:
+    big: Your program can ask the database things. Never glue what a user typed into the question.
+    like: A form with boxes. People fill in the box. They can't change the rest of the form.
+    words:
+    - [placeholder, 'a `?` in your SQL. The value comes separately']
+    - [SQL injection, tricking a program by typing SQL into a box]
+    steps:
     - title: Ask from Python
-      say: |
-        Python can talk to SQLite without installing anything.
+      say: Python can open the database by itself. You don't need to install anything.
       run: |-
         python3 -c '
         import sqlite3
@@ -372,126 +410,144 @@ lessons:
         for row in con.execute("SELECT name, port FROM services WHERE public = 1"):
             print(row)
         '
-      see: |
-        Three rows, each one a **tuple** like `('web', 30080)`.
-    - title: A script with a hole
-      say: |
-        This one looks up a service by name. Look at how it builds the query.
+      parts:
+      - [sqlite3.connect(...), open the database]
+      - [con.execute("..."), run this SQL]
+      - [for row in ..., go through the rows]
+      see: Three rows.
+    - title: A program with a hole
+      say: This program looks up a service by name. It works, but there's a big mistake in it.
       run: cat scripts/unsafe.py; python3 scripts/unsafe.py web
-      see: |
-        An f-string pastes your input between the quotes. For `web` it works fine.
+      parts:
+      - [cat scripts/unsafe.py, show the program]
+      - [python3 scripts/unsafe.py web, and look up "web"]
+      see: Look at the line that builds the question. It glues your word in between the quotes. For `web` that's fine.
     - title: Break in
-      say: |
-        Now give it a "name" with a quote in it.
-      run: |-
-        python3 scripts/unsafe.py "x' OR '1'='1"
-      see: |
-        **Every** service, also the private ones. Read the line that starts with `asking:`. Your input became part of the question.
-
-        ![Glued into the query, input becomes SQL. As a parameter, it stays a value.](img/sql-injection.svg)
+      say: '![Glued into the query, input becomes SQL. As a parameter, it stays a value.](img/sql-injection.svg)'
+      run: python3 scripts/unsafe.py "x' OR '1'='1"
+      parts:
+      - [x', ends the word early]
+      - [OR '1'='1, '"or if 1 is 1". That''s always true']
+      see: '**Everything** comes out, also what should stay private. We typed something with a quote in it, and it became part of the question.'
     - title: Close the hole
-      say: |
-        With a `?`, the database gets the question and the value separately.
+      say: The same program, made right. We try the same trick again.
       run: |-
         python3 -c '
         import sqlite3, sys
         con = sqlite3.connect("data/homelab.db")
         print(con.execute("SELECT name, port FROM services WHERE name = ?", (sys.argv[1],)).fetchall())
         ' "x' OR '1'='1"
-      see: |
-        `[]`. There's no service with that odd name, and that's all.
+      parts:
+      - ['WHERE name = ?', here comes a value]
+      - ['(sys.argv[1],)', and this is the value]
+      see: '`[]`. Nothing with that odd name. That''s all.'
       ask:
-        q: What's the rule?
-        choices: ["Never put input into the text of a query: use placeholders", "Remove quotes from what people type", "Only allow short names"]
+        q: How do you put a user's word into a query?
+        choices:
+        - With a ?
+        - With an f-string
+        - With +
         answer: 0
-        why: Filtering always misses something. With a placeholder there's nothing to filter.
-    - title: Your turn
-      say: |
-        Write your own look-up script, one that shrugs at strange names.
-
+        why: The database then knows it's only a value.
+    remember:
+    - '`con.execute("... WHERE name = ?", (name,))`'
+    - Never glue user input into SQL.
+    - After an INSERT you need `con.commit()`.
   migrate:
-    - title: Changes in files
-      say: |
-        Teams write every change to their tables in a numbered file. Here are two.
+    big: You write each change to your tables in a numbered file. Then every copy of the database gets the same changes in the same order.
+    like: Building instructions with step numbers. Everyone ends up with the same cupboard.
+    words:
+    - [migration, a file with one change to the database]
+    steps:
+    - title: Two steps
+      say: Two files, with a number in front. Read them.
       run: head migrate/migrations/*
-      see: |
-        `001` makes a table, and `002` adds a column to it.
-    - title: Run the first
-      say: |
-        On a new, empty database:
-      run: |-
-        mkdir -p ~/walk && rm -f walk/app.db && sqlite3 walk/app.db < migrate/migrations/001_create_services.sql && sqlite3 -box walk/app.db "SELECT * FROM services"
+      parts:
+      - [head, show the start of a file]
+      see: '`001` makes a table. `002` adds a column.'
+    - title: Do step 1
+      say: Run the first file, and look at what's in the table.
+      run: mkdir -p ~/walk && rm -f walk/app.db && sqlite3 walk/app.db < migrate/migrations/001_create_services.sql && sqlite3 -box walk/app.db "SELECT * FROM services"
+      parts:
+      - [< ...001_create_services.sql, feed this file to the database]
+      see: Two rows, `web` and `blog`.
       check: test -f ~/walk/app.db
-      see: |
-        `web` and `blog`.
-    - title: Then the second
-      say: |
-        In order: `002` needs what `001` made.
-      run: |-
-        sqlite3 walk/app.db < migrate/migrations/002_add_owner.sql && sqlite3 -box walk/app.db "SELECT * FROM services"
-      see: |
-        A new column, filled in for the rows that were already there. That filling in is called a **backfill**.
-    - title: Run it twice
-      say: |
-        What if someone runs `001` again by accident?
+    - title: Do step 2
+      say: '![The runner compares the files with its list and runs only the new ones.](img/sql-migrations.svg)'
+      run: sqlite3 walk/app.db < migrate/migrations/002_add_owner.sql && sqlite3 -box walk/app.db "SELECT * FROM services"
+      parts:
+      - [< ...002_add_owner.sql, run the second file]
+      - [SELECT ..., and look at the result]
+      see: A new column, and the old rows have something in it.
+    - title: Do step 1 again?
+      say: What if you forget that you already did it?
       run: sqlite3 walk/app.db < migrate/migrations/001_create_services.sql
-      see: |
-        `table services already exists`. That's why tools keep a list, inside the database, of what has run.
-
-        ![The runner compares the files with its list and runs only the new ones.](img/sql-migrations.svg)
+      parts:
+      - [sqlite3 walk/app.db, open the database]
+      - [< ...001_create_services.sql, 'and run this file, again']
+      see: '`already exists`. So you need to remember which steps you did. Migration tools keep that list for you, inside the database.'
       ask:
-        q: You find a typo in a file that already ran in production. What do you do?
-        choices: ["Add a new file that corrects it", "Edit the old file", "Run the old file again"]
+        q: You find a mistake in a step that already ran in production. What do you do?
+        choices:
+        - Write a new step that fixes it
+        - Change the old file
+        - Delete the database
         answer: 0
-        why: Production has it on its list as done, so it never looks at that file again.
+        why: The old one won't run again, so nobody would get your change.
     - title: Clean up
-      say: |
-        Now build the tool yourself. It's the hardest task in this topic, and about 25 lines.
+      say: Put things back the way they were. Always tidy up after practice.
       run: rm -r ~/walk && ls migrate
-
+    remember:
+    - One change, one numbered file, always in order.
+    - Never edit a file that already ran. Add a new one.
   ops:
-    - title: Something to back up
-      say: |
-        Start a Postgres server with a table in it.
-      run: |-
-        docker rm -f walk-pg >/dev/null 2>&1; docker run -d --name walk-pg -e POSTGRES_PASSWORD=practice -e POSTGRES_DB=homelab postgres:17-alpine; until docker exec walk-pg pg_isready -q -h 127.0.0.1; do sleep 1; done; docker exec walk-pg psql -U postgres -d homelab -c "CREATE TABLE notes AS SELECT n AS id, 'note ' || n AS body FROM generate_series(1, 1000) n"
+    big: Make a backup, and prove that it works by putting it back.
+    like: A spare key. You only know it fits if you've tried it in the lock.
+    words:
+    - [dump, the whole database written to a file]
+    - [restore, put it back]
+    steps:
+    - title: Something to protect
+      say: First you need a database with something in it.
+      run: docker rm -f walk-pg >/dev/null 2>&1; docker run -d --name walk-pg -e POSTGRES_PASSWORD=practice -e POSTGRES_DB=homelab postgres:17-alpine; until docker exec walk-pg pg_isready -q -h 127.0.0.1; do sleep 1; done; docker exec walk-pg psql -U postgres -d homelab -c "CREATE TABLE notes AS SELECT n AS id, 'note ' || n AS body FROM generate_series(1, 1000) n"
+      parts:
+      - [docker run ... postgres, 'start Postgres, like last time']
+      - [the rest, make a table with a thousand notes]
+      see: A database with a thousand notes. (The line is long because it starts the server and fills it.)
       check: docker exec walk-pg psql -U postgres -d homelab -tAc "SELECT count(*) FROM notes" | grep -q 1000
-      see: |
-        `SELECT 1000`: a table with a thousand notes.
-    - title: Dump it
-      say: |
-        `pg_dump` writes the whole database as SQL, also while people are using it.
+    - title: Make a backup
+      say: One command writes the whole database into a file.
       run: mkdir -p ~/walk && docker exec walk-pg pg_dump -U postgres homelab > walk/homelab.sql; ls -lh walk; grep -m1 -A3 'CREATE TABLE' walk/homelab.sql
+      parts:
+      - [pg_dump, write the whole database as text]
+      - ['> walk/homelab.sql', into this file]
+      see: A file with ordinary SQL in it.
       check: test -s ~/walk/homelab.sql
-      see: |
-        An ordinary text file with the same `CREATE TABLE` you know.
-    - title: The accident
-      say: |
-        Somebody deletes the table.
+    - title: Disaster
+      say: Now the bad day. Somebody deletes the table.
       run: docker exec walk-pg psql -U postgres -d homelab -c "DROP TABLE notes" -c "SELECT count(*) FROM notes"
-      see: |
-        `DROP TABLE`, then `relation "notes" does not exist`.
-    - title: Restore next to it
-      say: |
-        Restore into a **new** database, so you can check it before you trust it. `-i` lets the file in.
-      run: |-
-        docker exec walk-pg createdb -U postgres restore_test; docker exec -i walk-pg psql -q -U postgres -d restore_test < walk/homelab.sql; docker exec walk-pg psql -U postgres -d restore_test -c "SELECT count(*) FROM notes"
+      parts:
+      - [DROP TABLE notes, throw the table away]
+      see: It's gone.
+    - title: Put it back
+      say: Put it in a **new** database, so you can check it first.
+      run: docker exec walk-pg createdb -U postgres restore_test; docker exec -i walk-pg psql -q -U postgres -d restore_test < walk/homelab.sql; docker exec walk-pg psql -U postgres -d restore_test -c "SELECT count(*) FROM notes"
+      parts:
+      - [createdb restore_test, make an empty database]
+      - [< walk/homelab.sql, feed the backup into it]
+      see: '`1000`. They''re all there. Now you **know** your backup works.'
       check: docker exec walk-pg psql -U postgres -d restore_test -tAc "SELECT count(*) FROM notes" | grep -q 1000
-      see: |
-        `1000`. The backup works, and now you **know** it does.
       ask:
-        q: Would a replica have saved the table?
-        choices: ["No, it would have dropped it too, a moment later", "Yes, that's what it's for", "Only on weekdays"]
+        q: When do you know that a backup works?
+        choices:
+        - When you've put it back and checked
+        - When the file exists
+        - When it's big
         answer: 0
-        why: A replica copies everything, mistakes included.
-    - title: Who's connected?
-      say: |
-        `pg_stat_activity` shows every session. It's the first place to look when things hang.
-      run: |-
-        docker exec walk-pg psql -U postgres -c "SELECT pid, datname, state, left(query, 50) AS query FROM pg_stat_activity WHERE datname IS NOT NULL"
-      see: |
-        Only your own session, asking this very question. On a busy server there'd be dozens.
+        why: A file can be there and still be broken.
     - title: Clean up
-      say: |
-        In the task you do this with your own server from the Postgres lesson, `sql-pg`.
+      say: Put things back the way they were. Always tidy up after practice.
       run: docker rm -f walk-pg; rm -r ~/walk; ls
+    remember:
+    - '`pg_dump` makes a backup.'
+    - 'Test it: restore into a new database and count.'

@@ -7,26 +7,16 @@ badge: First Steps
 lab: linux
 summary: What a computer, an operating system, a server, a terminal, a file and a network really are. No experience needed.
 intro: |
-  This unit assumes you know nothing, and that's fine. Every later topic (Linux, Git, Docker, Kubernetes, the cloud) is built on six ideas, and this unit teaches them properly, the way the first weeks of an intro-to-IT class would.
+  Never done this before? Good, start here. Six short lessons, about 10 minutes each.
 
-  ### How each chapter works
-  1. **Walk-through first.** Short steps, one idea each, with breaks where you run a command in the terminal and see what happens.
-  2. **The chapter.** The full reading, with diagrams, a table of key terms, a worked example, common mistakes and a summary.
-  3. **Review questions.** All must be right to pass; anything you miss comes back later in Review.
-  4. **Lab.** Small hands-on tasks, checked automatically.
+  You read a little, press **Run it**, and look at what happens. After that there are three questions, and that's it. Everything below the quiz is extra.
 
-  ### Study tips
-  - Type the commands yourself instead of only pressing Run. Your fingers learn too.
-  - Break things on purpose. The terminal on the right is a throwaway container: you cannot damage your Pis from it.
-  - Keep a notes file (Chapter 5 shows you how) and write one line about each chapter in your own words.
-
-  ### What you'll be able to do at the end
-  Explain what happens, part by part, when you open a website; move around a Linux computer with confidence; read an error message and know where to look next.
+  You can't break anything. The terminal is a practice computer that you can throw away.
 lessons:
   - id: computer
-    title: "1. What a computer really is"
-    minutes: 25
-    teach: |
+    title: 1. What a computer is
+    minutes: 8
+    deep: |
       > **In plain words:** A computer is a machine that follows instructions very fast. It has a brain (the CPU), a short-term memory that forgets when the power goes off (RAM), and a long-term memory that keeps things (the disk). Everything else in this course is just software telling those parts what to do.
 
       ### Learning objectives
@@ -119,22 +109,18 @@ lessons:
       - title: Ubuntu, the Linux command line for beginners
         url: https://ubuntu.com/tutorials/command-line-for-beginners
     quiz:
-      - q: Which part keeps your files when the power is switched off?
-        choices: [Storage (SSD or disk), RAM, The CPU, The network card]
+      - q: Which part keeps your files when the power is off?
+        choices: [Storage, RAM, The CPU]
         answer: 0
-        why: RAM is volatile and forgets everything without power. Storage keeps files, which is why programs are loaded from storage into RAM to run.
-      - q: A server feels slow and you find it has run out of RAM. Why does that make it slow?
-        choices: [It falls back to using the disk, which is thousands of times slower, The CPU switches itself off, The network card stops working, Files get deleted]
+        why: Storage is the long-term memory.
+      - q: What is a core?
+        choices: [One worker inside the CPU, A kind of disk, A folder]
         answer: 0
-        why: When RAM is full the system pushes things out to storage (swap). Storage is so much slower that everything crawls.
-      - q: How many bytes is roughly 1 MB?
-        choices: ["1,000,000", "1,000", "8", "1,000,000,000"]
+        why: More cores means more things at the same time.
+      - q: In `free -h`, which number tells you how much memory is left for new programs?
+        choices: [available, total, used]
         answer: 0
-        why: KB is about a thousand bytes, MB about a million, GB about a billion.
-      - q: In `free -h`, which column tells you how much memory a new program could still get?
-        choices: [available, free, total, shared]
-        answer: 0
-        why: Linux uses spare RAM as a file cache, so "free" looks small. "available" counts the cache it can give back.
+        why: available is what a new program can still get.
     tasks:
       - title: Count the cores
         text: |
@@ -153,9 +139,9 @@ lessons:
         solve: "mkdir -p ~/start && df -h / > ~/start/disk.txt"
 
   - id: os
-    title: "2. Operating systems, programs and processes"
-    minutes: 25
-    teach: |
+    title: 2. What an operating system does
+    minutes: 8
+    deep: |
       > **In plain words:** The operating system is the manager that sits between your programs and the hardware. Programs ask it for things ("open this file", "send this over the network") and it shares the computer out fairly. On servers that manager is almost always Linux.
 
       ### Learning objectives
@@ -234,22 +220,18 @@ lessons:
       - title: The Linux kernel documentation, what Linux is
         url: https://www.kernel.org/doc/html/latest/admin-guide/README.html
     quiz:
-      - q: Which piece of software is the only one allowed to talk to the hardware directly?
-        choices: [The kernel, The shell, Your browser, Python]
+      - q: What is a process?
+        choices: [A program that's running, A folder, A kind of disk]
         answer: 0
-        why: Everything else runs in user space and asks the kernel through system calls.
-      - q: You run `python3 app.py` in two terminals at once. How many processes is that?
-        choices: [Two processes, of one program, One process, Two programs, None until you press Enter twice]
+        why: The file on disk is the program. Running it makes a process.
+      - q: Ubuntu, Debian and Raspberry Pi OS are all...
+        choices: [Flavours of Linux, Kinds of CPU, Web browsers]
         answer: 0
-        why: The program (python3) is one file on disk. Each run is its own process with its own PID and memory.
-      - q: Ubuntu, Debian and Raspberry Pi OS are all…
-        choices: [Linux distributions, Different kernels, Windows versions, Programming languages]
+        why: They're called distributions.
+      - q: A command won't stop. What do you press?
+        choices: [Ctrl+C, Ctrl+V, Escape]
         answer: 0
-        why: They share the Linux kernel and package different tools around it.
-      - q: Why shouldn't you work as root all the time?
-        choices: [Root can do anything, so one mistake can damage the whole system, Root is slower, Root can't run programs, Root has no files]
-        answer: 0
-        why: Least privilege. Use a normal user and sudo only for the commands that really need it.
+        why: Ctrl+C asks the running program to stop.
     tasks:
       - title: Name the kernel
         text: |
@@ -267,9 +249,9 @@ lessons:
         solve: "mkdir -p ~/start && ps | grep bash > ~/start/shells.txt"
 
   - id: servers
-    title: "3. Servers, clients and the cloud"
-    minutes: 30
-    teach: |
+    title: 3. What a server is
+    minutes: 9
+    deep: |
       > **In plain words:** A server is just a computer whose job is to answer requests from other computers, all day, without a screen. Your Pis and the mini PC are servers. When you open a website, some server somewhere answered you.
 
       ### Learning objectives
@@ -368,18 +350,14 @@ lessons:
         choices: [Your browser asking for a web page, nginx waiting for requests, A database answering queries, Pi-hole answering DNS questions]
         answer: 0
         why: The client starts the conversation. The other three wait and answer, so they're servers.
+      - q: What is "the cloud"?
+        choices: [Computers you rent from someone else, Computers in the sky, A kind of Wi-Fi]
+        answer: 0
+        why: Amazon, Google and Microsoft rent them out.
       - q: Can a Raspberry Pi be a server?
-        choices: ["Yes: \"server\" is a job any computer can do", "No, servers must be in a data centre", "Only if it has a screen", "Only with Windows"]
+        choices: ['Yes: "server" is a job any computer can do', 'No, servers must be in a data centre', Only if it has a screen, Only with Windows]
         answer: 0
         why: Any computer running a program that answers requests is a server. Your Pis run several.
-      - q: What is "the cloud", in plain words?
-        choices: [Renting computers in someone else's data centre, A special kind of Wi-Fi, Storage that floats online with no computers, A programming language]
-        answer: 0
-        why: AWS, Azure and Google Cloud rent out servers by the hour. There are always real computers underneath.
-      - q: Why do containers start so much faster than virtual machines?
-        choices: [They share the host's kernel instead of booting a whole OS, They skip the CPU, They don't use RAM, They run in the browser]
-        answer: 0
-        why: A VM boots a full guest OS. A container is just processes with their own files on the existing kernel.
     tasks:
       - title: A page for your server
         text: |
@@ -391,9 +369,9 @@ lessons:
         solve: "mkdir -p ~/start/site && echo 'Hello from my server' > ~/start/site/index.html"
 
   - id: terminal
-    title: "4. The terminal and the shell"
-    minutes: 30
-    teach: |
+    title: 4. How to use a terminal
+    minutes: 9
+    deep: |
       > **In plain words:** The terminal is a text window where you type commands instead of clicking. The program that reads what you type and runs it is called the shell (here, bash). It feels slow at first, but it is how you control servers that have no screen.
 
       ### Learning objectives
@@ -483,18 +461,14 @@ lessons:
         choices: [A flag, The command, An argument, The prompt]
         answer: 0
         why: It starts with a dash, so it's a flag (here "recursive", meaning copy the folder and everything in it). `photos` and `backup` are arguments.
-      - q: A command is stuck printing forever. What do you press?
-        choices: [Ctrl+C, Ctrl+V, Tab, The up arrow]
-        answer: 0
-        why: Ctrl+C sends an interrupt that stops the running command and gives you the prompt back.
       - q: You type `Ls` and get "command not found". Why?
-        choices: [Linux is case-sensitive; the command is ls, The terminal is broken, You need sudo, The file is missing]
+        choices: ['Capitals matter: it''s `ls`', The disk is full, You need to restart]
         answer: 0
-        why: Capital letters matter on Linux. `Ls` and `ls` are different names.
-      - q: After a command, `echo $?` prints `0`. What does that mean?
-        choices: [The command succeeded, The command failed, It printed nothing, There are no files]
+        why: Linux sees `Ls` and `ls` as different names.
+      - q: A command leaves the number 0. What does that mean?
+        choices: [It worked, It failed, It found nothing]
         answer: 0
-        why: Exit code 0 means success. Anything else means something went wrong.
+        why: 0 means no problems.
     tasks:
       - title: Read the manual
         text: |
@@ -512,9 +486,9 @@ lessons:
         solve: "mkdir -p ~/start; ls /no-such-folder; echo $? > ~/start/exit.txt"
 
   - id: files
-    title: "5. Files, folders and paths"
-    minutes: 30
-    teach: |
+    title: 5. Files and folders
+    minutes: 9
+    deep: |
       > **In plain words:** Linux keeps everything in one big tree of folders that starts at `/`. A path is just directions through that tree, like a street address. Learn to read paths and you can find anything on any server.
 
       ### Learning objectives
@@ -619,18 +593,14 @@ lessons:
         choices: [notes/today.txt, /notes/today.txt, ../notes/today.txt, ~/home/notes/today.txt]
         answer: 0
         why: A relative path starts where you are. `/notes/...` would start at the root instead.
-      - q: What does `mv draft.txt final.txt` do?
-        choices: [Renames draft.txt to final.txt, Copies it, Deletes both, Moves it into a folder called final.txt that must exist]
+      - q: You want to add a line to a file without losing the rest. Which one?
+        choices: ['>>', '>', rm]
         answer: 0
-        why: mv moves, and moving to a new name in the same folder is a rename.
-      - q: Where would you look first for a program's logs?
-        choices: [/var/log, /etc, /usr/bin, /proc]
+        why: Two arrows add. One arrow replaces everything.
+      - q: What does `~` mean?
+        choices: [My home folder, The top of the tree, The last file I used]
         answer: 0
-        why: /etc is settings, /usr/bin is programs, /proc is live kernel info. Logs live in /var/log.
-      - q: In nano, how do you save?
-        choices: [Ctrl+O then Enter, Ctrl+S, Ctrl+C, Type :wq]
-        answer: 0
-        why: Ctrl+O "writes out" the file. (:wq is vim's way.)
+        why: It's short for your own folder.
     tasks:
       - title: Today's notes
         text: |
@@ -650,9 +620,9 @@ lessons:
         solve: "mkdir -p ~/start/backup && cp ~/start/notes/today.txt ~/start/backup/today.txt"
 
   - id: network
-    title: "6. How computers talk: networks and the internet"
-    minutes: 35
-    teach: |
+    title: 6. How computers talk to each other
+    minutes: 8
+    deep: |
       > **In plain words:** A network is computers passing messages to each other. Each computer has an address (an IP), each program on it has a door number (a port), and names like google.com are turned into addresses by DNS, the internet's phone book.
 
       ### Learning objectives
@@ -741,22 +711,18 @@ lessons:
       - title: MDN, how does the internet work?
         url: https://developer.mozilla.org/en-US/docs/Learn_web_development/Howto/Web_mechanics/How_does_the_Internet_work
     quiz:
-      - q: The address `192.168.1.35:30410` has two parts. What does `30410` pick?
-        choices: [Which program on that computer (the port), Which computer, Which country, Which user]
-        answer: 0
-        why: The IP address picks the computer; the port picks the program listening on it.
       - q: What does DNS do?
         choices: [Turns names like graysoncodes.org into IP addresses, Encrypts web pages, Speeds up Wi-Fi, Stores websites]
         answer: 0
         why: It's the internet's phone book. Nothing can connect until the name is turned into an address.
-      - q: Why can't a stranger on the internet type `192.168.1.35` to reach your Pi?
-        choices: [It's a private address that only exists inside your home network, Pis can't be reached at all, The number is too big, Port 80 is missing]
+      - q: Which number picks the program on a computer?
+        choices: [The port, The IP address, The PID]
         answer: 0
-        why: 192.168.x.x is private. The internet only sees your router's one public address (NAT).
-      - q: Which port does HTTPS normally use?
-        choices: ["443", "22", "53", "80"]
+        why: The IP finds the computer, the port finds the program.
+      - q: Which port do secure (https) websites use?
+        choices: ['443', '22', '8099']
         answer: 0
-        why: 443 is HTTPS, 80 is plain HTTP, 22 is SSH, 53 is DNS.
+        why: Your browser uses 443 without showing it.
     tasks:
       - title: Where is localhost?
         text: |

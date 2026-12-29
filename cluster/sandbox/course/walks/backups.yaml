@@ -1,125 +1,117 @@
+# The easy lessons: what you see first on every lesson page. Written by hand, one small idea per step.
+# Format: README.md, "The easy lesson".
 module: backups
 lessons:
   restic:
-    - title: Nobody wants backups
-      say: |
-        People don't really want backups. They want **restores**: getting their data back. A backup you've never restored from is a hope, not a plan.
-
-        The classic rule is **3-2-1**: **3** copies of your data, on **2** kinds of storage, **1** of them in another place. Your cluster: the live data on the nodes, plus a nightly copy in Backblaze B2.
+    big: A backup is only worth something if you can put it back. So practise that.
+    like: A fire drill. You don't want to find out during the fire that the door is stuck.
+    words:
+    - [restic, the tool that makes your backups]
+    - [repository, the place where restic keeps them]
+    - [snapshot, 'one backup, from one moment']
+    - [restore, put it back]
+    steps:
+    - title: Three, two, one
+      say: |-
+        **3** copies, on **2** kinds of storage, with **1** somewhere else. Your cluster does this every night: one at home, one at Backblaze.
 
         ![The 3-2-1 rule, on your homelab.](img/321.svg)
-    - title: restic
-      say: |
-        **restic** is the backup tool your cluster uses. It encrypts everything before it leaves the machine and stores each file only once, even across many backups. A backup storage area is called a **repository**.
-
-        This lab has an old repository. The password is already set up for you in `RESTIC_PASSWORD_FILE`.
-      run: |-
-        restic -r ~/old-backups snapshots
-      see: |
-        A table of **snapshots**: one per backup, with an ID, a time and the folder backed up.
-    - title: What's in a snapshot
-      run: |-
-        restic -r ~/old-backups ls latest | head -15
-      say: |
-        `ls latest` lists the files in the newest snapshot.
-      see: |
-        The files that were backed up, including `lost.txt`, a file that has since gone missing from `~/data`. One of your tasks gets it back.
-    - title: Make your own repository
-      say: |
-        `restic init` creates a new, empty repository. Ours goes in a scratch folder.
-      run: |-
-        restic -r ~/walk-repo init
-      check: |-
-        test -f ~/walk-repo/config
-      see: |
-        `created restic repository ... at /work/backups/walk-repo`, plus a warning to keep the password safe. Lose the password and the backups are unreadable, by design.
-    - title: Back up
-      run: |-
-        restic -r ~/walk-repo backup ~/data
-      say: |
-        Back up the `data` folder.
-      see: |
-        Files processed and `snapshot xxxx saved`.
-    - title: Back up again
-      run: |-
-        restic -r ~/walk-repo backup ~/data | tail -4
-      say: |
-        Nothing has changed, so watch how much gets added.
-      see: |
-        `Added to the repository: 0 B` (or close). restic only stores what's new, so nightly backups stay small.
-    - title: Restore
-      say: |
-        Now the part that matters. Restore the latest snapshot into a different folder, then compare it with the original. restic rebuilds the full original path inside the target, which is why the copy ends up under `walk-restore/work/backups/data`.
-      run: |-
-        restic -r ~/walk-repo restore latest --target ~/walk-restore && diff -r ~/data ~/walk-restore$HOME/data && echo "IDENTICAL"
-      check: |-
-        test -d ~/walk-restore
-      see: |
-        `IDENTICAL`. You've proven the backup works. Your homelab's `restore.sh` does exactly this for every app.
-    - title: Keeping only what you need
-      say: |
-        Old snapshots pile up. `restic forget` with a **keep** policy removes old ones. Your cluster keeps 7 daily, 4 weekly and 12 monthly. `--dry-run` shows what it **would** remove.
-      run: |-
-        restic -r ~/walk-repo forget --keep-last 1 --dry-run
-      see: |
-        One snapshot to keep and one it would remove.
+    - title: Make a place for them
+      say: First restic needs a place to keep things.
+      run: restic -r ~/walk-repo init
+      parts:
+      - [restic -r ~/walk-repo, use this place]
+      - [init, set it up]
+      see: '`created`. Everything in it is locked with a password. Lose the password and you lose the backups.'
+      check: test -f ~/walk-repo/config
+    - title: Back something up
+      say: Now save a folder in it.
+      run: restic -r ~/walk-repo backup ~/data
+      parts:
+      - [backup ~/data, save this folder]
+      see: '`snapshot ... saved`.'
+    - title: And again
+      say: Do the same thing once more. Look at how much it adds.
+      run: restic -r ~/walk-repo backup ~/data | tail -4
+      parts:
+      - [tail -4, only the last 4 lines]
+      see: Almost nothing added. restic only saves what's **new**, so a backup every night doesn't take much room.
       ask:
-        q: When do you really know a backup works?
-        choices: ["When you've restored from it and checked the data", "When the backup job says success", "When the file is big", "When it's encrypted"]
+        q: Nothing changed since yesterday. How much does the new backup add?
+        choices:
+        - Almost nothing
+        - The same as yesterday
+        - Double
         answer: 0
-        why: Only a tested restore proves it. Jobs can "succeed" while saving the wrong thing.
+        why: It already has those files.
+    - title: Put it back
+      say: This is the part that counts.
+      run: restic -r ~/walk-repo restore latest --target ~/walk-restore && diff -r ~/data ~/walk-restore$HOME/data && echo "IDENTICAL"
+      parts:
+      - [restore latest, the newest one]
+      - [--target, put it in this folder]
+      - [diff -r, 'are the two folders the same?']
+      see: '`IDENTICAL`. Now you know it works.'
+      check: test -d ~/walk-restore
+      ask:
+        q: When can you trust a backup?
+        choices:
+        - When you've put it back once
+        - When it's big
+        - When it's new
+        answer: 0
+        why: Until then you're hoping.
     - title: Clean up
-      run: |-
-        rm -rf ~/walk-repo ~/walk-restore
-      say: |
-        Remove the practice repository and restore folder.
-    - title: What you learned
-      say: |
-        - 3-2-1. A backup is only real once you've restored it.
-        - restic: `init`, `backup`, `snapshots`, `ls`, `restore --target`, `forget --keep-*`.
+      say: Put things back the way they were. Always tidy up after practice.
+      run: rm -rf ~/walk-repo ~/walk-restore
+    remember:
+    - 3 copies, 2 kinds of storage, 1 somewhere else.
+    - '`restic backup`, `restic snapshots`, `restic restore`.'
+    - Practise putting it back.
   verify:
-    - title: Databases are special
-      say: |
-        Copying a database file while an app writes to it can catch it halfway through a change. The copy looks fine until the day you need it, and then it's broken.
-
-        Use the database's **own** backup method instead.
+    big: Don't just copy a database while it's being used. Ask it for a copy, and check that copy.
+    like: Taking a photo of someone who's running. You get a blur. Ask them to stand still for a second.
+    words:
+    - [SQLite, a small database in one file]
+    - [integrity check, '"are you still in one piece?"']
+    steps:
+    - title: What goes wrong
+      say: A database is always writing. Copy the file at the wrong moment and you get half of a change. It looks fine, until you need it.
+    - title: Ask for a copy
+      say: SQLite has its own command for this. It waits for a safe moment.
+      run: ls ~/data/*.db && sqlite3 ~/data/app.db ".backup $HOME/walk-copy.db" && ls -l ~/walk-copy.db
+      parts:
+      - [sqlite3 ... ".backup FILE", make me a proper copy]
+      see: Two files, the same size.
+      check: test -s ~/walk-copy.db
+      ask:
+        q: Why not just use `cp`?
+        choices:
+        - You could copy it halfway through a change
+        - cp is too slow
+        - cp costs money
+        answer: 0
+        why: The database knows when it's safe.
+    - title: Is it in one piece?
+      say: Never trust a copy you haven't checked.
+      run: sqlite3 ~/walk-copy.db "PRAGMA integrity_check;"
+      parts:
+      - [PRAGMA integrity_check, check yourself]
+      see: '`ok`.'
+    - title: Is everything in it?
+      say: One piece is good. But is it the right thing?
+      run: sqlite3 ~/walk-copy.db ".tables"
+      parts:
+      - [.tables, show the tables]
+      see: '`notes`. That''s the only table in this one.'
+    - title: How much could you lose?
+      say: |-
+        You make a backup every night. The disk dies in the evening. Then you lose a whole day. Is that okay? For notes, yes. For a bank, no. That's how you decide how often.
 
         ![RPO (data you could lose) and RTO (time you're down).](img/rpo-rto.svg)
-    - title: SQLite's backup command
-      say: |
-        This lab has a SQLite database. `.backup` makes a safe, consistent copy even while it's in use.
-      run: |-
-        ls ~/data/*.db && sqlite3 ~/data/app.db ".backup $HOME/walk-copy.db" && ls -l ~/walk-copy.db
-      check: |-
-        test -s ~/walk-copy.db
-      see: |
-        The database, then a copy of the same size.
-    - title: Check the copy
-      say: |
-        `PRAGMA integrity_check` asks SQLite to check every page of the file.
-      run: |-
-        sqlite3 ~/walk-copy.db "PRAGMA integrity_check;"
-      see: |
-        `ok`. Your nightly backups run this exact check before uploading anything.
-    - title: Look inside
-      run: |-
-        sqlite3 ~/walk-copy.db ".tables"
-      say: |
-        Which tables are in it?
-      see: |
-        The table names. One of your tasks counts the rows in one of them, in the copy, to prove the data is really there.
-      ask:
-        q: Why not just `cp app.db backup.db` while the app runs?
-        choices: ["You might copy it halfway through a write, and get a broken file", "cp is too slow", "cp can't copy databases", "It's fine"]
-        answer: 0
-        why: A database file changes in several places per write. Its own backup method makes a consistent copy.
     - title: Clean up
-      run: |-
-        rm -f ~/walk-copy.db
-      say: |
-        Remove the copy.
-    - title: What you learned
-      say: |
-        - Back up live databases with their own tool: `sqlite3 db ".backup copy.db"`.
-        - Then check: `PRAGMA integrity_check;` should say `ok`.
-        - Test restores regularly. Your cluster does it for every app.
+      say: Put things back the way they were. Always tidy up after practice.
+      run: rm -f ~/walk-copy.db
+    remember:
+    - Let the database make the copy.
+    - 'Then check it: `PRAGMA integrity_check`.'

@@ -1,125 +1,147 @@
+# The easy lessons: what you see first on every lesson page. Written by hand, one small idea per step.
+# Format: README.md, "The easy lesson".
 module: cloud
 lessons:
   models:
-    - title: What "the cloud" is
-      say: |
-        "The cloud" is someone else's data centres, rented by the minute. Amazon (**AWS**), Google (**Google Cloud**, GCP) and Microsoft (**Azure**) are the big three.
-
-        The important part for DevOps: everything there (a server, a network, a database, a permission) is created and deleted by an **API call**. So it can all be done by code.
+    big: The cloud is computers you rent by the hour from a big company.
+    like: Living somewhere. You can build a house, rent an empty apartment, rent a furnished one, or stay in a hotel.
+    words:
+    - ['AWS, Azure, Google Cloud', the three big companies that rent out computers]
+    - [region, a place in the world where they have buildings]
+    - [zone, one of those buildings]
+    steps:
+    - title: How much do you do yourself?
+      say: |-
+        - **IaaS**: you rent an empty computer (an empty apartment)
+        - **PaaS**: you bring your app, they run it (furnished)
+        - **SaaS**: you just use it, like Gmail (a hotel)
 
         ![On-prem, IaaS, PaaS, SaaS: who manages which layer.](img/cloud-models.svg)
-    - title: Who manages what
-      say: |
-        Three levels, from "you do more" to "they do more":
-
-        - **IaaS** (infrastructure): you rent virtual machines and look after the operating system. Like renting an empty apartment.
-        - **PaaS** (platform): you give them your app, they run it. Render, where your Bluegrass CRM lives, is a PaaS. Like a furnished apartment.
-        - **SaaS** (software): you just use the finished product, like Gmail. Like a hotel.
       ask:
-        q: You upload your code and the provider runs, scales and patches everything under it. Which model is that?
-        choices: [PaaS, IaaS, SaaS, On-premises]
+        q: You bring your code, and they do the rest. What's that called?
+        choices:
+        - PaaS
+        - IaaS
+        - SaaS
         answer: 0
-        why: Platform as a service. You own the app; they own the servers and OS.
-    - title: Regions and zones
-      say: |
-        Clouds are split into **regions** (a city or area, like `us-east-1` in Virginia) and each region into **availability zones** (AZs): separate buildings with their own power and network.
+        why: P for platform. Render, which you use, is one.
+    - title: Where are those computers?
+      say: |-
+        In a **region**, like Virginia. Each region has a few **zones**: separate buildings with their own power. Put your app in two zones, and one power cut won't take you down.
 
-        Run two copies of your app in two zones, and one building losing power doesn't take you down. Your homelab version: pods spread across the mini PC and two Pis.
-    - title: Availability maths
-      say: |
-        When **every** part is needed, multiply their availabilities. 99.9% × 99.9% = 99.8%. Things in a chain get **less** reliable.
+        ![A region holds several availability zones that fail separately.](img/regions-azs.svg)
+    - title: Two is better than one
+      say: Say a server works 99.9% of the time. What if your site needs two servers, and **both** have to work? And what if you have two, and **one** is enough?
+      run: 'awk ''BEGIN { printf "chain: %.4f%%\n", 0.999*0.999*100; printf "two copies: %.6f%%\n", (1-(1-0.999)^2)*100 }'''
+      parts:
+      - ['awk ''BEGIN { ... }''', use the terminal as a calculator]
+      see: '`chain` means you need both: a bit worse. `two copies` means you have a spare: much better.'
+      ask:
+        q: Which makes your site more reliable?
+        choices:
+        - A spare copy
+        - More parts that all have to work
+        - A longer name
+        answer: 0
+        why: Every part you can't do without is one more thing that can break.
+    - title: Same thing, other name
+      say: |-
+        Each company has its own words:
 
-        When **either** of two copies is enough, the chance both fail is (1 − 0.999) × (1 − 0.999) = 0.000001, so availability is 99.9999%. Copies get **more** reliable.
-      run: |-
-        awk 'BEGIN { printf "chain: %.4f%%\n", 0.999*0.999*100; printf "two copies: %.6f%%\n", (1-(1-0.999)^2)*100 }'
-      see: |
-        `chain: 99.8001%` and `two copies: 99.999900%`. Your first task uses exactly this on a web shop.
-    - title: Same idea, different names
-      say: |
-        Each cloud names things differently, but they're the same building blocks:
+        - Computers: **EC2** (AWS), **Compute Engine** (Google), **Virtual Machines** (Azure)
+        - File storage: **S3**, **Cloud Storage**, **Blob Storage**
+        - Kubernetes: **EKS**, **GKE**, **AKS**
 
-        - Virtual machines: AWS **EC2**, GCP **Compute Engine**, Azure **Virtual Machines**
-        - Object storage: AWS **S3**, GCP **Cloud Storage**, Azure **Blob Storage**. (Backblaze B2, your backup store, is the same idea.)
-        - Kubernetes: AWS **EKS**, GCP **GKE**, Azure **AKS**
-        - Networks: a **VPC** on AWS and GCP, a **VNet** on Azure
-    - title: What you learned
-      say: |
-        - Cloud = rented data centres controlled by API. IaaS, PaaS, SaaS.
-        - Regions and zones. Chains multiply down; copies multiply up.
-        - Same building blocks, different names on each cloud.
+        You don't have to know these by heart.
+    remember:
+    - The cloud is rented computers.
+    - 'IaaS, PaaS, SaaS: from "I do most" to "they do everything".'
+    - A spare in another zone keeps you up.
   iam:
-    - title: Who can do what
-      say: |
-        **IAM** (identity and access management) decides who may do what to which thing. In the cloud everything is an API call, even "delete the database", and IAM checks every one. It's the most important security control there is.
+    big: Every person and program gets a list of what it may do. If it's not on the list, the answer is no.
+    like: A key card at work. It opens your floor and the coffee room. Not the boss's office.
+    words:
+    - [IAM, the part of the cloud that decides who may do what]
+    - [policy, the list]
+    - [least privilege, give only what's needed]
+    steps:
+    - title: One line of the list
+      say: 'A policy has lines like: **Allow** reading files in **this** storage. Three parts: yes or no, what, and on which thing.'
+      run: jq . $SANDBOX/data/cloud/team-policy.json
+      parts:
+      - [jq ., show this file neatly]
+      see: '`Effect` is yes or no. `Action` is what. `Resource` is on which thing.'
+    - title: Three rules
+      say: |-
+        1. Everything is **no**
+        2. Unless a line says **Allow**
+        3. But a line that says **Deny** always wins
 
         ![How a cloud decides whether a request is allowed.](img/iam-decision.svg)
-    - title: A policy is JSON
-      say: |
-        Permissions are written as **policies** in JSON. Each **statement** has an **Effect** (Allow or Deny), **Actions** (like `s3:GetObject`) and **Resources** (which bucket or file). Let's read the team's policy, formatted by `jq`.
-      run: |-
-        jq . $SANDBOX/data/cloud/team-policy.json
-      see: |
-        A list of statements. Read each one as a sentence: "Allow these actions on these resources".
-    - title: The rules for deciding
-      say: |
-        How the cloud decides, in order:
-
-        1. Everything starts **denied**.
-        2. An **Allow** that matches lets it through...
-        3. ...unless any **Deny** matches. An explicit Deny always wins.
       ask:
-        q: One statement allows `s3:*` on a bucket, another denies `s3:DeleteObject` on it. Can you delete a file there?
-        choices: ["No, an explicit Deny always wins", "Yes, the Allow came first", "Yes, `*` covers everything", "Only on weekdays"]
+        q: One line allows deleting, another denies it. Can you delete?
+        choices:
+        - No, Deny wins
+        - 'Yes'
+        - Every other day
         answer: 0
-        why: Deny beats Allow, no matter the order.
-    - title: Try the simulator
-      say: |
-        This lab has `iam-sim`, a small checker that answers "would this be allowed?" for a policy. Run it with no arguments to see how to use it.
-      run: |-
-        iam-sim 2>&1 | head -12
-      see: |
-        Its usage line. Your tasks use it to answer questions about the team policy and to test a policy you write.
-    - title: Least privilege
-      say: |
-        **Least privilege** means give only what's needed. A job that reads logs gets "list and read this one bucket", not `s3:*` on everything. If its key leaks, the damage is small.
-
-        Your cluster does the same: this lab's account can only change the `playground` namespace.
-    - title: What you learned
-      say: |
-        - IAM policies: Effect + Action + Resource, written in JSON.
-        - Default deny, Allow lets through, explicit Deny always wins.
-        - Least privilege: only what's needed, so a leak does little damage.
+        why: A no always beats a yes.
+    - title: As little as possible
+      say: Something that only reads logs should only be able to read logs. If someone steals its key, they can only read logs too. That's **least privilege**.
+      ask:
+        q: A backup program needs a key. What should it be allowed to do?
+        choices:
+        - Only write backups
+        - Everything, to be safe
+        - Nothing
+        answer: 0
+        why: If the key leaks, the damage is small.
+    remember:
+    - No, unless Allow. Deny always wins.
+    - Give as little as possible.
   build:
-    - title: Every hour costs money
-      say: |
-        In the cloud, everything that's running costs money every hour. So cost is part of the engineer's job. This practice is called **FinOps**.
-
-        The usual wins: **tag** everything (team, environment) so the bill can be split, **turn off** idle things, and **right-size** servers that are mostly idle.
+    big: In the cloud you pay for everything that's switched on, whether you use it or not.
+    like: Leaving the lights on in an empty house. The bill comes anyway.
+    words:
+    - [right-size, pick a size that fits]
+    - [tag, a sticker that says whose it is]
+    - [environment, 'one copy of your app: for testing, or the real one']
+    steps:
+    - title: Read a bill
+      say: This is a practice bill, but real ones look just like it.
+      run: column -s, -t < $SANDBOX/data/cloud/bill.csv | head -12
+      parts:
+      - ['column -s, -t', show a file with commas as a neat table]
+      - [head -12, only the first 12 lines]
+      see: One line for each thing you rent. Look at the CPU column. A big server that's 3% busy is money down the drain.
+    - title: Add it up
+      say: What does all of it cost together?
+      run: 'awk -F, ''NR>1 { total += $5 } END { printf "total: $%.2f\n", total }'' $SANDBOX/data/cloud/bill.csv'
+      parts:
+      - ['-F,', the columns are separated by commas]
+      - [$5, 'column 5, the price']
+      see: The total for the month.
+    - title: Three ways to save
+      say: |-
+        - **Turn off** what nobody uses at night
+        - **Right-size**: a smaller one if it's bored
+        - **Tag** everything, so you know who to ask
 
         ![Where cloud money goes, and the usual fix.](img/cost-drivers.svg)
-    - title: Read a bill
-      say: |
-        Here's a month of a small company's bill. `column` lines it up.
-      run: |-
-        column -s, -t < $SANDBOX/data/cloud/bill.csv | head -12
-      see: |
-        Columns: resource, service, team, env, monthly cost, average CPU %. A big server at 3% CPU is money thrown away.
-    - title: Add it up
-      say: |
-        `awk` can total a column. `-F,` splits on commas, `NR>1` skips the header, and `$5` is the cost.
-      run: |-
-        awk -F, 'NR>1 { total += $5 } END { printf "total: $%.2f\n", total }' $SANDBOX/data/cloud/bill.csv
-      see: |
-        The whole month's bill. Your task splits it by team.
-    - title: Many environments, one module
-      say: |
-        Teams describe infrastructure as code (the next module) and reuse one **module** for dev, staging and prod, changing only a few settings: how many servers, how big. That keeps environments alike, so what works in staging works in prod.
-      run: |-
-        ls -R $SANDBOX/data/cloud/envs | head -20
-      see: |
-        A `modules` folder and a `dev` folder that uses it. Your task adds `prod`.
-    - title: What you learned
-      say: |
-        - FinOps: tag, turn off idle, right-size.
-        - `awk -F,` totals CSV columns.
-        - One module, many environments, different settings.
+      ask:
+        q: A test server is 4% busy and nobody uses it at night. What do you do?
+        choices:
+        - Pick a smaller one and turn it off at night
+        - Buy a second one
+        - Nothing
+        answer: 0
+        why: You pay for every hour it's on.
+    - title: Build it once, use it twice
+      say: Teams have a copy for testing and a real one. They describe both with the same files, and change only the size. So what works in one works in the other.
+      run: ls -R $SANDBOX/data/cloud/envs | head -20
+      parts:
+      - [ls -R, 'show a folder, and everything in it']
+      see: A folder with the shared part, and a folder called `dev` that uses it.
+    remember:
+    - You pay for what's on, not for what you use.
+    - Turn off, right-size, tag.

@@ -15,7 +15,7 @@ Checks and "on your cluster" panels only run commands written in the course file
 anything sent by the browser. They run as the terminal's own user with the lab's environment,
 so they can't do anything you couldn't do in that lab's terminal.
 """
-import glob, hashlib, json, os, random, subprocess, threading, time
+import glob, hashlib, json, os, random, shutil, subprocess, threading, time
 import gym  # Docker gym drills (course/gym.py), page static/gym.html
 from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -107,9 +107,13 @@ def load_course():
     return modules, problems
 
 
+MAX_STEPS = 8          # more than this isn't a small lesson anymore
+
+
 def load_walks(modules, problems):
-    """walks/<module>.yaml: the step-by-step walk-through for each lesson (say, run, see, check, ask).
-    Kept apart from the module files so lesson ids and saved progress never move."""
+    """walks/<module>.yaml: the easy lesson: the big idea, a comparison, new words, short steps
+    (say, run, parts, see, check, ask) and what to remember. Kept apart from the module files so
+    lesson ids and saved progress never move."""
     by_id = {m["id"]: m for m in modules}
     for path in sorted(glob.glob(os.path.join(HERE, "walks", "*.yaml"))):
         doc = yaml.safe_load(open(path, encoding="utf-8")) or {}
@@ -118,14 +122,26 @@ def load_walks(modules, problems):
             problems.append(f"{os.path.basename(path)}: no module {doc.get('module')!r}")
             continue
         lessons = {l["id"]: l for l in mod["lessons"]}
-        for lid, steps in (doc.get("lessons") or {}).items():
+        for lid, easy in (doc.get("lessons") or {}).items():
             where = f"walk {mod['id']}/{lid}"
             if lid not in lessons:
                 problems.append(f"{where}: no such lesson")
                 continue
+            steps = easy.get("steps") or []
+            for k in ("big", "like", "words", "steps", "remember"):
+                if not easy.get(k):
+                    problems.append(f"{where}: needs {k}")
+                if k != "steps":
+                    lessons[lid][k] = easy.get(k) or []
+            if len(steps) > MAX_STEPS:
+                problems.append(f"{where}: {len(steps)} steps, keep it to {MAX_STEPS}")
+            if any(len(w) != 2 for w in easy.get("words") or []):
+                problems.append(f"{where}: each word needs [word, meaning]")
             for i, st in enumerate(steps or []):
                 if not st.get("say"):
                     problems.append(f"{where} step {i + 1}: needs say")
+                if any(len(pt) != 2 for pt in st.get("parts") or []):
+                    problems.append(f"{where} step {i + 1}: each part needs [piece, meaning]")
                 if st.get("check") and not st.get("run"):
                     problems.append(f"{where} step {i + 1}: a check needs a run")
                 if st.get("ask"):
@@ -711,6 +727,23 @@ def challenge_stats(p):
             "resources_done": sum(1 for u in p.get("resources", {}) if u in RESOURCE_URLS), "resources_total": len(RESOURCE_URLS)}
 
 
+def start_easy_lessons(p):
+    """Once (2026-12-29): every lesson was rewritten in small steps, with a new 3-question quiz. The steps
+    start from the beginning again. Finished lessons stay finished and XP stays. Old lesson questions are
+    gone, so what was saved about them (Review, Easy reps, a running boss quiz) goes too."""
+    if os.path.exists(PROGRESS):
+        shutil.copy(PROGRESS, os.path.join(os.path.dirname(PROGRESS), "progress.before-easy.json"))
+    for s in p["lessons"].values():
+        s.pop("walk", None)
+    p["review"] = {}
+    reps = p.get("reps", {}).get("items", {})
+    for ref in [r for r in reps if r.startswith("L|")]:
+        del reps[ref]
+    for b in p.get("bosses", {}).values():
+        b.pop("active", None)
+    p["easy_lessons"] = True
+
+
 def state():
     with LOCK:
         p = load_progress()
@@ -723,6 +756,9 @@ def state():
             for k in LESSONS:
                 settle(p, k)
             p["quiz_completes"] = True
+            save_progress(p)
+        if not p.get("easy_lessons"):
+            start_easy_lessons(p)
             save_progress(p)
         now = int(time.time())
         if now - int(p.get("seen") or 0) > 60:          # "you opened the course today", for the reminder
@@ -1012,7 +1048,10 @@ def review_set(p, practice):
 def act_review_answer(body):
     ref, a = body["ref"], body["answer"]
     key, i = ref.rsplit("?", 1)
-    q = LESSONS[key][1]["quiz"][int(i)]
+    qs = LESSONS[key][1].get("quiz", []) if key in LESSONS else []
+    if int(i) >= len(qs):
+        return {"right": True, "answer": 0, "why": "This question isn't in the course anymore."}
+    q = qs[int(i)]
     right = a == q["answer"]
     with LOCK:
         p = load_progress()

@@ -262,7 +262,9 @@ body.lesson-page { --tabs: 57px; }
 /* walk-through */
 .walk .walk-bar { margin: 4px 0 14px; }
 .walk-step { margin-bottom: 12px; }
-.walk-step.done { opacity: .72; }
+.walk-step.done { padding-top: 10px; padding-bottom: 10px; }
+.walk-step.done > summary { cursor: pointer; color: var(--ink-2); font-size: 15px; }
+.walk-step.done[open] > summary { margin-bottom: 10px; }
 .walk-step.done .walk-next, .walk-step.done .walk-ask .choice-btn { display: none; }
 .walk-step.current { border-color: rgba(94, 139, 255, .55); box-shadow: 0 0 0 4px rgba(94, 139, 255, .08), var(--shadow); }
 .walk-n { font: 500 12px var(--mono); letter-spacing: .04em; color: var(--accent-2); margin-bottom: 8px; text-transform: uppercase; }
@@ -274,6 +276,25 @@ body.lesson-page { --tabs: 57px; }
 .walk-ask .choice-btn { display: block; width: 100%; text-align: left; margin: 7px 0; padding: 12px 14px; border-radius: 11px; border: 1px solid var(--line-2); background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .walk-ask .choice-btn.right { border-color: var(--ok, #22a06b); }
 .walk-ask .choice-btn.wrong { border-color: var(--bad, #d64545); }
+.walk-title { font-size: 20px; letter-spacing: -.02em; font-weight: 640; margin: 0 0 8px; }
+.walk-cmd code.clip { max-height: 74px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 45%, transparent); mask-image: linear-gradient(#000 45%, transparent); }
+.linkish { background: none; border: 0; padding: 4px; margin: -4px; color: var(--accent-2); font: inherit; text-decoration: underline; cursor: pointer; }
+.idea { margin-top: 18px; }
+.idea-big { font-size: 20px; line-height: 1.5; margin: 0 0 12px; }
+.idea-like { color: var(--ink-2); font-size: 16.5px; line-height: 1.6; margin: 0 0 6px; }
+.words, .parts { margin: 0; }
+.words > div, .parts > div { display: grid; grid-template-columns: minmax(90px, 30%) 1fr; gap: 14px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 15.5px; line-height: 1.5; }
+.words > div:first-child, .parts > div:first-child { border-top: 0; }
+.words dt { font-weight: 620; }
+.words dd, .parts dd { margin: 0; color: var(--ink-2); }
+.parts { margin-top: 8px; }
+.parts code { font: 13.5px/1.5 var(--mono); color: var(--accent-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.remember ul { margin: 0 0 14px; padding-left: 20px; line-height: 1.6; }
+.remember li { margin: 5px 0; }
+.idea code, .remember code, .walk-ask code, .words code, .q code, .walk-title code, .parts dd code { font: .9em var(--mono); background: rgba(255, 255, 255, .055); border-radius: 5px; padding: 1px 5px; }
+.optional-note { margin: 34px 0 0; }
+.drawer > summary { cursor: pointer; font-weight: 620; font-size: 18px; letter-spacing: -.015em; padding: 8px 0; }
+.drawer > summary + .muted { margin-top: 2px; }
 details.notes > summary { cursor: pointer; font-weight: 620; font-size: 18px; letter-spacing: -.015em; padding: 6px 0 4px; }
 .small { font-size: 13px; }
 

@@ -1,0 +1,16 @@
+#!/bin/bash
+# ask-prom 'QUERY'   ask your Prometheus something, and get one short line per answer
+# ask-prom alarms    the names of your own alarms
+P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090/api/v1
+[ $# -ge 1 ] || { echo "usage: ask-prom 'QUERY'   (or: ask-prom alarms)" >&2; exit 2; }
+if [ "$1" = alarms ]; then
+  curl -sS -m 10 "$P/rules?type=alert" | jq -r '.data.groups[].rules[].name' | grep -E '^(Pi|Backup|PodRestarting|ArgoCD)' | sort -u
+  exit "${PIPESTATUS[0]}"
+fi
+out="$(curl -sS -m 10 -G "$P/query" --data-urlencode "query=$1")" || exit 1
+if [ "$(jq -r .status <<<"$out")" != success ]; then jq -r '"Prometheus says: " + (.error // "something went wrong")' <<<"$out" >&2; exit 1; fi
+jq -r 'def n: (tonumber? // .) | if type == "number" then (. * 100 | round / 100 | tostring) else . end;
+  .data | if .resultType == "scalar" then (.result[1] | n)
+  elif (.result | length) == 0 then "nothing matches"
+  else .result[] | (.metric | (.alertname // .instance // ([to_entries[] | select(.key != "__name__") | "\(.key)=\(.value)"] | join(" ")))) as $l
+    | (if $l == "" then "" else $l + "  " end) + (.value[1] | n) end' <<<"$out"

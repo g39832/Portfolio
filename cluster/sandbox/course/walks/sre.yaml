@@ -1,114 +1,131 @@
+# The easy lessons: what you see first on every lesson page. Written by hand, one small idea per step.
+# Format: README.md, "The easy lesson".
 module: sre
 lessons:
   slo:
-    - title: How reliable is reliable?
-      say: |
-        "The site should be reliable" can't be measured. **SRE** (site reliability engineering, invented at Google) turns it into numbers with three words:
-
-        - **SLI** (indicator): what you measure. "The share of requests that didn't fail."
-        - **SLO** (objective): your target for it. "99.5% over 30 days."
-        - **SLA** (agreement): an SLO you promised a customer, with a penalty if you miss it.
+    big: Nothing works 100% of the time. You pick a number that's good enough, and measure if you make it.
+    like: A bus that's on time 95% of the time. You can live with that. 50%, and you'd take the car.
+    words:
+    - [SRE, 'keeping things running, as a job']
+    - [SLO, 'the number you aim for, like 99.9%']
+    - [error budget, how much may go wrong]
+    steps:
+    - title: Pick a number
+      say: '"The site should be reliable" doesn''t tell you anything. "It works 99.9% of the time" does. That''s an **SLO**: your goal.'
+    - title: What's left over
+      say: |-
+        99.9% good means that 0.1% may go wrong. That's your **error budget**. How long is that in a month?
 
         ![An SLO of 99.5% leaves a 0.5% error budget.](img/error-budget.svg)
-    - title: 100% is the wrong goal
-      say: |
-        Nothing is 100% reliable, and chasing it makes you too scared to change anything. An SLO of 99.5% means you're **allowed** 0.5% of failure. That allowance is your **error budget**. Spend it on shipping new things; when it runs low, slow down and fix reliability.
-    - title: Budget maths
-      say: |
-        30 days = 30 × 24 × 60 = 43,200 minutes. At 99.9%, 0.1% of that may be down:
-      run: |-
-        awk 'BEGIN { m = 30*24*60; printf "99.9%%: %.1f minutes of downtime allowed per 30 days\n", m*0.001 }'
-      see: |
-        `43.2 minutes`. Your first task does the same for 99.5%.
+      run: 'awk ''BEGIN { m = 30*24*60; printf "99.9%%: %.1f minutes of downtime allowed per 30 days\n", m*0.001 }'''
+      parts:
+      - [30*24*60, the minutes in a month]
+      see: About 43 minutes. That's how long you may be down.
       ask:
-        q: Your SLO is 99.9% per 30 days and you've already been down 40 minutes this month. What should the team do?
-        choices: ["Slow down risky changes and work on reliability", "Ship faster", "Change the SLO to 100%", "Nothing, budgets don't matter"]
+        q: Your goal is 99.9% and you've been down 40 of your 43 minutes. What now?
+        choices:
+        - Take it easy with changes
+        - Ship something big
+        - Nothing
         answer: 0
-        why: The budget (43 minutes) is almost spent. Error budgets tell you when to trade speed for stability.
-    - title: An SLI from real data
-      say: |
-        Availability from a log = requests that **didn't** fail (not 5xx) ÷ all requests. In the access log, the status code is the 9th field.
-      run: |-
-        awk '{ total++; if ($9 !~ /^5/) good++ } END { printf "%d of %d good = %.1f%%\n", good, total, 100*good/total }' ~/practice/logs/access.log
-      see: |
-        Something like `228 of 240 good = 95.0%`. Compare it with an SLO of 99.5% (that's your last task).
-    - title: What you learned
-      say: |
-        - SLI (measure), SLO (target), SLA (promise).
-        - Error budget = 100% − SLO. Minutes per 30 days = 43,200 × (1 − SLO).
-        - Availability = good ÷ total.
+        why: Your budget is almost gone.
+    - title: Did we make it?
+      say: Count the good answers in the log and divide by all of them.
+      run: awk '{ total++; if ($9 !~ /^5/) good++ } END { printf "%d of %d good = %.1f%%\n", good, total, 100*good/total }' ~/practice/logs/access.log
+      parts:
+      - [$9 !~ /^5/, the status code doesn't start with 5]
+      see: Something like `95%`.
+    - title: Why not 100%?
+      say: Because then you could never change anything. A little room for mistakes lets you keep building.
+    remember:
+    - SLO = your goal. What's left over is your error budget.
+    - Budget gone? First make it stable, then build new things.
   runbooks:
-    - title: Instructions for tired you
-      say: |
-        A **runbook** is written steps for a job you don't do often enough to remember: restoring a backup, renewing a token, rebooting a node. You write it calmly so that future you (stressed, at 2 a.m.) only has to follow it.
+    big: Write down how to do it while you're calm. At 2 in the morning you only have to follow it.
+    like: The card in an airplane seat. Nobody wants to work it out during the landing.
+    words:
+    - [runbook, step-by-step instructions for one job]
+    - [rollback, how to undo it]
+    steps:
+    - title: What's in it
+      say: |-
+        - **When** do you need this?
+        - **What stops working** meanwhile?
+        - **Before**: what to check first
+        - **Steps**: the exact commands
+        - **Check**: how do you know it worked?
+        - **Rollback**: how do you undo it?
 
         ![What a good runbook holds, in order.](img/runbook-parts.svg)
-    - title: What a good runbook has
-      say: |
-        - **When**: what it's for (and what it isn't for)
-        - **Impact**: what goes down while you do it
-        - **Before**: what to check first (backups OK? anyone using it?)
-        - **Steps**: numbered, with exact commands to copy
-        - **Check**: how you know it worked
-        - **Rollback**: how to undo it if it goes wrong
-    - title: Start the file
-      say: |
-        Make the folder and a skeleton with the headings. Your task is to fill it in for taking one of your nodes down for maintenance.
-      run: "mkdir -p ~/runbooks && [ -f ~/runbooks/node-maintenance.md ] || printf '# Node maintenance\\n\\n## When\\n\\n## Impact\\n\\n## Before\\n\\n## Steps\\n\\n## Check\\n\\n## Rollback\\n' > ~/runbooks/node-maintenance.md; cat ~/runbooks/node-maintenance.md"
-      check: |-
-        test -f ~/runbooks/node-maintenance.md
-      see: |
-        The headings, ready to fill in. Open it with `nano ~/runbooks/node-maintenance.md` (save with Ctrl+O, Enter; quit with Ctrl+X).
-    - title: Where the facts come from
-      say: |
-        Good runbooks use real names. Which pods would move if `pi2` went down?
-      run: |-
-        kubectl get pods -A -o wide --field-selector spec.nodeName=pi2 | head -15
-      see: |
-        Everything currently on the Pi 4, including Pi-hole. That's your **Impact** section.
+    - title: Start one
+      say: This one is for turning off one of your Pis.
+      run: mkdir -p ~/runbooks && [ -f ~/runbooks/node-maintenance.md ] || printf '# Node maintenance\n\n## When\n\n## Impact\n\n## Before\n\n## Steps\n\n## Check\n\n## Rollback\n' > ~/runbooks/node-maintenance.md; cat ~/runbooks/node-maintenance.md
+      parts:
+      - ['[ -f FILE ] ||', only if it isn't there yet]
+      - [printf ... > FILE, write the headings in it]
+      see: 'The headings. Your task is to fill them in. `nano` is the editor: Ctrl+O and Enter saves, Ctrl+X quits.'
+      check: test -f ~/runbooks/node-maintenance.md
+    - title: Look it up, don't guess
+      say: What's running on `pi2`?
+      run: kubectl get pods -A -o wide --field-selector spec.nodeName=pi2 | head -15
+      parts:
+      - [spec.nodeName=pi2, only what runs on pi2]
+      see: That's what stops, or moves, when you turn it off. It goes under "What stops working".
       ask:
-        q: What's the first section someone reads when an alert links them to a runbook?
-        choices: ["When (is this the right runbook?)", "Rollback", "The author's name", "The date"]
+        q: Which step is best in a runbook?
+        choices:
+        - The exact command to type
+        - '"Fix the server"'
+        - '"Ask someone"'
         answer: 0
-        why: First confirm you're in the right place. Then impact, checks, steps.
-    - title: What you learned
-      say: |
-        - Runbook = When, Impact, Before, Steps, Check, Rollback.
-        - Exact commands, real names, written before you need it.
+        why: Tired you wants to copy and paste.
+    - title: Keep it fresh
+      say: Used it? Then fix right away what was missing or wrong. You'll never remember it better than now.
+    remember:
+    - When, what stops, before, steps, check, undo.
+    - Exact commands. Update it right after you use it.
   incidents:
-    - title: When it breaks
-      say: |
-        An **incident** is when something users care about is broken **now**. Two things matter: getting it working again fast, and making sure it doesn't happen the same way twice.
+    big: First get it working again. Then find out why. And don't blame anyone.
+    like: A burst pipe. First turn off the water. Then look for the leak.
+    words:
+    - [incident, something's broken and people notice]
+    - [mitigate, 'make it work again, even if you don''t know why yet']
+    - [postmortem, 'the story of what happened, written down afterwards']
+    steps:
+    - title: What do you do first?
+      say: |-
+        1. **How bad is it?** Everything, or one thing?
+        2. **Get it working.** Go back to the old version, or restart it
+        3. **Write down** what you see and do, with the time
+        4. **Tell people** that you're on it
 
         ![An incident from detection to postmortem.](img/incident-flow.svg)
-    - title: During the incident
-      say: |
-        1. **Notice**: ideally an alert, not a user.
-        2. **How bad?** Everything down, or one feature?
-        3. **Mitigate first**: roll back, restart, fail over. Get users working again. Root causes can wait.
-        4. **Write a timeline as you go**: times and what you saw and did.
-        5. **Communicate**: tell people what's happening.
       ask:
-        q: The site broke right after a deploy. What do you do first?
-        choices: ["Roll back the deploy", "Find the exact line of code that's wrong", "Write the postmortem", "Wait and see"]
+        q: The site broke right after you shipped something. What do you do first?
+        choices:
+        - Go back to the old version
+        - Look for the bug
+        - Go to bed
         answer: 0
-        why: Mitigate first. Rolling back restores service fast; you can find the bug calmly afterwards.
-    - title: The postmortem
-      say: |
-        Afterwards, write a **blameless postmortem**: about systems, never about who messed up. People make mistakes; the system should make them hard to make, and easy to recover from.
-
-        Sections: **Summary, Timeline, Impact, Root cause, What went well, What went wrong, Action items**. The action items are the point.
-    - title: You have real material
-      say: |
-        Your own homelab outage on 2026-12-02 is a great one: the Pi 5 was powered from the mini PC's USB port, a reboot cut its power, the Pi 4's SD card got corrupted, and every device lost DNS because the only Pi-hole was on the Pi 4.
-
-        Start the file with the headings:
-      run: "mkdir -p ~/postmortems && [ -f ~/postmortems/dns-outage.md ] || printf '# DNS outage, 2026-12-02\\n\\n## Summary\\n\\n## Timeline\\n\\n## Impact\\n\\n## Root cause\\n\\n## What went well\\n\\n## What went wrong\\n\\n## Action items\\n- \\n' > ~/postmortems/dns-outage.md; cat ~/postmortems/dns-outage.md"
-      check: |-
-        ls ~/postmortems/*.md
-      see: |
-        The skeleton. Fill it in with `nano`. Action items you actually did: a proper power supply for every node, three Pi-holes on three machines, and the Pi 4 restored from backup.
-    - title: What you learned
-      say: |
-        - Notice, size it, mitigate first, keep a timeline, communicate.
-        - Blameless postmortem: systems, not people. Action items are the point.
+        why: First the water, then the leak.
+    - title: Afterwards
+      say: Write down what happened. About the **system**, not about people. "Nothing warned us that the password would expire" helps. "Sam forgot" doesn't.
+      ask:
+        q: Which sentence belongs in there?
+        choices:
+        - Nothing warned us that it would expire
+        - It was Sam's fault
+        - Bad luck
+        answer: 0
+        why: You can fix a missing warning.
+    - title: Your own story
+      say: On 2 December a Pi lost power, and nobody in the house could open a website, because the only Pi-hole was on another Pi that broke too. Start writing it up.
+      run: mkdir -p ~/postmortems && [ -f ~/postmortems/dns-outage.md ] || printf '# DNS outage, 2026-12-02\n\n## Summary\n\n## Timeline\n\n## Impact\n\n## Root cause\n\n## What went well\n\n## What went wrong\n\n## Action items\n- \n' > ~/postmortems/dns-outage.md; cat ~/postmortems/dns-outage.md
+      parts:
+      - ['[ -f FILE ] ||', only if it isn't there yet]
+      - [printf ... > FILE, write the headings in it]
+      see: 'The headings. You can fill them in with `nano`. What you did about it: three Pi-holes instead of one. That''s an **action item**.'
+      check: ls ~/postmortems/*.md
+    remember:
+    - Get it working first, ask why later.
+    - No blame. End with things you'll really do.

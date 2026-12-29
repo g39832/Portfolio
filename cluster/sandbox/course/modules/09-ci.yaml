@@ -5,9 +5,9 @@ lab: ci
 summary: YAML, GitHub Actions, jq and yq. Let machines build, test and ship every push.
 lessons:
   - id: why
-    title: "CI/CD from zero: why every push runs a pipeline"
-    minutes: 30
-    teach: |
+    title: Robots that check your work
+    minutes: 8
+    deep: |
       > **In plain words:** CI/CD is a robot that checks every change and ships the good ones. Each push is built and tested the same way, automatically, so mistakes are caught in minutes instead of by users.
 
       **Do it on a real app:** in the CI/CD gym you build the pipeline for **notes**, the app from the Docker gym: [Pipeline as a script](/gym/ci#script) and [Push runs the pipeline](/gym/ci#server).
@@ -86,22 +86,18 @@ lessons:
       - title: Atlassian, continuous integration vs delivery vs deployment
         url: https://www.atlassian.com/continuous-delivery/principles/continuous-integration-vs-delivery-vs-deployment
     quiz:
-      - q: What's the difference between continuous delivery and continuous deployment?
-        choices: ["Delivery: every passing change could be released; deployment: it is released automatically", "They're the same", "Delivery is for apps, deployment for servers", "Deployment skips the tests"]
+      - q: What does CI do?
+        choices: [Tests every change automatically, Writes code, Makes coffee]
         answer: 0
-        why: Both keep main releasable; deployment removes the manual release step.
-      - q: Why build the image once and promote the same one to production?
-        choices: ["So production runs exactly what was tested", "Building is expensive", "Registries limit builds", "Production can't build images"]
-        answer: 0
-        why: A rebuild could pull different dependencies and ship something untested.
-      - q: Which check should run first in a pipeline?
-        choices: ["The fastest ones, like linters", "End-to-end tests", "The deploy", "Security scans of production"]
-        answer: 0
-        why: "Fail fast: cheap checks catch many problems in seconds."
+        why: After every push.
       - q: How does a CI system know a step failed?
-        choices: ["The command exits with a non-zero code", "It reads the word 'error' in the output", "The step takes too long", "Someone marks it"]
+        choices: [The command exits with a non-zero code, It reads the word 'error' in the output, The step takes too long, Someone marks it]
         answer: 0
         why: Exit codes, the same as in your bash scripts.
+      - q: A test fails in the pipeline. What happens to your change?
+        choices: [It doesn't go live, It goes live anyway, It's deleted]
+        answer: 0
+        why: You fix it and push again.
     tasks:
       - title: A validator step
         text: |
@@ -121,9 +117,9 @@ lessons:
         solve: "printf '#!/bin/bash\\nset -euo pipefail\\nshellcheck ~/scripts/*.sh\\n~/scripts/validate.sh ~/data/services.json\\necho \"all green\"\\n' > ~/scripts/pipeline.sh && chmod +x ~/scripts/pipeline.sh"
 
   - id: yaml
-    title: YAML and JSON, the languages of config
-    minutes: 20
-    teach: |
+    title: YAML and JSON again
+    minutes: 7
+    deep: |
       > **In plain words:** YAML and JSON are two ways of writing the same structured data: lists and named values. Almost every DevOps tool is configured in YAML, and `jq`/`yq` let you query and edit it from the terminal.
 
       **Do it on a real app:** in the CI/CD gym you build the pipeline for **notes**, the app from the Docker gym: [GitHub Actions](/gym/ci#actions): read and fix real workflow YAML with yq and actionlint.
@@ -177,27 +173,27 @@ lessons:
       - title: yq docs
         url: https://mikefarah.gitbook.io/yq
     quiz:
-      - q: "In YAML, what does `version: 1.10` turn into?"
-        choices: ["The string 1.10", "The number 1.1", "An error", "The list [1, 10]"]
+      - q: 'In YAML, what does `version: 1.10` turn into?'
+        choices: [The string 1.10, The number 1.1, An error, 'The list [1, 10]']
         answer: 1
         why: Unquoted, it's a float. Write "1.10".
-      - q: Which jq filter prints only the names of items whose `public` is true?
-        choices: [".name | public", ".[] | select(.public) | .name", "select(.name)", ".public[] | .name"]
-        answer: 1
-        why: .[] walks the array, select() keeps the matches, and .name takes the field.
-      - q: Why use `sort -V` for version lists?
-        choices: ["It's faster", "It knows 1.10 comes after 1.9", "It removes -rc versions", "It sorts newest first"]
-        answer: 1
-        why: Plain sort compares character by character, and "1" < "9".
+      - q: What does a `-` mean in YAML?
+        choices: [An item of a list, Minus, A comment]
+        answer: 0
+        why: One dash for each item.
+      - q: What is jq for?
+        choices: [Picking things out of JSON, Writing YAML, Running tests]
+        answer: 0
+        why: You'll use it with kubectl a lot.
     tasks:
       - mission: Query JSON with jq
       - mission: Edit YAML with yq
       - mission: Newest version
 
   - id: actions
-    title: GitHub Actions
-    minutes: 30
-    teach: |
+    title: GitHub's robot
+    minutes: 8
+    deep: |
       > **In plain words:** GitHub Actions is the CI robot built into GitHub. A workflow file says when to run (on push, on a pull request), on what machine, and which steps to do in order.
 
       **Do it on a real app:** in the CI/CD gym you build the pipeline for **notes**, the app from the Docker gym: [GitHub Actions](/gym/ci#actions): write the notes app's workflow and lint it.
@@ -258,18 +254,18 @@ lessons:
       - title: Martin Fowler, Continuous Integration
         url: https://martinfowler.com/articles/continuousIntegration.html
     quiz:
-      - q: Two jobs in one workflow, no `needs:`. How do they run?
-        choices: ["One after the other, in file order", "At the same time, on separate machines", "On the same machine", "Only the first runs"]
-        answer: 1
-        why: Jobs run in parallel by default. Use needs to order them.
-      - q: 'Why is `run: echo "${{ github.event.pull_request.title }}"` dangerous?'
-        choices: ["Titles can be long", "The title is pasted into the shell script before it runs, so a crafted title can run commands", "It leaks GITHUB_TOKEN", "It's not, it's quoted"]
-        answer: 1
-        why: The quotes don't help, because the template is filled in before Bash parses the script. Pass it through env instead.
-      - q: What's the difference between continuous delivery and continuous deployment?
-        choices: ["None", "Delivery: every good build is ready to deploy. Deployment: it really goes out automatically", "Delivery is for apps, deployment for infrastructure", "Deployment needs Kubernetes"]
-        answer: 1
-        why: The difference is whether a person presses the last button.
+      - q: Where do you put a workflow file?
+        choices: [.github/workflows, On the desktop, In the Dockerfile]
+        answer: 0
+        why: GitHub looks there.
+      - q: 'What does `run: pytest` do?'
+        choices: [Runs the command pytest, Installs Python, Borrows a step]
+        answer: 0
+        why: '`run` is just typing a command.'
+      - q: 'What does `on: push` mean?'
+        choices: [Run after every push, Push a button, Turn it on]
+        answer: 0
+        why: It says when.
     tasks:
       - mission: Read the real workflow
       - mission: Fix the broken workflow
@@ -277,9 +273,9 @@ lessons:
       - mission: Read a real run
 
   - id: tests
-    title: "Tests and quality gates"
-    minutes: 35
-    teach: |
+    title: Tests that guard the door
+    minutes: 9
+    deep: |
       > **In plain words:** Tests are small programs that check your program. Most should be quick checks of one piece; a few should test the whole thing end to end. If any fail, the pipeline stops before anything ships.
 
       **Do it on a real app:** in the CI/CD gym you build the pipeline for **notes**, the app from the Docker gym: [Tests: the first gate](/gym/ci#tests) and [Linters](/gym/ci#lint).
@@ -376,22 +372,18 @@ lessons:
       - title: GitHub Docs, about protected branches
         url: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches
     quiz:
-      - q: Which kind of test should you have the most of?
-        choices: ["Unit tests", "End-to-end tests", "Manual tests", "Load tests"]
-        answer: 0
-        why: They're fast and pinpoint failures; the pyramid's wide base.
-      - q: A test fails about one run in ten with no code change. What should you do?
-        choices: ["Fix it or quarantine it with a ticket", "Re-run the pipeline until it's green", "Delete all the tests", "Ignore red builds from now on"]
-        answer: 0
-        why: Flaky tests destroy trust in the pipeline.
       - q: What makes a check a "quality gate"?
-        choices: ["It's required, so merging is blocked unless it passes", "It runs first", "It's a security scan", "It's written in YAML"]
+        choices: ['It''s required, so merging is blocked unless it passes', It runs first, It's a security scan, It's written in YAML]
         answer: 0
         why: Branch protection makes required checks block merges.
       - q: What does a linter do?
-        choices: ["Reads code without running it and flags mistakes", "Runs the app in a browser", "Deploys to staging", "Measures speed"]
+        choices: [Reads code without running it and flags mistakes, Runs the app in a browser, Deploys to staging, Measures speed]
         answer: 0
         why: Static checks like ShellCheck and actionlint.
+      - q: Why have a test for `double(0)` as well?
+        choices: [Odd values catch mistakes that normal ones miss, Zero is lucky, You need two tests]
+        answer: 0
+        why: The bug only showed up at 0.
     tasks:
       - title: Your first unit test
         text: |
@@ -411,9 +403,9 @@ lessons:
         solve: "printf '#!/bin/bash\\nset -euo pipefail\\npython3 -m unittest discover -s ~/tests\\necho \"gate passed\"\\n' > ~/scripts/gate.sh && chmod +x ~/scripts/gate.sh"
 
   - id: pipeline
-    title: "From push to live: your real pipeline"
-    minutes: 30
-    teach: |
+    title: From push to live, for real
+    minutes: 8
+    deep: |
       > **In plain words:** Your own pipeline: you push to GitHub, Actions builds images for both kinds of CPU and stores them in GHCR, and Argo CD makes the cluster match what's in Git. Each step is a gate that can stop a broken change.
 
       **Do it on a real app:** in the CI/CD gym you build the pipeline for **notes**, the app from the Docker gym: [Push runs the pipeline](/gym/ci#server) and [Build once, promote](/gym/ci#promote).
@@ -473,22 +465,18 @@ lessons:
       - title: "Kubernetes docs, images and pull policy"
         url: https://kubernetes.io/docs/concepts/containers/images/
     quiz:
-      - q: "A new image works on the Pis but the pod on the mini PC fails with `exec format error`. Why?"
-        choices: ["The mini PC is out of memory", "The image was only built for arm64, and the mini PC is amd64", "The tag is wrong", "Argo CD is out of sync"]
+      - q: A new image works on the Pis but the pod on the mini PC fails with `exec format error`. Why?
+        choices: [The mini PC is out of memory, 'The image was only built for arm64, and the mini PC is amd64', The tag is wrong, Argo CD is out of sync]
         answer: 1
-        why: "Each CPU type needs its own build. A multi-platform image holds both under one tag."
-      - q: "You push a change that only edits `docs/ideas.md`. Does the Cluster images workflow run?"
-        choices: ["Yes, every push runs it", "No: the paths filter only matches the site, blog, cluster/ and the workflow file", "Only on Sundays", "Only if tests pass"]
+        why: Each CPU type needs its own build. A multi-platform image holds both under one tag.
+      - q: What does Argo CD do when you push a change to `cluster/k8s/`?
+        choices: [Builds an image, Notices the repo changed and applies the new YAML to the cluster so it matches Git, Restarts every pod, Nothing until you click]
         answer: 1
-        why: "The paths filter saves CI minutes and avoids pointless rebuilds."
-      - q: "Why is a sha tag better than `latest` for deploying?"
-        choices: ["It's shorter", "It always means the same build, so you know what's running and can roll back to it exactly", "It downloads faster", "Kubernetes requires it"]
-        answer: 1
-        why: "latest moves. A sha is a fixed point in history."
-      - q: "What does Argo CD do when you push a change to `cluster/k8s/`?"
-        choices: ["Builds an image", "Notices the repo changed and applies the new YAML to the cluster so it matches Git", "Restarts every pod", "Nothing until you click"]
-        answer: 1
-        why: "That's GitOps. The cluster follows what's in Git."
+        why: That's GitOps. The cluster follows what's in Git.
+      - q: 'What does `needs: test` do?'
+        choices: [Waits until the tests are green, Writes a test, Skips the tests]
+        answer: 0
+        why: Red test, no build.
     tasks:
       - title: "Will it build?"
         text: "Read the `on:` section of `~/real/cluster-images.yml`. If a push to main only changes `docs/notes.md`, does the workflow run? Write `yes` or `no` to `~/answers/docs-push.txt`."

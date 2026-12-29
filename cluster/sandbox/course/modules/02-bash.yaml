@@ -5,9 +5,9 @@ lab: bash
 summary: Turn commands you type into scripts that run the same way every time, and fail loudly.
 lessons:
   - id: first
-    title: "Your first script: from commands to a file"
-    minutes: 30
-    teach: |
+    title: Your first script
+    minutes: 8
+    deep: |
       > **In plain words:** A script is a text file of commands you'd otherwise type by hand, saved so the computer can run them for you, the same way every time. The first line tells Linux which program should run the file.
 
       ### Learning objectives
@@ -91,22 +91,18 @@ lessons:
       - title: Ryan's Tutorials, Bash scripting (beginner friendly)
         url: https://ryanstutorials.net/bash-scripting-tutorial/
     quiz:
-      - q: What does the first line `#!/bin/bash` do?
-        choices: ["Tells the kernel to run the file with /bin/bash", "It's a comment and does nothing", "Makes the file executable", "Imports bash functions"]
+      - q: What is a script?
+        choices: [Commands saved in a file, A kind of computer, A password]
         answer: 0
-        why: "#! (the shebang) on line 1 names the interpreter the kernel starts for the file."
-      - q: "`./deploy.sh` says Permission denied. What's the fix?"
-        choices: ["chmod +x deploy.sh", "Rename it to deploy", "Use sudo", "Add .bash to the name"]
+        why: The computer types them for you.
+      - q: '`./deploy.sh` says Permission denied. What''s the fix?'
+        choices: [chmod +x deploy.sh, Rename it to deploy, Use sudo, Add .bash to the name]
         answer: 0
         why: Running a file directly needs the execute bit.
-      - q: Why do you type `./hello.sh` instead of `hello.sh`?
-        choices: ["Bash only searches the folders in PATH, and the current folder isn't one", "./ makes it run faster", "It's needed for every command", "./ runs it as root"]
+      - q: 'What does `echo "cores: $(nproc)"` print on a 4-core machine?'
+        choices: ['cores: 4', 'cores: $(nproc)', 'cores: nproc', An error]
         answer: 0
-        why: "./ is an explicit path to the file in the current folder."
-      - q: "What does `echo \"cores: $(nproc)\"` print on a 4-core machine?"
-        choices: ["cores: 4", "cores: $(nproc)", "cores: nproc", "An error"]
-        answer: 0
-        why: "$(...) is replaced by the command's output before echo runs."
+        why: $(...) is replaced by the command's output before echo runs.
     tasks:
       - title: Hello, DevOps
         text: |
@@ -126,9 +122,9 @@ lessons:
         solve: "printf '#!/bin/bash\\necho \"I am $(whoami) on $(hostname)\"\\n' > scripts/whereami.sh && chmod +x scripts/whereami.sh"
 
   - id: vars
-    title: "Variables, quoting and expansion"
-    minutes: 35
-    teach: |
+    title: 'Variables: boxes with a name'
+    minutes: 8
+    deep: |
       > **In plain words:** A variable is a labelled box that holds a value so you can use it later, like `name=web` and then `$name`. Quotes decide whether bash looks inside the box or treats the text literally.
 
       ### Learning objectives
@@ -228,21 +224,17 @@ lessons:
         url: https://www.gnu.org/software/bash/manual/html_node/Shell-Parameter-Expansion.html
     quiz:
       - q: Why does `name = web` fail?
-        choices: ["The spaces make bash run a command called name", "Variable names must be uppercase", "web must be quoted", "= isn't allowed in bash"]
+        choices: [There are spaces around the =, web isn't a word, It needs capitals]
         answer: 0
-        why: Assignments must have no spaces around =.
-      - q: "`f=\"my notes.txt\"`. Which command removes exactly that one file?"
-        choices: ["rm \"$f\"", "rm $f", "rm '$f'", "rm f"]
+        why: Bash thinks `name` is a command.
+      - q: '`f="my notes.txt"`. Which command removes exactly that one file?'
+        choices: [rm "$f", rm $f, rm '$f', rm f]
         answer: 0
         why: Double quotes expand $f and keep it as one word. Unquoted, it splits into my and notes.txt; single quotes would look for a file literally called $f.
-      - q: "What does `echo '$HOME'` print?"
-        choices: ["$HOME", "/home/learner", "Nothing", "An error"]
+      - q: What does `port="${PORT:-8080}"` do?
+        choices: ['Uses PORT if it''s set, otherwise 8080', Always sets port to 8080, Subtracts 8080 from PORT, Exports PORT]
         answer: 0
-        why: Single quotes stop all expansion.
-      - q: "What does `port=\"${PORT:-8080}\"` do?"
-        choices: ["Uses PORT if it's set, otherwise 8080", "Always sets port to 8080", "Subtracts 8080 from PORT", "Exports PORT"]
-        answer: 0
-        why: ":- gives a default when the variable is empty or unset."
+        why: :- gives a default when the variable is empty or unset.
     tasks:
       - title: Count the servers
         text: |
@@ -262,9 +254,9 @@ lessons:
         solve: "mkdir -p answers && echo '$HOME' > answers/literal.txt"
 
   - id: ifs
-    title: "Decisions: exit codes, if and test"
-    minutes: 35
-    teach: |
+    title: Making decisions with if
+    minutes: 8
+    deep: |
       > **In plain words:** `if` lets a script make decisions: do this only when that is true. In bash, "true" means the test command finished without an error (exit code 0).
 
       ### Learning objectives
@@ -367,21 +359,17 @@ lessons:
         url: https://ryanstutorials.net/bash-scripting-tutorial/bash-if-statements.php
     quiz:
       - q: In bash, which exit code means success?
-        choices: ["0", "1", "-1", "255"]
+        choices: ['0', '1', '-1', '255']
         answer: 0
         why: 0 is success; anything else is failure.
-      - q: "Why does `[$name = web]` fail?"
-        choices: ["[ and ] need spaces around them", "web needs double quotes", "= should be ==", "name must be uppercase"]
+      - q: What does `fi` mean?
+        choices: [The if ends here, Find a file, It failed]
         answer: 0
-        why: "[ is a command, so it must be separated by spaces like any other: [ \"$name\" = web ]."
-      - q: "What does `cd /srv/app || exit 1` do?"
-        choices: ["Stops the script with failure if cd fails", "Runs exit only if cd works", "Always exits", "Goes to /srv/app twice"]
+        why: It's "if" backwards.
+      - q: Your script couldn't do its job. How should it end?
+        choices: [exit 1, exit 0, It doesn't matter]
         answer: 0
-        why: "|| runs the next command only if the previous one failed."
-      - q: Which test checks that a variable holds a number bigger than 5?
-        choices: ["[ \"$n\" -gt 5 ]", "[ \"$n\" > 5 ]", "[ \"$n\" = 5 ]", "[ -n 5 ]"]
-        answer: 0
-        why: "-gt compares numbers. Inside [ ], > is a redirect to a file named 5!"
+        why: Anything but 0 tells others it failed.
     tasks:
       - title: Does it exist?
         text: |
@@ -401,9 +389,9 @@ lessons:
         solve: "mkdir -p answers; grep -q nginx data/servers.txt; echo $? > answers/grep-miss.txt"
 
   - id: loops
-    title: "Loops and functions"
-    minutes: 35
-    teach: |
+    title: Doing things more than once
+    minutes: 7
+    deep: |
       > **In plain words:** A loop repeats the same steps for each item in a list: every server, every file, every line. It's how one script does the work of a hundred copy-pastes.
 
       ### Learning objectives
@@ -506,22 +494,18 @@ lessons:
       - title: Ryan's Tutorials, Functions
         url: https://ryanstutorials.net/bash-scripting-tutorial/bash-functions.php
     quiz:
-      - q: Why is `while read -r line; do …; done < file` better than `for line in $(cat file)`?
-        choices: ["It goes line by line; the for version splits at every space", "It's shorter", "for can't read files", "It runs in parallel"]
+      - q: What does a for loop do?
+        choices: [Repeats commands for each item in a list, Runs one command once, Stops a script]
         answer: 0
-        why: "$(cat file) is word-split, so a line with spaces becomes several items."
+        why: One turn for every item.
       - q: Inside a function, what is `$1`?
-        choices: ["The function's first argument", "The script's first argument, always", "The exit code", "The function's name"]
+        choices: [The function's first argument, 'The script''s first argument, always', The exit code, The function's name]
         answer: 0
         why: Functions get their own positional arguments.
-      - q: What should every retry loop have?
-        choices: ["A maximum number of tries", "A function", "sudo", "A for loop inside it"]
+      - q: Which loop reads a file line by line?
+        choices: [while read -r line, for file, if line]
         answer: 0
-        why: Without a limit, a permanent failure means the loop never ends.
-      - q: What does `local` do inside a function?
-        choices: ["Keeps the variable inside the function", "Exports it", "Makes it read-only", "Saves it to disk"]
-        answer: 0
-        why: local variables vanish when the function returns and can't clobber the script's own.
+        why: It handles spaces in the lines too.
     tasks:
       - title: Visit every server
         text: |
@@ -541,9 +525,9 @@ lessons:
         solve: "printf 'shout() { echo \"$1\" | tr a-z A-Z; }\\n' > scripts/lib.sh"
 
   - id: safe
-    title: Scripts that don't bite
-    minutes: 20
-    teach: |
+    title: Scripts that stop when something breaks
+    minutes: 9
+    deep: |
       > **In plain words:** Small scripts can do big damage when something unexpected happens, like an empty variable or a failed `cd`. A few habits (quote variables, use strict mode, run a linter) make a script stop loudly instead of carrying on wrong.
 
       Most DevOps automation starts life as a Bash script: deploy scripts, backup jobs, CI steps. Your own `cluster/sandbox/deploy.sh` is one. Bash is forgiving in ways that hurt, though. These habits make scripts safe.
@@ -588,27 +572,27 @@ lessons:
       - title: Bash Pitfalls
         url: https://mywiki.wooledge.org/BashPitfalls
     quiz:
-      - q: "`dest=\"\"; rm -rf $dest/*`. What can happen?"
-        choices: ["Nothing, an empty variable is skipped", "It becomes `rm -rf /*` and tries to delete everything", "Bash refuses to run it", "It deletes only the current folder"]
+      - q: What does `set -e` do?
+        choices: [Stops the script at the first error, Makes it faster, Hides errors]
+        answer: 0
+        why: e for error.
+      - q: '`dest=""; rm -rf $dest/*`. What can happen?'
+        choices: ['Nothing, an empty variable is skipped', It becomes `rm -rf /*` and tries to delete everything, Bash refuses to run it, It deletes only the current folder]
         answer: 1
-        why: "An empty variable vanishes, leaving `/*`. `set -u` plus checking the value first (`[ -n \"$dest\" ]`) and quoting stop this."
-      - q: Which line makes a script stop at the first failing command?
-        choices: ["set -x", "set -e", "exit 0", "trap EXIT"]
-        answer: 1
-        why: "-e exits on error. (-x prints each command as it runs, which is handy for debugging.)"
-      - q: "With `set -e` but no pipefail, `curl bad-url | grep x` fails in curl. Does the script stop?"
-        choices: ["Yes, always", "Only if grep also fails, because a pipeline's result is the last command's", "No, pipelines never stop scripts", "Only inside a function"]
-        answer: 1
-        why: Without pipefail, only the last command in a pipeline counts. pipefail makes any failure count.
+        why: An empty variable vanishes, leaving `/*`. `set -u` plus checking the value first (`[ -n "$dest" ]`) and quoting stop this.
+      - q: What is shellcheck for?
+        choices: [Finding mistakes in your script, Running your script, Installing bash]
+        answer: 0
+        why: It reads it like a teacher would.
     tasks:
       - mission: Make shellcheck happy
       - mission: Bash strict mode
       - mission: Exit codes mean something
 
   - id: tools
-    title: Real scripts, real inputs
-    minutes: 25
-    teach: |
+    title: Scripts that take input
+    minutes: 8
+    deep: |
       > **In plain words:** Real scripts take inputs: words after the script's name, settings from the environment, or lines from a file. They also tidy up after themselves, even when something goes wrong half way.
 
       ![Where a script's inputs come from, and its exit code going out.](img/script-inputs.svg)
@@ -665,18 +649,18 @@ lessons:
       - title: Bash manual, the trap builtin
         url: https://www.gnu.org/software/bash/manual/html_node/Bourne-Shell-Builtins.html
     quiz:
-      - q: "What does `echo \"${PORT:-8080}\"` print when PORT is not set?"
-        choices: ["Nothing", "8080", "${PORT:-8080}", "An error"]
+      - q: In `./backup.sh photos`, what is `$1`?
+        choices: [photos, ./backup.sh, backup]
+        answer: 0
+        why: The first word after the name.
+      - q: What does `echo "${PORT:-8080}"` print when PORT is not set?
+        choices: [Nothing, '8080', '${PORT:-8080}', An error]
         answer: 1
-        why: ":- uses the default when the variable is unset or empty. (:= would also save it in the variable.)"
-      - q: Why print a usage message with `>&2`?
-        choices: ["It's faster", "It goes to stderr, so it doesn't end up in a pipe or file meant for real output", "It makes the text red", "Bash requires it before exit 1"]
-        answer: 1
-        why: Messages for people go to stderr, and data goes to stdout. That way `script | next-tool` only passes along the data.
-      - q: Your script makes a temp file and then fails halfway under `set -e`. What removes the file?
-        choices: ["Nothing, temp files stay", "trap 'rm -f \"$tmp\"' EXIT, set near the top", "Linux deletes it when the script exits", "set -u"]
-        answer: 1
-        why: An EXIT trap runs however the script ends, including errors and Ctrl+C.
+        why: :- uses the default when the variable is unset or empty. (:= would also save it in the variable.)
+      - q: What's a usage message?
+        choices: [A short line that says how to use the script, A log file, A receipt]
+        answer: 0
+        why: 'Like `usage: greet.sh NAME`.'
     tasks:
       - mission: Loop over a file
       - mission: Arguments and usage

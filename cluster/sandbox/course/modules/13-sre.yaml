@@ -4,14 +4,12 @@ badge: On Call
 lab: linux
 summary: SLOs and error budgets, runbooks, maintenance windows and incidents. Keeping things up is the job.
 intro: |
-  Site Reliability Engineering (SRE) is how Google and most companies since keep services reliable without freezing every change. You already do a homelab version of all of it: Uptime Kuma checks the site, alerts go to Discord, you upgraded the mini PC's RAM in a planned window, and you've fixed real outages. This module gives those habits names and makes them deliberate.
-
-  The terminal is the Linux lab: you'll do the math on a real-looking web log in `~/practice/logs/` and write a runbook and a postmortem as Markdown files, the way teams keep them in Git.
+  Three short lessons about keeping things running: how good is good enough, writing instructions, and what to do when it breaks.
 lessons:
   - id: slo
-    title: "SLOs and error budgets"
-    minutes: 25
-    teach: |
+    title: How good is good enough?
+    minutes: 7
+    deep: |
       > **In plain words:** An SLO is a target for how reliable something should be, like 99.5% of requests working this month. The tiny bit allowed to fail is the error budget: spend it on shipping new things, and slow down when it runs out.
 
       "Is the site reliable?" means nothing until you pick a number. Three words do it:
@@ -57,22 +55,18 @@ lessons:
       - title: "Google SRE workbook, alerting on SLOs (burn rates)"
         url: https://sre.google/workbook/alerting-on-slos/
     quiz:
-      - q: "Your SLO is 99.9% over 30 days. Roughly how much downtime is that budget?"
-        choices: ["4 minutes", "43 minutes", "7 hours", "3 days"]
+      - q: What is an SLO?
+        choices: [The number you aim for, A kind of server, A slow website]
+        answer: 0
+        why: Like 99.9% of the time.
+      - q: Your SLO is 99.9% over 30 days. Roughly how much downtime is that budget?
+        choices: [4 minutes, 43 minutes, 7 hours, 3 days]
         answer: 1
-        why: "0.1% of 43,200 minutes is 43.2 minutes."
-      - q: "Which is an SLI?"
-        choices: ["\"The site should be fast\"", "The share of requests that return a non-5xx answer in under 1 second", "A contract with a customer", "99.9%"]
+        why: 0.1% of 43,200 minutes is 43.2 minutes.
+      - q: You've used all of this month's error budget, and you planned to upgrade k3s this week. What does the error budget idea say?
+        choices: [Do it anyway, Hold risky changes and work on reliability until there's budget again, Raise the SLO, Turn off monitoring]
         answer: 1
-        why: "An SLI is something you can measure. 99.9% would be the objective set for it."
-      - q: "You've used all of this month's error budget, and you planned to upgrade k3s this week. What does the error budget idea say?"
-        choices: ["Do it anyway", "Hold risky changes and work on reliability until there's budget again", "Raise the SLO", "Turn off monitoring"]
-        answer: 1
-        why: "That's the deal the budget makes: freedom to change things while it's healthy, care when it's not."
-      - q: "Should a 404 for `/wp-login.php` (a bot probing for WordPress) count against your availability SLI?"
-        choices: ["Yes, every error counts", "No: it's the client asking for something that doesn't exist, not your service failing", "Only at night", "Only if it's slow"]
-        answer: 1
-        why: "SLIs should count failures your users would care about, usually 5xx answers and timeouts."
+        why: 'That''s the deal the budget makes: freedom to change things while it''s healthy, care when it''s not.'
     tasks:
       - title: "Budget math"
         text: "Your site's SLO is 99.5% over 30 days. How many minutes of downtime is the error budget? Save just the number to `~/answers/budget.txt`."
@@ -90,9 +84,9 @@ lessons:
         solve: "awk '{t++} $9>=500{e++} END{print (100*(t-e)/t >= 99.5) ? \"yes\" : \"no\"}' ~/practice/logs/access.log > ~/answers/met.txt"
 
   - id: runbooks
-    title: "Runbooks and maintenance windows"
-    minutes: 25
-    teach: |
+    title: Instructions for tired you
+    minutes: 7
+    deep: |
       > **In plain words:** A runbook is a written recipe for a job you don't do every day, like replacing a disk or fixing a known alert. It's written so a tired person can follow it step by step without guessing.
 
       A **runbook** is the written steps for a job you don't do often enough to remember: restoring a backup, renewing a token, taking a node down. You write it calmly, so that future-you (tired, at 2 a.m., stressed) only has to follow it.
@@ -137,18 +131,18 @@ lessons:
       - title: "Kubernetes docs, safely drain a node"
         url: https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/
     quiz:
-      - q: "Which runbook step is best?"
-        choices: ["Restart the blog", "Run `kubectl -n graysoncodes rollout restart deployment blog`, then wait for `rollout status` to say it's done", "Fix the blog if it's broken", "Ask someone"]
+      - q: What is a runbook?
+        choices: [Step-by-step instructions for one job, A log, A sports book]
+        answer: 0
+        why: For when you're tired or in a hurry.
+      - q: When is the best time to update a runbook?
+        choices: [Once a year, 'Right after you use it, while you remember what was missing or wrong', 'Never: it''s done', Only after an outage]
         answer: 1
-        why: "Exact, copy-pasteable, with how to know it worked."
-      - q: "When is the best time to update a runbook?"
-        choices: ["Once a year", "Right after you use it, while you remember what was missing or wrong", "Never: it's done", "Only after an outage"]
-        answer: 1
-        why: "Using it is the test. Fix what tripped you up straight away."
-      - q: "You renew the same expiring token by hand every few months by following a runbook. What's that called, and what's the next step?"
-        choices: ["An incident; write a postmortem", "Toil; automate it, or at least put a reminder on the calendar", "An SLO; set a target", "Normal; nothing"]
-        answer: 1
-        why: "Repetitive manual work is toil. The GHCR token outage happened because nobody was reminded. Even a calendar alert is automation."
+        why: Using it is the test. Fix what tripped you up straight away.
+      - q: What goes under "Rollback"?
+        choices: [How to undo it, Who wrote it, The date]
+        answer: 0
+        why: In case it goes wrong.
     tasks:
       - title: "Write the maintenance runbook"
         text: |
@@ -158,9 +152,9 @@ lessons:
         solve: "mkdir -p ~/runbooks && printf '%s\\n' '# Node maintenance' '## When' 'RAM, disk or OS work on one node.' '## Impact' 'Pods pinned to the node stop until it is back.' '## Before' 'Backups are fresh and no Jobs are running.' '## Steps' '1. kubectl get jobs -A' '2. kubectl cordon pi2' '3. kubectl drain pi2 --ignore-daemonsets --delete-emptydir-data' '4. sudo poweroff, do the work, boot' '5. kubectl uncordon pi2' '## Check' 'kubectl get nodes shows Ready.' '## Rollback' 'Leave it cordoned and power it back on.' > ~/runbooks/node-maintenance.md"
 
   - id: incidents
-    title: "Incidents and postmortems"
-    minutes: 25
-    teach: |
+    title: When it's really broken
+    minutes: 6
+    deep: |
       > **In plain words:** An incident is anything that hurts users and needs a response now. First stop the damage, then fix the cause, then write a blameless postmortem so the same thing doesn't happen again.
 
       An **incident** is when something users care about is broken *now*. Two things matter: getting it working again fast, and making sure it doesn't happen the same way twice.
@@ -202,22 +196,18 @@ lessons:
       - title: "PagerDuty incident response docs (free)"
         url: https://response.pagerduty.com/
     quiz:
-      - q: "The site broke right after you pushed a change. What do you do first?"
-        choices: ["Find the root cause in the code", "Mitigate: roll back to the last version that worked, then investigate", "Write the postmortem", "Wait and see"]
+      - q: The site broke right after you pushed a change. What do you do first?
+        choices: [Find the root cause in the code, 'Mitigate: roll back to the last version that worked, then investigate', Write the postmortem, Wait and see]
         answer: 1
-        why: "Get users working again first. You'll find the cause more calmly once it's up."
-      - q: "Which line belongs in a blameless postmortem?"
-        choices: ["Grayson forgot to renew the token", "The token expired, and nothing tracked its expiry date", "Someone should have been more careful", "It was bad luck"]
+        why: Get users working again first. You'll find the cause more calmly once it's up.
+      - q: Which line belongs in a blameless postmortem?
+        choices: [Grayson forgot to renew the token, 'The token expired, and nothing tracked its expiry date', Someone should have been more careful, It was bad luck]
         answer: 1
-        why: "It describes the system's gap, which is something you can actually fix."
-      - q: "What makes a good action item?"
-        choices: ["Be more careful", "Add a calendar reminder for the GHCR token on 2027-10-04, owner Grayson", "Improve monitoring", "Look into it"]
-        answer: 1
-        why: "Specific, has an owner and a date, and you can tell when it's done."
-      - q: "What does an incident commander mostly do?"
-        choices: ["Types the fix", "Coordinates: who's doing what, what's been tried, and who needs telling", "Writes the code review", "Nothing until it's over"]
-        answer: 1
-        why: "Someone has to keep the big picture while others are heads-down."
+        why: It describes the system's gap, which is something you can actually fix.
+      - q: What does mitigate mean?
+        choices: [Make it work again for now, Find who did it, Write a report]
+        answer: 0
+        why: The real cause can wait a bit.
     tasks:
       - title: "Write a real postmortem"
         text: |

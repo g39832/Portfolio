@@ -9,9 +9,9 @@ intro: |
   Each project says what you should know first, so you don't have to wait until you've finished everything. The first one only needs Docker. **Stuck is normal here.** Look things up, reread a lesson, ask an AI to explain (not to write it), and open the hints one at a time.
 lessons:
   - id: container
-    title: "Project 1: Put it in a container"
+    title: 'Project 1: Put it in a container'
     minutes: 120
-    teach: |
+    deep: |
       > **In plain words:** You have a program that works on this machine. Make an image of it, so it works on any machine, and make it a good one: small, safe, and quick to stop.
 
       ![One app that grows over five projects.](img/projects-path.svg)
@@ -82,9 +82,9 @@ lessons:
         solve: bash "$SANDBOX/envs/projects/solutions/solve.sh" image
 
   - id: database
-    title: "Project 2: Give it a memory"
+    title: 'Project 2: Give it a memory'
     minutes: 180
-    teach: |
+    deep: |
       > **In plain words:** Right now the answers scroll by and are gone. Put a Postgres database next to the checker, save every answer, and make sure neither of them falls over when the other has a bad day.
 
       ### Good to know first
@@ -160,9 +160,9 @@ lessons:
         solve: bash "$SANDBOX/envs/projects/solutions/solve.sh" stack
 
   - id: pipeline
-    title: "Project 3: Let GitHub do the work"
+    title: 'Project 3: Let GitHub do the work'
     minutes: 150
-    teach: |
+    deep: |
       > **In plain words:** From now on you only push. GitHub runs the tests, and if they pass it builds the image and puts it where your cluster can get it.
 
       ### Good to know first
@@ -233,9 +233,9 @@ lessons:
         solve: "skip"
 
   - id: cluster
-    title: "Project 4: Run it on your cluster"
+    title: 'Project 4: Run it on your cluster'
     minutes: 180
-    teach: |
+    deep: |
       > **In plain words:** Your image leaves the practice terminal and goes to work on your own three machines. If a machine restarts, Kubernetes starts it again without you.
 
       ### Good to know first
@@ -295,9 +295,9 @@ lessons:
         solve: "skip"
 
   - id: watch
-    title: "Project 5: See it, and get told"
+    title: 'Project 5: See it, and get told'
     minutes: 150
-    teach: |
+    deep: |
       > **In plain words:** The checker knows what's up and what's down, but only if you go and look. Show it on a chart, and let your phone tell you when something breaks.
 
       ### Good to know first

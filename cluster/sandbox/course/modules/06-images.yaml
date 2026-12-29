@@ -7,9 +7,9 @@ intro: |
   Learn to write good Dockerfiles here. After the Dockerfile lesson, try one with nobody telling you what to type: [Project 1: Put it in a container](#/l/projects/container).
 lessons:
   - id: inside
-    title: What a container really is
-    minutes: 15
-    teach: |
+    title: What's really in a container
+    minutes: 7
+    deep: |
       > **In plain words:** A container is a normal Linux process with walls around it: it sees only its own files, its own network and a limited share of the machine. Its files come from an image built in stacked layers.
 
       Before you build images, it helps to see there's no magic. A container is a process that the kernel runs with:
@@ -51,26 +51,26 @@ lessons:
       - title: Open Container Initiative, image spec
         url: https://github.com/opencontainers/image-spec/blob/main/spec.md
     quiz:
+      - q: Why does a container start so fast?
+        choices: [It doesn't start a whole operating system, It's very small, It cheats]
+        answer: 0
+        why: It uses the kernel that's already running.
+      - q: What is a layer?
+        choices: [One step of building an image, A network, A kind of disk]
+        answer: 0
+        why: They're stacked on top of each other.
       - q: Which Linux feature enforces a container's memory limit?
-        choices: ["namespaces", "cgroups", "iptables", "chroot"]
+        choices: [namespaces, cgroups, iptables, chroot]
         answer: 1
         why: Namespaces control what a process can *see*. cgroups control how much it can *use*.
-      - q: Why do your cluster images have to be built for linux/arm64?
-        choices: ["GitHub requires it", "The Raspberry Pis have ARM CPUs, and containers run on the host's CPU directly", "arm64 images are smaller", "k3s only reads arm64 tags"]
-        answer: 1
-        why: There's no emulation. The binaries in the image run straight on the Pi's CPU.
-      - q: What's the difference between `nginx:1.29` and `nginx@sha256:...`?
-        choices: ["None", "The tag can be moved to a new image, but the digest always means exactly the same bytes", "Digests are only for private images", "Tags are faster to pull"]
-        answer: 1
-        why: Pinning by digest makes builds fully repeatable. Tools like Renovate keep the pins up to date.
     tasks:
       - mission: A container is just a process
       - mission: Look inside a real image
 
   - id: registry
-    title: "Tags, digests and registries"
-    minutes: 30
-    teach: |
+    title: Where images live
+    minutes: 9
+    deep: |
       > **In plain words:** A registry is an app store for images, like Docker Hub or GitHub's GHCR. You push an image there once; every machine that needs it pulls it. Tags are names for versions; a digest is the exact fingerprint.
 
       ### Learning objectives
@@ -150,20 +150,16 @@ lessons:
       - title: skopeo on GitHub (README)
         url: https://github.com/containers/skopeo
     quiz:
-      - q: "Why is `image: myapp:latest` risky in production?"
-        choices: ["The tag can be moved, so the code can change without anyone editing the deploy", "latest images are slower", "latest is always broken", "Registries delete latest"]
+      - q: 'Why is `image: myapp:latest` risky in production?'
+        choices: ['The tag can be moved, so the code can change without anyone editing the deploy', latest images are slower, latest is always broken, Registries delete latest]
         answer: 0
         why: A tag is a movable pointer. Pin a version (or a digest) instead.
-      - q: What does `docker tag alpine:latest lab/alpine:1.0` do?
-        choices: ["Adds a second name to the same image", "Copies the image", "Pushes it to a registry", "Builds a new image"]
+      - q: What is a registry?
+        choices: [A place where images are stored, A list of users, A running container]
         answer: 0
-        why: Tags are names. The image ID stays the same.
-      - q: What is a digest?
-        choices: ["A hash of the image's contents that never changes", "A compressed image", "The image's size", "A tag for the newest build"]
-        answer: 0
-        why: Same digest, same bytes, always.
+        why: Docker Hub is one.
       - q: How does one tag like `alpine:latest` work on both your Pi and an Intel laptop?
-        choices: ["It's a multi-arch list with one image per CPU type", "Docker translates the code", "Alpine has no machine code", "It doesn't, you need two tags"]
+        choices: [It's a multi-arch list with one image per CPU type, Docker translates the code, Alpine has no machine code, 'It doesn''t, you need two tags']
         answer: 0
         why: The registry stores a manifest list; Docker picks the right platform.
     tasks:
@@ -185,9 +181,9 @@ lessons:
         solve: "docker tag alpine:latest lab/alpine:1.0"
 
   - id: dockerfile
-    title: Writing good Dockerfiles
-    minutes: 30
-    teach: |
+    title: Write a Dockerfile
+    minutes: 8
+    deep: |
       > **In plain words:** A Dockerfile is the recipe for an image, read top to bottom. A good one starts from a small base, puts slow-changing steps first so rebuilds are fast, and doesn't run the app as root.
 
       A Dockerfile is a recipe: start `FROM` an image, `RUN` commands, `COPY` files in, then say what to run. The difference between a beginner's Dockerfile and a good one is size, speed and safety.
@@ -247,18 +243,18 @@ lessons:
       - title: hadolint rules
         url: https://github.com/hadolint/hadolint#rules
     quiz:
+      - q: What is a Dockerfile?
+        choices: [A recipe for an image, A running container, A log]
+        answer: 0
+        why: One step per line.
+      - q: What does `FROM python:3.13-slim` do?
+        choices: [Starts from an image that already has Python, Installs Docker, Runs Python]
+        answer: 0
+        why: You build on top of it.
       - q: You edit one line of app.py. Why does the whole pip install run again?
-        choices: ["pip has no cache", "`COPY . .` came before `RUN pip install`, so that layer and all after it are rebuilt", "Docker never caches RUN", "The base image changed"]
+        choices: [pip has no cache, '`COPY . .` came before `RUN pip install`, so that layer and all after it are rebuilt', Docker never caches RUN, The base image changed]
         answer: 1
         why: Copy the requirements file first, install, then copy the rest.
-      - q: "`RUN apt-get install -y big-pkg` then later `RUN rm -rf /var/lib/apt/lists/*`. Is the image smaller?"
-        choices: ["Yes", "No, the files still live in the earlier layer", "Only on arm64", "Only with --squash"]
-        answer: 1
-        why: Layers only add on top. Clean up in the same RUN that made the mess.
-      - q: What does a multi-stage build buy you?
-        choices: ["Parallel builds only", "A final image without the compilers and build tools, so it's smaller with less to attack", "It runs as non-root automatically", "Faster pulls of the base image"]
-        answer: 1
-        why: Only what you COPY --from into the last stage ends up in the image.
     tasks:
       - mission: Pin the base image
       - mission: Make hadolint happy
@@ -267,9 +263,9 @@ lessons:
       - mission: Multi-stage builds
 
   - id: crash
-    title: "When a container won't stay up: exit codes and debugging"
-    minutes: 35
-    teach: |
+    title: When a container won't start
+    minutes: 9
+    deep: |
       > **In plain words:** When a container keeps dying, it leaves clues: an exit code (a number for how it ended), its last log lines, and what `docker inspect` says. Read them in that order before changing anything.
 
       ### Learning objectives
@@ -350,21 +346,17 @@ lessons:
         url: https://www.gnu.org/software/bash/manual/html_node/Exit-Status.html
     quiz:
       - q: A container exits with code 127. What's the likely cause?
-        choices: ["The command it tries to run doesn't exist", "It ran out of memory", "It finished normally", "It was stopped with docker stop"]
+        choices: [The command it tries to run doesn't exist, It ran out of memory, It finished normally, It was stopped with docker stop]
         answer: 0
         why: 127 is "command not found", the same as in a shell.
-      - q: Exit code 143 means…
-        choices: ["Stopped by SIGTERM (143 - 128 = 15), usually a normal docker stop", "Out of memory", "Segfault", "Permission denied"]
+      - q: Where do you see why a container stopped?
+        choices: [docker logs, docker images, docker network ls]
         answer: 0
-        why: Codes over 128 are 128 + the signal number.
-      - q: The app crashes instantly so `docker exec` can't reach it. How do you look inside the image?
-        choices: ["docker run -it --entrypoint sh IMAGE", "docker exec -it --force", "docker logs -it", "Rebuild it with --debug"]
+        why: And the exit code helps too.
+      - q: Exit code 137. What's the likely reason?
+        choices: [Too much memory, A typo, It's done]
         answer: 0
-        why: Overriding the entrypoint starts a shell instead of the crashing app.
-      - q: Why avoid `--rm` while debugging?
-        choices: ["The container, its logs and exit code are deleted as soon as it dies", "--rm makes it crash", "--rm hides errors", "It uses more memory"]
-        answer: 0
-        why: You want the dead container around to inspect.
+        why: Then you'll often see OOMKilled too.
     tasks:
       - title: Decode an exit
         text: |
@@ -384,9 +376,9 @@ lessons:
         solve: "mkdir -p ~/answers; docker rm -f lab-oom >/dev/null 2>&1; docker run --name lab-oom --memory 16m --memory-swap 16m busybox:1.37 sh -c 'head -c 100m /dev/zero | tail'; docker inspect -f '{{.State.OOMKilled}}' lab-oom > ~/answers/oom.txt"
 
   - id: ship
-    title: Build, run, then run it on the cluster
-    minutes: 20
-    teach: |
+    title: From your laptop to your Pis
+    minutes: 9
+    deep: |
       > **In plain words:** Shipping means: build the image, push it to a registry, then tell the cluster to run it. The same image that worked on your machine is the one that runs on the Pis.
 
       ![From Dockerfile to a pod on the Pis.](img/ship-path.svg)
@@ -428,14 +420,18 @@ lessons:
       - title: Kubernetes docs, images
         url: https://kubernetes.io/docs/concepts/containers/images/
     quiz:
-      - q: Which command shows each layer of an image and its size?
-        choices: ["docker ps", "docker history myapp", "docker logs myapp", "docker network ls"]
-        answer: 1
-        why: history lists the layers from newest to oldest, with the step that made each one.
       - q: How does a new version of your site's image get onto the Pis?
-        choices: ["You copy it over SSH", "CI builds it and pushes it to GHCR, then pods pull it when they restart", "k3s builds it from the repo", "Docker Hub syncs it"]
+        choices: [You copy it over SSH, 'CI builds it and pushes it to GHCR, then pods pull it when they restart', k3s builds it from the repo, Docker Hub syncs it]
         answer: 1
         why: That's the build, push, pull flow every container platform uses.
+      - q: Who builds the image?
+        choices: [A robot at GitHub, The Pi, Cloudflare]
+        answer: 0
+        why: GitHub Actions does it after every push.
+      - q: What does "pull an image" mean?
+        choices: [Download it, Delete it, Build it]
+        answer: 0
+        why: And push means upload.
     tasks:
       - mission: Build it and run it
       - mission: Run a container on the cluster

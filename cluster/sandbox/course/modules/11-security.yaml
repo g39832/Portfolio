@@ -5,9 +5,9 @@ lab: security
 summary: Secrets, least privilege, keys, hashes and leaks. Small habits that stop big incidents.
 lessons:
   - id: secrets
-    title: Secrets and leaks
-    minutes: 20
-    teach: |
+    title: Passwords don't belong in Git
+    minutes: 7
+    deep: |
       > **In plain words:** A secret is anything that grants access: passwords, keys, tokens. Most real break-ins happen because one leaked into Git, a log or a chat. If one leaks, cancel it first and clean up second.
 
       Most real breaches aren't clever hacks. They're a key in a Git repo, a token in a log, or an account that could do far more than it needed to.
@@ -55,27 +55,27 @@ lessons:
       - title: gitleaks
         url: https://github.com/gitleaks/gitleaks
     quiz:
-      - q: "Is `cGFzc3dvcmQ=` in a Secret's YAML protected?"
-        choices: ["Yes, it's encrypted", "No, it's base64, and anyone can decode it", "Only on arm64", "Yes, if the repo is private"]
+      - q: Is `cGFzc3dvcmQ=` in a Secret's YAML protected?
+        choices: ['Yes, it''s encrypted', 'No, it''s base64, and anyone can decode it', Only on arm64, 'Yes, if the repo is private']
         answer: 1
         why: base64 just makes binary data safe for text. It hides nothing.
       - q: You find an AWS key committed last week. First step?
-        choices: ["Delete the file and push", "Revoke the key and make a new one", "Rewrite Git history", "Make the repo private"]
+        choices: [Delete the file and push, Revoke the key and make a new one, Rewrite Git history, Make the repo private]
         answer: 1
         why: History rewrites don't un-leak anything. Kill the key first.
-      - q: Where should a Kubernetes Secret's real value come from?
-        choices: ["A YAML file in the repo", "A sealed or encrypted file, or a setup script that asks for it, never plain text in Git", "An environment variable in the Dockerfile", "The image itself"]
-        answer: 1
-        why: Keep the plain value out of Git and out of images.
+      - q: Your repo is private. Can a password go in it?
+        choices: ['No', 'Yes', If it's a short one]
+        answer: 0
+        why: Private repos get shared, copied and leaked too.
     tasks:
       - mission: Secrets are only base64
       - mission: Find the leaked key
       - mission: Least privilege, for real
 
   - id: keys
-    title: Keys, hashes and passwords
-    minutes: 20
-    teach: |
+    title: Keys and fingerprints
+    minutes: 8
+    deep: |
       > **In plain words:** Keys, hashes and passwords are different tools: a key pair proves who you are, a hash is a fingerprint that shows if a file changed, and a password should be long, unique and stored only as a hash.
 
       ![Encoding, hashing, encryption and signing are different things.](img/hash-vs-encrypt.svg)
@@ -122,15 +122,15 @@ lessons:
         url: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
     quiz:
       - q: Which half of an SSH key do you put on GitHub?
-        choices: ["id_ed25519", "id_ed25519.pub", "Both", "Neither, GitHub uses passwords"]
+        choices: [id_ed25519, id_ed25519.pub, Both, 'Neither, GitHub uses passwords']
         answer: 1
         why: The .pub file is the public half. The private key never leaves your machine.
-      - q: "ssh says \"UNPROTECTED PRIVATE KEY FILE!\" What's the fix?"
-        choices: ["chmod 600 ~/.ssh/id_ed25519", "chmod 777 ~/.ssh", "Make a new key", "Use a password instead"]
+      - q: What is a hash?
+        choices: [A fingerprint of a file, A password, A kind of key]
         answer: 0
-        why: SSH refuses a key that other users could read. 600 means only you.
+        why: Change one letter and it's different.
       - q: What does matching a published SHA-256 prove?
-        choices: ["That the software is safe", "That you got exactly the bytes the publisher hashed", "That it's the newest version", "That it's signed"]
+        choices: [That the software is safe, That you got exactly the bytes the publisher hashed, That it's the newest version, That it's signed]
         answer: 1
         why: It proves the file is intact and unchanged, not that it's trustworthy. Signatures prove who made it.
     tasks:
@@ -140,9 +140,9 @@ lessons:
       - mission: A strong random password
 
   - id: least
-    title: Least privilege and defense in depth
-    minutes: 15
-    teach: |
+    title: More than one lock
+    minutes: 7
+    deep: |
       > **In plain words:** Least privilege means every person, program and container gets only the access its job needs, nothing more. Defense in depth means several layers of protection, so one mistake isn't enough for an attacker.
 
       ![Defense in depth: several layers, each assuming the outer one failed.](img/defense-depth.svg)
@@ -185,11 +185,15 @@ lessons:
         url: https://docs.crowdsec.net/
     quiz:
       - q: Which of these is least privilege?
-        choices: ["Give the CI token admin so it never fails", "The backup job's key can only write to its one bucket", "Everyone shares one login", "Turn off RBAC on a homelab"]
+        choices: [Give the CI token admin so it never fails, The backup job's key can only write to its one bucket, Everyone shares one login, Turn off RBAC on a homelab]
         answer: 1
         why: Your B2 key is bucket-scoped for exactly this reason.
+      - q: What is defense in depth?
+        choices: [Several locks in a row, One very strong lock, A deep password]
+        answer: 0
+        why: The castle.
       - q: Why does it help that your public site goes through a Cloudflare tunnel?
-        choices: ["It's faster", "No inbound ports are open on your home router, so there's nothing at home to scan or attack directly", "It encrypts the database", "It replaces RBAC"]
+        choices: [It's faster, 'No inbound ports are open on your home router, so there''s nothing at home to scan or attack directly', It encrypts the database, It replaces RBAC]
         answer: 1
         why: The tunnel connects out to Cloudflare. That's one less layer for an attacker to get through.
     tasks:

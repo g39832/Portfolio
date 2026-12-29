@@ -4,14 +4,14 @@ badge: Automator
 lab: python
 summary: Write small, dependable tools that read logs, talk to APIs, change config files and watch your cluster.
 intro: |
-  Bash is great for running commands one after another. Python takes over when a job needs lists, JSON, retries or tests. You don't need to know any programming: the first lesson starts at "what is a variable". By the last one you'll have a web service with health checks and metrics, and a tool that inspects every pod on your cluster.
+  You don't need to know any programming. The first lesson starts at one line.
 
-  Everything here uses the Python that's already in the lab. Examples to run are in `~/examples`, your own scripts go in `~/scripts`.
+  Python takes over when Bash gets messy: lists, settings files, talking to other programs.
 lessons:
   - id: first
-    title: "Your first Python: values, names and text"
-    minutes: 30
-    teach: |
+    title: Your first Python
+    minutes: 8
+    deep: |
       > **In plain words:** Python is a language for telling a computer what to do, written in a text file it reads from top to bottom. You give things names, do something with them, and print the result.
 
       ### Learning objectives
@@ -98,30 +98,26 @@ lessons:
       - title: Automate the Boring Stuff with Python (free online book)
         url: https://automatetheboringstuff.com/
     quiz:
-      - q: "What does `print(\"5\" * 3)` print?"
-        choices: ["555", "15", "An error", "5 5 5"]
+      - q: '`name = "pi5"`. Which line prints `pi5 is up`?'
+        choices: ['print(f"{name} is up")', 'print("{name} is up")', print("$name is up"), print(name is up)]
         answer: 0
-        why: "The quotes make it text, and multiplying text repeats it. `int(\"5\") * 3` gives 15."
-      - q: "`name = \"pi5\"`. Which line prints `pi5 is up`?"
-        choices: ["print(f\"{name} is up\")", "print(\"{name} is up\")", "print(\"$name is up\")", "print(name is up)"]
-        answer: 0
-        why: "Only an f-string (the f before the quote) fills in what's inside the braces."
+        why: Only an f-string (the f before the quote) fills in what's inside the braces.
       - q: A script crashes with a ten-line traceback. Which line do you read first?
-        choices: ["The last one: it names the error", "The first one", "The longest one", "None, just run it again"]
+        choices: ['The last one: it names the error', The first one, The longest one, 'None, just run it again']
         answer: 0
         why: The last line has the kind of error and a message. The lines above it show where it happened.
-      - q: Which job is a better fit for Python than for Bash?
-        choices: ["Reading JSON from an API, with retries and tests", "Running three commands in a row", "Changing into a folder", "Starting a container by hand"]
+      - q: Which one is text?
+        choices: ['"42"', '42', 4 + 2]
         answer: 0
-        why: Structured data, error handling and tests are where Python pays off. For a few commands in a row, Bash is shorter.
+        why: Quotes make it text.
     tasks:
       - mission: Describe a server
       - mission: Fix the type error
 
   - id: data
-    title: "Lists, dictionaries and loops"
-    minutes: 35
-    teach: |
+    title: Lists and labels
+    minutes: 8
+    deep: |
       > **In plain words:** A list holds many things in order, like a shopping list. A dictionary holds facts with labels, like a contact card. Put cards in a list, go through them one by one, and you can check any number of servers with the same few lines.
 
       ### Learning objectives
@@ -219,29 +215,25 @@ lessons:
       - title: "Python Tutor (watch your code run, step by step)"
         url: https://pythontutor.com/
     quiz:
-      - q: "`nodes = [\"pi5\", \"pi2\", \"minipc\"]`. What is `nodes[1]`?"
-        choices: ["\"pi2\"", "\"pi5\"", "\"minipc\"", "An error"]
+      - q: A pod's dictionary sometimes has no `"node"` key. How do you read it without crashing?
+        choices: ['pod.get("node", "none")', 'pod["node"]', pod.node, pod("node")]
         answer: 0
-        why: Counting starts at 0, so index 1 is the second item.
-      - q: "A pod's dictionary sometimes has no `\"node\"` key. How do you read it without crashing?"
-        choices: ["pod.get(\"node\", \"none\")", "pod[\"node\"]", "pod.node", "pod(\"node\")"]
+        why: .get() returns your fallback when the key is missing. Square brackets raise a KeyError.
+      - q: 'How do you get the port out of `web = {"port": 80}`?'
+        choices: ['web["port"]', 'web[port]', port.web]
         answer: 0
-        why: ".get() returns your fallback when the key is missing. Square brackets raise a KeyError."
+        why: Use the label, in quotes.
       - q: How does Python know which lines are inside a loop?
-        choices: ["They're indented under it", "They're between do and done", "They're between { and }", "They end with a semicolon"]
+        choices: [They're indented under it, They're between do and done, 'They''re between { and }', They end with a semicolon]
         answer: 0
         why: The spaces at the start of the line are the grammar. Lines at the same depth belong together.
-      - q: "What does `[s[\"name\"] for s in services if not s[\"up\"]]` give you?"
-        choices: ["A list of the names of services that are down", "The number of services that are down", "All services, sorted", "True or False"]
-        answer: 0
-        why: "It takes the name of each service, but only for those where up is False."
     tasks:
       - mission: Which services are down?
 
   - id: funcs
-    title: "Functions, and code you can reuse"
-    minutes: 30
-    teach: |
+    title: Functions
+    minutes: 8
+    deep: |
       > **In plain words:** A function is a recipe with a name. You write the steps once, then use the name whenever you need them, with different ingredients each time.
 
       ### Learning objectives
@@ -323,29 +315,25 @@ lessons:
       - title: "The Python Tutorial: modules"
         url: https://docs.python.org/3/tutorial/modules.html
     quiz:
-      - q: Why should a function usually return its answer instead of printing it?
-        choices: ["Other code, and tests, can then use the answer", "Printing is slow", "print doesn't work inside functions", "return also prints it"]
+      - q: What is a function?
+        choices: [Code with a name that you can reuse, A file, An error]
         answer: 0
-        why: A printed line is only useful to a person looking at the screen. A returned value can be stored, compared and tested.
-      - q: "What is the code under `if __name__ == \"__main__\":` for?"
-        choices: ["It runs when you start the file, but not when another file imports it", "It runs first, before the imports", "It runs only as root", "It's a comment"]
+        why: Give it something, get an answer.
+      - q: '`def add(a, b): return a + b`. What is `add(2, 3)`?'
+        choices: ['5', '23', a + b]
         answer: 0
-        why: "__name__ is \"__main__\" only in the file you started, so an import skips the block."
-      - q: "`def check(host, timeout=3)`. Which call is wrong?"
-        choices: ["check()", "check(\"web\")", "check(\"web\", 5)", "check(\"web\", timeout=5)"]
+        why: It returns 2 + 3.
+      - q: What is the code under `if __name__ == "__main__":` for?
+        choices: ['It runs when you start the file, but not when another file imports it', 'It runs first, before the imports', It runs only as root, It's a comment]
         answer: 0
-        why: host has no default, so it has to be given. timeout may be left out.
-      - q: "`x = f()` and x turns out to be `None`. What's the likely cause?"
-        choices: ["f has no return on the path it took", "f crashed", "x is a reserved word", "f returned 0"]
-        answer: 0
-        why: A function that ends without a return gives back None.
+        why: __name__ is "__main__" only in the file you started, so an import skips the block.
     tasks:
       - mission: Write is_valid_port
 
   - id: files
-    title: "Reading files and digging through logs"
-    minutes: 30
-    teach: |
+    title: Reading a file with Python
+    minutes: 8
+    deep: |
       > **In plain words:** A log is a long text file where a program writes one line for everything that happens. Python can read it line by line, cut each line into pieces and count what matters, so a thousand lines become three useful ones.
 
       ### Learning objectives
@@ -429,20 +417,16 @@ lessons:
       - title: "Python docs: pathlib, a tidy way to handle paths"
         url: https://docs.python.org/3/library/pathlib.html
     quiz:
-      - q: "Why loop over the file (`for line in f`) instead of using `f.read()` on a huge log?"
-        choices: ["It keeps one line in memory at a time", "read() only works on small files", "It sorts the lines", "read() changes the file"]
+      - q: What does `"a b c".split()` give you?
+        choices: ['Three pieces: a, b and c', abc, '3']
         answer: 0
-        why: "read() loads the whole file into memory. Looping handles a file of any size."
-      - q: "`max([\"930\", \"2140\"])` gives `\"930\"`. Why?"
-        choices: ["Text is compared character by character, and 9 comes after 2", "max is broken for lists", "930 is the bigger number", "It takes the first item"]
+        why: It cuts at the spaces.
+      - q: Why do you need `int("48")`?
+        choices: [To turn text into a number, To print it, To round it]
         answer: 0
-        why: "They're strings. `max([930, 2140])`, or `key=int`, gives the bigger number."
-      - q: "You open a log with `open(\"app.log\", \"w\")` to add a line. What happens?"
-        choices: ["Everything that was in it is gone", "The line is added to the end", "You get an error because the file exists", "It opens read-only"]
-        answer: 0
-        why: "\"w\" empties the file as it opens. \"a\" adds to the end."
-      - q: "What does `with` do for you?"
-        choices: ["Closes the file when the block ends, even after an error", "Locks the file", "Creates a backup", "Reads the file faster"]
+        why: Then you can add and compare.
+      - q: What does `with` do for you?
+        choices: ['Closes the file when the block ends, even after an error', Locks the file, Creates a backup, Reads the file faster]
         answer: 0
         why: It guarantees the clean-up, much like trap ... EXIT in a Bash script.
     tasks:
@@ -450,9 +434,9 @@ lessons:
       - mission: Find the slowest request
 
   - id: errors
-    title: "When things go wrong: exceptions, exit codes, logging"
-    minutes: 30
-    teach: |
+    title: When things go wrong
+    minutes: 7
+    deep: |
       > **In plain words:** Files go missing and networks drop. A good script expects that. It says in one clear line what went wrong, and it tells whatever started it that the job failed.
 
       ### Learning objectives
@@ -538,29 +522,25 @@ lessons:
       - title: "Python docs: logging HOWTO"
         url: https://docs.python.org/3/howto/logging.html
     quiz:
-      - q: "What's wrong with `except: pass`?"
-        choices: ["It hides every error, even your own bugs, and the script carries on", "It's a syntax error", "It only catches file errors", "It stops the script too early"]
+      - q: What does `except` do?
+        choices: [Says what to do when something fails, Makes an error, Ends the program]
+        answer: 0
+        why: It catches the problem.
+      - q: 'What''s wrong with `except: pass`?'
+        choices: ['It hides every error, even your own bugs, and the script carries on', It's a syntax error, It only catches file errors, It stops the script too early]
         answer: 0
         why: Failures become silent. Catch the specific errors you can handle and let the rest crash loudly.
-      - q: A deploy script prints "deploy failed!" and ends normally. What does CI show?
-        choices: ["A green tick, because the exit code is 0", "A red cross, because it read the message", "A warning", "Nothing"]
+      - q: Which exit code says "it worked"?
+        choices: ['0', '1', '100']
         answer: 0
-        why: CI looks at the exit code, not at the words. Use sys.exit(1).
-      - q: Why send error messages to stderr?
-        choices: ["So they don't get mixed into the results when the output is piped", "stderr is faster", "stdout is only for root", "So nobody sees them"]
-        answer: 0
-        why: A pipe carries only stdout. Errors on stderr still reach the screen and the logs.
-      - q: You didn't expect a certain exception and don't know how to handle it. What's usually best?
-        choices: ["Let it crash: the traceback shows where, and the exit code is 1", "Catch it and carry on", "Catch it and exit 0", "Retry forever"]
-        answer: 0
-        why: A loud failure at the right line beats a script that carries on in an unknown state.
+        why: Same as in bash.
     tasks:
       - mission: Fail loudly and clearly
 
   - id: json
-    title: "JSON and YAML: reading and changing config"
-    minutes: 30
-    teach: |
+    title: JSON and YAML
+    minutes: 7
+    deep: |
       > **In plain words:** JSON and YAML are two ways of writing lists and labelled facts in a file. Python turns either one into ordinary lists and dictionaries, you change what you need, and it writes the file back.
 
       ### Learning objectives
@@ -633,30 +613,26 @@ lessons:
       - title: PyYAML documentation
         url: https://pyyaml.org/wiki/PyYAMLDocumentation
     quiz:
-      - q: "You have JSON in a string called `text`. How do you turn it into a dictionary?"
-        choices: ["json.loads(text)", "json.load(text)", "json.dumps(text)", "dict(text)"]
+      - q: What are JSON and YAML for?
+        choices: [Writing down data in a text file, Drawing pages, Running programs]
         answer: 0
-        why: "loads works on a string. load expects an open file."
-      - q: "Why `yaml.safe_load` and not `yaml.load` with the full, unsafe loader?"
-        choices: ["An unsafe loader can run code hidden in the file", "safe_load is faster", "load can't read lists", "safe_load keeps comments"]
+        why: Settings, answers from an API, and so on.
+      - q: 'A values file has `version: 1.10`. What does Python get?'
+        choices: [The number 1.1, The text "1.10", An error, 'The list [1, 10]']
         answer: 0
-        why: Unsafe loading lets a YAML file create any Python object, which can run commands. safe_load only makes plain data.
-      - q: "A values file has `version: 1.10`. What does Python get?"
-        choices: ["The number 1.1", "The text \"1.10\"", "An error", "The list [1, 10]"]
+        why: 'Without quotes it''s a number, and the last zero is lost. Write `version: "1.10"`.'
+      - q: Which one uses spaces to show what's inside what?
+        choices: [YAML, JSON, Both]
         answer: 0
-        why: "Without quotes it's a number, and the last zero is lost. Write `version: \"1.10\"`."
-      - q: "In `doc[\"containers\"][0][\"image\"]`, what is the `[0]`?"
-        choices: ["The first item of the containers list", "The number of containers", "A key named 0", "The exit code"]
-        answer: 0
-        why: containers is a list, so you pick an item by its position.
+        why: JSON uses { } and [ ].
     tasks:
       - mission: List the public services
       - mission: Bump an image tag
 
   - id: cli
-    title: "Command-line tools that run other commands"
-    minutes: 35
-    teach: |
+    title: Making your own command
+    minutes: 8
+    deep: |
       > **In plain words:** Turn a script into a proper tool: it takes options, explains itself with `--help`, runs other programs for you and tells the truth about whether they worked.
 
       ### Learning objectives
@@ -740,30 +716,26 @@ lessons:
       - title: "Python docs: subprocess"
         url: https://docs.python.org/3/library/subprocess.html
     quiz:
-      - q: "`subprocess.run([\"false\"])` runs a command that fails. What happens in your script?"
-        choices: ["Nothing: it carries on unless you check returncode or pass check=True", "It raises an exception", "It exits with code 1", "It retries the command"]
+      - q: What does argparse do?
+        choices: [Reads the options people type, Runs commands, Reads files]
+        answer: 0
+        why: And it writes the help page.
+      - q: '`subprocess.run(["false"])` runs a command that fails. What happens in your script?'
+        choices: ['Nothing: it carries on unless you check returncode or pass check=True', It raises an exception, It exits with code 1, It retries the command]
         answer: 0
         why: run() reports the failure in returncode and leaves the decision to you.
       - q: Why pass the command as a list instead of one string with shell=True?
-        choices: ["Input can't turn into extra commands", "Lists use less memory", "Strings can't hold spaces", "shell=True needs root"]
+        choices: [Input can't turn into extra commands, Lists use less memory, Strings can't hold spaces, shell=True needs root]
         answer: 0
         why: Without a shell, characters like ; and $( ) in the input are plain text.
-      - q: Where should a script get an API token from?
-        choices: ["The environment, or a mounted file", "A command-line argument", "A constant at the top of the file", "A comment in the README"]
-        answer: 0
-        why: Arguments show up in ps and in shell history, and code ends up in Git.
-      - q: "What does `type=int` do in `add_argument(\"--warn\", type=int)`?"
-        choices: ["Converts the value, and refuses anything that isn't a whole number", "Makes the option required", "Limits it to 32 bits", "Only changes the help text"]
-        answer: 0
-        why: Arguments arrive as text. argparse converts them, or exits with code 2 and a clear message.
     tasks:
       - mission: Build a disk check tool
       - mission: Run a pipeline step
 
   - id: api
-    title: "Talking to APIs: timeouts and retries"
-    minutes: 35
-    teach: |
+    title: Asking other programs for data
+    minutes: 9
+    deep: |
       > **In plain words:** An API is a web page made for programs. Your script asks for an address and gets data back. Sometimes the other side is slow or busy, so a good script doesn't wait forever, and tries again a few times before giving up.
 
       ### Learning objectives
@@ -842,30 +814,26 @@ lessons:
       - title: "Amazon Builders' Library: timeouts, retries and backoff with jitter"
         url: https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/
     quiz:
-      - q: Which response is worth trying again?
-        choices: ["503 Service Unavailable", "404 Not Found", "401 Unauthorized", "400 Bad Request"]
+      - q: What is an API?
+        choices: [A way for programs to ask each other things, A kind of file, A password]
         answer: 0
-        why: 503 means the server can't answer right now. The 4xx codes mean your request is wrong, so the answer won't change.
+        why: The drive-through window.
       - q: What happens without a timeout when a server accepts the connection but never answers?
-        choices: ["The script waits forever", "Python gives up after 3 seconds", "It raises a 404", "It returns an empty answer"]
+        choices: [The script waits forever, Python gives up after 3 seconds, It raises a 404, It returns an empty answer]
         answer: 0
         why: urlopen has no time limit unless you set one.
       - q: Why wait longer after each failed try?
-        choices: ["It gives a struggling server time to recover", "Python needs time to clean up", "To make the logs easier to read", "Servers require it"]
+        choices: [It gives a struggling server time to recover, Python needs time to clean up, To make the logs easier to read, Servers require it]
         answer: 0
         why: Hammering an overloaded server keeps it overloaded. Backoff eases the pressure.
-      - q: A "create order" request times out. Why is a blind retry risky?
-        choices: ["The first one may have gone through, so you'd create two orders", "Timeouts can't be retried", "The second one is always refused", "Orders are read-only"]
-        answer: 0
-        why: A timeout only says you didn't hear back. Creating isn't idempotent unless the API gives you a way to mark repeats.
     tasks:
       - mission: Write a health checker
       - mission: Try again, politely
 
   - id: project
-    title: "Projects: virtual environments and packages"
-    minutes: 25
-    teach: |
+    title: A box for each project
+    minutes: 8
+    deep: |
       > **In plain words:** Other people's code comes in packages. Give each project its own little box of packages, and write down exactly what's in the box, so it can be rebuilt the same way anywhere.
 
       ### Learning objectives
@@ -941,29 +909,25 @@ lessons:
       - title: "Python Packaging Guide: installing packages"
         url: https://packaging.python.org/en/latest/tutorials/installing-packages/
     quiz:
-      - q: "`pip install requests` says `externally-managed-environment`. What do you do?"
-        choices: ["Make a virtual environment and install it there", "Use sudo pip install", "Add --break-system-packages", "Reinstall Python"]
+      - q: What is a venv?
+        choices: [A folder with its own packages for one project, A test, A website]
         answer: 0
-        why: The system's Python belongs to the operating system. A venv is your own copy to change.
+        why: So projects don't get in each other's way.
       - q: Which of these belongs in Git?
-        choices: ["requirements.txt", ".venv/", "__pycache__/", "All of them"]
+        choices: [requirements.txt, .venv/, __pycache__/, All of them]
         answer: 0
         why: The list is enough to rebuild the box. The box itself is big and only works on the machine that made it.
-      - q: Why pin versions with ==?
-        choices: ["Every install gets the same versions, so builds don't change by themselves", "Pinned packages are smaller", "pip refuses unpinned ones", "It installs the newest version"]
+      - q: What does pip do?
+        choices: [Installs packages, Runs tests, Reads JSON]
         answer: 0
-        why: Without pins, a new release of a package can break your build on a day you changed nothing.
-      - q: How does a cron job use the packages in a venv?
-        choices: ["Run the script with the venv's own Python: /srv/app/.venv/bin/python", "It can't", "Install them for root too", "Copy .venv to /etc"]
-        answer: 0
-        why: The Python inside the venv finds its own packages. No activating needed.
+        why: Like apt, but for Python.
     tasks:
       - mission: Set up a project
 
   - id: tests
-    title: "Tests and linting: catch it before production does"
-    minutes: 30
-    teach: |
+    title: 'Tests: let the computer check your work'
+    minutes: 9
+    deep: |
       > **In plain words:** A test is a small piece of code that checks another piece of code. You write down what the answer should be, and the computer checks it every time something changes.
 
       ### Learning objectives
@@ -1046,29 +1010,25 @@ lessons:
       - title: "Ruff: tutorial"
         url: https://docs.astral.sh/ruff/tutorial/
     quiz:
+      - q: What does `assert x == 5` do?
+        choices: [Complains if x isn't 5, Makes x 5, Prints x]
+        answer: 0
+        why: It has to be true.
       - q: You get a bug report. What do you write first?
-        choices: ["A test that fails because of the bug", "The fix", "A comment explaining the bug", "A new version number"]
+        choices: [A test that fails because of the bug, The fix, A comment explaining the bug, A new version number]
         answer: 0
         why: Seeing it fail proves the test really catches the bug. Then the fix turns it green, and the test guards it from then on.
-      - q: "A limit is 80%. Which test values tell you the most?"
-        choices: ["79, 80 and 81", "10, 20 and 30", "Only 80", "0 and 100"]
-        answer: 0
-        why: Mistakes like > instead of >= show up right at the edge.
-      - q: "pytest says `no tests ran`. What's a likely reason?"
-        choices: ["The file isn't called test_*.py, or the functions don't start with test_", "All tests passed", "assert is spelled wrong", "pytest needs root"]
+      - q: pytest says `no tests ran`. What's a likely reason?
+        choices: ['The file isn''t called test_*.py, or the functions don''t start with test_', All tests passed, assert is spelled wrong, pytest needs root]
         answer: 0
         why: pytest finds tests by name.
-      - q: What does a linter do?
-        choices: ["Reads your code without running it and points out mistakes", "Runs your tests in parallel", "Makes your code faster", "Installs missing packages"]
-        answer: 0
-        why: It catches things like unused imports and undefined names before anything runs.
     tasks:
       - mission: Catch the version bug
 
   - id: service
-    title: "A small service with health and metrics"
-    minutes: 35
-    teach: |
+    title: A program that keeps running
+    minutes: 8
+    deep: |
       > **In plain words:** So far your scripts ran and stopped. A service keeps running and answers questions. Two of those questions come from machines: "are you alive?" and "how much have you done?"
 
       ### Learning objectives
@@ -1152,29 +1112,25 @@ lessons:
       - title: "Prometheus: writing exporters"
         url: https://prometheus.io/docs/instrumenting/writing_exporters/
     quiz:
-      - q: Which of these is a gauge?
-        choices: ["Free disk space", "Requests served since the start", "Errors since the start", "Bytes sent since the start"]
+      - q: What's the difference between a script and a service?
+        choices: [A service keeps running, A script is bigger, There isn't one]
         answer: 0
-        why: It goes up and down. The others only ever go up, so they're counters.
-      - q: Your service works on your laptop, but in a container nobody can reach it. What's a likely cause?
-        choices: ["It listens on 127.0.0.1 instead of all addresses", "Containers can't run Python", "It has no /metrics page", "The port number is above 1024"]
+        why: A script does its job and stops.
+      - q: Who asks `/healthz` on your cluster?
+        choices: [Kubernetes, Google, Nobody]
         answer: 0
-        why: Inside a container, 127.0.0.1 is the container itself. Listen on 0.0.0.0.
-      - q: "Why shouldn't a liveness check also test the database?"
-        choices: ["A database problem would make Kubernetes restart every healthy copy of the app", "Databases don't speak HTTP", "It would use too much disk", "Kubernetes doesn't allow it"]
+        why: It restarts the program if there's no answer.
+      - q: What are metrics?
+        choices: [Numbers about how a program is doing, Error messages, Passwords]
         answer: 0
-        why: Restarting the app doesn't fix the database, and makes the outage worse.
-      - q: What does Prometheus do with a counter that says 42?
-        choices: ["Compares it with earlier readings to work out a rate", "Sends an alert at 42", "Resets it to 0", "Stores only the latest value"]
-        answer: 0
-        why: It keeps the readings over time, and rate() turns them into "per second".
+        why: Like how many requests it had.
     tasks:
       - mission: Build a service with health and metrics
 
   - id: cluster
-    title: "Python meets Kubernetes"
-    minutes: 35
-    teach: |
+    title: Python and your cluster
+    minutes: 7
+    deep: |
       > **In plain words:** Kubernetes can hand you everything it knows as one big JSON document. Pipe that into a few lines of Python and you can ask your cluster any question you like.
 
       ### Learning objectives
@@ -1256,22 +1212,18 @@ lessons:
       - title: The official Kubernetes Python client
         url: https://github.com/kubernetes-client/python
     quiz:
-      - q: "Your script crashes with `KeyError: 'containerStatuses'` on one pod. Why?"
-        choices: ["That pod hasn't started yet, so the field isn't there", "kubectl is out of date", "The JSON is broken", "The pod has no name"]
-        answer: 0
-        why: "Pending pods have no container statuses. Read it with .get(\"containerStatuses\", [])."
       - q: Why use `-o json` in a script instead of the normal table?
-        choices: ["The fields are stable and complete; the table is made for people", "JSON is smaller", "The table needs admin rights", "Python can't read text"]
+        choices: [The fields are stable and complete; the table is made for people, JSON is smaller, The table needs admin rights, Python can't read text]
         answer: 0
         why: Tables cut things off and change between versions. The API's fields are kept stable.
-      - q: "Which image is **not** pinned to a version?"
-        choices: ["localhost:5000/logger", "nginx:1.28", "ghcr.io/me/app:2.1.0", "redis:8.0"]
+      - q: What is a pod?
+        choices: [One running app on the cluster, A computer, A Python file]
         answer: 0
-        why: "The :5000 is a port. There's no tag after the image name, so it means :latest."
-      - q: What makes a check script able to stop a pipeline?
-        choices: ["Exiting with a code other than 0", "Printing in red", "Writing to stderr", "Running as root"]
+        why: You'll meet pods properly in the Kubernetes topic.
+      - q: A label is sometimes missing. How do you read it safely?
+        choices: [With .get(), With print(), You can't]
         answer: 0
-        why: Pipelines only look at the exit code.
+        why: '`.get` gives you a backup instead of an error.'
     tasks:
       - mission: Report the restarting pods
       - mission: Catch unpinned images

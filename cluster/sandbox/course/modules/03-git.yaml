@@ -5,9 +5,9 @@ lab: git
 summary: History you can trust. Commits, branches, merges, undo, and how GitHub fits in.
 lessons:
   - id: basics
-    title: "Version control from zero: your first repository"
-    minutes: 35
-    teach: |
+    title: 'Git: save points for your files'
+    minutes: 9
+    deep: |
       > **In plain words:** Git is a save-game system for your project. Each save (a commit) remembers exactly what every file looked like, so you can go back, compare, and see who changed what and why.
 
       ### Learning objectives
@@ -101,20 +101,16 @@ lessons:
       - title: Learn Git Branching (interactive, works on a phone)
         url: https://learngitbranching.js.org/
     quiz:
-      - q: What does `git add index.html` do?
-        choices: ["Puts the change to index.html in the staging area for the next commit", "Saves a commit", "Uploads it to GitHub", "Creates index.html"]
+      - q: What is a commit?
+        choices: [A save point with a message, A folder, A mistake]
         answer: 0
-        why: add stages; commit saves; push uploads.
+        why: You can always go back to it.
       - q: In a diff, what does a line starting with `+` mean?
-        choices: ["The line was added", "The line was removed", "The line is a comment", "The line has an error"]
+        choices: [The line was added, The line was removed, The line is a comment, The line has an error]
         answer: 0
-        why: "+ added, - removed."
-      - q: Why have a staging area at all?
-        choices: ["So one commit can hold just the related changes", "To make Git faster", "To back up files", "Because GitHub needs it"]
-        answer: 0
-        why: Staging lets you build each commit from exactly the changes that belong together.
+        why: + added, - removed.
       - q: Which command shows the history, one line per commit?
-        choices: ["git log --oneline", "git status", "git diff", "git show"]
+        choices: [git log --oneline, git status, git diff, git show]
         answer: 0
         why: log lists commits; --oneline shortens each to its hash and message.
     tasks:
@@ -136,9 +132,9 @@ lessons:
         solve: "mkdir -p ~/answers && git -C ~/repo log --reverse --format=%s | head -1 > ~/answers/first-commit.txt"
 
   - id: commits
-    title: Commits and history
-    minutes: 15
-    teach: |
+    title: What to save, and what not
+    minutes: 8
+    deep: |
       > **In plain words:** You choose what goes into each save: change files, pick the changes you want (`git add`), then save them with a message (`git commit`). Good messages explain why, so future you understands.
 
       Git is the source of truth for everything in DevOps: app code, Dockerfiles, Kubernetes YAML, CI workflows. Your whole Pi cluster is rebuilt from the `cluster/` folder of one repo. If it isn't in Git, it doesn't really exist.
@@ -181,27 +177,27 @@ lessons:
       - title: Learn Git Branching (interactive, works on a phone)
         url: https://learngitbranching.js.org/
     quiz:
-      - q: You ran `git add app.py`, then edited app.py again. What will `git commit` save?
-        choices: ["Both versions", "The version from when you ran git add", "The newest version", "Nothing until you add again"]
-        answer: 1
-        why: git add copies the file into the staging area as it was then. Run git add again to stage the newer changes.
-      - q: You added `*.env` to .gitignore, but `secrets.env` still shows in `git status` as modified. Why?
-        choices: ["The pattern is wrong", "It was already tracked, and .gitignore only hides untracked files", "You need to restart Git", ".gitignore only works on folders"]
-        answer: 1
-        why: "Untrack it with `git rm --cached secrets.env`. And if it had real secrets, rotate them: they're still in history."
-      - q: Why does changing an old commit change the IDs of every commit after it?
-        choices: ["Git renumbers commits every day", "Each commit's ID is a hash that includes its parent's ID", "IDs are random", "GitHub does it on push"]
-        answer: 1
-        why: It's a chain of hashes, so history can't be changed quietly.
+      - q: What does `.gitignore` do?
+        choices: [Lists files Git shouldn't see, Deletes files, Undoes a commit]
+        answer: 0
+        why: Good for logs and passwords.
+      - q: Why is deleting a leaked password not enough?
+        choices: [It's still in the old save points, GitHub is slow, It is enough]
+        answer: 0
+        why: History keeps everything.
+      - q: What should a commit message say?
+        choices: [What you changed and why, Your name, The time]
+        answer: 0
+        why: Git already saves the name and the time.
     tasks:
       - mission: Count the commits
       - mission: Ignore the logs
       - mission: Find who changed a line
 
   - id: remotes
-    title: "Remotes: clone, push and pull"
-    minutes: 35
-    teach: |
+    title: 'GitHub: a copy somewhere else'
+    minutes: 10
+    deep: |
       > **In plain words:** A remote is a copy of your repository somewhere else, usually GitHub. You `push` your saves up to it and `pull` other people's saves down, so everyone works on the same history.
 
       ### Learning objectives
@@ -289,21 +285,17 @@ lessons:
         url: https://docs.github.com/en/authentication/connecting-to-github-with-ssh
     quiz:
       - q: Your push is rejected with "fetch first". What do you do?
-        choices: ["git pull, fix any conflicts, then push", "git push --force", "Delete your repo and clone again", "Wait and push again"]
+        choices: ['git pull, fix any conflicts, then push', git push --force, Delete your repo and clone again, Wait and push again]
         answer: 0
         why: Someone else pushed first. Pull their commits, combine, then push.
-      - q: What is `origin`?
-        choices: ["The default name for the remote you cloned from", "The first commit", "The main branch", "Your home folder"]
+      - q: What does `git clone` do?
+        choices: [Makes your own copy of a repo, Deletes a repo, Sends your work up]
         answer: 0
-        why: clone names the source remote origin.
+        why: Usually from GitHub.
       - q: You committed on your laptop but nobody else sees it. Why?
-        choices: ["You haven't pushed it", "Commits take an hour to appear", "GitHub is down", "You need git fetch"]
+        choices: [You haven't pushed it, Commits take an hour to appear, GitHub is down, You need git fetch]
         answer: 0
         why: Commits are local until pushed.
-      - q: Difference between `git fetch` and `git pull`?
-        choices: ["fetch only downloads; pull downloads and merges into your branch", "They're identical", "fetch uploads", "pull deletes local changes"]
-        answer: 0
-        why: pull = fetch + merge.
     tasks:
       - title: Push to a shared repo
         text: |
@@ -323,9 +315,9 @@ lessons:
         solve: "cd ~ && git clone -q ~/shared.git bob && cd bob && echo yo > b.txt && git add b.txt && git commit -qm 'Bob: b.txt' && git push -q && cd ~/alice && git pull -q"
 
   - id: branches
-    title: Branches, merges and conflicts
-    minutes: 25
-    teach: |
+    title: 'Branches: try things safely'
+    minutes: 12
+    deep: |
       > **In plain words:** A branch is a separate line of work, so you can try something without disturbing the main version. When it's ready you merge it back; if two branches changed the same line, Git asks you to choose.
 
       A **branch** is just a movable label pointing at a commit. Making one is instant. You work on `feature/about` while `main` stays deployable, then merge it back.
@@ -368,27 +360,27 @@ lessons:
       - title: Trunk-based development
         url: https://trunkbaseddevelopment.com/
     quiz:
-      - q: What is a Git branch, really?
-        choices: ["A full copy of the repository", "A movable pointer to a commit", "A folder on GitHub", "A list of changed files"]
-        answer: 1
-        why: That's why making branches is instant and cheap.
+      - q: What is a branch for?
+        choices: [Working on something without touching main, Making Git faster, Deleting old work]
+        answer: 0
+        why: Main keeps working meanwhile.
+      - q: What is a merge conflict?
+        choices: [Two changes to the same line, A virus, A lost file]
+        answer: 0
+        why: Git asks which one you want.
       - q: You're halfway through a messy merge conflict and want to go back to before you started. What do you run?
-        choices: ["git reset --hard origin/main", "git merge --abort", "rm -rf .git", "git revert"]
+        choices: [git reset --hard origin/main, git merge --abort, rm -rf .git, git revert]
         answer: 1
         why: merge --abort puts everything back the way it was before the merge.
-      - q: Why do teams prefer short-lived branches?
-        choices: ["GitHub charges per branch", "Small, frequent merges mean fewer and smaller conflicts, and changes reach production sooner", "Long branches get deleted automatically", "Git slows down with many branches"]
-        answer: 1
-        why: That's the main idea of trunk-based development and continuous integration.
     tasks:
       - mission: Work on a branch
       - mission: Merge and fix a conflict
       - mission: Tag a release
 
   - id: flow
-    title: "Good habits: commits, .gitignore and GitHub flow"
-    minutes: 30
-    teach: |
+    title: How teams work together on GitHub
+    minutes: 9
+    deep: |
       > **In plain words:** Teams agree on one way to work together: make a branch, push it, open a pull request, let checks and a teammate review it, then merge to main. Main is always the version that is safe to ship.
 
       ### Learning objectives
@@ -479,20 +471,16 @@ lessons:
       - title: gitignore documentation
         url: https://git-scm.com/docs/gitignore
     quiz:
+      - q: What comes after pushing your branch?
+        choices: [Opening a pull request, Deleting main, Starting over]
+        answer: 0
+        why: Then others can look.
       - q: Which is the best commit message?
-        choices: ["Fix 500 on /blog when a post has no tags", "fix", "changes", "Friday work"]
+        choices: [Fix 500 on /blog when a post has no tags, fix, changes, Friday work]
         answer: 0
         why: It says what changed and where, so anyone reading the log understands it.
-      - q: You added `*.log` to .gitignore but `server.log` still shows as modified. Why?
-        choices: ["It was already tracked; run git rm --cached server.log", ".gitignore needs a restart", "The pattern needs quotes", "Logs can't be ignored"]
-        answer: 0
-        why: .gitignore only affects untracked files.
-      - q: You pushed a commit containing an API key, then deleted the key in the next commit. Is it safe?
-        choices: ["No: it's still in history; rotate the key", "Yes, it's deleted", "Yes, if the repo is private", "Only if you force-push"]
-        answer: 0
-        why: Anyone with the repo can read old commits. Treat the key as leaked.
       - q: What does a pull request add on top of a branch?
-        choices: ["A place for review and automatic CI checks before merging", "A backup", "Faster pushes", "A new repository"]
+        choices: [A place for review and automatic CI checks before merging, A backup, Faster pushes, A new repository]
         answer: 0
         why: PRs are where review and tests happen, so main stays deployable.
     tasks:
@@ -513,9 +501,9 @@ lessons:
         solve: "cd ~/notes-repo && echo '- Pi 5 setup notes' >> README.md 2>/dev/null || echo x > README.md; cd ~/notes-repo && git add -A && git commit -qm 'Add notes about the Pi 5 setup'"
 
   - id: undo
-    title: Undo without fear
-    minutes: 15
-    teach: |
+    title: Undo almost anything
+    minutes: 9
+    deep: |
       > **In plain words:** Almost nothing in Git is truly lost. Which undo you use depends on how far the mistake got: only in your files, saved but not shared, or already pushed for others to see.
 
       ![Pick the undo by how far the mistake got.](img/git-undo.svg)
@@ -552,17 +540,17 @@ lessons:
         url: https://cli.github.com/manual/
     quiz:
       - q: A bad commit is already pushed to main and deployed. What's the safe undo?
-        choices: ["git reset --hard HEAD~1 and force-push", "git revert <commit> and push", "Delete the repo", "Edit the files back by hand without committing"]
+        choices: [git reset --hard HEAD~1 and force-push, git revert <commit> and push, Delete the repo, Edit the files back by hand without committing]
         answer: 1
         why: revert adds a new commit, so everyone else's copy stays valid and the rollback shows up in history.
+      - q: You changed a file, didn't commit, and want the old one back. What do you run?
+        choices: [git restore FILE, git push, git log]
+        answer: 0
+        why: It throws the unsaved change away.
       - q: You ran `git reset --hard` and lost a commit. Where can you find it?
-        choices: ["It's gone forever", "git reflog", "git stash list", "GitHub's trash"]
+        choices: [It's gone forever, git reflog, git stash list, GitHub's trash]
         answer: 1
         why: The reflog remembers where HEAD has been, so you can branch from the lost commit.
-      - q: You committed an API key. Which step comes first?
-        choices: ["Rewrite history to remove it", "Revoke or rotate the key", "Add the file to .gitignore", "Make the repo private"]
-        answer: 1
-        why: Assume it's already copied. Bots scan public GitHub for keys within minutes.
     tasks:
       - mission: Undo a bad commit safely
       - mission: Stash unfinished work

@@ -7,8 +7,8 @@ summary: Files, paths, pipes, permissions and processes. Everything else in DevO
 lessons:
   - id: around
     title: Finding your way around
-    minutes: 15
-    teach: |
+    minutes: 9
+    deep: |
       > **In plain words:** Moving around Linux is like moving around folders in File Explorer, but by typing: `pwd` says where you are, `ls` shows what's here, `cd` goes somewhere else. Links are just extra names (shortcuts) for files that already exist.
 
       ![Everything lives in one tree that starts at /.](img/file-tree.svg)
@@ -70,18 +70,18 @@ lessons:
       - title: The Linux Command Line, free book by William Shotts
         url: https://linuxcommand.org/tlcl.php
     quiz:
-      - q: You're in `/home/grayson/projects`. Where does `cd ../logs` take you?
-        choices: ["/logs", "/home/grayson/projects/logs", "/home/grayson/logs", "/home/logs"]
-        answer: 2
-        why: "`..` is one folder up (`/home/grayson`), then into `logs`."
-      - q: Why write `find . -name '*.conf'` with quotes around the pattern?
-        choices: ["find needs quotes for every argument", "So the shell doesn't expand `*.conf` itself before find runs", "Quotes make it search hidden files", "They make the search case-insensitive"]
-        answer: 1
-        why: Without quotes, the shell swaps `*.conf` for any matching files in the current folder, and find only gets those names.
-      - q: What's in `/proc`?
-        choices: ["Program files", "Live information from the kernel, shown as files", "Backups of /etc", "Processes waiting to start"]
-        answer: 1
-        why: /proc is a virtual file system. `/proc/loadavg`, `/proc/meminfo` and `/proc/<pid>/` are made up on the spot by the kernel when you read them.
+      - q: Which command tells you what folder you're in?
+        choices: [pwd, ls, cd]
+        answer: 0
+        why: Print working directory.
+      - q: You're in `/home/grayson/projects`. Where does `cd ..` take you?
+        choices: [/home/grayson, /, /home/grayson/projects]
+        answer: 0
+        why: Two dots means one folder up.
+      - q: You want to see hidden files too. Which one?
+        choices: [ls -a, ls, cd -a]
+        answer: 0
+        why: The a stands for all.
     tasks:
       - mission: Who am I, where am I?
       - mission: Make a folder for your projects
@@ -89,9 +89,9 @@ lessons:
       - mission: A shortcut to the log
 
   - id: reading
-    title: "Reading files: cat, less, head, tail and wc"
-    minutes: 30
-    teach: |
+    title: Reading files
+    minutes: 8
+    deep: |
       > **In plain words:** Most of a server's story is written in text files: settings and logs. `cat`, `less`, `head` and `tail` are different ways of reading them: all at once, page by page, the start, or the end (where the newest log lines are).
 
       ### Learning objectives
@@ -175,21 +175,17 @@ lessons:
         url: https://man7.org/linux/man-pages/man1/less.1.html
     quiz:
       - q: Something just broke on a server. Which command shows the most recent lines of its log?
-        choices: ["tail /var/log/app.log", "head /var/log/app.log", "cat /var/log/app.log", "wc /var/log/app.log"]
+        choices: [tail /var/log/app.log, head /var/log/app.log, cat /var/log/app.log, wc /var/log/app.log]
         answer: 0
         why: Programs add new lines to the end of a log, so the newest events are at the end. tail shows the end.
       - q: You opened a long file with `less`. How do you get back to the prompt?
-        choices: ["Press q", "Press Enter", "Type exit", "Close the terminal"]
+        choices: [Press q, Press Enter, Type exit, Close the terminal]
         answer: 0
         why: q quits less (and man, which uses less to show pages).
-      - q: "`wc -l access.log` prints `240 access.log`. What is 240?"
-        choices: ["The number of lines, so 240 requests", "The size in bytes", "The number of words", "The number of different visitors"]
+      - q: You want to know how many lines a file has. Which command?
+        choices: [wc -l, head, cat]
         answer: 0
-        why: "-l counts lines, and an access log has one line per request."
-      - q: What does `tail -f` do that plain `tail` doesn't?
-        choices: ["Keeps running and prints new lines as they are added", "Prints the first lines instead", "Fixes errors in the file", "Shows the file faster"]
-        answer: 0
-        why: "-f means follow. It's how you watch a log live while you reproduce a problem."
+        why: Count with wc, -l for lines.
     tasks:
       - title: The five latest requests
         text: |
@@ -209,9 +205,9 @@ lessons:
         solve: "mkdir -p answers && wc -l < practice/logs/access.log > answers/requests.txt"
 
   - id: grep
-    title: "Searching text with grep"
-    minutes: 30
-    teach: |
+    title: Searching with grep
+    minutes: 8
+    deep: |
       > **In plain words:** `grep` is search for the terminal: it prints only the lines that contain what you're looking for. It is the fastest way to find one error in a log of a million lines.
 
       ### Learning objectives
@@ -294,22 +290,18 @@ lessons:
       - title: grep(1) manual page
         url: https://man7.org/linux/man-pages/man1/grep.1.html
     quiz:
-      - q: Which command shows the lines of app.conf that are NOT comments (comments start with #)?
-        choices: ["grep -v '^#' app.conf", "grep '^#' app.conf", "grep -c '#' app.conf", "grep -i '#' app.conf"]
+      - q: What does `grep error app.log` show?
+        choices: [Every line with "error" in it, The first line, How big the file is]
         answer: 0
-        why: "^# matches lines starting with #, and -v flips it to keep everything else."
+        why: grep keeps matching lines.
+      - q: You want the lines WITHOUT "200". Which one?
+        choices: [grep -v 200, grep -c 200, grep -i 200]
+        answer: 0
+        why: -v turns it around.
       - q: You want to know which files under /etc mention port 8080, not the lines themselves. Which flags?
-        choices: ["-rl", "-c", "-v", "-n"]
+        choices: [-rl, -c, -v, -n]
         answer: 0
-        why: "-r searches the whole folder, -l prints only the names of the files that matched."
-      - q: Why search for `' 404 '` with spaces instead of just `404`?
-        choices: ["So it doesn't also match numbers like 14040 in other fields", "grep needs spaces", "Spaces make it faster", "To ignore case"]
-        answer: 0
-        why: A plain 404 matches anywhere in the line, including inside a byte count. The spaces pin it to the status code field.
-      - q: "What does the pattern `^GET` match?"
-        choices: ["Lines that start with GET", "Lines that end with GET", "Lines without GET", "Only the word GET on its own"]
-        answer: 0
-        why: "^ anchors the pattern to the start of the line."
+        why: -r searches the whole folder, -l prints only the names of the files that matched.
     tasks:
       - title: Every request for /.env
         text: |
@@ -330,9 +322,9 @@ lessons:
         solve: "mkdir -p answers && grep -c '\" 500 ' practice/logs/access.log > answers/errors500.txt"
 
   - id: pipes
-    title: Text, pipes and logs
-    minutes: 20
-    teach: |
+    title: Joining commands with pipes
+    minutes: 9
+    deep: |
       > **In plain words:** Every command reads text in and writes text out, and the `|` pipe joins them like links in a chain: the output of one becomes the input of the next. Small tools chained together can answer big questions about logs.
 
       The big idea of Unix: small programs that each do one thing, joined together with **pipes**. Logs, configs and command output are all plain text, so these few tools can answer almost any question about a server.
@@ -380,27 +372,27 @@ lessons:
       - title: Bash manual, redirections
         url: https://www.gnu.org/software/bash/manual/html_node/Redirections.html
     quiz:
+      - q: What does `|` do?
+        choices: [Hands one command's output to the next, Saves a file, Stops a command]
+        answer: 0
+        why: That's the assembly line.
       - q: Why does `uniq -c` usually come right after `sort`?
-        choices: ["uniq only collapses repeated lines that sit next to each other", "sort makes the counts bigger", "uniq crashes on unsorted input", "It doesn't need to, it's only for neatness"]
+        choices: [uniq only collapses repeated lines that sit next to each other, sort makes the counts bigger, uniq crashes on unsorted input, 'It doesn''t need to, it''s only for neatness']
         answer: 0
         why: uniq only compares each line with the one before it, so the same IP scattered through the file would be counted in pieces.
-      - q: "What does `grep -c ' 404 ' access.log > n.txt` do?"
-        choices: ["Prints every 404 line and saves them", "Saves the number of lines containing ' 404 ' into n.txt", "Deletes the 404 lines", "Adds the count to the end of n.txt"]
-        answer: 1
-        why: "-c prints only a count, and `>` writes it to the file (replacing what was there; `>>` would add to it)."
-      - q: A command prints errors you want to keep apart from its normal output. Which redirect?
-        choices: ["> errors.txt", "| errors.txt", "2> errors.txt", "< errors.txt"]
-        answer: 2
-        why: Stream 1 is normal output (stdout), stream 2 is errors (stderr). `2>` sends only stderr to the file.
+      - q: You want the output in a file instead of on the screen. What do you use?
+        choices: ['>', '|', $]
+        answer: 0
+        why: The arrow points at the file.
     tasks:
       - mission: Count the 404s
       - mission: Who visits the most?
       - mission: Who's probing for secrets?
 
   - id: users
-    title: "Users, groups, root and sudo"
-    minutes: 30
-    teach: |
+    title: Users and root
+    minutes: 7
+    deep: |
       > **In plain words:** Linux knows who you are and only lets you touch what you're allowed to. Normal users can't break the system; `root` can do anything, so you borrow its power only for a moment with `sudo`.
 
       ### Learning objectives
@@ -491,21 +483,17 @@ lessons:
         url: https://wiki.archlinux.org/title/Sudo
     quiz:
       - q: What is root's UID?
-        choices: ["0", "1", "1000", "65534"]
+        choices: ['0', '1', '1000', '65534']
         answer: 0
-        why: "UID 0 is the superuser. The kernel skips permission checks for it, whatever the account is called."
-      - q: Why use `sudo command` instead of logging in as root?
-        choices: ["You get root for one command only, with your own password and a log entry", "sudo is faster", "root can't run commands", "sudo commands can't fail"]
+        why: UID 0 is the superuser. The kernel skips permission checks for it, whatever the account is called.
+      - q: Why not work as root all day?
+        choices: [One typo could destroy the system, It's slower, It costs money]
         answer: 0
-        why: sudo limits the dangerous power to the moment it's needed, and records who used it.
-      - q: "A line in /etc/passwd ends with `/usr/sbin/nologin`. What kind of account is it?"
-        choices: ["A service account that programs run as, which no one can log in to", "A locked-out person", "root", "A deleted account"]
+        why: Root is never told no.
+      - q: What does `sudo` do?
+        choices: [Runs one command as root, Makes a new user, Turns the computer off]
         answer: 0
-        why: nologin as the shell means a login is refused. Services like www-data use these.
-      - q: "You ran `sudo nano notes.txt` to create a file in your home. Now you can't save changes to it without sudo. Why?"
-        choices: ["The file was created by root, so root owns it", "nano is broken", "Your home folder is full", "Files in home are read-only"]
-        answer: 0
-        why: Whatever runs under sudo runs as root, and files it creates belong to root.
+        why: Just that one command.
     tasks:
       - title: Your user ID
         text: |
@@ -525,9 +513,9 @@ lessons:
         solve: "mkdir -p answers && grep -c 'nologin$' /etc/passwd > answers/nologin.txt"
 
   - id: permbits
-    title: "Permissions in depth: rwx, numbers and chmod"
-    minutes: 35
-    teach: |
+    title: Who can read, change or run a file
+    minutes: 9
+    deep: |
       > **In plain words:** Every file has three small lists of rights (read, write, run): one for its owner, one for its group, one for everyone else. `rwxr-x---` is just those three lists written in a row.
 
       ### Learning objectives
@@ -621,22 +609,18 @@ lessons:
       - title: chmod(1) manual page
         url: https://man7.org/linux/man-pages/man1/chmod.1.html
     quiz:
-      - q: What permissions does `chmod 750 dir` give?
-        choices: ["Owner everything, group read and enter, others nothing", "Owner read only, group everything", "Everyone everything", "Owner read and write, others read"]
-        answer: 0
-        why: "7 = 4+2+1 (rwx) for the owner, 5 = 4+1 (r-x) for the group, 0 for others."
       - q: Which number is right for an SSH private key?
-        choices: ["600", "644", "755", "777"]
+        choices: ['600', '644', '755', '777']
         answer: 0
-        why: "Only the owner may read or write it. ssh refuses keys others can read."
-      - q: You may write a file but the folder it's in has no w bit for you. Can you delete the file?
-        choices: ["No: deleting is controlled by the folder's w bit", "Yes: you can write the file", "Only with -f", "Only if it's empty"]
+        why: Only the owner may read or write it. ssh refuses keys others can read.
+      - q: In `rw-r--r--`, what can everyone else do?
+        choices: [Only read, Read and write, Nothing]
         answer: 0
-        why: Deleting removes a name from the folder, so it's the folder's permission that counts.
-      - q: "What does `chmod u+x deploy.sh` change?"
-        choices: ["Adds execute for the owner, leaves everything else alone", "Sets the file to 100", "Gives everyone execute", "Removes execute"]
+        why: The last three letters are for everyone else.
+      - q: What does the x stand for?
+        choices: ['Execute: it can be run', Extra, Deleted]
         answer: 0
-        why: "u = the owner, + adds, x = execute. Letter mode only touches the bits you name."
+        why: Programs need the x.
     tasks:
       - title: A private notes file
         text: |
@@ -656,9 +640,9 @@ lessons:
         solve: "mkdir -p answers/team && chmod 750 answers/team"
 
   - id: perms
-    title: Permissions, scripts and processes
-    minutes: 20
-    teach: |
+    title: Making a script you can run
+    minutes: 7
+    deep: |
       > **In plain words:** Permissions decide who may read, change or run a file. To run your own script, it needs the run (x) right and has to be somewhere bash looks for commands. Processes are just programs that are running right now, and you can list them and stop them.
 
       ### Who can do what
@@ -712,27 +696,27 @@ lessons:
       - title: Linux Journey (free, short lessons)
         url: https://linuxjourney.com/
     quiz:
-      - q: What does `chmod 640 file` give?
-        choices: ["Owner read+write, group read, others nothing", "Owner read, group write, others nothing", "Everyone read", "Owner everything, group read"]
+      - q: What does `chmod +x hello.sh` do?
+        choices: [Lets you run the file, Deletes the file, Hides the file]
         answer: 0
-        why: "6 = 4+2 = read+write for the owner, 4 = read for the group, 0 = nothing for others."
-      - q: The load average on your 4-core Pi 5 is 7.5. What does that mean?
-        choices: ["7.5% CPU used", "About 3.5 processes are waiting for a CPU on average", "7.5 GB of memory in use", "The Pi has 7.5 cores available"]
-        answer: 1
-        why: Load counts processes running or waiting. With 4 cores, anything above 4 is waiting in line.
-      - q: You made `~/bin/deploy` but typing `deploy` says "Permission denied". What's missing?
-        choices: ["The execute bit: chmod +x ~/bin/deploy", "sudo", "A .sh extension", "Restarting the shell"]
+        why: x is for execute.
+      - q: What is `#!/bin/bash` for?
+        choices: [It says which program reads the script, It's a password, It prints hello]
         answer: 0
-        why: Linux doesn't care about extensions. A file only runs if it has the x bit (and a shebang line says how to run it).
+        why: It's called the shebang.
+      - q: Why do you type `./hello.sh` and not `hello.sh`?
+        choices: [Linux doesn't look in my own folder unless I say so, The dot makes it faster, It's a secret code]
+        answer: 0
+        why: '`./` means "right here".'
     tasks:
       - mission: Lock down the key
       - mission: Your first command
       - mission: Read the load average
 
   - id: signals
-    title: "Processes, jobs and signals"
-    minutes: 35
-    teach: |
+    title: Starting and stopping programs
+    minutes: 8
+    deep: |
       > **In plain words:** A signal is a short message to a running program, like "please stop" (SIGTERM) or "stop right now" (SIGKILL). Well-behaved programs clean up when asked politely; the forceful one is the last resort because nothing gets saved.
 
       ### Learning objectives
@@ -820,22 +804,18 @@ lessons:
       - title: Kubernetes, termination of pods (SIGTERM then SIGKILL)
         url: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-termination
     quiz:
-      - q: Which signal does a plain `kill 4182` send?
-        choices: ["SIGTERM (15)", "SIGKILL (9)", "SIGINT (2)", "SIGHUP (1)"]
-        answer: 0
-        why: kill sends SIGTERM unless you name another signal. It asks the process to exit cleanly.
       - q: Why is `kill -9` a last resort?
-        choices: ["The process can't clean up, so files or data may be left half-written", "It restarts the computer", "It needs root", "It's slower than SIGTERM"]
+        choices: ['The process can''t clean up, so files or data may be left half-written', It restarts the computer, It needs root, It's slower than SIGTERM]
         answer: 0
         why: SIGKILL can't be caught. The process vanishes wherever it was, with no chance to save or close anything.
-      - q: You started a long command and need your prompt back without stopping it. What do you press, then type?
-        choices: ["Ctrl+Z, then bg", "Ctrl+C, then fg", "Ctrl+D, then jobs", "q, then bg"]
+      - q: What does the `&` at the end of a command do?
+        choices: [Runs it in the background, Runs it twice, Stops it]
         answer: 0
-        why: Ctrl+Z pauses it and gives you the prompt; bg lets it continue in the background.
-      - q: What does Kubernetes do when it stops a pod?
-        choices: ["Sends SIGTERM, waits a grace period, then sends SIGKILL", "Sends SIGKILL straight away", "Unplugs the node", "Sends Ctrl+C to the terminal"]
+        why: You get your prompt back straight away.
+      - q: What does a plain `kill` do?
+        choices: [Asks the program to finish and stop, Deletes the program from the disk, Restarts the computer]
         answer: 0
-        why: The grace period (30 seconds by default) is the app's chance to finish requests and exit cleanly.
+        why: It's the polite one, SIGTERM.
     tasks:
       - title: Start and stop a background job
         text: |
@@ -856,9 +836,9 @@ lessons:
         solve: "mkdir -p answers && kill -l KILL > answers/sigkill.txt"
 
   - id: services
-    title: "Packages and services: apt, systemd and logs"
-    minutes: 35
-    teach: |
+    title: Installing software and keeping it running
+    minutes: 7
+    deep: |
       > **In plain words:** A service is a program that runs in the background all the time, like a web server. On a normal Linux machine, systemd starts services at boot, restarts them if they crash, and keeps their logs.
 
       ### Learning objectives
@@ -960,22 +940,18 @@ lessons:
       - title: systemd.service(5) manual page
         url: https://man7.org/linux/man-pages/man5/systemd.service.5.html
     quiz:
-      - q: What does `sudo apt update` do?
-        choices: ["Refreshes the list of available packages; installs nothing", "Upgrades every package", "Updates the kernel and reboots", "Installs a package called update"]
-        answer: 0
-        why: update only fetches the latest package lists. upgrade then installs newer versions.
-      - q: "You ran `sudo systemctl start myapp` and it works, but after a reboot it's gone. What did you forget?"
-        choices: ["sudo systemctl enable myapp", "sudo apt update", "chmod +x on the unit file", "journalctl -u myapp"]
+      - q: You ran `sudo systemctl start myapp` and it works, but after a reboot it's gone. What did you forget?
+        choices: [sudo systemctl enable myapp, sudo apt update, chmod +x on the unit file, journalctl -u myapp]
         answer: 0
         why: start runs it now; enable makes systemd start it at every boot.
       - q: Where do you read the logs of a service that systemd runs?
-        choices: ["journalctl -u servicename", "cat /etc/servicename", "dpkg -L servicename", "ps aux"]
+        choices: [journalctl -u servicename, cat /etc/servicename, dpkg -L servicename, ps aux]
         answer: 0
         why: systemd collects each service's output in the journal.
-      - q: Which process ID does systemd have?
-        choices: ["1", "0", "1000", "It changes every boot"]
+      - q: What is a service?
+        choices: [A program that keeps running in the background, A kind of file, A person who fixes computers]
         answer: 0
-        why: The kernel starts systemd first, as PID 1, and it starts everything else.
+        why: Like a web server or Pi-hole.
     tasks:
       - title: Who owns ls?
         text: |
@@ -995,9 +971,9 @@ lessons:
         solve: "mkdir -p answers && dpkg -l | grep -c '^ii' > answers/packages.txt"
 
   - id: disk
-    title: "Disks, mounts and running out of space"
-    minutes: 30
-    teach: |
+    title: When the disk is full
+    minutes: 7
+    deep: |
       > **In plain words:** A disk is split into parts (partitions), each part is formatted so it can hold files (a filesystem), and then it's attached somewhere in the folder tree (mounted). When a server says the disk is full, `df` and `du` tell you where the space went.
 
       ### Learning objectives
@@ -1075,19 +1051,15 @@ lessons:
         url: https://www.gnu.org/software/coreutils/manual/html_node/du-invocation.html
     quiz:
       - q: Which command tells you how full each mounted filesystem is?
-        choices: ["df -h", "du -sh", "lsblk", "ls -l"]
+        choices: [df -h, du -sh, lsblk, ls -l]
         answer: 0
         why: df shows each mount's size, used, available and Use%. du measures folders.
-      - q: The disk is full. Which command shows which folders under /var are biggest?
-        choices: ["du -h --max-depth=1 /var | sort -h", "df -h /var", "lsblk /var", "ls -l /var"]
+      - q: You want to know which folder takes up the space. Which command?
+        choices: [du, df, ls]
         answer: 0
-        why: du measures what folders hold; sort -h orders human sizes properly so the biggest come last.
-      - q: You deleted a 5 GB log but df still shows the disk full. What's the likely cause?
-        choices: ["A program still has the file open, so the space isn't freed yet", "df is broken", "The file went to the bin", "Linux needs a reboot after every delete"]
-        answer: 0
-        why: The space is released only when the last program closes the file. Empty files in place or restart the program.
-      - q: "What does mounting a USB drive at /mnt/usb do?"
-        choices: ["Makes the drive's files appear inside the /mnt/usb folder", "Copies the drive to /mnt/usb", "Formats the drive", "Gives the drive the letter U:"]
+        why: du is for folders, df is for disks.
+      - q: What does mounting a USB drive at /mnt/usb do?
+        choices: [Makes the drive's files appear inside the /mnt/usb folder, Copies the drive to /mnt/usb, Formats the drive, 'Gives the drive the letter U:']
         answer: 0
         why: Mounting attaches a filesystem to a folder in the single tree.
     tasks:
