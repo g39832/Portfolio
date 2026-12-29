@@ -47,6 +47,9 @@ spec:
             - name: restic
               image: restic/restic:0.19.1
               command: [sh, /scripts/backup.sh]
+              # root, like every other backup job: they share one cache folder that only root can open
+              # (as 10001 restic gave up on it, so these two failed every night 2026-12-18..29)
+              securityContext: {runAsUser: 0, runAsGroup: 0}
               envFrom:
                 - secretRef: {name: offsite-backup}
               env:
@@ -111,6 +114,9 @@ spec:
             - name: restic
               image: restic/restic:0.19.1
               command: [sh, /scripts/backup.sh]
+              # root, like every other backup job: they share one cache folder that only root can open
+              # (as 10001 restic gave up on it, so these two failed every night 2026-12-18..29)
+              securityContext: {runAsUser: 0, runAsGroup: 0}
               envFrom:
                 - secretRef: {name: offsite-backup}
               env:

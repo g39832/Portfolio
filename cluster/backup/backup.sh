@@ -26,9 +26,14 @@ echo "Repository: $RESTIC_REPOSITORY"
 status=$(cat /snapshot/STATUS 2>/dev/null || echo "snapshot step did not run")
 [ "$status" = "ok" ] || fail "$status"
 
-if ! restic cat config >/dev/null 2>&1; then
+# Exit code 10 = there is no repository yet. Anything else is a real problem: show it, don't guess.
+err=$(restic cat config 2>&1 >/dev/null); code=$?
+if [ "$code" = 10 ]; then
   echo "No repository yet at $RESTIC_REPOSITORY, creating it"
-  restic init || fail "could not open or create the B2 repository (key, bucket name or password wrong?)"
+  restic init || fail "could not create the B2 repository"
+elif [ "$code" != 0 ]; then
+  echo "$err"
+  fail "could not open the B2 repository: $(printf '%s' "$err" | tail -n 1 | tr -d '\r' | cut -c1-200)"
 fi
 
 # A job killed mid-run (node reboot, timeout) leaves its lock behind, and the next night's prune then
