@@ -9,7 +9,7 @@
   const $ = (s, el) => (el || document).querySelector(s), $$ = (s, el) => [...(el || document).querySelectorAll(s)];
   const e = (s) => D.esc(s), t = (s) => D.inline(s), md = (s) => D.md(s), view = () => D.view;
   const PARTS = [["start", "Start"], ["watch", "Watch"], ["read", "Read"], ["do", "Do"], ["prove", "Prove"]];
-  const PART_ABOUT = { start: "the idea and a few small steps", watch: "a lecture on the same idea", read: "the details, a page at a time", do: "a lab on your own server", prove: "a short quiz" };
+  const PART_ABOUT = { start: "the idea and a few small steps", watch: "a lecture on the same idea", read: "the details, on one page", do: "a lab on your own server", prove: "a short quiz" };
   const pct = (x) => x == null ? "–" : Math.round(x * 100) + "%";
   const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
   const mins = (s) => s < 90 ? `${s} s` : `${Math.round(s / 60)} min`;
@@ -103,10 +103,24 @@
           <li><a href="#/test/${c}/test/${m.id}"><span><b>Module test</b><small class="muted">10 questions, 80% to pass</small></span><span class="${ms.test ? "ayes" : "muted"}">${ms.test ? "Passed" : "Not taken"}</span></a></li></ul></details>`; }).join("")}`;
   };
 
+  /* The whole list, opened over the lesson, so you never have to leave to see where you are. */
+  let drawer = null;
+  const closeList = () => { if (drawer) { drawer.remove(); drawer = null; } };
+  const openList = async (c, co, id) => {
+    let st; try { st = await stateOf(c); } catch (_) { return fail(); }
+    closeList(); drawer = document.createElement("dialog"); drawer.className = "adrawer"; drawer.setAttribute("aria-label", "All lessons");
+    drawer.innerHTML = `<div class="adrawer-top"><b>All lessons</b><button type="button" class="btn ghost small" data-close>Close</button></div>${lessonList(c, co, st)}`;
+    document.body.append(drawer); drawer.showModal();
+    drawer.addEventListener("click", (ev) => { if (ev.target === drawer || ev.target.closest("[data-close], a")) closeList(); });
+    drawer.addEventListener("close", closeList);
+    const me = $(`a[href^="#/a/${c}/${id}"]:not([href$="/watch"])`, drawer);
+    if (me) { me.closest("details").open = true; me.setAttribute("aria-current", "page"); me.scrollIntoView({ block: "center" }); }
+  };
+
   // ---------- a course ----------
   const TABS = [["", "Syllabus"], ["modules", "Modules"], ["work", "Assignments"], ["grades", "Grades"]];
   const coursePage = async (c, tab) => {
-    page("program");
+    page(tab === "modules" ? "lessons" : "program");
     const [co, st] = await Promise.all([course(c), stateOf(c)]);
     const g = st.grades, mod = (id) => co.modules.find((m) => m.id === id), nx = st.next;
     const head = `${crumbs(["Program", "#/program"], [co.title])}<p class="mono muted acode">${e(co.code)} · ${co.credits} credits</p><h1 class="page-title">${e(co.title)}</h1><p class="sub">${e(co.subtitle)}</p>
@@ -153,14 +167,17 @@
     if (!part) part = partFor(have);
     if (!PARTS.some(([k]) => k === part)) return D.notFound();
     const labPart = part === "start" || part === "do";
-    page("program", labPart ? "campus" : null);
+    page("lessons", labPart ? "campus" : null);
     D.api("academy-place", { course: c, lesson: id, part }).catch(() => {});
     const m = co.modules.find((x) => x.id === l.module), all = co.modules.flatMap((x) => x.lessons), i = PARTS.findIndex(([k]) => k === part);
-    view().innerHTML = `${crumbs([co.title, `#/course/${c}`], [m.title, `#/course/${c}/modules`], [`Lesson ${m.lessons.findIndex((x) => x.id === id) + 1} of ${m.lessons.length}`])}
+    const at = all.findIndex((z) => z.id === id), hop = (l2, word) => l2 ? `<a href="#/a/${c}/${l2.id}" title="${e(l2.title)}">${word}</a>` : `<span class="muted">${word}</span>`;
+    view().innerHTML = `<nav class="abar" aria-label="Lessons"><button type="button" class="btn ghost small" data-all>All lessons</button><span class="muted">Lesson ${at + 1} of ${all.length}</span><span class="ahop">${hop(all[at - 1], "Previous")}${hop(all[at + 1], "Next")}</span></nav>
+      <p class="muted fine amodname">${e(m.title)}</p>
       <h1 class="page-title alt">${e(l.title)}</h1>
       <nav class="aparts" aria-label="Parts of this lesson">${PARTS.map(([k, n]) => `<a href="#/a/${c}/${id}/${k}" ${k === part ? 'aria-current="step"' : ""} class="${have.includes(k) ? "done" : ""}">${n}${have.includes(k) ? "<span> done</span>" : ""}</a>`).join("")}</nav>
       <p class="muted fine aabout">Part ${i + 1} of 5: ${PART_ABOUT[part]}</p><div id="apart"></div>`;
     const x = { c, id, l, st, co, m, have, box: $("#apart"), part, next: PARTS[i + 1] && PARTS[i + 1][0], after: all[all.findIndex((z) => z.id === id) + 1] };
+    $("[data-all]").addEventListener("click", () => openList(c, co, id));
     ({ start: partStart, watch: partWatch, read: partRead, do: partDo, prove: partProve })[part](x);
   };
   const goNext = (x) => x.next ? `<a class="btn" href="#/a/${x.c}/${x.id}/${x.next}">Go on to ${PARTS.find((p) => p[0] === x.next)[1]}</a>` : "";
@@ -208,12 +225,10 @@
     flags(x.box); markPart(x);
     on("[data-unwatch]", "click", async (b) => { b.disabled = true; try { await D.api("academy-part", { course: x.c, lesson: x.id, part: "watch", undo: true }); x.have = x.have.filter((k) => k !== "watch"); partWatch(x); } catch (_) { b.disabled = false; fail(); } }, x.box);
   };
-  const partRead = (x, to) => {
-    const n = x.l.pages.length, i = Math.max(0, Math.min(n - 1, x.page || 0)), p = x.l.pages[i], last = i === n - 1;
-    x.box.innerHTML = `<article class="aread"><p class="walk-label">Page ${i + 1} of ${n}</p><h2>${t(p.title)}</h2><div class="prose">${md(p.body)}</div></article>
-      <div class="row adone">${i ? '<button type="button" class="btn ghost" data-pg="-1">Back</button>' : ""}${!last ? `<button type="button" class="btn" data-pg="1">Next: ${t(x.l.pages[i + 1].title)}</button>` : x.have.includes("read") ? goNext(x) : '<button type="button" class="btn" data-mark>I\'ve read it, go on to Do</button>'}</div>`;
-    if (to) $(".aread", x.box).scrollIntoView({ block: "start" });
-    on("[data-pg]", "click", (b) => { x.page = i + +b.dataset.pg; partRead(x, true); }, x.box); markPart(x);
+  const partRead = (x) => {
+    x.box.innerHTML = `<article class="aread">${x.l.pages.map((p) => `<h2>${t(p.title)}</h2><div class="prose">${md(p.body)}</div>`).join("")}</article>
+      <div class="adone">${x.have.includes("read") ? goNext(x) : '<button type="button" class="btn" data-mark>I\'ve read it, go on to Do</button>'}</div>`;
+    markPart(x);
   };
 
   // Tasks on the campus server: labs (with hints), homework and the project (without).
@@ -434,8 +449,7 @@
   };
 
   // ---------- Home ----------
-  /* On a phone: where you are, five minutes now, what to review, the next lesson, and what's coming.
-     On a computer: the next lesson first, then the same facts beside it. */
+  /* The same order everywhere: your next lesson, how far you are, every lesson, then the short things. */
   const home = async (el) => {
     await load(); const c = current(), s = A.courses[c], [q, co, cs] = await Promise.all([D.api(`quick/${c}`), course(c), stateOf(c)]);
     if (!el.isConnected) return;
@@ -445,10 +459,10 @@
     const review = `<h2>Review</h2>${q.due ? `<a class="anext ghosty" href="#/quick/review"><span><b>${plural(q.due, "thing")} to bring back</b><span class="muted">Before you forget ${q.due === 1 ? "it" : "them"}.</span></span><span class="btn ghost">Review</span></a>` : `<p class="muted">Nothing is due. ${q.next_due ? `The next one comes back ${q.next_due - Date.now() / 1000 < 3600 ? "within the hour" : "on " + day(q.next_due)}.` : "Things you've learned come back here a day later, then after longer and longer."}</p>`}`;
     const lessons = `<h2>All lessons</h2>${lessonList(c, co, cs)}`;
     const hello = st.lessons_done || s.parts ? "Welcome back." : "Let's start.";
-    el.innerHTML = phone ? `<h1 class="page-title alt">${hello}</h1>${prog}${suggest(q)}${review}<h2>Your next lesson</h2>${next}<p class="muted fine">Labs and exams need a terminal, so they're easier at a computer.</p>${lessons}
-        <h2>Coming up</h2>${coming(c, q)}<h2>A few minutes of something else</h2>${menu(q)}<p><a href="#/feed">Feed</a> · <a href="#/reps">Easy reps</a> · <a href="#/program">The whole program</a></p>`
-      : `<h1 class="page-title">${hello}</h1>${next}${prog}<div class="acols"><div><h2>Coming up</h2>${coming(c, q)}</div><div><h2>Short on time?</h2>${suggest(q)}${q.due && q.suggest.mode !== "review" ? review : ""}<p class="muted fine"><a href="#/quick">All quick study</a>. It works well on your phone, and counts for the same record.</p></div></div>${lessons}
-        <p><a href="#/program">The four-year program</a> · <a href="#/course/${c}">Syllabus</a> · <a href="#/record">Your record</a></p>`;
+    const quick = `${suggest(q)}${q.due && q.suggest.mode !== "review" ? review : ""}`;
+    el.innerHTML = `<h1 class="page-title ${phone ? "alt" : ""}">${hello}</h1>${next}${prog}${lessons}
+      <div class="acols"><div><h2>Short on time?</h2>${quick}</div><div><h2>Tests and homework coming up</h2>${coming(c, q)}</div></div>
+      <p>Looking for something else? <a href="#/menu">See everything on this site</a></p>`;
   };
 
   const describe = (ev) => {
@@ -460,6 +474,7 @@
 
   const route = async (h) => {
     const [a, b, c, d] = h.split("/").map(decodeURIComponent);
+    if (a === "lessons") { await load(); return coursePage(current(), "modules"); }
     if (a === "program") return program(); if (a === "record") return record();
     if (a === "quick") return b ? session(b, c || null) : quickHome();
     if (a === "attempt") return attemptPage(+b);
@@ -471,7 +486,7 @@
   };
   window.Academy = {
     mount(d) { D = d; document.addEventListener("keydown", (ev) => { if (keyFn) keyFn(ev); }); addEventListener("pagehide", () => { if (saver) saver(); }); },
-    is: (h) => /^(program|record|quick|attempt|course|a|hw|project|report|test)(\/|$)/.test(h), route, home, describe,
-    stop() { clearInterval(clock); keyFn = null; if (saver) { saver(); saver = null; } },
+    is: (h) => /^(lessons|program|record|quick|attempt|course|a|hw|project|report|test)(\/|$)/.test(h), route, home, describe,
+    stop() { closeList(); clearInterval(clock); keyFn = null; if (saver) { saver(); saver = null; } },
   };
 })();

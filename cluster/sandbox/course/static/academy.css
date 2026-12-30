@@ -26,6 +26,14 @@
 .adots { display: flex; gap: 4px; flex: none; } .adots i { width: 9px; height: 9px; border-radius: 2px; border: 1px solid var(--line-2); } .adots i.on { background: var(--ok); border-color: var(--ok); }
 .alessons .astat { display: grid; justify-items: end; gap: 6px; flex: none; max-width: 45%; text-align: right; font-size: 14px; }
 .alessons li.here > a { box-shadow: inset 3px 0 var(--accent); padding-left: 14px; } .alessons small strong { color: var(--accent-2); font-weight: 600; }
+.alessons a[aria-current="page"] { background: var(--panel-2); }
+.abar { display: flex; align-items: center; gap: 12px; padding: 8px 0; font-size: 14.5px; position: sticky; top: calc(var(--top) + env(safe-area-inset-top, 0px)); z-index: 6; background: var(--bg); border-bottom: 1px solid var(--line); }
+body:has(.abar) .subnav { display: none; }
+.ahop { margin-left: auto; display: flex; gap: 4px; } .ahop > * { display: inline-flex; align-items: center; min-height: 40px; padding: 0 8px; } .ahop a { color: var(--ink); }
+.amodname { margin: 16px 0 0; } .amodname + .page-title { margin-top: 2px; }
+.adrawer { position: fixed; inset: 0 auto 0 0; margin: 0; width: min(560px, 100vw); max-width: none; height: 100dvh; max-height: none; padding: 0 18px 30px; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); color: var(--ink); border: 0; border-right: 1px solid var(--line-2); }
+.adrawer::backdrop { background: rgba(0, 0, 0, .6); }
+.adrawer-top { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; padding: calc(12px + env(safe-area-inset-top, 0px)) 0 12px; background: var(--bg); font-size: 18px; }
 
 /* program and course */
 .ayear { margin-top: 36px; } .ayear h2 { margin-bottom: 4px; } .ayear > p { margin-top: 0; }

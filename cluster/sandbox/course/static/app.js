@@ -166,10 +166,21 @@
      small tabs under the bar (hidden on lessons and the full-screen Feed). */
   const SECTIONS = {
     home: [],
-    learn: [["program", "Program", "#/program"], ["record", "Your record", "#/record"], ["topics", "Topic lessons", "#/topics"], ["videos", "Watch-alongs", "#/videos"]],
+    learn: [["lessons", "All lessons", "#/lessons"], ["program", "Program", "#/program"], ["record", "Your record", "#/record"], ["topics", "Topic lessons", "#/topics"], ["videos", "Watch-alongs", "#/videos"]],
     practice: [["labs", "Hands-on labs", "#/labs"], ["challenges", "Break/fix incidents", "#/challenges"]],
     review: [["quick", "Quick study", "#/quick"], ["feed", "Feed", "#/feed"], ["reps", "Easy reps", "#/reps"], ["review", "Quiz review", "#/review"]],
-    plan: [["roadmap", "Roadmap", "#/roadmap"], ["certs", "Free certs", "#/certs"], ["event", "Event", "#/event"]],
+    plan: [["menu", "Everything", "#/menu"], ["roadmap", "Roadmap", "#/roadmap"], ["certs", "Free certs", "#/certs"], ["event", "Event", "#/event"]],
+  };
+  /* Menu: every page on the site, on one screen, each with a line on what it's for. */
+  const ABOUT = { lessons: "Your course: every lesson, and what's done", program: "The four-year plan and its courses", record: "Grades, and what you've mastered", topics: "Shorter lessons on all of DevOps", videos: "Videos with practice after them",
+    labs: "Step by step in a real terminal", challenges: "Something's broken. Find it and fix it", quick: "Five minutes, good on a phone", feed: "Cards to scroll", reps: "One-tap questions", review: "Questions you missed in topic lessons",
+    roadmap: "The order to learn things in", certs: "Free certificates worth having", event: "Quests over the winter break" };
+  const menuPage = () => {
+    setNav("menu"); lessonPage(false);
+    const groups = [["Learn", "learn"], ["Practice", "practice"], ["Quick study", "review"], ["Plan", "plan"]];
+    view.innerHTML = `<h1 class="page-title">Everything on this site</h1><p class="sub">Not sure where to go? <a href="#/">Home</a> always has your next lesson at the top.</p>
+      ${groups.map(([title, k]) => `<h2>${title}</h2><div class="tiles">${SECTIONS[k].filter((x) => x[0] !== "menu" && (x[0] !== "event" || COURSE.event)).map(([id, label, href]) =>
+        `<a class="card tile" href="${href}"><b>${esc(id === "event" ? COURSE.event.title : label)}</b><small class="muted">${esc(ABOUT[id])}</small></a>`).join("")}</div>`).join("")}`;
   };
   const setNav = (name) => {
     const sec = Object.keys(SECTIONS).find((k) => k === name || SECTIONS[k].some((x) => x[0] === name)) || "home";
@@ -255,7 +266,7 @@
     // The degree program comes first (academy.js fills it in). The shorter topic lessons and everything else follow.
     view.innerHTML = `
       <div id="achome"><p class="muted">One moment…</p></div>
-      <${isPhone() ? "details class=\"more\"><summary>Topic lessons, labs and everything else</summary>" : "div>"}
+      <details class="more"><summary>More: topic lessons, labs, free certs, badges and settings</summary>
       <h2>Shorter topic lessons</h2>
       <p class="muted">All of DevOps in small lessons. Good for a first look at what comes later in the program.</p>
       ${nx ? `<a class="card lesson-row" href="#/l/${nx.key}"><span class="st"></span><span><b>${esc(nx.l.title)}</b><br><small>${esc(nx.m.title)} · ${nx.l.walk.length} small steps</small></span><span class="muted">${lessonState(nx.key).read ? "Continue" : "Start"}</span></a>` : ""}
@@ -292,7 +303,7 @@
       <h2>Settings</h2>
       <label class="switch"><input type="checkbox" id="unlockall" ${S.progress.unlock_all ? "checked" : ""}> Open every lesson so you can jump to any topic (turn off to go in order)</label>
       <p class="muted" style="font-size:14px">Your progress is saved on the server (in the labs' volume), so it's the same on your phone and PC.</p>
-      </details></${isPhone() ? "details" : "div"}>`;
+      </details></details>`;
     window.Academy.home($("#achome")).catch((e) => { console.error(e); const el = $("#achome"); if (el) el.innerHTML = `<div class="card"><p>Couldn't load your course. <a href="">Try again</a></p></div>`; });
     $("#unlockall").addEventListener("change", async (e) => { await api("settings", { unlock_all: e.target.checked }); await refresh(); toast(e.target.checked ? "Every lesson is open" : "Lessons open one at a time"); });
   };
@@ -832,6 +843,7 @@
       else if (h === "event" && COURSE.event) eventPage();
       else if (h.startsWith("event/") && COURSE.event) eventPage(decodeURIComponent(h.slice(6)));
       else if (h === "labs") labsPage();
+      else if (h === "menu") menuPage();
       else if (h === "certs") window.Play.certs();
       else if (h === "roadmap") roadmapPage();
       else if (h.startsWith("roadmap/")) roadmapPage(decodeURIComponent(h.slice(8)));
