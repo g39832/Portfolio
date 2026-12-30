@@ -75,7 +75,7 @@
       <ul class="alessons">${all.map(({ l, key }) => { const p = S().progress.lessons[key], ok = done(key);
         return `<li><a href="#/l/${key}"><span><b>${D.esc(l.title)}</b><small class="muted">${l.walk.length} small steps</small></span><span class="${ok ? "ayes" : "muted"}">${ok ? "Done" : p && (p.walk || p.read) ? "Started" : "Not started"}</span></a></li>`; }).join("")}
       <li><a href="#/t/${m.id}"><span><b>Practice for this topic</b><small class="muted">The lab, broken things to fix, and the boss level</small></span><span class="muted">Open</span></a></li></ul></details>`; }).join("")}`).join(""); };
-  const topics = () => { location.replace("#/lessons/topics"); };
+  const topics = () => { location.replace("#/courses"); };
 
   const rankCard = (st) => {
     const nx = st.next_rank;
@@ -90,31 +90,25 @@
     stop();
     const m = mod(mid), mi = modIndex(mid);
     if (!m) return D.notFound();
-    D.setNav("topics"); D.lessonPage(false);
+    D.setNav("courses"); D.lessonPage(false);
     const all = lessonsOf(m), d = all.filter((x) => done(x.key)).length, next = all.find((x) => !done(x.key));
     const f = feedOf(mid), b = boss(mid), chs = challengesOf(mid), normal = chs.filter((c) => !c.boss), bc = chs.find((c) => c.boss);
     const vids = (C().videos || []).filter((v) => v.practice.some((k) => k.startsWith(mid + "/")));
     const res = (C().resources || {})[mid] || [], rd = S().progress.resources || {};
     const stage = (C().roadmap || []).findIndex((s) => s.modules.includes(mid));
     const ord = ordered(), oi = ord.indexOf(m), prev = ord[oi - 1], nxt = ord[oi + 1];
-    D.view.innerHTML = `<div class="crumbs"><button type="button" class="btn ghost small" data-all>All lessons</button><a href="#/lessons/topics">Topic lessons</a></div>${topicStrip(mid)}
-      <p class="eyebrow">Topic ${oi + 1} of ${ord.length}${stage >= 0 ? ` · <a href="#/roadmap/${C().roadmap[stage].id}">Roadmap stage ${stage + 1}</a>` : ""}</p>
+    const row = ({ l, key }) => { const p = S().progress.lessons[key], ok = done(key), here = next && next.key === key, begun = p && (p.walk || p.read), sq = [begun || ok, ok];
+      return `<li class="${here ? "here" : ""}"><a href="#/l/${key}"><span><b>${D.esc(l.title)}</b><small class="muted">${here ? `<strong>${d || begun ? "You're here" : "Start here"}</strong> · ` : ""}${l.quiz.length ? `About ${l.minutes || 10} min · ` : ""}${l.walk.length} small steps</small></span>
+        <span class="astat"><span class="${ok ? "ayes" : "muted"}">${ok ? "Done" : begun ? "Started" : "Not started"}</span><span class="adots" aria-hidden="true">${sq.map((x) => `<i class="${x ? "on" : ""}"></i>`).join("")}</span></span></a></li>`; };
+    D.view.innerHTML = `<nav class="abar" aria-label="Where you are"><button type="button" class="btn ghost small" data-all>All lessons</button><div class="crumbs"><a href="#/courses">Courses</a><span>/</span><span>${D.esc(m.title)}</span></div></nav>
       <h1 class="page-title">${D.esc(m.title)}</h1><p class="sub">${D.esc(m.summary || "")}</p>
-      <div class="hubstats">
-        <a href="#hub-learn"><b>${d}/${all.length}</b><small>lessons</small></a>
-        <a href="#/feed/${mid}"><b>${f.learned}/${f.total}</b><small>Feed cards</small></a>
-        <a href="#hub-fix"><b>${chs.filter((c) => medalOf(c.id)).length}/${chs.length}</b><small>incidents</small></a>
-        <a href="#/boss/${mid}" class="${b.beaten ? "beaten" : ""}"><b>${b.beaten ? "★" : (b.quiz ? 1 : 0) + (b.task ? 1 : 0) + "/2"}</b><small>${b.beaten ? D.esc(m.badge || "Boss beaten") : "boss level"}</small></a>
-      </div>
-      ${m.intro ? `<details class="card intro"><summary>About this topic</summary><div class="prose">${D.md(m.intro)}</div></details>` : ""}
+      ${next ? `<a class="anext" href="#/l/${next.key}"><span><small>${d ? "Carry on" : "Next"}</small><b>${D.esc(next.l.title)}</b></span><span class="btn">${d ? "Carry on" : "Start"}</span></a>` : `<p class="anote ok">You've done every lesson here.</p>`}
+      <section class="hprog"><div><b>Lessons</b><span class="muted">${d} of ${all.length} done</span></div><div class="bar ok"><i style="width:${all.length ? Math.round((100 * d) / all.length) : 0}%"></i></div></section>
+      <ul class="alessons" id="hub-learn">${all.map(row).join("")}</ul>
+      ${m.intro ? `<details class="card intro"><summary>About this course</summary><div class="prose">${D.md(m.intro)}</div></details>` : ""}
 
-      <h2 id="hub-learn">Learn</h2>
-      ${(() => { const g = (C().gyms || []).find((x) => x.lab === m.lab); return g ? `<a class="card row feedcard" href="/gym/${g.lab}" style="margin-bottom:12px;border-color:rgba(94,139,255,.35)">
-        <span style="flex:1"><b>Learn it by doing: the ${D.esc(g.title)} lab</b><br><small class="muted">A real terminal with a step-by-step guide beside it. ${g.steps} small steps.</small></span><span>→</span></a>` : ""; })()}
-      ${next ? `<a class="btn" href="#/l/${next.key}" style="margin-bottom:12px">${S().progress.lessons[next.key] && S().progress.lessons[next.key].read ? "Continue" : "Start"}: ${D.esc(next.l.title)} →</a>` : `<p class="muted">Every lesson here is done. ✓</p>`}
-      <div class="lessons">${all.map(({ l, key }, li) => `<a class="card lesson-row ${done(key) ? "done" : ""}" href="#/l/${key}"><span class="st">${done(key) ? "✓" : ""}</span>
-        <span><b>${li + 1}. ${D.esc(l.title)}</b><br><small>${l.quiz.length ? `About ${l.minutes || 10} min · ` : ""}${l.walk.length} small steps</small></span><span class="muted">→</span></a>`).join("")}</div>
-
+      <h2>Practice</h2>
+      ${(() => { const g = (C().gyms || []).find((x) => x.lab === m.lab); return g ? `<a class="card row feedcard" href="/gym/${g.lab}" style="margin-bottom:12px"><span style="flex:1"><b>The ${D.esc(g.title)} lab</b><br><small class="muted">A real terminal with a step-by-step guide beside it. ${g.steps} small steps.</small></span><span>→</span></a>` : ""; })()}
       <div class="hubrow">
         <a class="card row feedcard" href="#/feed/${mid}"><span style="flex:1"><b>Scroll this topic's Feed</b><br><small class="muted">${f.learned}/${f.total} cards learned. Phone-sized, no terminal needed.</small></span><span>→</span></a>
         ${vids.length ? vids.map((v) => `<a class="card row feedcard" href="#/v/${v.id}"><span style="flex:1"><b>Watch: ${D.esc(v.title)}</b><br><small class="muted">${D.esc(v.links.map((x) => x.channel).filter((c, i, a) => a.indexOf(c) === i).join(", "))}</small></span><span>→</span></a>`).join("") : ""}
@@ -138,9 +132,12 @@
       <div class="row section" style="justify-content:space-between">
         ${prev ? `<a class="btn ghost" href="#/t/${prev.id}">← ${D.esc(prev.title)}</a>` : "<span></span>"}
         ${nxt ? `<a class="btn ghost" href="#/t/${nxt.id}">${D.esc(nxt.title)} →</a>` : ""}</div>`;
-    const strip = $(".tstrip .on"); if (strip) strip.scrollIntoView({ block: "nearest", inline: "center" });
     wireTicks();
   };
+
+  /* The short courses on the Courses page, in path order. */
+  const courseCards = () => ordered().map((m) => { const all = lessonsOf(m), d = all.filter((x) => done(x.key)).length;
+    return { href: `#/t/${m.id}`, title: m.title, about: m.summary || "", done: d, of: all.length, begun: d > 0 || all.some((x) => { const p = S().progress.lessons[x.key]; return p && (p.walk || p.read); }) }; });
 
   // Tick boxes for outside links (video series and certifications), saved with the rest of the progress.
   const wireTicks = () => {
@@ -297,10 +294,10 @@
     stop();
     const m = mod(mid);
     if (!m) return D.notFound();
-    D.setNav("topics"); D.lessonPage(false);
+    D.setNav("courses"); D.lessonPage(false);
     const b = boss(mid), bc = (C().challenges || []).find((c) => c.module === mid && c.boss);
     const n = Math.min(C().boss_pools[mid] || 0, mid === "capstone" ? 15 : 10), need = Math.ceil(n * 0.8);
-    D.view.innerHTML = `<div class="crumbs"><button type="button" class="btn ghost small" data-all>All lessons</button><a href="#/topics">Topics</a><span>/</span><a href="#/t/${mid}">${D.esc(m.title)}</a></div>
+    D.view.innerHTML = `<div class="crumbs"><button type="button" class="btn ghost small" data-all>All lessons</button><a href="#/courses">Courses</a><span>/</span><a href="#/t/${mid}">${D.esc(m.title)}</a></div>
       <p class="eyebrow">Boss level${mid === "capstone" ? " · the final exam" : ""}</p>
       <h1 class="page-title">${b.beaten ? "★ " : ""}${D.esc(m.badge || m.title)}</h1>
       <p class="sub">${b.beaten ? "Beaten. The gold badge is yours, and it counts toward your rank." : `Win both halves to earn the gold <b>${D.esc(m.badge || m.title)}</b> badge and move up a rank.`}</p>
@@ -361,5 +358,5 @@
       el.textContent = mmss(left); el.parentElement.classList.toggle("over", left < 30); if (left <= 0) submit(); }, 500);
   };
 
-  window.Play = { topicList, mount: (d) => { D = d; }, topics, hub, certs, board, challenge, bossPage, stop, rankCard: () => rankCard(S().stats), topicStrip, stagesList };
+  window.Play = { topicList, courseCards, mount: (d) => { D = d; }, topics, hub, certs, board, challenge, bossPage, stop, rankCard: () => rankCard(S().stats), topicStrip, stagesList };
 })();

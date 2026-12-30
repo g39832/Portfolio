@@ -38,6 +38,9 @@ body:has(.abar.only) .subnav { display: none; }
 .afind { margin: 14px 0 10px; }
 .aswitch { display: flex; gap: 6px; margin-bottom: 12px; } .aswitch button { flex: 1; min-height: 44px; border-radius: 8px; border: 1px solid var(--line-2); background: none; color: var(--ink-2); font: inherit; font-weight: 550; cursor: pointer; } .aswitch button[aria-pressed="true"] { background: var(--panel-2); color: var(--ink); border-color: var(--accent); }
 .astage { margin: 22px 0 6px; font-size: 14px; color: var(--ink-3); font-weight: 550; }
+.cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; margin: 12px 0 8px; }
+.ccard { display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--panel); color: var(--ink); text-decoration: none; } .ccard:hover { border-color: var(--accent); }
+.ccard b { font-size: 17.5px; font-weight: 620; } .ccard > .muted { font-size: 14.5px; line-height: 1.45; } .cfoot { margin-top: auto; padding-top: 8px; display: grid; gap: 6px; } .cfoot small { font-size: 13.5px; }
 
 /* program and course */
 .ayear { margin-top: 36px; } .ayear h2 { margin-bottom: 4px; } .ayear > p { margin-top: 0; }

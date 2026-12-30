@@ -107,7 +107,7 @@
   /* The lesson finder: search, this course's lessons, and the topic lessons. The Lessons page shows it, and every
      "All lessons" button opens the same thing over the page you're on. */
   const finderHtml = (c, co, st, pane, all) => `<input type="search" class="ain afind" placeholder="Find a lesson, like permissions or docker" aria-label="Find a lesson" autocomplete="off" spellcheck="false">
-    <div class="aswitch" role="group" aria-label="Which lessons">${[["course", co.title], ["topics", "Topic lessons"]].map(([k, n]) => `<button type="button" data-pane="${k}" aria-pressed="${k === pane}">${e(n)}</button>`).join("")}</div>
+    <div class="aswitch" role="group" aria-label="Which lessons">${[["course", co.title], ["topics", "Short courses"]].map(([k, n]) => `<button type="button" data-pane="${k}" aria-pressed="${k === pane}">${e(n)}</button>`).join("")}</div>
     <div data-panel="course" ${pane === "course" ? "" : "hidden"}>${lessonList(c, co, st, all)}</div><div data-panel="topics" ${pane === "topics" ? "" : "hidden"}>${window.Play.topicList()}</div>
     <p class="muted" data-none hidden>No lesson matches that. Try a shorter word.</p>`;
   const wireFinder = (box, pane) => {
@@ -146,14 +146,34 @@
   };
   const nextCard = (c, nx) => nx ? `<a class="anext" href="${hrefOf(c, nx)}"><span><small>${nx.kind === "lesson" && nx.started ? "Carry on" : "Next"} · ${e(nx.module)}</small><b>${e(nx.title)}</b></span><span class="btn">${nx.kind === "lesson" ? (nx.started ? "Carry on" : "Start") : "Open"}</span></a>` : "";
 
+  // ---------- every course on one page: click one, and its lessons show ----------
+  const coursesPage = async () => {
+    page("courses"); await load();
+    const card = (x) => `<a class="ccard" href="${x.href}"><b>${e(x.title)}</b><span class="muted">${e(x.about)}</span><span class="cfoot">${bar(x.of ? x.done / x.of : 0, true)}<small class="${x.done === x.of ? "ayes" : "muted"}">${x.done === x.of ? "Done" : x.begun || x.done ? `${x.done} of ${x.of} lessons done` : `${x.of} lessons`}</small></span></a>`;
+    const plan = A.programs[0].years.flatMap((y) => y.courses), full = plan.filter((c) => A.courses[c.id]).map((c) => { const s = A.courses[c.id]; return { href: `#/course/${c.id}`, title: s.title, about: c.about, done: s.done, of: s.lessons, begun: s.started }; });
+    const short = window.Play.courseCards(), later = plan.filter((c) => !A.courses[c.id]);
+    view().innerHTML = `<h1 class="page-title">Courses</h1><p class="sub">Click a course to see all its lessons, what you've done and what's next.</p>
+      <h2>Full courses</h2><p class="muted">Lessons with videos, labs, homework and exams.</p><div class="cgrid">${full.map(card).join("")}</div>
+      <h2>Short courses</h2><p class="muted">Small lessons on one subject. Take them in any order.</p><div class="cgrid">${short.map(card).join("")}</div>
+      <details class="more"><summary>Full courses that aren't written yet (${later.length})</summary><ul class="alessons">${later.map((c) => `<li><a href="#/course/${c.id}"><span><b>${e(c.title)}</b><small class="muted">${e(c.about)}</small></span><span class="muted">Planned</span></a></li>`).join("")}</ul></details>`;
+  };
+  const plannedPage = (c) => {
+    page("courses"); const p = A.programs.flatMap((z) => z.years).flatMap((y) => y.courses).find((z) => z.id === c); if (!p) return D.notFound();
+    const now = (p.starter || []).map((m) => D.course().modules.find((z) => z.id === m)).filter(Boolean);
+    view().innerHTML = `${crumbs(["Courses", "#/courses"], [p.title])}<h1 class="page-title">${e(p.title)}</h1><p class="sub">${e(p.about)}</p>
+      <p class="anote">This full course isn't written yet, so there are no lessons to open.${now.length ? " You can take the short one now." : ""}</p>
+      ${now.map((m) => `<a class="anext" href="#/t/${m.id}"><span><small>Short course, ready now</small><b>${e(m.title)}</b></span><span class="btn">Open</span></a>`).join("")}
+      <h2>What it will cover</h2><ul class="alist">${p.topics.map((x) => `<li>${e(x)}</li>`).join("")}</ul>`;
+  };
+
   // ---------- a course ----------
   const TABS = [["modules", "Lessons"], ["work", "Homework and exams"], ["grades", "Grades"], ["syllabus", "Syllabus"]];
   const coursePage = async (c, tab) => {
-    tab = tab || "modules";
-    page("program");
+    tab = tab || "modules"; if (!A) await load(); if (!A.courses[c]) return plannedPage(c);
+    page("courses");
     const [co, st] = await Promise.all([course(c), stateOf(c)]);
     const g = st.grades, mod = (id) => co.modules.find((m) => m.id === id), nx = st.next;
-    const head = `${crumbs(["Program", "#/program"], [co.title])}<p class="mono muted acode">${e(co.code)} · ${co.credits} credits</p><h1 class="page-title">${e(co.title)}</h1><p class="sub">${e(co.subtitle)}</p>
+    const head = `${crumbs(["Courses", "#/courses"], [co.title])}<p class="mono muted acode">${e(co.code)} · ${co.credits} credits</p><h1 class="page-title">${e(co.title)}</h1><p class="sub">${e(co.subtitle)}</p>
       ${g.passed ? `<p class="anote ok">You passed this course with ${g.letter}${g.tested_out ? ", by testing out" : ""}.</p>` : ""}
       ${nextCard(c, nx)}
       <nav class="atabs" aria-label="Course pages">${TABS.map(([k, n]) => `<a href="#/course/${c}/${k}" ${k === tab ? 'aria-current="page"' : ""}>${n}</a>`).join("")}</nav>`;
@@ -170,7 +190,7 @@
         <h2>What you need besides this page</h2><p>Nothing. There are no books to buy and no pages to read somewhere else. Only the videos come from outside, and they play right in the lesson.</p>
         <h2>What this course is based on</h2><p>We compared the topics with these courses, to be sure that nothing important is missing. You don't have to look at them.</p><ul class="alist">${co.compare.map((x) => `<li>${e(x.title)}</li>`).join("")}</ul>`;
     } else if (tab === "modules") {
-      body = lessonList(c, co, st, true);
+      body = lessonList(c, co, st);
     } else if (tab === "work") {
       const best = (k, r) => Math.max(-1, ...st.attempts.filter((x) => x.kind === k && x.ref === r && x.submitted).map((x) => x.score));
       const row = (href, title, small, right) => `<li><a href="${href}"><span><b>${e(title)}</b><small class="muted">${small}</small></span><span class="muted">${right}</span></a></li>`;
@@ -503,6 +523,7 @@
 
   const route = async (h) => {
     const [a, b, c, d] = h.split("/").map(decodeURIComponent);
+    if (a === "courses") return coursesPage();
     if (a === "lessons") return lessonsPage(b === "topics" ? "topics" : "course");
     if (a === "program") return program(); if (a === "record") return record();
     if (a === "quick") return b ? session(b, c || null) : quickHome();
@@ -515,7 +536,7 @@
   };
   window.Academy = {
     mount(d) { D = d; document.addEventListener("click", (ev) => { if (ev.target.closest("[data-all]")) openList(); }); document.addEventListener("keydown", (ev) => { if (keyFn) keyFn(ev); }); addEventListener("pagehide", () => { if (saver) saver(); }); },
-    is: (h) => /^(lessons|program|record|quick|attempt|course|a|hw|project|report|test)(\/|$)/.test(h), route, home, describe,
+    is: (h) => /^(courses|lessons|program|record|quick|attempt|course|a|hw|project|report|test)(\/|$)/.test(h), route, home, describe,
     stop() { closeList(); clearInterval(clock); keyFn = null; if (saver) { saver(); saver = null; } },
   };
 })();

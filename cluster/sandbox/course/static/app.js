@@ -166,13 +166,13 @@
      small tabs under the bar (hidden on lessons and the full-screen Feed). */
   const SECTIONS = {
     home: [],
-    learn: [["lessons", "All lessons", "#/lessons"], ["program", "Program", "#/program"], ["record", "Your record", "#/record"], ["topics", "Topic lessons", "#/lessons/topics"], ["videos", "Watch-alongs", "#/videos"]],
+    learn: [["courses", "All courses", "#/courses"], ["lessons", "Find a lesson", "#/lessons"], ["program", "Four-year plan", "#/program"], ["record", "Your record", "#/record"], ["videos", "Watch-alongs", "#/videos"]],
     practice: [["labs", "Hands-on labs", "#/labs"], ["challenges", "Break/fix incidents", "#/challenges"]],
     review: [["quick", "Quick study", "#/quick"], ["feed", "Feed", "#/feed"], ["reps", "Easy reps", "#/reps"], ["review", "Quiz review", "#/review"]],
     plan: [["menu", "Everything", "#/menu"], ["roadmap", "Roadmap", "#/roadmap"], ["certs", "Free certs", "#/certs"], ["event", "Event", "#/event"]],
   };
   /* Menu: every page on the site, on one screen, each with a line on what it's for. */
-  const ABOUT = { lessons: "Your course: every lesson, and what's done", program: "The four-year plan and its courses", record: "Grades, and what you've mastered", topics: "Shorter lessons on all of DevOps", videos: "Videos with practice after them",
+  const ABOUT = { courses: "Pick a course and see its lessons", lessons: "Search every lesson in every course", program: "Which course comes when", record: "Grades, and what you've mastered", videos: "Videos with practice after them",
     labs: "Step by step in a real terminal", challenges: "Something's broken. Find it and fix it", quick: "Five minutes, good on a phone", feed: "Cards to scroll", reps: "One-tap questions", review: "Questions you missed in topic lessons",
     roadmap: "The order to learn things in", certs: "Free certificates worth having", event: "Quests over the winter break" };
   const menuPage = () => {
@@ -281,7 +281,7 @@
         return `<h2>Free certifications <a class="h2link fine" href="#/certs">all ${cs.length} →</a></h2>
         <div class="lessons">${left.slice(0, 4).map((c) => `<a class="card lesson-row" href="#/certs"><span class="st"></span><span><b>${esc(c.title)}</b><br><small>${esc(c.by)} · ${esc(c.read || "")}</small></span><span class="muted">→</span></a>`).join("")}</div>
         <p style="margin:12px 0 0"><a class="btn" href="#/certs">See all ${cs.length} free certs →</a> <span class="muted">${cs.length - left.length} earned</span></p>`; })()}
-      <h2>The path <a class="h2link fine" href="#/topics">all topics →</a></h2>
+      <h2>The path <a class="h2link fine" href="#/courses">all courses →</a></h2>
       ${window.Play.stagesList()}
       <div class="stats">
         <div class="card stat"><div class="n">Level ${st.level}</div><div class="l">${st.level_xp} / ${st.level_need} XP to the next · ${st.xp} total</div><div class="bar"><i style="width:${Math.round((100 * st.level_xp) / st.level_need)}%"></i></div></div>
@@ -311,7 +311,7 @@
   const lesson = async (key) => {
     const x = find(key);
     if (!x) return notFound();
-    setNav("topics");
+    setNav("courses");
     const { m, l, mi, li } = x;
     if (!isOpen(key)) {
       lessonPage(false);
