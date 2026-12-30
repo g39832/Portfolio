@@ -68,24 +68,14 @@
         <div class="bar ok"><i style="width:${all.length ? Math.round((100 * d) / all.length) : 0}%"></i></div></span>
       <span class="pct">${d}/${all.length}</span></a>`; }).join("")}</div>`;
 
-  // ---------- #/topics ----------
-  const topics = () => {
-    stop(); D.setNav("topics"); D.lessonPage(false);
-    D.view.innerHTML = `<p class="eyebrow">Learn</p><h1 class="page-title">Topics</h1>
-      <p class="sub">In the order code travels: from your terminal, into git, into a container, through a pipeline, onto a cluster, and into production where it has to keep running. Every topic is open, so start wherever you like.</p>
-      ${stages().map((s, si) => `<section class="stage">
-        <div class="stage-head"><span class="eyebrow">Step ${si + 1}</span><h2>${D.esc(s.title)}</h2>${s.say ? `<p class="muted">${D.esc(s.say)}</p>` : ""}${labLinks(s.labs)}</div>
-      <div class="topics">${s.ms.map((m) => { const i = ordered().indexOf(m);
-        const all = lessonsOf(m), d = all.filter((x) => done(x.key)).length, b = boss(m.id), f = feedOf(m.id);
-        const chs = challengesOf(m.id), md = chs.filter((c) => medalOf(c.id)).length;
-        return `<a class="card topic ${b.beaten ? "beaten" : ""}" href="#/t/${m.id}">
-          <span class="tnum">${b.beaten ? "★" : i + 1}</span>
-          <span class="tbody"><b>${D.esc(m.title)}</b><small>${D.esc(m.summary || "")}</small>
-            <span class="tmeta"><span>${d}/${all.length} lessons</span><span>${f.learned}/${f.total} cards</span><span>${md}/${chs.length} incidents</span>
-            <span class="${b.beaten ? "ok" : ""}">${b.beaten ? "Boss beaten" : b.quiz || b.task ? "Boss half done" : "Boss waiting"}</span></span>
-            <div class="bar ok"><i style="width:${all.length ? Math.round((100 * d) / all.length) : 0}%"></i></div></span></a>`;
-      }).join("")}</div></section>`).join("")}`;
-  };
+  // ---------- #/topics: every topic opens in place, so a lesson is one tap away ----------
+  const topicList = () => { let n = 0; return stages().map((s) => `<h3 class="astage">${D.esc(s.title)}</h3>${s.ms.map((m) => {
+    const all = lessonsOf(m), d = all.filter((x) => done(x.key)).length;
+    return `<details class="amod"><summary><span class="mono muted">${++n}</span><b>${D.esc(m.title)}</b><span class="${all.length && d === all.length ? "ayes" : "muted"}">${d} of ${all.length} done</span></summary>
+      <ul class="alessons">${all.map(({ l, key }) => { const p = S().progress.lessons[key], ok = done(key);
+        return `<li><a href="#/l/${key}"><span><b>${D.esc(l.title)}</b><small class="muted">${l.walk.length} small steps</small></span><span class="${ok ? "ayes" : "muted"}">${ok ? "Done" : p && (p.walk || p.read) ? "Started" : "Not started"}</span></a></li>`; }).join("")}
+      <li><a href="#/t/${m.id}"><span><b>Practice for this topic</b><small class="muted">The lab, broken things to fix, and the boss level</small></span><span class="muted">Open</span></a></li></ul></details>`; }).join("")}`).join(""); };
+  const topics = () => { location.replace("#/lessons/topics"); };
 
   const rankCard = (st) => {
     const nx = st.next_rank;
@@ -107,7 +97,7 @@
     const res = (C().resources || {})[mid] || [], rd = S().progress.resources || {};
     const stage = (C().roadmap || []).findIndex((s) => s.modules.includes(mid));
     const ord = ordered(), oi = ord.indexOf(m), prev = ord[oi - 1], nxt = ord[oi + 1];
-    D.view.innerHTML = `${topicStrip(mid)}
+    D.view.innerHTML = `<div class="crumbs"><button type="button" class="btn ghost small" data-all>All lessons</button><a href="#/lessons/topics">Topic lessons</a></div>${topicStrip(mid)}
       <p class="eyebrow">Topic ${oi + 1} of ${ord.length}${stage >= 0 ? ` · <a href="#/roadmap/${C().roadmap[stage].id}">Roadmap stage ${stage + 1}</a>` : ""}</p>
       <h1 class="page-title">${D.esc(m.title)}</h1><p class="sub">${D.esc(m.summary || "")}</p>
       <div class="hubstats">
@@ -215,7 +205,7 @@
     D.setNav("challenges"); D.lessonPage(true); D.showTab("lesson"); D.setTerm(c.lab);
     const paint = (result) => {
       const s = chState(id), running = !!s.started, md_ = medalOf(id), hintsOpen = running ? s.hints || 0 : 0;
-      D.view.innerHTML = `<div class="crumbs"><a href="#/challenges">Incidents</a><span>/</span><a href="#/t/${m.id}">${D.esc(m.title)}</a>${c.boss ? `<span>/</span><a href="#/boss/${m.id}">Boss</a>` : ""}</div>
+      D.view.innerHTML = `<div class="crumbs"><button type="button" class="btn ghost small" data-all>All lessons</button><a href="#/challenges">Incidents</a><span>/</span><a href="#/t/${m.id}">${D.esc(m.title)}</a>${c.boss ? `<span>/</span><a href="#/boss/${m.id}">Boss</a>` : ""}</div>
         <div class="pager ${running ? "firing" : ""}"><span class="pg-label">${running ? "FIRING" : md_ ? "RESOLVED" : "PAGE"}</span><span class="pg-text">${D.esc(c.alert || c.title)}</span></div>
         <h1 class="page-title">${D.esc(c.title)}</h1>
         <div class="chmeta">${levelDots(c.level)}<span>${LEVELS[c.level]}${c.boss ? " · boss" : ""}</span><span>par ${c.par} min</span><span>terminal: ${D.esc(D.labName(c.lab))}</span>
@@ -310,7 +300,7 @@
     D.setNav("topics"); D.lessonPage(false);
     const b = boss(mid), bc = (C().challenges || []).find((c) => c.module === mid && c.boss);
     const n = Math.min(C().boss_pools[mid] || 0, mid === "capstone" ? 15 : 10), need = Math.ceil(n * 0.8);
-    D.view.innerHTML = `<div class="crumbs"><a href="#/topics">Topics</a><span>/</span><a href="#/t/${mid}">${D.esc(m.title)}</a></div>
+    D.view.innerHTML = `<div class="crumbs"><button type="button" class="btn ghost small" data-all>All lessons</button><a href="#/topics">Topics</a><span>/</span><a href="#/t/${mid}">${D.esc(m.title)}</a></div>
       <p class="eyebrow">Boss level${mid === "capstone" ? " · the final exam" : ""}</p>
       <h1 class="page-title">${b.beaten ? "★ " : ""}${D.esc(m.badge || m.title)}</h1>
       <p class="sub">${b.beaten ? "Beaten. The gold badge is yours, and it counts toward your rank." : `Win both halves to earn the gold <b>${D.esc(m.badge || m.title)}</b> badge and move up a rank.`}</p>
@@ -371,5 +361,5 @@
       el.textContent = mmss(left); el.parentElement.classList.toggle("over", left < 30); if (left <= 0) submit(); }, 500);
   };
 
-  window.Play = { mount: (d) => { D = d; }, topics, hub, certs, board, challenge, bossPage, stop, rankCard: () => rankCard(S().stats), topicStrip, stagesList };
+  window.Play = { topicList, mount: (d) => { D = d; }, topics, hub, certs, board, challenge, bossPage, stop, rankCard: () => rankCard(S().stats), topicStrip, stagesList };
 })();

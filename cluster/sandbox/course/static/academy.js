@@ -27,7 +27,7 @@
   };
   const hrefOf = (c, x) => !x ? `#/course/${c}` : x.kind === "lesson" ? `#/a/${c}/${x.ref}/${x.part || "start"}` : x.kind === "homework" ? `#/hw/${c}/${x.ref}`
     : x.kind === "report" ? `#/report/${c}/${x.ref}` : x.kind === "project" ? `#/project/${c}` : `#/test/${c}/${x.kind}/${x.ref}`;
-  const crumbs = (...xs) => `<div class="crumbs">${xs.map(([label, href]) => href ? `<a href="${href}">${e(label)}</a>` : `<span>${e(label)}</span>`).join("<span>/</span>")}</div>`;
+  const crumbs = (...xs) => `<nav class="abar" aria-label="Where you are"><button type="button" class="btn ghost small" data-all>All lessons</button><div class="crumbs">${xs.map(([label, href]) => href ? `<a href="${href}">${e(label)}</a>` : `<span>${e(label)}</span>`).join("<span>/</span>")}</div></nav>`;
   const page = (nav, lab) => { D.setNav(nav); D.lessonPage(!!lab); if (lab) { D.showTab("lesson"); D.setTerm(lab); } };
 
   // ---------- questions, used by quizzes, tests, exams and quick study ----------
@@ -54,6 +54,7 @@
     const all = p.years.flatMap((y) => y.courses), credits = all.reduce((n, c) => n + c.credits, 0);
     const earned = all.filter((c) => A.courses[c.id] && A.courses[c.id].passed).reduce((n, c) => n + c.credits, 0);
     view().innerHTML = `<h1 class="page-title">${e(p.title)}</h1><p class="sub">${e(p.subtitle)}.</p>
+      ${nextCard(current(), A.courses[current()].next)}
       <div class="prose">${md(p.about)}</div>
       <p class="anote">${e(p.note)}</p>
       <p class="muted">${plural(all.length, "course")} · ${credits} credits · ${earned} earned · <a href="#/record">Your record</a></p>
@@ -103,32 +104,61 @@
           <li><a href="#/test/${c}/test/${m.id}"><span><b>Module test</b><small class="muted">10 questions, 80% to pass</small></span><span class="${ms.test ? "ayes" : "muted"}">${ms.test ? "Passed" : "Not taken"}</span></a></li></ul></details>`; }).join("")}`;
   };
 
-  /* The whole list, opened over the lesson, so you never have to leave to see where you are. */
+  /* The lesson finder: search, this course's lessons, and the topic lessons. The Lessons page shows it, and every
+     "All lessons" button opens the same thing over the page you're on. */
+  const finderHtml = (c, co, st, pane, all) => `<input type="search" class="ain afind" placeholder="Find a lesson, like permissions or docker" aria-label="Find a lesson" autocomplete="off" spellcheck="false">
+    <div class="aswitch" role="group" aria-label="Which lessons">${[["course", co.title], ["topics", "Topic lessons"]].map(([k, n]) => `<button type="button" data-pane="${k}" aria-pressed="${k === pane}">${e(n)}</button>`).join("")}</div>
+    <div data-panel="course" ${pane === "course" ? "" : "hidden"}>${lessonList(c, co, st, all)}</div><div data-panel="topics" ${pane === "topics" ? "" : "hidden"}>${window.Play.topicList()}</div>
+    <p class="muted" data-none hidden>No lesson matches that. Try a shorter word.</p>`;
+  const wireFinder = (box, pane) => {
+    const show = (all) => { $$("[data-panel]", box).forEach((p) => { p.hidden = !all && p.dataset.panel !== pane; }); $$("[data-pane]", box).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.pane === pane))); };
+    const groups = $$("details.amod", box), was = groups.map((d) => d.open);
+    on("[data-pane]", "click", (b) => { pane = b.dataset.pane; $(".afind", box).value = ""; find(""); }, box);
+    const find = (q) => {
+      q = q.trim().toLowerCase(); show(!!q); let hits = 0;
+      groups.forEach((d, k) => { const name = $("summary b", d).textContent.toLowerCase().includes(q); let n = 0;
+        $$("li", d).forEach((li) => { const ok = !q || name || $("b", li).textContent.toLowerCase().includes(q); li.hidden = !ok; if (ok) n++; });
+        d.hidden = !!q && (!n || d.classList.contains("askip")); d.open = q ? !d.hidden : was[k]; if (!d.hidden) hits += n; });
+      $("[data-none]", box).hidden = !q || hits > 0;
+    };
+    $(".afind", box).addEventListener("input", (ev) => find(ev.target.value));
+  };
   let drawer = null;
   const closeList = () => { if (drawer) { drawer.remove(); drawer = null; } };
-  const openList = async (c, co, id) => {
-    let st; try { st = await stateOf(c); } catch (_) { return fail(); }
-    closeList(); drawer = document.createElement("dialog"); drawer.className = "adrawer"; drawer.setAttribute("aria-label", "All lessons");
-    drawer.innerHTML = `<div class="adrawer-top"><b>All lessons</b><button type="button" class="btn ghost small" data-close>Close</button></div>${lessonList(c, co, st)}`;
-    document.body.append(drawer); drawer.showModal();
-    drawer.addEventListener("click", (ev) => { if (ev.target === drawer || ev.target.closest("[data-close], a")) closeList(); });
-    drawer.addEventListener("close", closeList);
-    const me = $(`a[href^="#/a/${c}/${id}"]:not([href$="/watch"])`, drawer);
-    if (me) { me.closest("details").open = true; me.setAttribute("aria-current", "page"); me.scrollIntoView({ block: "center" }); }
+  const openList = async () => {
+    const h = location.hash.split("/"), topic = /^(t|m|l|boss|c|topics)$/.test(h[1]); let c, co, st;
+    try { if (!A) await load(); c = current(); [co, st] = await Promise.all([course(c), stateOf(c)]); } catch (_) { return fail(); }
+    closeList(); const d = drawer = document.createElement("dialog"), pane = topic ? "topics" : "course"; d.className = "adrawer"; d.setAttribute("aria-label", "All lessons");
+    const me0 = topic ? (h[1] === "l" ? `#/l/${h[2]}/${h[3]}` : `#/t/${h[2]}`) : h[1] === "a" ? `#/a/${h[2]}/${h[3]}` : null;
+    d.innerHTML = `<div class="adrawer-top"><b>All lessons</b><button type="button" class="btn ghost small" data-close>Close</button></div>${finderHtml(c, co, st, pane)}`;
+    const me = me0 && $$("li a", d).find((a) => { const x = a.getAttribute("href"); return !a.closest(".askip") && (x === me0 || x.startsWith(me0 + "/")); });
+    if (me) { me.closest("details").open = true; if (h[1] === "a" || h[1] === "l") me.setAttribute("aria-current", "page"); }
+    document.body.append(d); d.showModal(); wireFinder(d, pane);
+    d.addEventListener("click", (ev) => { if (ev.target === d || ev.target.closest("[data-close], a")) closeList(); });
+    d.addEventListener("close", () => { if (drawer === d) closeList(); });
+    if (me) me.scrollIntoView({ block: "center" });
   };
+  const lessonsPage = async (pane) => {
+    page("lessons"); await load(); const c = current(), [co, st] = await Promise.all([course(c), stateOf(c)]), nx = st.next;
+    view().innerHTML = `<h1 class="page-title">Lessons</h1>${nextCard(c, nx)}${finderHtml(c, co, st, pane)}
+      <p><a href="#/course/${c}/work">Homework and exams</a> · <a href="#/course/${c}/grades">Grades</a> · <a href="#/program">The whole program</a></p>`;
+    wireFinder(view(), pane);
+  };
+  const nextCard = (c, nx) => nx ? `<a class="anext" href="${hrefOf(c, nx)}"><span><small>${nx.kind === "lesson" && nx.started ? "Carry on" : "Next"} · ${e(nx.module)}</small><b>${e(nx.title)}</b></span><span class="btn">${nx.kind === "lesson" ? (nx.started ? "Carry on" : "Start") : "Open"}</span></a>` : "";
 
   // ---------- a course ----------
-  const TABS = [["", "Syllabus"], ["modules", "Modules"], ["work", "Assignments"], ["grades", "Grades"]];
+  const TABS = [["modules", "Lessons"], ["work", "Homework and exams"], ["grades", "Grades"], ["syllabus", "Syllabus"]];
   const coursePage = async (c, tab) => {
-    page(tab === "modules" ? "lessons" : "program");
+    tab = tab || "modules";
+    page("program");
     const [co, st] = await Promise.all([course(c), stateOf(c)]);
     const g = st.grades, mod = (id) => co.modules.find((m) => m.id === id), nx = st.next;
     const head = `${crumbs(["Program", "#/program"], [co.title])}<p class="mono muted acode">${e(co.code)} · ${co.credits} credits</p><h1 class="page-title">${e(co.title)}</h1><p class="sub">${e(co.subtitle)}</p>
       ${g.passed ? `<p class="anote ok">You passed this course with ${g.letter}${g.tested_out ? ", by testing out" : ""}.</p>` : ""}
-      ${nx ? `<a class="anext" href="${hrefOf(c, nx)}"><span><small>${nx.kind === "lesson" && nx.started ? "Carry on" : "Next"} · ${e(nx.module)}</small><b>${e(nx.title)}</b></span><span class="btn">${nx.kind === "lesson" ? (nx.started ? "Carry on" : "Start") : "Open"}</span></a>` : ""}
-      <nav class="atabs" aria-label="Course pages">${TABS.map(([k, n]) => `<a href="#/course/${c}${k ? "/" + k : ""}" ${k === (tab || "") ? 'aria-current="page"' : ""}>${n}</a>`).join("")}</nav>`;
+      ${nextCard(c, nx)}
+      <nav class="atabs" aria-label="Course pages">${TABS.map(([k, n]) => `<a href="#/course/${c}/${k}" ${k === tab ? 'aria-current="page"' : ""}>${n}</a>`).join("")}</nav>`;
     let body = "";
-    if (!tab) {
+    if (tab === "syllabus") {
       body = `<div class="prose">${md(co.about)}</div>
         <h2>What you'll be able to do</h2><ul class="alist">${co.objectives.map((o) => `<li>${t(o)}</li>`).join("")}</ul>
         <p><b>Before you start:</b> ${e(co.prerequisites)}</p>
@@ -171,13 +201,12 @@
     D.api("academy-place", { course: c, lesson: id, part }).catch(() => {});
     const m = co.modules.find((x) => x.id === l.module), all = co.modules.flatMap((x) => x.lessons), i = PARTS.findIndex(([k]) => k === part);
     const at = all.findIndex((z) => z.id === id), hop = (l2, word) => l2 ? `<a href="#/a/${c}/${l2.id}" title="${e(l2.title)}">${word}</a>` : `<span class="muted">${word}</span>`;
-    view().innerHTML = `<nav class="abar" aria-label="Lessons"><button type="button" class="btn ghost small" data-all>All lessons</button><span class="muted">Lesson ${at + 1} of ${all.length}</span><span class="ahop">${hop(all[at - 1], "Previous")}${hop(all[at + 1], "Next")}</span></nav>
+    view().innerHTML = `<nav class="abar only" aria-label="Lessons"><button type="button" class="btn ghost small" data-all>All lessons</button><span class="muted">Lesson ${at + 1} of ${all.length}</span><span class="ahop">${hop(all[at - 1], "Previous")}${hop(all[at + 1], "Next")}</span></nav>
       <p class="muted fine amodname">${e(m.title)}</p>
       <h1 class="page-title alt">${e(l.title)}</h1>
       <nav class="aparts" aria-label="Parts of this lesson">${PARTS.map(([k, n]) => `<a href="#/a/${c}/${id}/${k}" ${k === part ? 'aria-current="step"' : ""} class="${have.includes(k) ? "done" : ""}">${n}${have.includes(k) ? "<span> done</span>" : ""}</a>`).join("")}</nav>
       <p class="muted fine aabout">Part ${i + 1} of 5: ${PART_ABOUT[part]}</p><div id="apart"></div>`;
     const x = { c, id, l, st, co, m, have, box: $("#apart"), part, next: PARTS[i + 1] && PARTS[i + 1][0], after: all[all.findIndex((z) => z.id === id) + 1] };
-    $("[data-all]").addEventListener("click", () => openList(c, co, id));
     ({ start: partStart, watch: partWatch, read: partRead, do: partDo, prove: partProve })[part](x);
   };
   const goNext = (x) => x.next ? `<a class="btn" href="#/a/${x.c}/${x.id}/${x.next}">Go on to ${PARTS.find((p) => p[0] === x.next)[1]}</a>` : "";
@@ -289,14 +318,14 @@
   const homework = async (c, id) => {
     const [co, st] = await Promise.all([course(c), stateOf(c)]), h = co.homework.find((z) => z.id === id); if (!h) return D.notFound();
     page("program", "campus");
-    view().innerHTML = `${crumbs([co.title, `#/course/${c}`], ["Assignments", `#/course/${c}/work`], ["Homework"])}<h1 class="page-title alt">${e(h.title)}</h1><p class="muted">About ${h.minutes} minutes. No hints. Each part you finish counts.</p><div class="prose">${md(h.about)}</div><div data-tasks></div>
+    view().innerHTML = `${crumbs([co.title, `#/course/${c}`], ["Homework and exams", `#/course/${c}/work`], ["Homework"])}<h1 class="page-title alt">${e(h.title)}</h1><p class="muted">About ${h.minutes} minutes. No hints. Each part you finish counts.</p><div class="prose">${md(h.about)}</div><div data-tasks></div>
       <div class="adone" hidden><p><b>All parts are done.</b></p><a class="btn" href="#/course/${c}">Back to the course</a></div>`;
     taskBox(c, `h:${id}`, h.tasks, st, $("[data-tasks]"), () => { $(".adone").hidden = false; });
   };
   const project = async (c) => {
     const [co, st] = await Promise.all([course(c), stateOf(c)]), p = co.project;
     page("program", "campus");
-    view().innerHTML = `${crumbs([co.title, `#/course/${c}`], ["Assignments", `#/course/${c}/work`], ["Final project"])}<h1 class="page-title alt">${e(p.title)}</h1><div class="prose">${md(p.about)}${md(p.brief)}</div><h2>What the owner needs</h2><div data-tasks></div>
+    view().innerHTML = `${crumbs([co.title, `#/course/${c}`], ["Homework and exams", `#/course/${c}/work`], ["Final project"])}<h1 class="page-title alt">${e(p.title)}</h1><div class="prose">${md(p.about)}${md(p.brief)}</div><h2>What the owner needs</h2><div data-tasks></div>
       <h2>The write-up</h2><div class="prose">${md(p.writeup)}</div><div class="adone" hidden><p><b>Every goal is met.</b> Keep the runbook. It belongs in your portfolio.</p><a class="btn" href="#/course/${c}">Back to the course</a></div>`;
     taskBox(c, "p", p.tasks, st, $("[data-tasks]"), () => { $(".adone").hidden = false; });
   };
@@ -305,7 +334,7 @@
     page("program");
     const saved = st.reports[id] || {}, texts = {}; let dirty = false;
     (saved.text || "").split(/^## /m).forEach((s) => { const k = s.indexOf("\n"); if (k > 0) texts[s.slice(0, k).trim()] = s.slice(k + 1).trim(); });
-    view().innerHTML = `${crumbs([co.title, `#/course/${c}`], ["Assignments", `#/course/${c}/work`], ["Lab report"])}<h1 class="page-title alt">${e(r.title)}</h1><div class="prose">${md(r.about)}</div>
+    view().innerHTML = `${crumbs([co.title, `#/course/${c}`], ["Homework and exams", `#/course/${c}/work`], ["Lab report"])}<h1 class="page-title alt">${e(r.title)}</h1><div class="prose">${md(r.about)}</div>
       <form id="arep">${r.sections.map((s, i) => `<label class="asec"><b>${e(s.title)}</b><span class="muted">${t(s.ask)}</span><textarea class="ain" rows="6" data-s="${i}">${e(texts[s.title] || "")}</textarea></label>`).join("")}
       <p class="muted fine"><span data-words></span> · <span data-saved>${saved.text ? "Saved" : "It saves by itself while you write"}</span></p>
       <h2>Mark it yourself</h2><p>Read your report once more, as if a stranger had written it. Be honest: the marks count for the grade, but the real use is seeing what's missing.</p>
@@ -334,7 +363,7 @@
     const facts = kind === "exam" ? [`${x.questions} questions, and ${x.goals} goals on your server`, `${x.minutes} minutes. The clock keeps running if you close the page`, `${Math.round(x.pass * 100)}% to pass. Questions count 60%, goals 40%`, "You can take it again, with other questions and values. Your best result counts"]
       : kind === "test" ? ["7 questions on this module, and 3 on earlier ones", "No time limit", "80% to pass. Each try has new questions"] : ["6 questions, and one task on your server", "No hints", "You need 80%, and the task has to work"];
     const about = kind === "exam" ? x.about : kind === "test" ? "A look back at the whole module, before you go on." : "You passed the test a while ago. This shows whether it stayed.";
-    view().innerHTML = `${crumbs([co.title, `#/course/${c}`], [kind === "exam" ? "Exams" : "Modules", `#/course/${c}/${kind === "exam" ? "work" : "modules"}`], [title])}<h1 class="page-title alt">${e(title)}</h1><div class="prose">${md(about)}</div><ul class="alist">${facts.map((z) => `<li>${z}</li>`).join("")}</ul>
+    view().innerHTML = `${crumbs([co.title, `#/course/${c}`], [kind === "exam" ? "Exams" : "Lessons", `#/course/${c}/${kind === "exam" ? "work" : "modules"}`], [title])}<h1 class="page-title alt">${e(title)}</h1><div class="prose">${md(about)}</div><ul class="alist">${facts.map((z) => `<li>${z}</li>`).join("")}</ul>
       ${wait ? `<p class="anote">${ms.mastery_from ? `This opens on ${day(ms.mastery_from)}. The wait is the point: it shows what stayed.` : "Pass the module test first. This opens a week later."}</p>` : `<div class="row"><button type="button" class="btn" id="abegin">${open ? "Carry on" : old.length ? "Take it again" : "Begin"}</button><span class="result" role="status"></span></div>`}
       ${kind === "exam" && !open ? '<p class="muted fine">The goals need a terminal, so take exams at a computer.</p>' : ""}
       ${old.length ? `<h2>Earlier tries</h2><ul class="alessons">${old.slice().reverse().map((a) => `<li><a href="#/attempt/${a.id}"><span><b>${pct(a.score)}</b><small class="muted">${day(a.submitted)}</small></span><span class="muted">Look at it</span></a></li>`).join("")}</ul>` : ""}`;
@@ -474,7 +503,7 @@
 
   const route = async (h) => {
     const [a, b, c, d] = h.split("/").map(decodeURIComponent);
-    if (a === "lessons") { await load(); return coursePage(current(), "modules"); }
+    if (a === "lessons") return lessonsPage(b === "topics" ? "topics" : "course");
     if (a === "program") return program(); if (a === "record") return record();
     if (a === "quick") return b ? session(b, c || null) : quickHome();
     if (a === "attempt") return attemptPage(+b);
@@ -485,7 +514,7 @@
     } catch (x) { if (/ 404$/.test(x.message)) return D.notFound(); throw x; }
   };
   window.Academy = {
-    mount(d) { D = d; document.addEventListener("keydown", (ev) => { if (keyFn) keyFn(ev); }); addEventListener("pagehide", () => { if (saver) saver(); }); },
+    mount(d) { D = d; document.addEventListener("click", (ev) => { if (ev.target.closest("[data-all]")) openList(); }); document.addEventListener("keydown", (ev) => { if (keyFn) keyFn(ev); }); addEventListener("pagehide", () => { if (saver) saver(); }); },
     is: (h) => /^(lessons|program|record|quick|attempt|course|a|hw|project|report|test)(\/|$)/.test(h), route, home, describe,
     stop() { closeList(); clearInterval(clock); keyFn = null; if (saver) { saver(); saver = null; } },
   };

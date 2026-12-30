@@ -166,7 +166,7 @@
      small tabs under the bar (hidden on lessons and the full-screen Feed). */
   const SECTIONS = {
     home: [],
-    learn: [["lessons", "All lessons", "#/lessons"], ["program", "Program", "#/program"], ["record", "Your record", "#/record"], ["topics", "Topic lessons", "#/topics"], ["videos", "Watch-alongs", "#/videos"]],
+    learn: [["lessons", "All lessons", "#/lessons"], ["program", "Program", "#/program"], ["record", "Your record", "#/record"], ["topics", "Topic lessons", "#/lessons/topics"], ["videos", "Watch-alongs", "#/videos"]],
     practice: [["labs", "Hands-on labs", "#/labs"], ["challenges", "Break/fix incidents", "#/challenges"]],
     review: [["quick", "Quick study", "#/quick"], ["feed", "Feed", "#/feed"], ["reps", "Easy reps", "#/reps"], ["review", "Quiz review", "#/review"]],
     plan: [["menu", "Everything", "#/menu"], ["roadmap", "Roadmap", "#/roadmap"], ["certs", "Free certs", "#/certs"], ["event", "Event", "#/event"]],
@@ -331,7 +331,9 @@
     const seen = new Set(), known = l.walk.flatMap((w) => w.parts || []).filter(([a]) => !seen.has(a) && seen.add(a));
     const real = /^\*\*Do it on a real app:\*\*[^\n]*/m.exec(l.deep || "");
     view.innerHTML = `
-      <div class="crumbs"><a href="#/topics">Topics</a><span>/</span><a href="#/t/${m.id}">${esc(m.title)}</a><span>/</span><span>Lesson ${li + 1} of ${m.lessons.length}</span></div>
+      <nav class="abar only" aria-label="Lessons"><button type="button" class="btn ghost small" data-all>All lessons</button><span class="muted">Lesson ${li + 1} of ${m.lessons.length}</span>
+        <span class="ahop">${[[all[idx - 1], "Previous"], [nextL, "Next"]].map(([y, w]) => y ? `<a href="#/l/${y.key}" title="${esc(y.l.title)}">${w}</a>` : `<span class="muted">${w}</span>`).join("")}</span></nav>
+      <p class="fine amodname"><a href="#/t/${m.id}">${esc(m.title)}</a></p>
       <h1 class="page-title">${esc(l.title)}</h1>
       <div class="row muted" style="font-size:14px">${hasQuiz ? `About ${l.minutes || 10} min · ` : ""}${l.walk.length} small steps${hasQuiz ? ` · ${l.quiz.length} questions` : ""}
         <button type="button" class="btn ghost small open-term">Show terminal</button></div>
