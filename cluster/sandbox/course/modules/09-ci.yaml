@@ -78,13 +78,6 @@ lessons:
       - Stages: build → test → package → deploy → verify; any failure stops the line.
       - Fail fast, build once, keep it reproducible, keep it in Git.
       - A pipeline is commands with exit codes; `set -e` stops at the first failure.
-    sources:
-      - title: Martin Fowler, continuous integration
-        url: https://martinfowler.com/articles/continuousIntegration.html
-      - title: GitHub Docs, about continuous integration
-        url: https://docs.github.com/en/actions/about-github-actions/about-continuous-integration-with-github-actions
-      - title: Atlassian, continuous integration vs delivery vs deployment
-        url: https://www.atlassian.com/continuous-delivery/principles/continuous-integration-vs-delivery-vs-deployment
     quiz:
       - q: What does CI do?
         choices: [Tests every change automatically, Writes code, Makes coffee]
@@ -100,6 +93,8 @@ lessons:
         why: You fix it and push again.
     tasks:
       - title: A validator step
+        learn: |
+          You know `jq` from the containers lesson. `jq empty FILE` reads the file and prints nothing. It only fails when it's not good JSON. The exit code of the **last** command is the exit code of the script, so the script needs no `if`.
         text: |
           Write an executable `~/scripts/validate.sh` that takes a file path as `$1` and exits **0** if it's valid JSON and **non-zero** if it isn't. (`jq empty FILE` fails on invalid JSON.)
         hints:
@@ -108,6 +103,8 @@ lessons:
         check: "[ -x scripts/validate.sh ] && scripts/validate.sh data/services.json >/dev/null 2>&1 && echo '{bad' > /tmp/ci-bad.json && ! scripts/validate.sh /tmp/ci-bad.json >/dev/null 2>&1; r=$?; rm -f /tmp/ci-bad.json; exit $r"
         solve: "printf '#!/bin/bash\\nset -euo pipefail\\njq empty \"$1\"\\n' > ~/scripts/validate.sh && chmod +x ~/scripts/validate.sh"
       - title: A pipeline script
+        learn: |
+          Remember `shellcheck` from the Bash lessons? It checks scripts for mistakes, and `~/scripts/*.sh` means all of them. With `set -e` at the top, the script stops at the first command that fails. So the last line, `echo "all green"`, is only reached when everything went well.
         text: |
           Write an executable `~/scripts/pipeline.sh` that, with `set -e`, runs **shellcheck on every script in ~/scripts** and then **your validate.sh on data/services.json**, and prints `all green` at the end. It must exit non-zero if any step fails.
         hints:
@@ -165,13 +162,6 @@ lessons:
     live:
       - title: Your cluster, asked with jq
         cmd: "kubectl get pods -A -o json | jq -r '[.items[] | {ns: .metadata.namespace, node: .spec.nodeName}] | group_by(.node) | map({node: .[0].node, pods: length, namespaces: (map(.ns) | unique | length)})'"
-    sources:
-      - title: YAML spec, 1.2.2
-        url: https://yaml.org/spec/1.2.2/
-      - title: jq manual
-        url: https://jqlang.org/manual/
-      - title: yq docs
-        url: https://mikefarah.gitbook.io/yq
     quiz:
       - q: 'In YAML, what does `version: 1.10` turn into?'
         choices: [The string 1.10, The number 1.1, An error, 'The list [1, 10]']
@@ -187,8 +177,17 @@ lessons:
         why: You'll use it with kubectl a lot.
     tasks:
       - mission: Query JSON with jq
+        learn: |
+          Look at the file first. Every service has a `public` that's true or false.
       - mission: Edit YAML with yq
       - mission: Newest version
+        learn: |
+          Two new things:
+
+          - `sort -V` sorts **versions** the right way, so 1.10.0 comes after 1.9.7
+          - `rc` stands for release candidate: nearly finished, not stable yet. `grep -v 'rc'` leaves those out
+
+          The newest is at the end.
 
   - id: actions
     title: GitHub's robot
@@ -244,15 +243,6 @@ lessons:
       - title: Your Portfolio repo's latest CI runs (from GitHub)
         cmd: "curl -fsS 'https://api.github.com/repos/g39832/Portfolio/actions/runs?per_page=6' | jq -r '.workflow_runs[] | \"\\(.conclusion // .status)\\t\\(.name)\\t\\(.head_sha[0:7])\\t\\(.created_at[0:16])\"' | column -t -s $'\\t'"
         note: Every push to main builds your cluster images for arm64 and pushes them to GHCR.
-    sources:
-      - title: GitHub Docs, understanding GitHub Actions
-        url: https://docs.github.com/en/actions/get-started/understand-github-actions
-      - title: GitHub Docs, security hardening (script injection)
-        url: https://docs.github.com/en/actions/reference/security/secure-use
-      - title: actionlint
-        url: https://github.com/rhysd/actionlint
-      - title: Martin Fowler, Continuous Integration
-        url: https://martinfowler.com/articles/continuousIntegration.html
     quiz:
       - q: Where do you put a workflow file?
         choices: [.github/workflows, On the desktop, In the Dockerfile]
@@ -268,9 +258,47 @@ lessons:
         why: It says when.
     tasks:
       - mission: Read the real workflow
+        learn: |
+          A **platform** is a kind of computer: `linux/amd64` for a normal PC, `linux/arm64` for a Pi. `grep platforms FILE` finds the line.
       - mission: Fix the broken workflow
+        learn: |
+          actionlint shows the line number, and often what it should be. Fix one, run it again. What it finds here:
+
+          - a word with a typo, under `on:` and behind `runs-on:`
+          - **the commit message.** Anyone can write anything in there, also a command. So don't put it straight into `run:`. Put it in a box first, and use the box:
+
+          ```
+                  env:
+                    MSG: ${{ github.event.head_commit.message }}
+                  run: echo "testing $MSG"
+          ```
+
+            `${{ ... }}` is how a workflow fills in a value from GitHub
+          - **a version without quotes.** `3.10` turns into the number 3.1. You know this one from the YAML lesson
       - mission: Write a workflow
+        learn: |
+          The whole shape of a workflow, with an **example** that runs one command:
+
+          ```
+          name: Say hi
+          on: push
+          jobs:
+            hello:
+              runs-on: ubuntu-latest
+              steps:
+                - uses: actions/checkout@v5
+                - run: echo hi
+          ```
+
+          Yours has another name, runs at two moments, and runs another command. `ubuntu-latest` is a fresh Linux computer at GitHub. Write it with `nano ~/workflows/lint.yml`.
       - mission: Read a real run
+        learn: |
+          `gh` is the command for talking to GitHub.
+
+          - `gh auth login`: log in, once. Pick GitHub.com, HTTPS and "Login with a web browser". You get a code to type in on your phone or computer
+          - `gh run list -R g39832/Portfolio --limit 5`: the last 5 runs of that repo. `-R` says which repo
+
+          The name of the workflow is in one of the columns. You're looking for the one about images.
 
   - id: tests
     title: Tests that guard the door
@@ -364,13 +392,6 @@ lessons:
       - `python3 -m unittest` runs tests; the exit code says pass or fail.
       - Linters and scanners check without running anything.
       - Branch protection turns checks into gates; flaky tests get fixed, not re-run.
-    sources:
-      - title: Python Docs, unittest
-        url: https://docs.python.org/3/library/unittest.html
-      - title: Martin Fowler, the practical test pyramid
-        url: https://martinfowler.com/articles/practical-test-pyramid.html
-      - title: GitHub Docs, about protected branches
-        url: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches
     quiz:
       - q: What makes a check a "quality gate"?
         choices: ['It''s required, so merging is blocked unless it passes', It runs first, It's a security scan, It's written in YAML]
@@ -386,6 +407,29 @@ lessons:
         why: The bug only showed up at 0.
     tasks:
       - title: Your first unit test
+        learn: |
+          A file with unittest has a fixed shape. This **example** tests a function that says if a number is even:
+
+          ```
+          import unittest
+
+          def is_even(n):
+              return n % 2 == 0
+
+          class TestEven(unittest.TestCase):
+              def test_two(self):
+                  self.assertTrue(is_even(2))
+
+              def test_three(self):
+                  self.assertFalse(is_even(3))
+          ```
+
+          - the function you're testing. `n % 2` is what's left when you divide by 2
+          - `class ...(unittest.TestCase)`: a bundle of tests. That line is always like this
+          - every test starts with `test_`
+          - `assertTrue(...)`: this has to be True. `assertFalse(...)`: this has to be False
+
+          Yours tests `is_valid_port(n)`: True for 1 up to 65535. In Python: `return 1 <= n <= 65535`. Make the folder first: `mkdir -p ~/tests`.
         text: |
           Create `~/tests/test_ports.py` with a `unittest` test case that has **at least two tests** checking a port-validation function (like the one in the chapter). `python3 -m unittest discover -s ~/tests` must pass.
         hints:
@@ -394,6 +438,8 @@ lessons:
         check: "out=$(cd ~ && python3 -m unittest discover -s tests 2>&1) && echo \"$out\" | grep -Eq 'Ran ([2-9]|[0-9]{2,}) tests' && echo \"$out\" | grep -q '^OK'"
         solve: "mkdir -p ~/tests && printf 'import unittest\\n\\ndef is_valid_port(n):\\n    return 1 <= n <= 65535\\n\\nclass TestPorts(unittest.TestCase):\\n    def test_normal_port(self):\\n        self.assertTrue(is_valid_port(443))\\n    def test_zero_is_invalid(self):\\n        self.assertFalse(is_valid_port(0))\\n' > ~/tests/test_ports.py"
       - title: A quality gate
+        learn: |
+          It's the same trick as in "Robots that check your work": `set -euo pipefail` at the top, then the command, then the `echo`. If a test fails, the script never reaches the echo.
         text: |
           Write an executable `~/scripts/gate.sh` that runs `python3 -m unittest discover -s ~/tests` and exits **non-zero if any test fails**, printing `gate passed` only when everything passes.
         hints:
@@ -455,15 +501,6 @@ lessons:
       - title: "Your Portfolio repo's latest CI runs"
         cmd: |-
           curl -fsS 'https://api.github.com/repos/g39832/Portfolio/actions/runs?per_page=5' | jq -r '.workflow_runs[] | [(.conclusion // .status), .head_sha[0:7], .display_title[0:60]] | @tsv' | column -t -s "$(printf '\t')"
-    sources:
-      - title: "Docker docs, multi-platform builds with GitHub Actions"
-        url: https://docs.docker.com/build/ci/github-actions/multi-platform/
-      - title: "GitHub Docs, workflow syntax (on.push.paths, needs)"
-        url: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
-      - title: "Argo CD docs, core concepts"
-        url: https://argo-cd.readthedocs.io/en/stable/core_concepts/
-      - title: "Kubernetes docs, images and pull policy"
-        url: https://kubernetes.io/docs/concepts/containers/images/
     quiz:
       - q: A new image works on the Pis but the pod on the mini PC fails with `exec format error`. Why?
         choices: [The mini PC is out of memory, 'The image was only built for arm64, and the mini PC is amd64', The tag is wrong, Argo CD is out of sync]
@@ -479,16 +516,37 @@ lessons:
         why: Red test, no build.
     tasks:
       - title: "Will it build?"
+        learn: |
+          `yq '.on' ~/real/cluster-images.yml` shows that part. Is there a list of `paths`? Is `docs/` in it?
         text: "Read the `on:` section of `~/real/cluster-images.yml`. If a push to main only changes `docs/notes.md`, does the workflow run? Write `yes` or `no` to `~/answers/docs-push.txt`."
         hints: ["Look at the paths list under on: push:", "grep -A8 '^on:' real/cluster-images.yml"]
         check: "[ \"$(tr -d ' \n' < answers/docs-push.txt | tr A-Z a-z)\" = no ]"
         solve: "mkdir -p ~/answers; echo no > ~/answers/docs-push.txt"
       - title: "Make it multi-platform"
+        learn: |
+          `cp` copies the file. Find the line that starts with `platforms:` and put both behind it, with a comma and no space. Then run `actionlint` on it.
         text: "Copy `~/real/cluster-images.yml` to `~/workflows/images.yml` and change it to build for **both** `linux/arm64` and `linux/amd64`, like your real repo does now. It must still pass actionlint."
         hints: ["cp ~/real/cluster-images.yml ~/workflows/images.yml", "platforms: linux/arm64,linux/amd64", "actionlint ~/workflows/images.yml"]
         check: "actionlint workflows/images.yml && grep -E '^[[:space:]]*platforms:' workflows/images.yml | grep -q arm64 && grep -E '^[[:space:]]*platforms:' workflows/images.yml | grep -q amd64"
         solve: "sed 's|platforms: linux/arm64$|platforms: linux/arm64,linux/amd64|' ~/real/cluster-images.yml > ~/workflows/images.yml"
       - title: "Test before you build"
+        learn: |
+          Two jobs under `jobs:`, at the same height. The second has one line more:
+
+          ```
+          jobs:
+            wash:
+              runs-on: ubuntu-latest
+              steps:
+                - run: echo washing
+            dry:
+              needs: wash
+              runs-on: ubuntu-latest
+              steps:
+                - run: echo drying
+          ```
+
+          Every job starts on a fresh computer. So a job that needs your code has to get it first, with `uses: actions/checkout@v5`.
         text: "Write `~/workflows/gated.yml`: on push, a `test` job (ubuntu-latest, checks out the code, runs `bash scripts/test.sh`) and a `build` job that **needs** `test` (it can just `echo building`). It must pass actionlint."
         hints: ["jobs: test: ... build: needs: test", "Each job needs runs-on and steps", "yq '.jobs.build.needs' ~/workflows/gated.yml"]
         check: "actionlint workflows/gated.yml && yq -r '.jobs.build.needs' workflows/gated.yml | grep -qw test && grep -q 'scripts/test.sh' workflows/gated.yml"

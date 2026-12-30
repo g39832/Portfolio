@@ -83,13 +83,6 @@ lessons:
       - title: Your cluster's nodes
         cmd: kubectl get nodes -o wide
         note: The three machines in your homelab, as Kubernetes sees them.
-    sources:
-      - title: Kubernetes Docs, cluster architecture
-        url: https://kubernetes.io/docs/concepts/architecture/
-      - title: Kubernetes Docs, overview (what Kubernetes is and isn't)
-        url: https://kubernetes.io/docs/concepts/overview/
-      - title: The Illustrated Children's Guide to Kubernetes (CNCF, free)
-        url: https://www.cncf.io/phippy/the-childrens-illustrated-guide-to-kubernetes/
     quiz:
       - q: What does Kubernetes do?
         choices: [Keeps your containers running on a group of computers, Builds images, Edits code]
@@ -105,6 +98,8 @@ lessons:
         why: You'll type it a lot.
     tasks:
       - title: How many nodes?
+        learn: |
+          You could just count the lines. But the first line has the names of the columns. `--no-headers` leaves it out: `kubectl get nodes --no-headers | wc -l`.
         text: |
           Save the number of nodes in your cluster (just the number) to `~/answers/nodes.txt`.
         hints:
@@ -113,6 +108,8 @@ lessons:
         check: "[ \"$(tr -d ' \\n' < answers/nodes.txt)\" = \"$(kubectl get nodes --no-headers | wc -l | tr -d ' ')\" ]"
         solve: "mkdir -p ~/answers && kubectl get nodes --no-headers | wc -l > ~/answers/nodes.txt"
       - title: Which Kubernetes?
+        learn: |
+          `kubectl version` prints two versions: of the command itself (Client) and of the cluster (Server). You want the Server one. Save it with `echo VERSION > ~/answers/k8s-version.txt`.
         text: |
           Save the cluster's server version (like `v1.37.2+k3s1`) to `~/answers/k8s-version.txt`.
         hints:
@@ -198,13 +195,6 @@ lessons:
       - Pods are disposable: new name, new IP when replaced.
       - get → describe (events) → logs → exec is the debugging order.
       - Pending, ImagePullBackOff, CrashLoopBackOff each point at a different cause.
-    sources:
-      - title: Kubernetes Docs, pods
-        url: https://kubernetes.io/docs/concepts/workloads/pods/
-      - title: Kubernetes Docs, pod lifecycle
-        url: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/
-      - title: kubectl quick reference
-        url: https://kubernetes.io/docs/reference/kubectl/quick-reference/
     quiz:
       - q: What is a pod?
         choices: [One running copy of an app, A computer, A network]
@@ -228,6 +218,8 @@ lessons:
         check: "[ \"$(kubectl get pod lab-pod -o jsonpath='{.status.phase}' 2>/dev/null)\" = Running ]"
         solve: "kubectl delete pod lab-pod --ignore-not-found --wait=true >/dev/null 2>&1; kubectl run lab-pod --image=nginx:1.29-alpine >/dev/null && kubectl wait --for=condition=Ready pod/lab-pod --timeout=90s >/dev/null"
       - title: Where does it live?
+        learn: |
+          `-o wide` shows the NODE column. Save the name with `echo NAME > ~/answers/pod-node.txt`.
         text: |
           Save the **node name** that lab-pod is running on to `~/answers/pod-node.txt`.
         hints:
@@ -327,13 +319,6 @@ lessons:
       - `kubectl apply -f` creates or updates; `diff` previews; `delete -f` removes.
       - `--dry-run=client -o yaml` and `kubectl explain` write and explain YAML for you.
       - Labels tag objects; selectors (`-l app=web`) find them; Services use them.
-    sources:
-      - title: Kubernetes Docs, objects in Kubernetes
-        url: https://kubernetes.io/docs/concepts/overview/working-with-objects/
-      - title: Kubernetes Docs, labels and selectors
-        url: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/
-      - title: Kubernetes Docs, declarative management with kubectl apply
-        url: https://kubernetes.io/docs/tasks/manage-kubernetes-objects/declarative-config/
     quiz:
       - q: Which part of a manifest says what you want?
         choices: [spec, status, metadata, kind]
@@ -349,6 +334,19 @@ lessons:
         why: Like `app=web`.
     tasks:
       - title: A ConfigMap from a file
+        learn: |
+          Write it yourself, or let kubectl do it like in step 2. By hand it looks like this:
+
+          ```
+          apiVersion: v1
+          kind: ConfigMap
+          metadata:
+            name: pet-settings
+          data:
+            food: fish
+          ```
+
+          A **ConfigMap** has no `spec`. Its settings are under `data`.
         text: |
           Write `~/yaml/lab-settings.yaml`: a **ConfigMap** named **lab-settings** with the data `color: blue`. Apply it with `kubectl apply -f`.
         hints:
@@ -357,6 +355,8 @@ lessons:
         check: "grep -q 'kind: ConfigMap' yaml/lab-settings.yaml && [ \"$(kubectl get configmap lab-settings -o jsonpath='{.data.color}' 2>/dev/null)\" = blue ]"
         solve: "mkdir -p ~/yaml && kubectl create configmap lab-settings --from-literal=color=blue --dry-run=client -o yaml > ~/yaml/lab-settings.yaml && kubectl apply -f ~/yaml/lab-settings.yaml"
       - title: Label it, select it
+        learn: |
+          If a sticker with that name is already on it, kubectl refuses to change it, unless you add `--overwrite`. `-o name` prints only the names.
         text: |
           Add the label **team=homelab** to your lab-settings ConfigMap, then save the output of `kubectl get configmaps -l team=homelab -o name` to `~/answers/selected.txt`.
         hints:
@@ -410,13 +410,6 @@ lessons:
         note: Deployments for normal apps, a DaemonSet for "one per node" (like CrowdSec's agent), StatefulSets for apps that need stable names.
       - title: Pods per node
         cmd: "kubectl get pods -A -o wide --no-headers | awk '{print $8}' | sort | uniq -c"
-    sources:
-      - title: Kubernetes docs, overview
-        url: https://kubernetes.io/docs/concepts/overview/
-      - title: Kubernetes docs, Deployments
-        url: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
-      - title: Kubernetes docs, controllers (the reconcile loop)
-        url: https://kubernetes.io/docs/concepts/architecture/controller/
     quiz:
       - q: What does a Deployment do?
         choices: [Keeps a number of copies running, Stores passwords, Builds images]
@@ -432,7 +425,11 @@ lessons:
         why: Containers always run inside a pod. A pod's containers share an IP and can share volumes.
     tasks:
       - mission: Look before you touch
+        learn: |
+          Pods can be in more states than running. Kubernetes can pick them out for you: `kubectl get pods -A --field-selector=status.phase=Running`. Add `--no-headers` and count the lines.
       - mission: Run a deployment
+        learn: |
+          Add `--port=8080` to say which door it uses. `kubectl rollout status deployment/hello` waits until it's up.
       - mission: Scale it out
 
   - id: services
@@ -473,19 +470,12 @@ lessons:
       - title: Your real Services and the pods behind each one
         cmd: "kubectl get endpointslices -A -o custom-columns='NAMESPACE:.metadata.namespace,SERVICE:.metadata.labels.kubernetes\\.io/service-name,ADDRESSES:.endpoints[*].addresses[0],READY:.endpoints[*].conditions.ready' | grep -v kube-system"
         note: Each Service's ready pod IPs. A pod that fails its readiness probe drops out of this list.
-    sources:
-      - title: Kubernetes docs, Service
-        url: https://kubernetes.io/docs/concepts/services-networking/service/
-      - title: Kubernetes docs, ConfigMaps
-        url: https://kubernetes.io/docs/concepts/configuration/configmap/
-      - title: The Twelve-Factor App, config
-        url: https://12factor.net/config
     quiz:
       - q: What is a Service for?
         choices: [One steady name for a group of pods, Building images, Watching the disk]
         answer: 0
         why: The taxi company.
-      - q: The container listens on 8080 and clients should use port 80. Which is right?
+      - q: The app in the container listens on 8080, and callers should use port 80. Which is right?
         choices: ['port 8080, targetPort 80', 'port 80, targetPort 8080', port 80 only, nodePort 8080]
         answer: 1
         why: targetPort is the container's port. port is what the Service shows to clients.
@@ -495,6 +485,8 @@ lessons:
         why: It looks for a label, and nobody has it.
     tasks:
       - mission: Give it a Service
+        learn: |
+          The kind of Service you get when you don't choose is called **ClusterIP**: an address that only works inside the cluster. The name to call is `hello.playground.svc.cluster.local`.
       - mission: Config from a ConfigMap
 
   - id: rollouts
@@ -538,13 +530,6 @@ lessons:
         note: "<none> means no HTTP probe or no limit. Spotting gaps like these is real DevOps work."
       - title: How full each Pi is (requests vs. what it has)
         cmd: "for n in $(kubectl get nodes -o name); do echo \"== $n\"; kubectl describe $n | sed -n '/Allocated resources/,/Events/p' | sed -n '4,7p'; done"
-    sources:
-      - title: Kubernetes docs, performing a rolling update
-        url: https://kubernetes.io/docs/tutorials/kubernetes-basics/update/update-intro/
-      - title: Kubernetes docs, configure liveness, readiness and startup probes
-        url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
-      - title: Kubernetes docs, resource management for pods
-        url: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
     quiz:
       - q: A new image version crashes on start. The Deployment has a readiness probe. What do users see during the rollout?
         choices: [An outage, 'Nothing: new pods never become ready, so old pods keep serving and the rollout stalls', Half the requests fail, The cluster rolls back by itself]
@@ -561,6 +546,8 @@ lessons:
     tasks:
       - mission: Ship, then undo
       - mission: Add a readiness probe
+        learn: |
+          Look at the file first with `cat`, so you know what you're handing over. Then patch: the Deployment is called `hello`, and the file is `~/yaml/hello-probe.yaml`.
       - mission: Set a memory limit
 
   - id: debug
@@ -605,15 +592,6 @@ lessons:
         note: Warnings here are the first place to look when something seems off.
       - title: Your real CronJobs and when they last ran
         cmd: kubectl get cronjobs -A
-    sources:
-      - title: Kubernetes docs, debug running pods
-        url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/
-      - title: Kubernetes docs, Jobs
-        url: https://kubernetes.io/docs/concepts/workloads/controllers/job/
-      - title: Kubernetes docs, using RBAC authorization
-        url: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
-      - title: Helm docs, quickstart
-        url: https://helm.sh/docs/intro/quickstart/
     quiz:
       - q: A pod is stuck in `Pending`. Where's the first place to look?
         choices: [kubectl logs, The Events in kubectl describe pod (often no node has enough resources), The image registry, kubectl exec]
@@ -629,9 +607,31 @@ lessons:
         why: So read what it printed.
     tasks:
       - mission: Read the events
+        learn: |
+          The word is in the STATUS column of `kubectl get pod broken`. It switches between two words. Either one is fine. Save it with `echo WORD > ~/answers/reason.txt`.
       - mission: A Job that runs once
+        learn: |
+          A **Job** is for work that ends. A Deployment keeps an app running for ever. A Job runs it once, until it's done. You make one like this:
+
+          ```
+          kubectl create job hello --image=busybox:1.36 -- sh -c 'echo hi; echo bye'
+          ```
+
+          `kubectl logs job/hello` shows what it printed, and `kubectl wait --for=condition=complete job/hello --timeout=120s` waits until it's finished.
       - mission: Who can do what?
+        learn: |
+          Programs on a cluster have an account too. It's called a **ServiceAccount**, and it says what they may do. Ask with `kubectl auth can-i VERB THING -n NAMESPACE`. For example: `kubectl auth can-i create pods -n playground`.
       - mission: Install with Helm
+        learn: |
+          **Helm** is an app store for Kubernetes. A **chart** is a package: all the YAML files of one app, with holes in them for your own settings.
+
+          - `helm create mychart`: make a small example chart, in a folder with that name
+          - `helm install demo ./mychart`: install it, and call it demo
+          - `--set image.repository=...`: fill in one of the holes. Here: which image. `image.tag` is the version and `service.port` is the door
+          - `helm list`: what did I install?
+          - `helm uninstall demo`: remove all of it
+
+          For this task: the image is `nginxinc/nginx-unprivileged`, the tag `1.28-alpine`, and the port 8080. Press Check before you uninstall it.
 
   - id: nodes
     title: Which computer does it run on?
@@ -691,13 +691,6 @@ lessons:
       - title: Apps pinned to one node (nodeSelector)
         cmd: "kubectl get deploy,statefulset -A -o jsonpath='{range .items[?(@.spec.template.spec.nodeSelector)]}{.metadata.namespace}/{.metadata.name}{\" -> \"}{.spec.template.spec.nodeSelector}{\"\\n\"}{end}'"
         note: These can't be drained to another node. Each one is a decision someone made on purpose.
-    sources:
-      - title: Kubernetes docs, assigning pods to nodes
-        url: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/
-      - title: Kubernetes docs, taints and tolerations
-        url: https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/
-      - title: Kubernetes docs, safely drain a node
-        url: https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/
     quiz:
       - q: What does the scheduler do?
         choices: [Picks a computer for each pod, Makes appointments, Restarts pods]
@@ -713,16 +706,33 @@ lessons:
         why: A computer can be "full" and still be quiet.
     tasks:
       - title: Find the brain
+        learn: |
+          The **control plane** is the brain of the cluster. It decides, and the other computers do the work. `kubectl get nodes` has a column called ROLES.
         text: "Which node is the control plane? Save its name to `~/answers/control-plane.txt`."
         hints: ["kubectl get nodes (look at ROLES)", "kubectl get nodes -l node-role.kubernetes.io/control-plane -o name"]
         check: "[ \"$(tr -d ' \\n' < answers/control-plane.txt)\" = \"$(kubectl get nodes -l node-role.kubernetes.io/control-plane -o jsonpath='{.items[0].metadata.name}')\" ]"
         solve: "mkdir -p ~/answers; kubectl get nodes -l node-role.kubernetes.io/control-plane -o jsonpath='{.items[0].metadata.name}' > ~/answers/control-plane.txt"
       - title: Pin a pod to the Pi 4
+        learn: |
+          Make a file first: `kubectl create deployment pinned --image=... --dry-run=client -o yaml > ~/pinned.yaml`. Open it with nano. The `nodeSelector` belongs to the pod, so it goes under the **inner** `spec`, at the same height as `containers:`:
+
+          ```
+              spec:
+                nodeSelector:
+                  kubernetes.io/hostname: pi2
+                containers:
+          ```
+
+          Then `kubectl apply -f ~/pinned.yaml`.
+
+          You can also change it on the cluster with `kubectl patch deployment pinned -p '...'`, with the same thing written as JSON.
         text: "Make a deployment called `pinned` running `nginxinc/nginx-unprivileged:1.28-alpine`, with a nodeSelector so it only runs on `pi2`. It has to be running there."
         hints: ["kubectl create deployment pinned --image=nginxinc/nginx-unprivileged:1.28-alpine --dry-run=client -o yaml > pinned.yaml", "Under spec.template.spec add  nodeSelector: {kubernetes.io/hostname: pi2}  then kubectl apply -f pinned.yaml", "kubectl get pods -l app=pinned -o wide shows the NODE"]
         check: "[ \"$(kubectl get deploy pinned -o jsonpath='{.spec.template.spec.nodeSelector.kubernetes\\.io/hostname}')\" = pi2 ] && [ \"$(kubectl get deploy pinned -o jsonpath='{.status.readyReplicas}')\" -ge 1 ] && kubectl get pods -l app=pinned -o jsonpath='{.items[*].spec.nodeName}' | grep -qw pi2"
         solve: "kubectl create deployment pinned --image=nginxinc/nginx-unprivileged:1.28-alpine --dry-run=client -o yaml > ~/pinned.yaml && kubectl apply -f ~/pinned.yaml && kubectl patch deployment pinned -p '{\"spec\":{\"template\":{\"spec\":{\"nodeSelector\":{\"kubernetes.io/hostname\":\"pi2\"}}}}}' && kubectl rollout status deployment/pinned --timeout=180s"
       - title: A pod with nowhere to go
+        learn: |
+          The same way as the last task, with another name and another sticker: `disk: nvme-gold` in the place of `kubernetes.io/hostname: pi2`. Then `kubectl describe pod -l app=nowhere` and look at the bottom, at the line with FailedScheduling. Copy that line into the file with nano.
         text: "Make a deployment called `nowhere` (same image) with the nodeSelector `disk: nvme-gold`. No node has that label, so it stays Pending. Find the scheduler's reason in `kubectl describe` and paste that line into `~/answers/pending.txt`."
         hints: ["Copy pinned.yaml, change the name and the nodeSelector", "kubectl describe pod -l app=nowhere | tail -5"]
         check: "kubectl get pods -l app=nowhere -o jsonpath='{.items[*].status.phase}' | grep -q Pending && grep -qiE 'affinity|selector' answers/pending.txt"
@@ -773,15 +783,6 @@ lessons:
       - title: Which node each volume lives on
         cmd: "kubectl get pv -o custom-columns=CLAIM:.spec.claimRef.namespace,NAME:.spec.claimRef.name,SIZE:.spec.capacity.storage,NODE:.spec.nodeAffinity.required.nodeSelectorTerms[0].matchExpressions[0].values[0]"
         note: An app whose volume is on one node can only run on that node.
-    sources:
-      - title: Kubernetes docs, persistent volumes
-        url: https://kubernetes.io/docs/concepts/storage/persistent-volumes/
-      - title: Kubernetes docs, volumes (emptyDir, hostPath...)
-        url: https://kubernetes.io/docs/concepts/storage/volumes/
-      - title: K3s docs, volumes and storage (local-path)
-        url: https://docs.k3s.io/storage
-      - title: Kubernetes docs, StatefulSets
-        url: https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/
     quiz:
       - q: What is a PVC?
         choices: [A request for storage that stays, A kind of pod, A plastic pipe]
@@ -797,12 +798,54 @@ lessons:
         why: Disks die.
     tasks:
       - title: Claim some storage
+        learn: |
+          Two things in one file, with a line with only `---` in between. Everything here was in the steps, but now in a Deployment instead of a single pod. This **example** does it for something called `diary`:
+
+          ```
+          apiVersion: v1
+          kind: PersistentVolumeClaim
+          metadata:
+            name: diary
+          spec:
+            accessModes: [ReadWriteOnce]
+            storageClassName: local-path
+            resources:
+              requests:
+                storage: 50Mi
+          ---
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: diary
+          spec:
+            selector:
+              matchLabels: {app: diary}
+            template:
+              metadata:
+                labels: {app: diary}
+              spec:
+                containers:
+                  - name: main
+                    image: busybox:1.37
+                    command: [sh, -c, "date > /pages/today.txt; sleep 1d"]
+                    volumeMounts:
+                      - name: locker
+                        mountPath: /pages
+                volumes:
+                  - name: locker
+                    persistentVolumeClaim:
+                      claimName: diary
+          ```
+
+          `volumes` says which claim to use, and gives it a nickname. `volumeMounts` says where the container sees it. The nickname has to be the same in both.
         text: |
           Make a PVC called `notes` (100Mi, ReadWriteOnce, storage class `local-path`) and a deployment called `notes` (image `busybox:1.37`, command `sh -c "echo hello > /data/hello.txt; sleep 1d"`) that mounts it at `/data`. The claim has to be Bound and the file has to exist.
         hints: ["local-path waits until a pod uses the claim before it binds (WaitForFirstConsumer), so Pending is normal until the deployment exists", "Write both in one notes.yaml: a PersistentVolumeClaim, then ---, then a Deployment with volumes: [{name: data, persistentVolumeClaim: {claimName: notes}}] and volumeMounts: [{name: data, mountPath: /data}]", "kubectl exec deploy/notes -- cat /data/hello.txt"]
         check: "[ \"$(kubectl get pvc notes -o jsonpath='{.status.phase}')\" = Bound ] && kubectl exec deploy/notes -- cat /data/hello.txt 2>/dev/null | grep -q hello"
         solve: "printf 'apiVersion: v1\\nkind: PersistentVolumeClaim\\nmetadata: {name: notes}\\nspec:\\n  accessModes: [ReadWriteOnce]\\n  storageClassName: local-path\\n  resources: {requests: {storage: 100Mi}}\\n---\\napiVersion: apps/v1\\nkind: Deployment\\nmetadata: {name: notes}\\nspec:\\n  selector: {matchLabels: {app: notes}}\\n  template:\\n    metadata: {labels: {app: notes}}\\n    spec:\\n      containers:\\n        - name: notes\\n          image: busybox:1.37\\n          command: [sh, -c, \"echo hello > /data/hello.txt; sleep 1d\"]\\n          volumeMounts: [{name: data, mountPath: /data}]\\n      volumes: [{name: data, persistentVolumeClaim: {claimName: notes}}]\\n' > ~/notes.yaml && kubectl apply -f ~/notes.yaml && kubectl rollout status deployment/notes --timeout=180s"
       - title: It survives a restart
+        learn: |
+          `kubectl delete pod -l app=notes` deletes it by its sticker. The Deployment makes a new one. Look inside with `kubectl exec deploy/notes -- cat /data/hello.txt`, and find the node with `kubectl get pods -l app=notes -o wide`.
         text: "Delete the notes pod (not the deployment). When the new pod is up, the file should still be there. Then save the name of the node the volume lives on to `~/answers/notes-node.txt`."
         hints: ["kubectl delete pod -l app=notes", "kubectl get pods -l app=notes -o wide"]
         check: "n=$(kubectl get pods -l app=notes --field-selector=status.phase=Running -o jsonpath='{.items[0].spec.nodeName}'); [ -n \"$n\" ] && [ \"$(tr -d ' \\n' < answers/notes-node.txt)\" = \"$n\" ] && kubectl exec deploy/notes -- cat /data/hello.txt 2>/dev/null | grep -q hello && d=$(date -d \"$(kubectl get deploy notes -o jsonpath='{.metadata.creationTimestamp}')\" +%s) && t=$(date -d \"$(kubectl get pods -l app=notes --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.creationTimestamp}')\" +%s) && [ $((t - d)) -ge 15 ]"

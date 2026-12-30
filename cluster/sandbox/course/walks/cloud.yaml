@@ -35,6 +35,8 @@ lessons:
       run: 'awk ''BEGIN { printf "chain: %.4f%%\n", 0.999*0.999*100; printf "two copies: %.6f%%\n", (1-(1-0.999)^2)*100 }'''
       parts:
       - ['awk ''BEGIN { ... }''', use the terminal as a calculator]
+      - [0.999*0.999, 'both have to work: multiply them']
+      - [1-(1-0.999)^2, 'one is enough: how often are they **both** down (0.001 times 0.001), and take that from 1']
       see: '`chain` means you need both: a bit worse. `two copies` means you have a spare: much better.'
       ask:
         q: Which makes your site more reliable?
@@ -53,6 +55,7 @@ lessons:
         - Kubernetes: **EKS**, **GKE**, **AKS**
 
         You don't have to know these by heart.
+      see: A database that they look after for you is **RDS** at AWS, **Cloud SQL** at Google and **Azure SQL** at Microsoft.
     remember:
     - The cloud is rented computers.
     - 'IaaS, PaaS, SaaS: from "I do most" to "they do everything".'
@@ -70,7 +73,7 @@ lessons:
       run: jq . $SANDBOX/data/cloud/team-policy.json
       parts:
       - [jq ., show this file neatly]
-      see: '`Effect` is yes or no. `Action` is what. `Resource` is on which thing.'
+      see: '`Effect` is yes or no. `Action` is what. `Resource` is on which thing. Every line has an **Effect** (Allow or Deny), an **Action** and a **Resource**. At AWS an action looks like `s3:GetObject`: S3 is the file storage, and GetObject means reading a file. `PutObject` writes one, `DeleteObject` deletes one, `ListBucket` shows the list. A `*` means "all of them". A **bucket** is one storage box.'
     - title: Three rules
       say: |-
         1. Everything is **no**
@@ -96,6 +99,13 @@ lessons:
         - Nothing
         answer: 0
         why: If the key leaks, the damage is small.
+    - title: Ask the policy
+      say: 'This lab has a small tool that plays the part of the cloud: `iam-sim`. You ask if something is allowed, and it reads the policy for you.'
+      run: iam-sim s3:GetObject arn:aws:s3:::shop-dev/new.csv $SANDBOX/data/cloud/team-policy.json
+      parts:
+      - [iam-sim ACTION THING POLICY, 'may I do this, with this thing, if this is the policy?']
+      - ['arn:aws:s3:::shop-dev/new.csv', 'the official name of a thing at AWS. Here: the file new.csv in the bucket shop-dev']
+      see: 'The answer, and which rule decided it. No line fits at all? Then it''s no. That''s called an **implicit deny**: nobody had to write it down.'
     remember:
     - No, unless Allow. Deny always wins.
     - Give as little as possible.
@@ -121,6 +131,16 @@ lessons:
       - ['-F,', the columns are separated by commas]
       - [$5, 'column 5, the price']
       see: The total for the month.
+    - title: Only add up some lines
+      say: The sum gets more useful when you only count the lines you care about. Put a rule in front of the `{ }`.
+      run: 'awk -F, ''NR>1 && $4=="dev" { total += $5; print $1 } END { printf "dev: $%.2f\n", total }'' $SANDBOX/data/cloud/bill.csv'
+      parts:
+      - [NR>1, 'skip line 1, with the names of the columns. NR is the line number']
+      - ['&&', and also]
+      - [$4=="dev", column 4 is exactly dev]
+      - [total += $5, add column 5 to the total]
+      - [print $1, 'show column 1, the name of the thing']
+      see: The things in dev, and what they cost together. An empty column is `$3==""`, and "less than 5" is `$6<5`.
     - title: Three ways to save
       say: |-
         - **Turn off** what nobody uses at night

@@ -21,7 +21,7 @@ lessons:
       run: echo 'aHVudGVyMg==' | base64 -d; echo
       parts:
       - [base64 -d, write it back the normal way]
-      see: '`hunter2`. Anyone can do that. It''s not a lock, it''s another alphabet.'
+      see: '`hunter2`. Anyone can do that. It''s not a lock, it''s another alphabet. In a script you can also give it a word from a file through a pipe: `echo WORD | base64 -d`. Also look for a `=` or two at the end. That''s often base64.'
       ask:
         q: Is base64 safe for a password?
         choices:
@@ -67,7 +67,7 @@ lessons:
       run: mkdir -p ~/walk-keys && ssh-keygen -t ed25519 -N "" -C walk -f ~/walk-keys/id_walk -q && ls -l ~/walk-keys
       parts:
       - [ssh-keygen -t ed25519, make a modern key pair]
-      see: Two files. `.pub` is the padlock.
+      see: Two files. `.pub` is the padlock. When you don't choose a name, SSH calls them `id_ed25519` (the key) and `id_ed25519.pub` (the padlock).
       check: test -f ~/walk-keys/id_walk.pub
       ask:
         q: Which one do you put on GitHub?
@@ -83,7 +83,7 @@ lessons:
       parts:
       - [sha256sum, give me the fingerprint]
       - ['"a", then "b"', a file that changes by one letter]
-      see: Three codes. One letter changed, and the whole fingerprint is different.
+      see: Three codes. One letter changed, and the whole fingerprint is different. This kind of fingerprint is called **SHA-256**. It only says that the file is the same as the one they measured. It doesn't say the file is safe.
     - title: What's that good for?
       say: A website puts the fingerprint next to a download. You make one of your file too. The same? Then nobody changed it on the way.
       ask:
@@ -99,10 +99,13 @@ lessons:
       run: openssl rand -base64 24
       parts:
       - [openssl rand, something random]
+      - [-base64 24, '24 random pieces, written as letters and numbers']
       see: Nobody will ever guess that. Keep it in a password manager.
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: rm -rf ~/walk-keys
+      parts:
+      - [rm -rf ~/walk-keys, delete the practice files]
     remember:
     - '`.pub` = share, the other one = never.'
     - Same fingerprint, same file.
@@ -118,6 +121,7 @@ lessons:
       run: 'for ns in playground graysoncodes; do echo "$ns: create pods=$(kubectl auth can-i create pods -n $ns), read secrets=$(kubectl auth can-i get secrets -n $ns)"; done'
       parts:
       - [kubectl auth can-i, 'am I allowed to...?']
+      - [for ns in playground graysoncodes, do this for both folders]
       see: '`yes` for the playground, `no` for the rest. If someone breaks into this lab, they can''t touch your website.'
       ask:
         q: Why may this lab only change the playground?

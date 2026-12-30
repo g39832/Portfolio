@@ -92,11 +92,6 @@ lessons:
       - Text goes in quotes, numbers don't, and the two don't mix by themselves.
       - `f"{name}"` fills values into text.
       - Read a traceback from the bottom up.
-    sources:
-      - title: "The Python Tutorial: an informal introduction"
-        url: https://docs.python.org/3/tutorial/introduction.html
-      - title: Automate the Boring Stuff with Python (free online book)
-        url: https://automatetheboringstuff.com/
     quiz:
       - q: '`name = "pi5"`. Which line prints `pi5 is up`?'
         choices: ['print(f"{name} is up")', 'print("{name} is up")', print("$name is up"), print(name is up)]
@@ -112,7 +107,11 @@ lessons:
         why: Quotes make it text.
     tasks:
       - mission: Describe a server
+        learn: |
+          Make the file with `nano ~/scripts/server.py`, and put each thing on its own line. Then run it: `python3 scripts/server.py`. The text has to match exactly, capitals and spaces too.
       - mission: Fix the type error
+        learn: |
+          Open it with `nano ~/scripts/uptime.py`. Look closely at `days`: are there quotes around the 5? Times (`*`) with a text means "repeat it", so `"5" * 3` is `"555"`. A number in an f-string is always fine.
 
   - id: data
     title: Lists and labels
@@ -207,13 +206,6 @@ lessons:
       - `for item in things:` and an indented block.
       - `.get(key, fallback)` when a key may be missing.
       - A list of dictionaries is the shape of almost all API data.
-    sources:
-      - title: "The Python Tutorial: control flow"
-        url: https://docs.python.org/3/tutorial/controlflow.html
-      - title: "The Python Tutorial: data structures"
-        url: https://docs.python.org/3/tutorial/datastructures.html
-      - title: "Python Tutor (watch your code run, step by step)"
-        url: https://pythontutor.com/
     quiz:
       - q: A pod's dictionary sometimes has no `"node"` key. How do you read it without crashing?
         choices: ['pod.get("node", "none")', 'pod["node"]', pod.node, pod("node")]
@@ -229,6 +221,8 @@ lessons:
         why: The spaces at the start of the line are the grammar. Lines at the same depth belong together.
     tasks:
       - mission: Which services are down?
+        learn: |
+          Open it with `nano ~/scripts/down.py`. The list is already there. Add a loop at the bottom, with an `if not` inside, and print only the name.
 
   - id: funcs
     title: Functions
@@ -309,11 +303,6 @@ lessons:
       - `def name(params):` and `return`.
       - Return values from functions, and print at the end.
       - Importing a file runs it, so put actions under `if __name__ == "__main__":`.
-    sources:
-      - title: "The Python Tutorial: defining functions"
-        url: https://docs.python.org/3/tutorial/controlflow.html#defining-functions
-      - title: "The Python Tutorial: modules"
-        url: https://docs.python.org/3/tutorial/modules.html
     quiz:
       - q: What is a function?
         choices: [Code with a name that you can reuse, A file, An error]
@@ -329,6 +318,8 @@ lessons:
         why: __name__ is "__main__" only in the file you started, so an import skips the block.
     tasks:
       - mission: Write is_valid_port
+        learn: |
+          Two parts: the function at the top, and your try-outs at the bottom, under the odd line from step 5. Leave an empty line in between. Start with `nano ~/scripts/ports.py`.
 
   - id: files
     title: Reading a file with Python
@@ -409,13 +400,6 @@ lessons:
       - `split()` gives text, so use `int()` for numbers.
       - `Counter` counts, and `most_common(n)` ranks.
       - `"w"` replaces, `"a"` adds.
-    sources:
-      - title: "The Python Tutorial: reading and writing files"
-        url: https://docs.python.org/3/tutorial/inputoutput.html#reading-and-writing-files
-      - title: "Python docs: collections.Counter"
-        url: https://docs.python.org/3/library/collections.html#collections.Counter
-      - title: "Python docs: pathlib, a tidy way to handle paths"
-        url: https://docs.python.org/3/library/pathlib.html
     quiz:
       - q: What does `"a b c".split()` give you?
         choices: ['Three pieces: a, b and c', abc, '3']
@@ -431,7 +415,18 @@ lessons:
         why: It guarantees the clean-up, much like trap ... EXIT in a Bash script.
     tasks:
       - mission: Count the status codes
+        learn: |
+          You need four things:
+
+          - `from collections import Counter`: borrow Python's counter
+          - `counts = Counter()`: a new one, and `counts[status] += 1` adds one for that status
+          - the loop over the file, with `split()` to cut the line in five
+          - `for code, n in sorted(counts.items()):`: go through the results, lowest first. `items()` gives pairs, so you get two names
+
+          Start with `nano ~/scripts/codes.py`. The program from the last step is a good example.
       - mission: Find the slowest request
+        learn: |
+          Combine two steps: the loop over the file, and "the biggest one so far". When you find a slower one, remember two things: the time and the path. Print both after the loop, so without spaces in front.
 
   - id: errors
     title: When things go wrong
@@ -516,11 +511,6 @@ lessons:
       - Never `except: pass`.
       - Results to stdout, problems to stderr, the truth in the exit code.
       - `logging` adds times and levels.
-    sources:
-      - title: "The Python Tutorial: errors and exceptions"
-        url: https://docs.python.org/3/tutorial/errors.html
-      - title: "Python docs: logging HOWTO"
-        url: https://docs.python.org/3/howto/logging.html
     quiz:
       - q: What does `except` do?
         choices: [Says what to do when something fails, Makes an error, Ends the program]
@@ -536,6 +526,18 @@ lessons:
         why: Same as in bash.
     tasks:
       - mission: Fail loudly and clearly
+        learn: |
+          Reading JSON takes two lines (more about it in the next lesson):
+
+          ```
+          import json, sys
+          with open(sys.argv[1]) as f:
+              settings = json.load(f)
+          ```
+
+          After that `settings` is a dictionary, so `settings["port"]` is the port.
+
+          Put it under `try:`. You need two `except` parts after it, one for each problem: `FileNotFoundError` when the file isn't there, and `json.JSONDecodeError` when it isn't good JSON. Test it with `echo '{"port": 8080}' > ok.json` and `echo 'oops' > bad.json`.
 
   - id: json
     title: JSON and YAML
@@ -607,11 +609,6 @@ lessons:
       - `loads` and `dumps` work on strings.
       - `yaml.safe_load`, always.
       - Quote versions in YAML.
-    sources:
-      - title: "Python docs: json"
-        url: https://docs.python.org/3/library/json.html
-      - title: PyYAML documentation
-        url: https://pyyaml.org/wiki/PyYAMLDocumentation
     quiz:
       - q: What are JSON and YAML for?
         choices: [Writing down data in a text file, Drawing pages, Running programs]
@@ -627,7 +624,22 @@ lessons:
         why: JSON uses { } and [ ].
     tasks:
       - mission: List the public services
+        learn: |
+          In this order:
+
+          1. Read `data/services.json`, like in step 2
+          2. Start with an empty list, `names = []`. Go through the services, and when `s["public"]` is true, add the name: `names.append(s["name"])`
+          3. Write `sorted(names)` to `answers/public.json`, like in step 3
+
+          There's a shorter way to write step 2, that you'll see often: `[s["name"] for s in services if s["public"]]`. Read it as: the name, for each service, if it's public.
       - mission: Bump an image tag
+        learn: |
+          The word after the program's name is `sys.argv[1]`. Then:
+
+          - `doc = yaml.safe_load(f)`: read the YAML (`import yaml` first)
+          - `box = doc["spec"]["template"]["spec"]["containers"][0]`: go down to the first container
+          - `box["image"]` looks like `name:1.4.2`. `box["image"].rsplit(":", 1)[0]` cuts at the last `:` and keeps the part in front
+          - `yaml.safe_dump(doc, f, sort_keys=False)`: write it back, and keep the labels in the same order. Open the file with `"w"` for that, after you've read it
 
   - id: cli
     title: Making your own command
@@ -710,11 +722,6 @@ lessons:
       - `os.environ` for settings and secrets.
       - `subprocess.run([...], capture_output=True, text=True, timeout=...)`, then check the code.
       - A list of words, never `shell=True` with someone else's input.
-    sources:
-      - title: "Python docs: argparse tutorial"
-        url: https://docs.python.org/3/howto/argparse.html
-      - title: "Python docs: subprocess"
-        url: https://docs.python.org/3/library/subprocess.html
     quiz:
       - q: What does argparse do?
         choices: [Reads the options people type, Runs commands, Reads files]
@@ -730,7 +737,19 @@ lessons:
         why: Without a shell, characters like ; and $( ) in the input are plain text.
     tasks:
       - mission: Build a disk check tool
+        learn: |
+          New here: how full is the disk?
+
+          ```
+          import shutil
+          d = shutil.disk_usage("/")
+          print(d.used, d.total)
+          ```
+
+          `used` divided by `total`, times 100, is the percentage, and `round(...)` makes it a whole number. For the exit code: `if percent >= a.warn: sys.exit(1)`. Don't forget `import sys`.
       - mission: Run a pipeline step
+        learn: |
+          `sys.argv[1:]` is everything after the program's name, as a list. The `[1:]` means "from number 1 to the end". You can give that straight to `subprocess.run(...)`. The number it left behind is in `.returncode`, and `sys.exit(NUMBER)` passes it on.
 
   - id: api
     title: Asking other programs for data
@@ -806,13 +825,6 @@ lessons:
       - Retry network errors and 5xx, not 4xx.
       - Wait longer each time, and stop after a few tries.
       - Only retry what's safe to do twice.
-    sources:
-      - title: "Python docs: fetching with urllib"
-        url: https://docs.python.org/3/howto/urllib2.html
-      - title: "Requests: quickstart"
-        url: https://requests.readthedocs.io/en/latest/user/quickstart/
-      - title: "Amazon Builders' Library: timeouts, retries and backoff with jitter"
-        url: https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/
     quiz:
       - q: What is an API?
         choices: [A way for programs to ask each other things, A kind of file, A password]
@@ -828,7 +840,22 @@ lessons:
         why: Hammering an overloaded server keeps it overloaded. Backoff eases the pressure.
     tasks:
       - mission: Write a health checker
+        learn: |
+          Three pieces you know, in a loop:
+
+          - `for url in sys.argv[1:]:` goes through all the addresses
+          - inside: `try:` with `urllib.request.urlopen(url, timeout=3)`, and print that it's up
+          - `except OSError:` prints that it's DOWN. A 404 or a 500 also lands there
+
+          Remember that one was down, for example with `bad = 0` before the loop and `bad = 1` in the except. At the end: `sys.exit(bad)`.
       - mission: Try again, politely
+        learn: |
+          - `for attempt in range(5):` does something 5 times. `attempt` counts 0, 1, 2, 3, 4
+          - `import time` and `time.sleep(0.5)`: wait half a second. For a growing wait: `time.sleep(0.2 * 2 ** attempt)`. `2 ** attempt` is 1, 2, 4, 8...
+          - `r.read().decode()`: the answer of the server, as text (inside `with urllib.request.urlopen(...) as r:`)
+          - `sys.exit(0)` right after you print the answer. Then it stops trying
+
+          After the loop you know that every try failed: `sys.exit(1)`.
 
   - id: project
     title: A box for each project
@@ -903,11 +930,6 @@ lessons:
       - Commit `requirements.txt`, never `.venv`.
       - Pin exact versions.
       - In a container, the container is the box.
-    sources:
-      - title: "The Python Tutorial: virtual environments and packages"
-        url: https://docs.python.org/3/tutorial/venv.html
-      - title: "Python Packaging Guide: installing packages"
-        url: https://packaging.python.org/en/latest/tutorials/installing-packages/
     quiz:
       - q: What is a venv?
         choices: [A folder with its own packages for one project, A test, A website]
@@ -923,6 +945,8 @@ lessons:
         why: Like apt, but for Python.
     tasks:
       - mission: Set up a project
+        learn: |
+          The same four commands as in the steps, but in `~/project`. Don't throw it away at the end.
 
   - id: tests
     title: 'Tests: let the computer check your work'
@@ -1004,11 +1028,6 @@ lessons:
       - A bug becomes a failing test, then a fix.
       - Test edges and decisions, not the network.
       - `ruff check` before every commit.
-    sources:
-      - title: "pytest: get started"
-        url: https://docs.pytest.org/en/stable/getting-started.html
-      - title: "Ruff: tutorial"
-        url: https://docs.astral.sh/ruff/tutorial/
     quiz:
       - q: What does `assert x == 5` do?
         choices: [Complains if x isn't 5, Makes x 5, Prints x]
@@ -1024,6 +1043,28 @@ lessons:
         why: pytest finds tests by name.
     tasks:
       - mission: Catch the version bug
+        learn: |
+          **The test.** The file goes next to `versions.py`, so it can borrow from it:
+
+          ```
+          from versions import newest
+
+          def test_something():
+              assert newest(["1.0.0", "2.0.0"]) == "2.0.0"
+          ```
+
+          That one already passes. Write one with the versions that go wrong. Run `pytest -q ~/versions`: it must be red.
+
+          **The fix.** `max(versions)` compares text, letter by letter, and then "9" is more than "1". You want to compare numbers. `v.split(".")` cuts `1.10.0` into three pieces, and `int(...)` makes each a number. With `key=` you tell `max` what to compare:
+
+          ```
+          def as_numbers(v):
+              return [int(n) for n in v.split(".")]
+
+          max(versions, key=as_numbers)
+          ```
+
+          Instead of a small function you'll also see `key=lambda v: ...`. A `lambda` is a function without a name.
 
   - id: service
     title: A program that keeps running
@@ -1104,13 +1145,6 @@ lessons:
       - `/healthz` for Kubernetes, `/metrics` for Prometheus.
       - Counters go up, gauges go up and down.
       - Port from `$PORT`, listen on all addresses, log to the terminal.
-    sources:
-      - title: "Python docs: http.server"
-        url: https://docs.python.org/3/library/http.server.html
-      - title: "Prometheus: metric types"
-        url: https://prometheus.io/docs/concepts/metric_types/
-      - title: "Prometheus: writing exporters"
-        url: https://prometheus.io/docs/instrumenting/writing_exporters/
     quiz:
       - q: What's the difference between a script and a service?
         choices: [A service keeps running, A script is bigger, There isn't one]
@@ -1126,6 +1160,22 @@ lessons:
         why: Like how many requests it had.
     tasks:
       - mission: Build a service with health and metrics
+        learn: |
+          You don't have to start from nothing. Copy the example: `cp examples/exporter.py scripts/service.py`. Then read it from top to bottom, and change what's different. What the pieces do:
+
+          - `os.environ.get("PORT", "8195")`: the setting PORT from outside, or 8195
+          - `from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer`: Python's ready-made web server. Your `Handler` builds on it
+          - `self.reply(200, "ok\n")`: answer with a status code and a text
+          - `text.encode()`: turn text into bytes, because the network only knows bytes
+          - `send_response`, `send_header`, `end_headers`: the first part of the answer, before the page
+          - `self.wfile.write(body)`: send the page itself
+          - `str(len(body))`: how long it is, as text
+          - `shutil.disk_usage("/").free`: how much disk is free. You may leave that number out
+          - `ThreadingHTTPServer(("", PORT), Handler).serve_forever()`: wait for visitors, and keep going
+
+          What's the counter called in the example, and what should it be called in yours?
+
+          Test it on another door: `PORT=8197 python3 scripts/service.py &`, then `curl localhost:8197/healthz`. Stop it with `fuser -k 8197/tcp`.
 
   - id: cluster
     title: Python and your cluster
@@ -1206,11 +1256,6 @@ lessons:
       - title: Pods per namespace, by a Python script
         note: The lab's podreport.py, reading your real cluster right now.
         cmd: kubectl get pods -A -o json | python3 "$SANDBOX/envs/python/files/examples/podreport.py"
-    sources:
-      - title: "Kubernetes: API concepts"
-        url: https://kubernetes.io/docs/reference/using-api/api-concepts/
-      - title: The official Kubernetes Python client
-        url: https://github.com/kubernetes-client/python
     quiz:
       - q: Why use `-o json` in a script instead of the normal table?
         choices: [The fields are stable and complete; the table is made for people, JSON is smaller, The table needs admin rights, Python can't read text]
@@ -1226,4 +1271,17 @@ lessons:
         why: '`.get` gives you a backup instead of an error.'
     tasks:
       - mission: Report the restarting pods
+        learn: |
+          For each pod, how often it restarted is in `p["status"]["containerStatuses"]`: a list, with a `restartCount` in each. A pod that's still waiting may not have that list, so use `p["status"].get("containerStatuses", [])`: then you get an empty list.
+
+          - add them up: start with `n = 0`, and in a loop `n += c["restartCount"]`. Or in one go: `sum(c["restartCount"] for c in ...)`
+          - keep them: `rows = []` before the loop, and `rows.append((n, name))` for the ones above zero. The namespace is in `p["metadata"]["namespace"]`
+          - `sorted(rows, reverse=True)`: biggest first
       - mission: Catch unpinned images
+        learn: |
+          - a **set** is a list where nothing is in twice: `bad = set()`, and `bad.add(image)`
+          - an image can look like `ghcr.io/me/app:1.2`. First keep what's behind the last `/`: `image.rsplit("/", 1)[-1]`
+          - then look for the tag: `name.partition(":")` cuts at the `:` in three pieces: in front, the `:` itself, and behind. So `[2]` is the tag. No tag? Then it's empty text, `""`
+          - `if tag in ("", "latest"):` asks: is it one of these two?
+          - `"\n".join(sorted(bad))` makes one text with each on its own line
+          - at the end: `sys.exit(1 if bad else 0)`. That reads as: 1 if there's something in it, otherwise 0

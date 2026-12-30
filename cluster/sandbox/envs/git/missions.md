@@ -1,5 +1,5 @@
 # Git & GitHub
-~/repo is a small website with a bit of history. Start with `cd repo` and `git log --oneline --graph --all` to see it. Answers go in ~/answers/. For a visual feel, play learngitbranching.js.org on your phone too.
+~/repo is a small website with a bit of history. Start with `cd repo` and `git log --oneline --graph --all` to see it. Answers go in ~/answers/.
 
 ## Count the commits
 How many commits are on main? Save the number to ~/answers/commits.txt.

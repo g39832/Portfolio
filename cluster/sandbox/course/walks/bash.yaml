@@ -45,7 +45,7 @@ lessons:
       parts:
       - [echo, print]
       - [$(nproc), 'run nproc, and put its answer here']
-      see: The sentence, with a real number in it.
+      see: The sentence, with a real number in it. `$(whoami)` gives your user name and `$(hostname)` the name of the computer. Every command fits in there.
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: rm -f walk-hi.sh
@@ -82,7 +82,7 @@ lessons:
       - ['printf ''[%s]\n''', print each thing it gets between brackets]
       - [$f, without quotes]
       - ['"$f"', with quotes]
-      see: First two pieces, `[my]` and `[notes.txt]`. Then one piece, `[my notes.txt]`. So always write `"$f"`.
+      see: 'First two pieces, `[my]` and `[notes.txt]`. Then one piece, `[my notes.txt]`. So always write `"$f"`. And with single quotes nothing gets filled in at all: `echo ''$f''` prints `$f`, the dollar sign and the letter.'
       ask:
         q: Which one is safe if the name has a space in it?
         choices:
@@ -162,7 +162,8 @@ lessons:
       run: bash -c 'echo "doing work"; exit 3'; echo "the script returned $?"
       parts:
       - [exit 3, stop here and leave the number 3]
-      see: '`the script returned 3`. Other programs look at this number to see if your script worked.'
+      - [bash -c '...', 'start a small new bash that runs just this text, like a script without a file']
+      see: '`the script returned 3`. Other programs look at this number to see if your script worked. In a script, `$1` is the first word somebody typed after the script''s name. So `[ -f "$1" ]` asks: is that a file?'
     remember:
     - 0 = worked, anything else = didn't.
     - '`if COMMAND; then ... else ... fi`'
@@ -209,7 +210,7 @@ lessons:
       parts:
       - ['greet() { ... }', make a command called greet]
       - [$1, the first word you put after it]
-      see: '`Hello, Pi5`, then `Hello, minipc`. Same function, different word.'
+      see: '`Hello, Pi5`, then `Hello, minipc`. Same function, different word. You can keep functions in a file of their own. `source FILE` reads that file into your terminal, and then you can use them.'
     remember:
     - '`for x in a b c; do ... done`'
     - '`while read -r line; do ... done < FILE` goes line by line.'
@@ -253,7 +254,7 @@ lessons:
       - [set -e, stop at the first error]
       - [-u, stop if a variable is empty (often a typo)]
       - [-o pipefail, stop if any part of a pipe fails]
-      see: The new line is right under the `#!/bin/bash`. Put it in every script you write.
+      see: 'The new line is right under the `#!/bin/bash`. Put it in every script you write. The `-u` matters more than it looks. `rm -rf "$dest"/*` with an empty `dest` becomes `rm -rf /*`: delete everything. With `-u`, the script stops first.'
       check: grep -q 'set -euo pipefail' ~/walk-deploy.sh
     - title: Run the safe one
       say: The same script, but now with that one line at the top. See if it stops this time.
@@ -271,6 +272,8 @@ lessons:
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: rm ~/walk-deploy.sh
+      parts:
+      - [rm ~/walk-deploy.sh, delete the practice files]
     remember:
     - 'Line 1: `#!/bin/bash`. Line 2: `set -euo pipefail`.'
     - A script that stops is better than one that carries on wrong.
@@ -325,6 +328,8 @@ lessons:
       parts:
       - [mktemp, make a temporary file with a unique name]
       - [trap "..." EXIT, 'do this when the script ends, no matter how']
+      - [$(mktemp), 'run it, and use the name it prints']
+      - ['false', 'a command that always fails, so you see that the cleaning still happens']
       see: It says `cleaned up`, although the script failed on purpose.
     remember:
     - '`$1` is the first word after the script''s name. Check that it''s there.'

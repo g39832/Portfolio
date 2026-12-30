@@ -107,6 +107,8 @@ lessons:
       run: mkdir -p ~/walk && kubectl create secret generic walk-demo -n playground --from-literal=hello=world --dry-run=client -o yaml | kubeseal --controller-namespace kube-system -o yaml > ~/walk/walk-demo-sealed.yaml && cat ~/walk/walk-demo-sealed.yaml
       parts:
       - [kubeseal, lock this with the cluster's padlock]
+      - [--controller-namespace kube-system, where the program with the key lives]
+      - [-o yaml, write the result as YAML]
       see: A very long mess. This **can** go in Git. Only your cluster can open it.
       check: 'grep -q ''kind: SealedSecret'' ~/walk/walk-demo-sealed.yaml'
       ask:
@@ -128,6 +130,8 @@ lessons:
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: kubectl -n playground delete sealedsecret walk-demo
+      parts:
+      - [kubectl -n playground delete sealedsecret walk-demo, delete these things from the cluster]
     remember:
     - Lock it with `kubeseal`, then it can go in Git.
     - Back up the cluster's key, or you'll never open them again.

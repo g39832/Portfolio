@@ -47,13 +47,6 @@ lessons:
 
       ### On the job
       SLOs are how SRE teams (and more and more DevOps teams) decide between shipping features and fixing reliability. Tools like Sloth, Pyrra, Grafana SLO, Datadog and Nobl9 turn an SLO into Prometheus rules and **multi-window burn-rate alerts**, the alerting method from Google's SRE Workbook. A good first SLO for any web service: the share of requests that succeed (not 5xx) and the share that are faster than some threshold, over 28 or 30 days.
-    sources:
-      - title: "Google SRE book, service level objectives"
-        url: https://sre.google/sre-book/service-level-objectives/
-      - title: "Google SRE workbook, implementing SLOs"
-        url: https://sre.google/workbook/implementing-slos/
-      - title: "Google SRE workbook, alerting on SLOs (burn rates)"
-        url: https://sre.google/workbook/alerting-on-slos/
     quiz:
       - q: What is an SLO?
         choices: [The number you aim for, A kind of server, A slow website]
@@ -69,11 +62,15 @@ lessons:
         why: 'That''s the deal the budget makes: freedom to change things while it''s healthy, care when it''s not.'
     tasks:
       - title: "Budget math"
+        learn: |
+          Take the sum from step 2. 99.5% good leaves 0.5%, and that's `0.005`.
         text: "Your site's SLO is 99.5% over 30 days. How many minutes of downtime is the error budget? Save just the number to `~/answers/budget.txt`."
         hints: ["30 × 24 × 60 minutes in the window", "43200 × 0.005"]
         check: "[ \"$(tr -dc '0-9.' < answers/budget.txt)\" = 216 ]"
         solve: "mkdir -p ~/answers; echo 216 > ~/answers/budget.txt"
       - title: "Availability from the log"
+        learn: |
+          Step 3 did this sum. `%.1f` prints a number with one decimal. Only save the number, without the `%`.
         text: "Work out the availability of the site in `~/practice/logs/access.log` (requests that weren't 5xx, as a percentage). Save it with one decimal, like `97.3`, to `~/answers/availability.txt`."
         hints: ["The status code is field 9: awk '{print $9}' practice/logs/access.log | sort | uniq -c", "awk '{t++} $9>=500{e++} END{printf \"%.1f\\n\", 100*(t-e)/t}' practice/logs/access.log > ~/answers/availability.txt"]
         check: "a=$(tr -d ' %\\n' < answers/availability.txt); r=$(awk '{t++} $9>=500{e++} END{printf \"%.1f\", 100*(t-e)/t}' practice/logs/access.log); awk -v a=\"$a\" -v r=\"$r\" 'BEGIN{d=a-r; if(d<0)d=-d; exit !(a!=\"\" && d<0.15)}'"
@@ -123,13 +120,6 @@ lessons:
 
       ### On the job
       Runbooks usually live in a wiki or in the repo next to the code, and every paging alert links to one. Mature teams **automate** the runbook steps they run most (a script, a chatbot command, or a Kubernetes operator), which is where "toil reduction" comes from. Changes with real risk go through a **change calendar** or freeze windows (for example, no deploys during a big sales weekend).
-    sources:
-      - title: "Google SRE workbook, on-call (playbooks)"
-        url: https://sre.google/workbook/on-call/
-      - title: "Google SRE book, eliminating toil"
-        url: https://sre.google/sre-book/eliminating-toil/
-      - title: "Kubernetes docs, safely drain a node"
-        url: https://kubernetes.io/docs/tasks/administer-cluster/safely-drain-node/
     quiz:
       - q: What is a runbook?
         choices: [Step-by-step instructions for one job, A log, A sports book]
@@ -145,6 +135,16 @@ lessons:
         why: In case it goes wrong.
     tasks:
       - title: "Write the maintenance runbook"
+        learn: |
+          Some lines you can use under Steps:
+
+          - `kubectl cordon pi2`: no new pods on this one
+          - `kubectl drain pi2 --ignore-daemonsets --delete-emptydir-data`: move everything off. The two extras say: leave the helpers that run on every computer, and it's fine if temporary files are lost
+          - `sudo poweroff`: turn the computer off
+          - `kubectl get nodes`: is it back, and does it say Ready?
+          - `kubectl uncordon pi2`: open again
+
+          A numbered step is a line that starts with `1.`, `2.` and so on. Write a line or two under every heading, in your own words.
         text: |
           Write `~/runbooks/node-maintenance.md`: a runbook for taking one node of your cluster down for maintenance. It needs these headings (as `##` lines): **When**, **Impact**, **Before**, **Steps**, **Check** and **Rollback**. Its steps have to use `kubectl drain` and `kubectl uncordon`, and it needs at least 5 numbered steps.
         hints: ["mkdir -p ~/runbooks && nano ~/runbooks/node-maintenance.md", "Numbered steps look like: 1. Cordon the node: `kubectl cordon pi2`", "Use the RAM upgrade steps in the lesson as your starting point"]
@@ -188,13 +188,6 @@ lessons:
 
       ### On the job
       Companies run incidents with a tool (PagerDuty, incident.io, FireHydrant, Rootly) and a chat channel per incident, with clear roles, severity levels (SEV1 = everyone's down), and a **status page** for customers. Postmortems are shared widely and their action items are tracked like any other work. Google's SRE books, which are free online, describe the process most companies copy.
-    sources:
-      - title: "Google SRE book, postmortem culture"
-        url: https://sre.google/sre-book/postmortem-culture/
-      - title: "Google SRE book, managing incidents"
-        url: https://sre.google/sre-book/managing-incidents/
-      - title: "PagerDuty incident response docs (free)"
-        url: https://response.pagerduty.com/
     quiz:
       - q: The site broke right after you pushed a change. What do you do first?
         choices: [Find the root cause in the code, 'Mitigate: roll back to the last version that worked, then investigate', Write the postmortem, Wait and see]
@@ -210,6 +203,14 @@ lessons:
         why: The real cause can wait a bit.
     tasks:
       - title: "Write a real postmortem"
+        learn: |
+          Use the headings from step 3. A few lines each is enough.
+
+          - **Timeline**: one line for each thing that happened, with the time in front: `- 14:05 the site stopped loading`
+          - **Root cause**: what was the real reason? Keep asking "and why was that?" until you get to something you can fix
+          - **Action items**: what you'll do so it can't happen again. `- [ ] ` makes a box you can tick later
+
+          The two examples, in short. **GHCR** is the library where your images are. A **token** (a kind of password) for it had an end date that nobody wrote down, so one day the servers couldn't fetch the app. And with **Grafana**, the charts were gone after a restart, because they weren't on storage that stays.
         text: |
           Write a blameless postmortem for a real outage you've had (the GHCR token expiry on 2026-11-04 or the Grafana data wipe are good ones) in `~/postmortems/` (any `.md` name). It needs `##` headings for **Summary**, **Impact**, **Timeline**, **Root cause** and **Action items**, at least 3 timeline lines with times (like `14:05`), and at least 2 action items written as `- [ ]` checkboxes.
         hints: ["mkdir -p ~/postmortems && nano ~/postmortems/2026-11-04-ghcr-token.md", "Timeline lines like: - 14:05 site returns 502", "Use the five whys to find the root cause"]

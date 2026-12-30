@@ -28,9 +28,6 @@ lessons:
         cmd: kubectl get deploy -A      # read-only! runs as the lab's user when the lesson opens
         note: optional one-liner under the title
         lab: k8s                        # optional, defaults to the module's lab
-    sources:                # what the lesson is based on (keep every link free, and check it)
-      - title: Kubernetes docs, overview
-        url: https://kubernetes.io/docs/concepts/overview/
     quiz:                   # all must be right to pass; misses go to Review
       - q: The question (inline `code` and **bold** work)
         choices: [a, b, c, d]
@@ -40,6 +37,8 @@ lessons:
       - mission: Run a deployment       # reuse a mission from envs/<lab>/missions.md by its title
       - title: Your own task            # or write one here
         text: Markdown. What to do and where to save answers.
+        learn: |                       # "New in this task": anything the steps didn't show, with a small example
+          `sort -r` turns the order around.
         hints: [first hint, second hint]
         check: bash that exits 0 when it's done (runs in the lab's home folder)
         lab: k8s                        # optional, defaults to the module's lab
@@ -119,7 +118,10 @@ Lessons open one at a time unless "Open every lesson" is on (Home → Settings).
 
 - Every task needs a check that really looks at the work. Live panels and checks must only read the
   cluster: the learner account can't change anything outside `playground` anyway.
-- Keep sources free and on topic, and curl-check them when adding.
+- **Assume nothing, and send nobody away.** Every command, option and word that a quiz question or a task
+  needs is shown first: in a step, or in the task's own `learn` box (with an example that isn't the answer).
+  No links to outside reading, only videos. `python ../test-taught.py --topics` checks this for the topics,
+  `python ../test-taught.py` for the degree courses. Both run on every push.
 - Quick test, from this folder: `SANDBOX=.. python -c "import runpy; print(runpy.run_path('server.py')['PROBLEMS'])"`
   prints problems like a mission title that doesn't exist or an answer out of range (`[]` is good).
 
@@ -191,7 +193,7 @@ own Docker engine, used by the Networking lessons on NAT and firewalls (see `../
 ## Topic hubs, Incidents and Boss levels
 
 Every topic (course module) has a hub page, `#/t/<module>`: its lessons, Feed cards, videos, break/fix
-incidents, boss level and free outside resources. Everything is open, so any topic can be picked at any time.
+incidents and boss level. Everything is open, so any topic can be picked at any time.
 
 **`challenges.yaml`**: break/fix incidents. `setup` breaks something in a lab (files under
 `~/incidents/<id>`, Docker containers named `inc-*`, or objects labelled `incident=<id>` in playground) and
@@ -209,8 +211,8 @@ scratch WORK so the real labs aren't touched. Copy `/work/.kube/config` into it,
 the topic's lesson quizzes and Feed quiz/scenario cards, 45 s each, 80% to win; the capstone asks 15 from
 every topic) + that boss incident. Both = the gold badge, +150 XP, and a step up the rank ladder (`RANKS` in server.py).
 
-**`resources.yaml`**: free, browser-based resources per topic (practice / read / watch / tool). Curl-check
-every link when adding, and keep them free. Ticking one off is +5 XP, once.
+**`resources.yaml`**: free video series to go with a topic, and only videos: everything there is to read is
+in the course. Curl-check a link when adding it. Ticking one off is +5 XP, once.
 
 ## Reps (`#/reps`)
 

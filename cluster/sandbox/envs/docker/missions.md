@@ -1,5 +1,5 @@
 # Docker & networking
-A real Docker engine, just for these labs: docker, docker compose and docker buildx all work. It is a private engine inside the practice-terminal pod (not the Pi 5's own Docker), so break things freely. -p publishes ports on this pod, so curl localhost:PORT reaches them. The first half follows iximiuz Labs' "Docker 101" challenges; the second half is Docker networking. Clean up any time with docker rm -f $(docker ps -aq), or wipe everything with docker system prune -a --volumes.
+A real Docker engine, just for these labs: docker, docker compose and docker buildx all work. It is a private engine inside the practice-terminal pod (not the Pi 5's own Docker), so break things freely. -p publishes ports on this pod, so curl localhost:PORT reaches them. The first half is about containers, the second half about their networks. Clean up any time with docker rm -f $(docker ps -aq), or wipe everything with docker system prune -a --volumes.
 
 ## Hello World
 Run your first container from the hello-world image. It prints a message and exits. Then list ALL containers (also stopped ones) to see it.
@@ -9,13 +9,13 @@ check: docker ps -a --filter ancestor=hello-world --format '{{.Status}}' | grep 
 solve: docker run hello-world
 
 ## Nginx in the foreground
-Run the nginx web server image with no flags at all. It stays attached to your terminal and prints its logs. Stop it with Ctrl+C (that sends SIGINT). nginx is short for docker.io/library/nginx:latest.
+Run the nginx web server image with no flags at all. Without -d it holds on to your terminal and prints its log there. Stop it with Ctrl+C.
 hint: docker run nginx      (then Ctrl+C)
 check: [ -n "$(docker ps -aq --filter ancestor=nginx)" ]
 solve: docker run -d nginx && sleep 2 && docker stop $(docker ps -q --filter ancestor=nginx | head -1)
 
 ## An interactive shell
-Start a Debian container with a terminal (-i keeps STDIN open, -t gives it a pseudo-terminal). Inside, look at /etc/os-release and ps, then leave with exit or Ctrl+D (Ctrl+C won't). Save Debian's version number (VERSION_ID) to ~/answers/debian.txt.
+Start a Debian container and step inside. Look at the file /etc/os-release there, then leave with exit (Ctrl+C won't work). Save Debian's version number (VERSION_ID) to ~/answers/debian.txt.
 hint: docker run -it debian      then: cat /etc/os-release; exit
 hint: docker run --rm debian sh -c '. /etc/os-release; echo $VERSION_ID' > ~/answers/debian.txt
 check: a="$(tr -d ' \n"' < answers/debian.txt)"; [ -n "$a" ] && [ "$a" = "$(docker run --rm debian sh -c '. /etc/os-release; echo $VERSION_ID')" ]
@@ -36,7 +36,7 @@ check: a="$(tr -d ' \n' < answers/web-ip.txt)"; [ -n "$a" ] && [ "$a" = "$(docke
 solve: docker logs web >/dev/null && docker exec web nginx -v && docker inspect -f '{{.NetworkSettings.Networks.bridge.IPAddress}}' web > ~/answers/web-ip.txt
 
 ## The default bridge has no names
-Containers on the default bridge can reach each other by IP but NOT by name. Try both from a throwaway busybox container, then save what wget says when the name fails ("bad address") to ~/answers/bridge.txt.
+Containers on the default bridge can reach each other by IP but NOT by name. Try both from a throwaway busybox container. Then save the two words wget uses when the name fails ("bad ...") to ~/answers/bridge.txt.
 hint: docker run --rm busybox wget -qO- -T 3 http://$(cat ~/answers/web-ip.txt) | head -3
 hint: docker run --rm busybox wget -qO- -T 3 http://web       (fails: bad address 'web')
 hint: echo bad address > ~/answers/bridge.txt
@@ -44,7 +44,7 @@ check: grep -qi 'bad address' answers/bridge.txt
 solve: docker run --rm busybox wget -qO- -T 3 http://web 2>&1 | tee ~/answers/bridge.txt; true
 
 ## Your own network gets DNS
-Make a user-defined bridge network called labnet and run an nginx called api on it. On labnet, Docker's built-in DNS server (127.0.0.11) turns container names into IPs. Prove it with busybox.
+Make a user-defined bridge network called labnet and run an nginx called api on it. On labnet, Docker turns container names into addresses. Prove it with busybox.
 hint: docker network create labnet
 hint: docker run -d --name api --network labnet nginx
 hint: docker run --rm --network labnet busybox sh -c 'cat /etc/resolv.conf; ping -c 1 api; wget -qO- http://api | head -4'
@@ -59,14 +59,14 @@ check: [ "$(docker inspect -f '{{len .NetworkSettings.Networks}}' web 2>/dev/nul
 solve: docker network connect labnet web
 
 ## No network at all
---network none gives a container only a loopback interface. How many network interfaces does it have? Save the number to ~/answers/none.txt.
+--network none keeps a container off every network. How many network cards does it still have? Save the number to ~/answers/none.txt.
 hint: docker run --rm --network none busybox ip addr
 hint: docker run --rm --network none busybox sh -c 'ls /sys/class/net | wc -l' > ~/answers/none.txt
 check: [ "$(tr -d ' \n' < answers/none.txt)" = 1 ]
 solve: docker run --rm --network none busybox sh -c 'ls /sys/class/net | wc -l' > ~/answers/none.txt
 
 ## The host's network
---network host skips Docker's networking and shares the host's (here, the host is this pod). Compare ip addr inside such a container with ip addr in your terminal. Save the container's eth0 IPv4 address (without the /mask) to ~/answers/host-ip.txt.
+--network host skips Docker's networks: the container uses the network of the computer it runs on (here, that's your terminal's computer). Compare ip addr inside such a container with ip addr in your terminal. Save the container's eth0 IPv4 address (without the /mask) to ~/answers/host-ip.txt.
 hint: docker run --rm --network host busybox ip -4 addr show eth0
 hint: docker run --rm --network host busybox ip -4 -o addr show eth0 | awk '{print $4}' | cut -d/ -f1 > ~/answers/host-ip.txt
 check: a="$(tr -d ' \n' < answers/host-ip.txt)"; [ -n "$a" ] && [ "$a" = "$(ip -4 -o addr show eth0 | awk '{print $4}' | cut -d/ -f1)" ]

@@ -519,7 +519,7 @@ def public_course():
             ll = {k: v for k, v in l.items() if k not in ("tasks", "quiz", "live", "walk")}
             ll["walk"] = [{k: v for k, v in st.items() if k != "check"} | {"checked": bool(st.get("check"))}
                           for st in l.get("walk", [])]
-            ll["tasks"] = [{k: t.get(k) for k in ("id", "title", "text", "hints", "lab")} for t in l.get("tasks", [])]
+            ll["tasks"] = [{k: t.get(k) for k in ("id", "title", "text", "learn", "hints", "lab")} for t in l.get("tasks", [])]
             ll["quiz"] = [{"q": q["q"], "choices": q["choices"]} for q in l.get("quiz", [])]
             ll["live"] = [{"title": x["title"], "note": x.get("note", "")} for x in l.get("live", [])]
             mm["lessons"].append(ll)

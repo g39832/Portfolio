@@ -103,11 +103,6 @@ lessons:
         cmd: kubectl get nodes -o custom-columns=NAME:.metadata.name,CPUS:.status.capacity.cpu,MEMORY:.status.capacity.memory,ARCH:.status.nodeInfo.architecture
         note: Three real computers. Memory is shown in Ki (kibibytes). Divide by about 1,000,000 for GiB.
         lab: k8s
-    sources:
-      - title: Latency numbers every programmer should know (the famous table)
-        url: https://gist.github.com/jboner/2841832
-      - title: Ubuntu, the Linux command line for beginners
-        url: https://ubuntu.com/tutorials/command-line-for-beginners
     quiz:
       - q: Which part keeps your files when the power is off?
         choices: [Storage, RAM, The CPU]
@@ -214,11 +209,6 @@ lessons:
     live:
       - title: This lab's operating system
         cmd: "head -4 /etc/os-release; uname -sr"
-    sources:
-      - title: Linux Journey, free lessons (see Processes)
-        url: https://linuxjourney.com/
-      - title: The Linux kernel documentation, what Linux is
-        url: https://www.kernel.org/doc/html/latest/admin-guide/README.html
     quiz:
       - q: What is a process?
         choices: [A program that's running, A folder, A kind of disk]
@@ -338,13 +328,6 @@ lessons:
       - title: Server programs running in your cluster right now
         cmd: kubectl get deployments -A --no-headers -o custom-columns=NAMESPACE:.metadata.namespace,NAME:.metadata.name | head -15
         lab: k8s
-    sources:
-      - title: MDN, how the web works
-        url: https://developer.mozilla.org/en-US/docs/Learn_web_development/Getting_started/Web_standards/How_the_web_works
-      - title: Cloudflare Learning, what is the cloud?
-        url: https://www.cloudflare.com/learning/cloud/what-is-the-cloud/
-      - title: Red Hat, containers vs VMs
-        url: https://www.redhat.com/en/topics/containers/containers-vs-vms
     quiz:
       - q: Which of these is acting as the client?
         choices: [Your browser asking for a web page, nginx waiting for requests, A database answering queries, Pi-hole answering DNS questions]
@@ -451,11 +434,6 @@ lessons:
       - A command is the command, then flags, then arguments, separated by spaces.
       - Tab completes, ↑ repeats, Ctrl+C stops.
       - Read errors carefully; `--help` and `man` explain any command.
-    sources:
-      - title: Ubuntu, the Linux command line for beginners
-        url: https://ubuntu.com/tutorials/command-line-for-beginners
-      - title: GNU Bash manual (reference)
-        url: https://www.gnu.org/software/bash/manual/bash.html
     quiz:
       - q: In `cp -r photos backup`, what is `-r`?
         choices: [A flag, The command, An argument, The prompt]
@@ -478,6 +456,13 @@ lessons:
         check: "head -1 start/date-help.txt | grep -q '^Usage: date'"
         solve: "mkdir -p ~/start && date --help > ~/start/date-help.txt"
       - title: Catch an exit code
+        learn: |
+          You know both halves of this:
+
+          - `echo $?`: show the number the last command left behind
+          - `>`: put it in a file instead of on the screen
+
+          `$?` only remembers the **last** command. Type anything in between, and the number you wanted is gone.
         text: |
           Run `ls /no-such-folder`. It fails. Then save its exit code to `~/start/exit.txt` with `echo $? > ~/start/exit.txt` **straight after** it.
         hints:
@@ -581,13 +566,6 @@ lessons:
       - Absolute paths start with `/`, relative paths start where you are.
       - `mkdir`, `cp`, `mv`, `rm` manage files; `rm` is forever.
       - `nano` edits text: Ctrl+O saves, Ctrl+X exits.
-    sources:
-      - title: Linux Journey, free lessons (see The Filesystem)
-        url: https://linuxjourney.com/
-      - title: Filesystem Hierarchy Standard
-        url: https://refspecs.linuxfoundation.org/FHS_3.0/fhs/index.html
-      - title: nano cheat sheet
-        url: https://www.nano-editor.org/dist/latest/cheatsheet.html
     quiz:
       - q: You're in `/home/grayson`. Which path points to `/home/grayson/notes/today.txt`?
         choices: [notes/today.txt, /notes/today.txt, ../notes/today.txt, ~/home/notes/today.txt]
@@ -703,13 +681,6 @@ lessons:
     live:
       - title: This lab's network addresses
         cmd: ip -brief address
-    sources:
-      - title: Cloudflare Learning, what is DNS?
-        url: https://www.cloudflare.com/learning/dns/what-is-dns/
-      - title: Cloudflare Learning, what is a computer port?
-        url: https://www.cloudflare.com/learning/network-layer/what-is-a-computer-port/
-      - title: MDN, how does the internet work?
-        url: https://developer.mozilla.org/en-US/docs/Learn_web_development/Howto/Web_mechanics/How_does_the_Internet_work
     quiz:
       - q: What does DNS do?
         choices: [Turns names like graysoncodes.org into IP addresses, Encrypts web pages, Speeds up Wi-Fi, Stores websites]

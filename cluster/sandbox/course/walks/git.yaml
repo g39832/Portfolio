@@ -18,6 +18,13 @@ lessons:
       - [ls -a, 'list everything, hidden things too']
       see: There's a hidden folder `.git` now. All the save points go in there.
       check: test -d ~/walk-git/.git
+    - title: Tell Git who you are
+      say: Git writes a name on every save point. In this lab that's done already. Ask it which name it uses.
+      run: git config user.name; git config user.email
+      parts:
+      - [git config user.name, 'which name do you use?']
+      - [git config user.email, 'and which email?']
+      see: '`Learner`, and a made-up address. On your own computer you set it once: `git config --global user.name "Your Name"`, and the same for `user.email`. `--global` means "for all my repos".'
     - title: Make a file
       say: Give Git something to look at.
       run: cd ~/walk-git && echo "# Homelab notes" > README.md && git status --short
@@ -54,10 +61,13 @@ lessons:
       parts:
       - [git commit -am "...", 'pick and save in one go, for files Git already knows']
       - [git log --oneline, the list of save points]
-      see: Two save points, newest on top. The odd code in front is each one's ID.
+      see: Two save points, newest on top. The odd code in front is each one's ID. In the list, `HEAD` means "the save you're standing on". Normally that's the newest one.
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: rm -rf ~/walk-git; cd ~
+      parts:
+      - [rm -rf ~/walk-git, delete the practice files]
+      - [cd ~, back to your home folder]
     remember:
     - '`git add FILE` picks, `git commit -m "why"` saves.'
     - '`git status` = what changed, `git log --oneline` = the save points.'
@@ -139,12 +149,15 @@ lessons:
       parts:
       - [git clone, make my own copy of this repo]
       - [remote -v, 'where did this come from?']
+      - [git -C walk-alice, 'do this in the folder walk-alice, without going there']
       see: A warning that it's empty (that's fine), and `origin`.
     - title: Send something up
       say: '![Your repo, GitHub, and everyone else''s copy](img/git-remote.svg)'
       run: 'cd ~/walk-alice && echo "hi from alice" > a.txt && git add a.txt && git commit -qm "Alice: add a.txt" && git push -u origin main'
       parts:
       - [git push -u origin main, send my saves to origin]
+      - [git commit -qm, 'save, quietly (-q) and with a message (-m)']
+      - [-u, remember where it goes. Next time `git push` is enough]
       see: '`main -> main`. It''s on the shared copy now.'
       ask:
         q: You committed, but your friend doesn't see it. Why?
@@ -173,10 +186,15 @@ lessons:
       run: cd ~/walk-alice && git pull --no-edit && git push && git log --oneline --graph
       parts:
       - [git pull, get what's new and mix it with mine]
-      see: Both are in there now, and it's pushed.
+      - [--no-edit, 'use the message Git made up, don''t ask me']
+      - [--graph, draw the lines between the saves]
+      see: Both are in there now, and it's pushed. If you and Bob had changed the same line, Git would stop here and ask you which one you want. That's a **conflict**. You'll make one yourself in the next lesson.
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: cd ~ && rm -rf walk-shared.git walk-alice walk-bob
+      parts:
+      - [rm -rf walk-shared.git walk-alice walk-bob, delete the practice files]
+      - [cd ~, back to your home folder]
     remember:
     - '`git push` sends up, `git pull` gets down, `git clone` copies.'
     - '"Rejected"? `git pull`, then `git push`.'
@@ -247,12 +265,14 @@ lessons:
       run: cd ~/walk-repo && cat README.md
       parts:
       - [cat, show the file]
-      see: Between `<<<<<<<` and `=======` is your version. Below that, up to `>>>>>>>`, is the other one. You pick, and delete the three marker lines.
+      see: Between `<<<<<<<` and `=======` is your version. Below that, up to `>>>>>>>`, is the other one. You pick, and delete the three marker lines. Lost? `git merge --abort` stops the merge and puts everything back.
     - title: Answer it
       say: You decide what it should be. Write that in the file and save it.
       run: 'cd ~/walk-repo && sed -i "1,5d" README.md && sed -i "1i # Grayson homelab: the Pi cluster" README.md && cat README.md && git add README.md && git commit -qm "Merge title" && git log --oneline --graph'
       parts:
       - ['git add, git commit', '"I''ve fixed it"']
+      - ['sed -i "1,5d"', 'delete lines 1 to 5: the question Git wrote']
+      - [sed -i "1i ...", put this line at the top. You could also do all of it in `nano README.md`]
       see: One title, no markers. In real life you'd do this in your editor.
       check: '! grep -q ''<<<<<<<'' ~/walk-repo/README.md && git -C ~/walk-repo log -1 --pretty=%P | grep -q '' '''
     remember:
@@ -303,6 +323,9 @@ lessons:
       run: cd ~/walk-ign && git add . && git commit -qm "Add app script and ignore logs and secrets" && git show --stat --format='%s' HEAD
       parts:
       - [git add ., pick everything that isn't ignored]
+      - [git show HEAD, show the newest save]
+      - [--stat, 'only which files changed, and how much']
+      - [--format='%s', 'only the message (%s), not the author and date']
       see: Two files saved. No password.
     - title: Work on a branch
       say: New work goes on its own side road. All of these are commands you've seen.
@@ -310,6 +333,7 @@ lessons:
       parts:
       - [git switch -c add-health, make a side road and go there]
       - [health.sh, a small new file]
+      - [--all, also show the other branches]
       see: Your branch is one step ahead of main. On GitHub you'd push it now and open a pull request.
       ask:
         q: Why does the change go through a pull request?
@@ -322,6 +346,9 @@ lessons:
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: rm -rf ~/walk-ign; cd ~
+      parts:
+      - [rm -rf ~/walk-ign, delete the practice files]
+      - [cd ~, back to your home folder]
     remember:
     - Branch, commit, push, pull request, merge.
     - Main should always work.
@@ -377,12 +404,19 @@ lessons:
       - [git stash, put my unsaved work on the shelf]
       - [git stash pop, get it back]
       see: Gone, and back again.
+    - title: Throw a save away
+      say: There's a rougher way. `git reset --hard` moves you back to an older save, and throws away everything after it. Only do this with saves you haven't pushed yet.
+      run: cd ~/walk-repo && echo "a bad idea" > idea.txt && git add idea.txt && git commit -qm "A bad idea" && git reset --hard HEAD~1 && git log --oneline -3
+      parts:
+      - [git reset --hard, 'go back, and throw away what came after']
+      - [HEAD~1, one save before the newest]
+      see: '"A bad idea" isn''t in the list anymore, and `idea.txt` is gone.'
     - title: The safety net
       say: Git remembers almost everything you did, even what you threw away.
       run: cd ~/walk-repo && git reflog | head -6
       parts:
       - [git reflog, 'everything I did, even things I "deleted"']
-      see: A list of your moves. If you ever lose a save, its ID is in here.
+      see: A list of your moves. If you ever lose a save, its ID is in here. The save you threw away is still there, at `HEAD@{1}` or close to it, with its number in front. `git reset --hard NUMBER` brings it back.
     remember:
     - 'Not saved: `git restore FILE`. Saved: `git revert HEAD`.'
     - '`git stash` and `git stash pop` for unfinished work.'

@@ -77,13 +77,6 @@ lessons:
       - Containers are fenced-off processes sharing the host kernel, not VMs.
       - `docker pull`, `docker run --rm`, `docker images`, `docker ps`.
       - Image names: registry/owner/name:tag; Docker Hub is the default.
-    sources:
-      - title: Docker Docs, what is a container?
-        url: https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-container/
-      - title: Docker Docs, what is an image?
-        url: https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-an-image/
-      - title: Docker Docs, what is a registry?
-        url: https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-registry/
     quiz:
       - q: What's the difference between an image and a container?
         choices: [An image is the read-only package; a container is a running copy of it, They're the same thing, A container is stored in a registry; an image runs, An image is a VM]
@@ -99,6 +92,8 @@ lessons:
         why: Handy for one-off commands so stopped containers don't pile up.
     tasks:
       - title: Which Alpine?
+        learn: |
+          The same as step 3, but another file: `cat /etc/alpine-release`. Add `> ~/answers/alpine-version.txt` behind it. The `>` belongs to your own terminal, so the file lands on this side, not in the box.
         text: |
           Run a throwaway `alpine` container that prints the file `/etc/alpine-release`, and save that version (like `3.22.2`) to `~/answers/alpine-version.txt`.
         hints:
@@ -107,6 +102,8 @@ lessons:
         check: "[ \"$(tr -d ' \\n' < answers/alpine-version.txt)\" = \"$(docker run --rm alpine cat /etc/alpine-release | tr -d ' \\n')\" ]"
         solve: "mkdir -p ~/answers && docker run --rm alpine cat /etc/alpine-release > ~/answers/alpine-version.txt"
       - title: Whose CPU?
+        learn: |
+          **CPU architecture** is the kind of CPU. `uname -m` prints it: `x86_64` for most PCs, `aarch64` for a Raspberry Pi (also called ARM). A container uses the CPU of the computer it's on, so what do you expect?
         text: |
           Ask a container which CPU architecture it runs on (`uname -m`) and save the answer to `~/answers/container-arch.txt`. Compare it with `uname -m` outside the container.
         hints:
@@ -162,13 +159,6 @@ lessons:
       - title: The images your real cluster runs
         cmd: "kubectl get pods -A -o jsonpath='{range .items[*]}{range .spec.containers[*]}{.image}{\"\\n\"}{end}{end}' | sort | uniq -c | sort -rn"
         note: Kubernetes uses the same images as Docker. k3s just runs them with containerd instead of the Docker engine.
-    sources:
-      - title: Docker docs, what is a container?
-        url: https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-container/
-      - title: Docker docs, docker container run reference
-        url: https://docs.docker.com/reference/cli/docker/container/run/
-      - title: iximiuz Labs, Docker 101 challenges
-        url: https://labs.iximiuz.com/challenges
     quiz:
       - q: '`docker run -p 8080:80 nginx`. Which port do you curl from the host?'
         choices: ['80', '8080', Either one, 'Neither, you need the container IP']
@@ -184,10 +174,23 @@ lessons:
         why: Handy to look around.
     tasks:
       - mission: Hello World
+        learn: |
+          `docker ps -a` lists all containers, also the ones that stopped. `docker ps` without `-a` only shows the ones that are running.
       - mission: Nginx in the foreground
+        learn: |
+          Without `-d` a container runs in the **foreground**: it keeps your terminal, and you see what it prints. No `:version` behind the name? Then Docker takes the tag `latest`.
       - mission: An interactive shell
+        learn: |
+          Debian is another flavour of Linux. The image is called `debian`. In `/etc/os-release` there's a line with `VERSION_ID="13"` or another number. Outside the box again, save it with `echo 13 > ~/answers/debian.txt` (with the number you saw).
       - mission: Run it in the background, with a port
       - mission: Logs, exec and inspect
+        learn: |
+          `docker inspect NAME` prints everything Docker knows about a container. That's a lot. With `-f '{{...}}'` you pick one thing out:
+
+          - `docker inspect -f '{{.State.Status}}' web`: is it running?
+          - `docker inspect -f '{{.NetworkSettings.Networks.bridge.IPAddress}}' web`: its IP address
+
+          **Bridge** is the network that Docker puts a container on when you don't choose one. And with `docker exec` you can run any command inside, for example `docker exec web nginx -v`, which prints nginx's version.
 
   - id: lifecycle
     title: Start, stop, throw away
@@ -275,13 +278,6 @@ lessons:
       - `docker ps -a` shows everything; exited containers keep logs and exit codes.
       - `--restart unless-stopped` for services; `--rm` for one-offs.
       - The container layer is disposable; prune cleans up.
-    sources:
-      - title: Docker Docs, start containers automatically (restart policies)
-        url: https://docs.docker.com/engine/containers/start-containers-automatically/
-      - title: Docker Docs, docker container run reference
-        url: https://docs.docker.com/reference/cli/docker/container/run/
-      - title: Docker Docs, prune unused objects
-        url: https://docs.docker.com/engine/manage-resources/pruning/
     quiz:
       - q: Which restart policy brings a service back after a crash or a reboot, but not after you stop it on purpose?
         choices: [unless-stopped, always, on-failure, 'no']
@@ -305,6 +301,8 @@ lessons:
         check: "[ \"$(docker inspect -f '{{.State.Running}} {{.HostConfig.RestartPolicy.Name}}' lab-web 2>/dev/null)\" = 'true unless-stopped' ]"
         solve: "docker rm -f lab-web >/dev/null 2>&1; docker run -d --name lab-web --restart unless-stopped nginx:1.29-alpine"
       - title: Read a stopped container
+        learn: |
+          `busybox` is a tiny image with a few handy tools. The command goes behind the image: `docker run --name NAME busybox:1.37 echo hello`. Without `-d` it runs, prints, and stops. Without `--rm` it stays, so you can still read its logs.
         text: |
           Run a container named **lab-done** from `busybox:1.37` that prints `finished` and exits (no `--rm`). Then save its **logs** to `~/answers/lab-done.log` using `docker logs`.
         hints:
@@ -390,13 +388,6 @@ lessons:
       - `--memory` and `--cpus` set limits; `docker stats` shows usage.
       - Over the memory limit → killed, exit 137, `OOMKilled: true`.
       - Health checks tell Docker (and Kubernetes) whether the app works, not just whether it runs.
-    sources:
-      - title: The Twelve-Factor App, config
-        url: https://12factor.net/config
-      - title: Docker Docs, resource constraints
-        url: https://docs.docker.com/engine/containers/resource_constraints/
-      - title: Docker Docs, Dockerfile HEALTHCHECK
-        url: https://docs.docker.com/reference/dockerfile/#healthcheck
     quiz:
       - q: A container exits with code 137 and docker inspect shows OOMKilled true. What happened?
         choices: [It went over its memory limit and the kernel killed it, It finished successfully, Someone ran docker stop, The image is broken]
@@ -464,13 +455,6 @@ lessons:
 
       ### On the job
       Teams use Docker networks mostly in **Compose** setups for local development and CI tests (an app plus its database and cache). Production networking is the orchestrator's job, but the debugging habit carries over: check the name resolves, check which network each container is on, check the port it really listens on.
-    sources:
-      - title: Docker docs, networking overview
-        url: https://docs.docker.com/engine/network/
-      - title: Docker docs, bridge network driver
-        url: https://docs.docker.com/engine/network/drivers/bridge/
-      - title: iximiuz, container networking from scratch
-        url: https://labs.iximiuz.com/tutorials/container-networking-from-scratch
     quiz:
       - q: What do you need so that containers can use each other's names?
         choices: [Your own network, The same image, The same port]
@@ -486,10 +470,21 @@ lessons:
         why: Then you add containers to it.
     tasks:
       - mission: The default bridge has no names
+        learn: |
+          When you don't choose a network, a container goes on the **default bridge**. That one is old, and has no names. These need your container `web` from the "Run a web server" lesson. You saved its address in `~/answers/web-ip.txt`.
+
+          - by address: `docker run --rm busybox wget -qO- -T 3 http://$(cat ~/answers/web-ip.txt)`
+          - by name: the same, with `http://web`
       - mission: Your own network gets DNS
       - mission: One container, two networks
+        learn: |
+          It's in the step "On two networks at once". Use `labnet` and `web`.
       - mission: No network at all
+        learn: |
+          You know from the networking lessons that Linux has a folder with one entry for each network card: `ls /sys/class/net`. Run that inside: `docker run --rm --network none busybox ls /sys/class/net`. The one that's always there is `lo`, the card a computer uses to talk to itself.
       - mission: The host's network
+        learn: |
+          `ip -4 addr show eth0` shows the ordinary (IPv4) address of one network card. The address is behind `inet`, like `10.42.0.17/24`. You want the part in front of the `/`. Save it with `echo ADDRESS > ~/answers/host-ip.txt`.
 
   - id: data
     title: Keep your data
@@ -532,13 +527,6 @@ lessons:
 
       ### On the job
       **Docker Compose** is the standard way to give developers the whole stack on their laptop (`docker compose up`) and to run integration tests in CI. In production, data goes into managed databases (AWS RDS, Cloud SQL...) or Kubernetes PersistentVolumes backed by cloud disks, rarely into a Docker volume on one machine.
-    sources:
-      - title: Docker docs, volumes
-        url: https://docs.docker.com/engine/storage/volumes/
-      - title: Docker docs, bind mounts
-        url: https://docs.docker.com/engine/storage/bind-mounts/
-      - title: Docker docs, Compose file reference (services)
-        url: https://docs.docker.com/reference/compose-file/services/
     quiz:
       - q: You remove a container that had no volume. What happens to its files?
         choices: [They're gone, They're in the bin, They go to GitHub]
@@ -554,5 +542,15 @@ lessons:
         why: A bind mount shows the host folder inside the container, so edits show up right away.
     tasks:
       - mission: Data that outlives a container
+        learn: |
+          A volume is made the first time you use it, but you can also make it yourself: `docker volume create NAME`, and `docker volume ls` lists them.
       - mission: Bind-mount your own web page
       - mission: Compose a little stack
+        learn: |
+          In `nano ~/stack/compose.yaml`, the last line starts with `# TODO`. Replace that line with this one, with the same four spaces in front:
+
+          ```
+              ports: ["8081:80"]
+          ```
+
+          Then `cd ~/stack` and `docker compose up -d`.

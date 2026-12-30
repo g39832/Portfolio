@@ -161,6 +161,14 @@ lessons:
       parts:
       - [WHERE s.id IS NULL, only the ones without a match]
       see: '`spare`. A computer that isn''t doing anything.'
+    - title: Add things up, per pile
+      say: You can join first and then make piles. How many minutes was each service down?
+      run: db "SELECT s.name, SUM(i.minutes) AS minutes FROM services s LEFT JOIN incidents i ON i.service_id = s.id GROUP BY s.id"
+      parts:
+      - [SUM(i.minutes), add up the minutes]
+      - [LEFT JOIN incidents i ON i.service_id = s.id, 'put each service next to its incidents. No incident? Keep the service anyway']
+      - [GROUP BY s.id, one pile for each service]
+      see: 'Some services have an empty spot instead of a number. They never had an incident, so there''s nothing to add up. `COALESCE(x, 0)` fixes that: use x, but 0 if it''s empty.'
     - title: Don't forget the ON
       say: Without `ON`, every row is paired with every other row. If you suddenly get thousands of rows, that's why.
     remember:
@@ -223,6 +231,9 @@ lessons:
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: rm -r ~/walk && ls
+      parts:
+      - [rm -r ~/walk, delete the practice files]
+      - [ls, 'look: it''s gone']
     remember:
     - Never `UPDATE` or `DELETE` without a `WHERE`.
     - First a `SELECT` with the same `WHERE`.
@@ -281,6 +292,9 @@ lessons:
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: rm -r ~/walk && ls
+      parts:
+      - [rm -r ~/walk, delete the practice files]
+      - [ls, 'look: it''s gone']
     remember:
     - '`NOT NULL`, `UNIQUE`, `CHECK`, `REFERENCES`: rules in the table.'
     - The table says no, even if your program forgot to check.
@@ -327,6 +341,9 @@ lessons:
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: rm -r ~/walk && ls
+      parts:
+      - [rm -r ~/walk, delete the practice files]
+      - [ls, 'look: it''s gone']
     remember:
     - '`EXPLAIN QUERY PLAN` shows how it searches.'
     - SCAN reads everything, SEARCH jumps.
@@ -346,6 +363,8 @@ lessons:
       - [-e POSTGRES_PASSWORD=practice, set the password]
       - [-e POSTGRES_DB=homelab, make a first database]
       - [pg_isready, 'are you ready yet?']
+      - [docker run -d --name walk-pg, 'start a container in the background, and call it walk-pg. More about that in the Docker topic']
+      - [until ...; do sleep 1; done, 'keep asking every second, until it says yes']
       see: It ends with `accepting connections`.
       check: docker exec walk-pg pg_isready -q -h 127.0.0.1
     - title: Say hello
@@ -374,6 +393,8 @@ lessons:
       parts:
       - [CREATE ROLE viewer LOGIN, make a user called viewer]
       - [GRANT SELECT, they may read]
+      - [GRANT SELECT ON notes TO viewer, they may read the table notes. Nothing else]
+      - [-U viewer, now open the database as that new user]
       see: 'Reading works. Deleting doesn''t: `permission denied`.'
       ask:
         q: A screen only shows numbers from the database. What may its user do?
@@ -414,6 +435,7 @@ lessons:
       - [sqlite3.connect(...), open the database]
       - [con.execute("..."), run this SQL]
       - [for row in ..., go through the rows]
+      - [import sqlite3, use Python's own tool for this kind of database]
       see: Three rows.
     - title: A program with a hole
       say: This program looks up a service by name. It works, but there's a big mistake in it.
@@ -440,7 +462,8 @@ lessons:
       parts:
       - ['WHERE name = ?', here comes a value]
       - ['(sys.argv[1],)', and this is the value]
-      see: '`[]`. Nothing with that odd name. That''s all.'
+      - [.fetchall(), 'give me all the rows, as a list']
+      see: '`[]`. Nothing with that odd name. That''s all. When you **change** something from Python, end with `con.commit()`. Without it, your change is thrown away when the program stops.'
       ask:
         q: How do you put a user's word into a query?
         choices:
@@ -464,12 +487,16 @@ lessons:
       run: head migrate/migrations/*
       parts:
       - [head, show the start of a file]
+      - [001_create_services.sql, 'make the table, and put two rows in it']
+      - [002_add_owner.sql, '`ALTER TABLE services ADD COLUMN owner` adds a column to a table that already exists']
       see: '`001` makes a table. `002` adds a column.'
     - title: Do step 1
       say: Run the first file, and look at what's in the table.
       run: mkdir -p ~/walk && rm -f walk/app.db && sqlite3 walk/app.db < migrate/migrations/001_create_services.sql && sqlite3 -box walk/app.db "SELECT * FROM services"
       parts:
       - [< ...001_create_services.sql, feed this file to the database]
+      - [sqlite3 walk/app.db, 'the program behind `db`: open this database file. It''s made if it isn''t there']
+      - [sqlite3 -box, show the answer in a neat table]
       see: Two rows, `web` and `blog`.
       check: test -f ~/walk/app.db
     - title: Do step 2
@@ -497,6 +524,9 @@ lessons:
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: rm -r ~/walk && ls migrate
+      parts:
+      - [rm -r ~/walk, delete the practice files]
+      - [ls migrate, 'look: it''s gone']
     remember:
     - One change, one numbered file, always in order.
     - Never edit a file that already ran. Add a new one.
@@ -548,6 +578,10 @@ lessons:
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: docker rm -f walk-pg; rm -r ~/walk; ls
+      parts:
+      - [rm -r ~/walk, delete the practice files]
+      - [docker rm -f walk-pg, stop the practice container and remove it]
+      - [ls, 'look: it''s gone']
     remember:
     - '`pg_dump` makes a backup.'
     - 'Test it: restore into a new database and count.'

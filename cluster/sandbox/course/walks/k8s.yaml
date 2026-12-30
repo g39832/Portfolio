@@ -68,6 +68,7 @@ lessons:
       parts:
       - [kubectl run walk-pod, start a pod called walk-pod]
       - ['--image=nginx:1.29-alpine', with this image]
+      - [kubectl delete pod walk-pod --ignore-not-found, 'first remove an old one. Not there? That''s fine']
       see: '`created`. It waits until the image is downloaded.'
       check: kubectl get pod walk-pod >/dev/null 2>&1
     - title: Is it up?
@@ -76,6 +77,8 @@ lessons:
       parts:
       - [kubectl wait, wait until it's ready]
       - [-o wide, also show which computer it's on]
+      - [--for=condition=Ready, 'wait for this: it''s ready']
+      - [--timeout=90s, 90 seconds at most]
       see: '`Running`, and the name of one of your computers. You didn''t pick it. Kubernetes did.'
     - title: Its diary
       say: Kubernetes writes down what happens to each pod.
@@ -83,7 +86,7 @@ lessons:
       parts:
       - [describe, tell me everything about it]
       - [tail -8, 'the last 8 lines, where the events are']
-      see: It picked a computer, got the image, and started it. When a pod won't start, the reason is in here.
+      see: It picked a computer, got the image, and started it. When a pod won't start, the reason is in here. This is also where you look when a pod stays on **Pending** (waiting for a place). The reason is in the last lines.
       ask:
         q: A pod won't start. Where do you look?
         choices:
@@ -104,7 +107,7 @@ lessons:
       parts:
       - [delete pod walk-pod, remove it]
       - [get pods, see what's left]
-      see: Gone, and it doesn't come back. Nobody was told to keep it running. In a later lesson you fix that with a Deployment.
+      see: Gone, and it doesn't come back. Nobody was told to keep it running. Kubernetes doesn't make a new one for a pod you started yourself. In a later lesson you fix that with a Deployment.
     remember:
     - Pod = one running copy.
     - '`get`, `describe`, `logs`, `delete`: four words for almost everything.'
@@ -131,6 +134,7 @@ lessons:
       - [create configmap, a small thing that holds settings]
       - [--dry-run=client -o yaml, 'don''t make it, just show me the file']
       - [tee FILE, show it and save it]
+      - [--from-literal=color=blue, 'one setting: the name is color, the value is blue']
       see: A short file with your two settings.
       check: test -f ~/yaml/walk-settings.yaml
     - title: Hand it over
@@ -166,10 +170,14 @@ lessons:
       parts:
       - [label ... app=walkdemo, put a sticker on it]
       - [-l app=walkdemo, show the ones with this sticker]
+      - [--show-labels, also show the stickers]
       see: Only yours.
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: kubectl delete -f ~/yaml/walk-settings.yaml && rm ~/yaml/walk-settings.yaml
+      parts:
+      - [rm ~/yaml/walk-settings.yaml, delete the practice files]
+      - [kubectl delete -f ~/yaml/walk-settings.yaml, delete these things from the cluster]
     remember:
     - Kind, name, and what you want.
     - '`kubectl apply -f FILE`. Change the file, apply again.'
@@ -203,6 +211,16 @@ lessons:
       - [scale --replicas=3, make it three copies]
       see: Three pods.
       check: '[ "$(kubectl -n playground get deploy walk-hello -o jsonpath={.spec.replicas})" = 3 ]'
+    - title: The same thing in a file
+      say: On a real cluster you write a Deployment down in a file. Let kubectl show you what it looks like.
+      run: kubectl create deployment walk-file --image=nginxinc/nginx-unprivileged:1.29-alpine --port=8080 --dry-run=client -o yaml
+      parts:
+      - [--port=8080, the door the app listens on]
+      - [--dry-run=client -o yaml, 'don''t make it, only show me the file']
+      - [replicas, how many copies]
+      - [selector, 'which pods belong to this Deployment: the ones with this sticker']
+      - [template, 'what each copy looks like: its stickers, and its containers']
+      see: 'Two times `spec`: the outer one is about the Deployment, the inner one (under `template`) is about each pod. The sticker under `selector` and the one under `template` have to be the same.'
     - title: Now break it
       say: '![The control loop: compare desired with actual, fix the difference, repeat.](img/reconcile.svg)'
       run: kubectl delete $(kubectl get pods -l app=walk-hello -o name | head -1) --wait=false && kubectl get pods -l app=walk-hello
@@ -220,6 +238,8 @@ lessons:
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: kubectl delete deployment walk-hello
+      parts:
+      - [kubectl delete deployment walk-hello, delete these things from the cluster]
     remember:
     - A Deployment keeps the number of copies you asked for.
     - '`kubectl scale deployment NAME --replicas=3`'
@@ -261,6 +281,7 @@ lessons:
       - [walk-web, the name of the Service]
       - [.playground, the folder it's in]
       - [.svc.cluster.local, '"inside this cluster"']
+      - [--retry 5 --retry-all-errors --max-time 5, 'try 5 times, and wait 5 seconds at most each time. A new Service needs a moment']
       see: '`Welcome to nginx!` (A brand-new Service can take a few seconds.) You don''t know which of the two answered, and you don''t need to.'
       ask:
         q: Why don't you use the address of the pod itself?
@@ -275,11 +296,22 @@ lessons:
       run: kubectl create configmap walk-config --from-literal=GREETING=hello --from-literal=MODE=practice && kubectl get configmap walk-config -o yaml | sed -n '/^data:/,/^kind:/p'
       parts:
       - [--from-literal=GREETING=hello, one setting]
+      - ['sed -n ''/^data:/,/^kind:/p''', 'only show the lines from `data:` to `kind:`']
       see: Your settings. The app can read them, and you never have to rebuild the image to change one. For passwords there's a **Secret**, which works the same way.
       check: kubectl -n playground get configmap walk-config
+    - title: Hand the settings to the app
+      say: A ConfigMap on its own does nothing. Tell the Deployment to use it, and every setting becomes an environment variable inside the app.
+      run: kubectl set env deployment/walk-web --from=configmap/walk-config && kubectl rollout status deployment/walk-web --timeout=120s && kubectl exec deploy/walk-web -- env | grep -E 'GREETING|MODE'
+      parts:
+      - [kubectl set env, give this app environment variables]
+      - [--from=configmap/walk-config, all the settings from this ConfigMap]
+      - [kubectl exec deploy/walk-web -- env, run `env` inside one of the pods. It lists its settings]
+      see: '`GREETING=hello` and `MODE=practice`, seen from inside the app. Kubernetes made new pods, because an app reads its settings when it starts.'
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: kubectl delete deployment,svc walk-web; kubectl delete configmap walk-config
+      parts:
+      - ['kubectl delete deployment,svc walk-web', delete these things from the cluster]
     remember:
     - A Service is a steady name in front of your pods.
     - '`port` is for callers, `targetPort` is the app''s own door.'
@@ -333,9 +365,21 @@ lessons:
         Kubernetes asks each pod "are you ready?" That's the **readiness probe**. No yes, no visitors.
 
         There's a second one, the **liveness probe**: "are you still alive?" No answer means it gets restarted.
+    - title: Add a probe, and set limits
+      say: 'You can change one piece of a running Deployment without writing the whole file again. That''s a **patch**: a small file with only the part you want to change.'
+      run: cat ~/yaml/hello-probe.yaml; kubectl set resources deployment walk-roll --requests=memory=16Mi --limits=memory=64Mi && kubectl describe deployment walk-roll | grep -A5 -i limits
+      parts:
+      - [readinessProbe, 'the question "are you ready?" In this file: ask for the page `/` on door 8080, every 5 seconds']
+      - [kubectl set resources, 'say how much this app needs, and how much it may use']
+      - [--requests=memory=16Mi, it needs this much. Kubernetes looks for a computer that has it. Mi is a megabyte]
+      - [--limits=memory=64Mi, it may never use more than this]
+      - [grep -A5 -i limits, 'show that part, and the 5 lines after it']
+      see: An app that goes over its memory **limit** is killed (`OOMKilled`) and started again. The file with the probe isn't used yet. You hand it over in the first task, with `kubectl patch deployment NAME --patch-file FILE`.
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: kubectl delete deployment walk-roll
+      parts:
+      - [kubectl delete deployment walk-roll, delete these things from the cluster]
     remember:
     - One by one, and only when the new one is ready.
     - Broken? `kubectl rollout undo deployment/NAME`
@@ -360,6 +404,7 @@ lessons:
       parts:
       - ['--image=nginx:does-not-exist', an image that doesn't exist]
       - [get pod, 'how is it doing?']
+      - [--restart=Never, don't start it again when it stops]
       see: '`ErrImagePull` or `ImagePullBackOff`.'
       check: kubectl -n playground get pod walk-broken
     - title: What happened?
@@ -389,7 +434,7 @@ lessons:
       run: kubectl logs walk-crash
       parts:
       - [logs, 'what did it print?']
-      see: '`cannot connect to database`. So the pod is fine, and the app has a problem.'
+      see: '`cannot connect to database`. So the pod is fine, and the app has a problem. If it has already been started again, this shows the new one. `kubectl logs walk-crash --previous` shows what the one **before** it said.'
       ask:
         q: CrashLoopBackOff. Which command do you want?
         choices:
@@ -401,6 +446,8 @@ lessons:
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: kubectl delete pod walk-broken walk-crash
+      parts:
+      - [kubectl delete pod walk-broken walk-crash, delete these things from the cluster]
     remember:
     - '`get`, `describe`, `logs`. In that order.'
     - ImagePull = wrong image. CrashLoop = read the logs. Pending = no room.
@@ -459,6 +506,8 @@ lessons:
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: kubectl delete pod walk-pin
+      parts:
+      - [kubectl delete pod walk-pin, delete these things from the cluster]
     remember:
     - The scheduler picks a computer with enough room.
     - Cordon, drain, work, uncordon.
@@ -481,7 +530,8 @@ lessons:
       parts:
       - ['kind: PersistentVolumeClaim', I want storage]
       - ['storage: 50Mi', this much]
-      see: '`Pending`. It waits until somebody uses it.'
+      - ['accessModes: [ReadWriteOnce]', one computer at a time may use it]
+      see: '`Pending`. It waits until somebody uses it. On your cluster there''s a kind of storage called `local-path`: a folder on the disk of one computer. That''s the **storage class**. You can name it in the file: `storageClassName: local-path`.'
       check: kubectl -n playground get pvc walk-data
     - title: Put something in it
       say: Now a pod that uses it. The file says which locker, and where the pod can see it.
@@ -511,6 +561,8 @@ lessons:
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: kubectl delete pod walk-reader --ignore-not-found; kubectl delete pvc walk-data
+      parts:
+      - [kubectl delete pod walk-reader --ignore-not-found, delete these things from the cluster]
     remember:
     - A PVC is storage that outlives the pod.
     - On your cluster it lives on one computer, so keep backups.

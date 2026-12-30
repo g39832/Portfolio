@@ -47,13 +47,13 @@ lessons:
       - title: Is Argo CD there yet?
         lab: k8s
         cmd: "kubectl get deploy -n argocd 2>&1 | head -10"
-    sources:
-      - title: Argo CD, getting started
-        url: https://argo-cd.readthedocs.io/en/stable/getting_started/
-      - title: OpenGitOps principles
-        url: https://opengitops.dev/
     tasks:
       - title: Argo CD is running
+        learn: |
+          This runs on your cluster already, so press Check. If you ever have to do it on a new cluster, it's two commands:
+
+          - `kubectl create namespace argocd`: make a folder for it
+          - `kubectl apply -n argocd --server-side -f ADDRESS`: hand over a file from the internet, with everything Argo CD needs. `--server-side` lets the cluster do the comparing, because this file is very big
         lab: k8s
         text: The `argocd-server` Deployment in the `argocd` namespace has at least one ready pod.
         hints:
@@ -61,6 +61,31 @@ lessons:
           - kubectl -n argocd rollout status deploy/argocd-server
         check: "[ \"$(kubectl -n argocd get deploy argocd-server -o jsonpath='{.status.readyReplicas}' 2>/dev/null)\" -ge 1 ] 2>/dev/null"
       - title: Argo CD manages something
+        learn: |
+          Yours does this already too. An **Application** is how you tell Argo CD what to watch. It's a file like all the others:
+
+          ```
+          apiVersion: argoproj.io/v1alpha1
+          kind: Application
+          metadata:
+            name: my-app
+            namespace: argocd
+          spec:
+            project: default
+            source:
+              repoURL: https://github.com/YOU/YOUR-REPO
+              path: k8s
+              targetRevision: main
+            destination:
+              server: https://kubernetes.default.svc
+              namespace: my-app
+            syncPolicy:
+              automated: {}
+          ```
+
+          - `source`: which repo, which folder in it, and which branch
+          - `destination`: which cluster (this address means "the one you're in") and which namespace
+          - `automated`: do it by yourself. Without this line you have to press a button
         lab: k8s
         text: Make at least one Argo CD Application that points at a folder of your Portfolio repo, and let it sync. The check looks for objects carrying Argo CD's tracking label (`app.kubernetes.io/instance`) or annotation outside the argocd namespace.
         hints:
@@ -104,19 +129,28 @@ lessons:
       - title: Monitoring pods
         lab: k8s
         cmd: "kubectl get pods -A -l 'app.kubernetes.io/name in (prometheus,grafana,node-exporter,prometheus-node-exporter)' -o wide 2>&1 | head"
-    sources:
-      - title: kube-prometheus-stack chart
-        url: https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack
-      - title: k3s docs, Helm (the HelmChart resource)
-        url: https://docs.k3s.io/helm
     tasks:
       - title: Prometheus is running in the cluster
+        learn: |
+          This runs on your cluster already, so press Check. On a new cluster you'd install it with **Helm**, the app store for Kubernetes:
+
+          ```
+          helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+          helm install mon prometheus-community/kube-prometheus-stack -n monitoring --create-namespace --set alertmanager.enabled=false
+          ```
+
+          - `helm repo add`: tell Helm about a shop
+          - `helm install NAME CHART`: install a package from it. This one brings Prometheus and Grafana together
+          - `--create-namespace`: make the folder if it isn't there
+          - `--set`: change one setting
         lab: k8s
         text: A Prometheus pod is Running somewhere in your cluster.
         hints:
           - helm install mon prometheus-community/kube-prometheus-stack -n monitoring --create-namespace --set alertmanager.enabled=false
         check: "kubectl get pods -A -l app.kubernetes.io/name=prometheus --field-selector=status.phase=Running --no-headers 2>/dev/null | grep -q ."
       - title: Grafana is running and reachable
+        learn: |
+          This is done on your cluster too. A **NodePort** is a door that's open on every computer of the cluster. `kubectl get svc -A | grep -i grafana` shows yours. On a new cluster you'd change the settings of what you installed with `helm upgrade`, with the same words as `helm install` and two more: `--set grafana.service.type=NodePort --set grafana.service.nodePort=30030`.
         lab: k8s
         text: A Grafana Service exists with a NodePort, so you can open it over Tailscale.
         hints:
@@ -152,9 +186,6 @@ lessons:
 
       ### On the job
       Sealed Secrets is one answer to "secrets in GitOps". The other common ones: **SOPS** (encrypt values in the YAML with age or a cloud KMS key, and decrypt in Argo CD or Flux), and the **External Secrets Operator**, which keeps the secret in a real secret manager (Vault, AWS Secrets Manager, Google Secret Manager) and only a *reference* in Git. Bigger companies mostly use the third, because rotating a secret then doesn't need a commit.
-    sources:
-      - title: Sealed Secrets
-        url: https://github.com/bitnami-labs/sealed-secrets
     tasks:
       - title: The Sealed Secrets controller is running
         lab: k8s
@@ -164,6 +195,8 @@ lessons:
         check: "kubectl get deploy -A -l app.kubernetes.io/name=sealed-secrets -o jsonpath='{.items[*].status.readyReplicas}' 2>/dev/null | grep -q '[1-9]'"
         solve: "skip"
       - title: A sealed secret in the playground
+        learn: |
+          Do steps 4 and 5 again, with another name than walk-demo, and leave out the clean-up.
         lab: k8s
         text: A SealedSecret you applied has been unsealed into a real Secret in the `playground` namespace. (The check looks at who owns the Secret, not at its value.)
         hints:
@@ -205,13 +238,6 @@ lessons:
 
       ### On the job
       Chaos engineering is practised at companies like Netflix (which built Chaos Monkey), and through tools like **LitmusChaos**, **Chaos Mesh** and **AWS Fault Injection Service**. Teams run **game days**: a planned session where they break something in staging (or carefully in production) and practise the response. The output is always the same as yours: a timeline, what surprised you, and action items.
-    sources:
-      - title: Google SRE book, postmortem culture
-        url: https://sre.google/sre-book/postmortem-culture/
-      - title: Principles of chaos engineering
-        url: https://principlesofchaos.org/
-      - title: Kubernetes docs, taints and tolerations (the 5-minute eviction)
-        url: https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/#taint-based-evictions
     tasks:
       - title: Write the postmortem
         lab: pi

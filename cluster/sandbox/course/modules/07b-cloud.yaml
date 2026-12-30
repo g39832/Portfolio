@@ -59,15 +59,6 @@ lessons:
       $ python3 -c 'print(0.999 * 0.999)'
       $ python3 -c 'print(1 - 0.001 * 0.001)'
       ```
-    sources:
-      - title: AWS, shared responsibility model
-        url: https://aws.amazon.com/compliance/shared-responsibility-model/
-      - title: AWS docs, Regions and Availability Zones
-        url: https://aws.amazon.com/about-aws/global-infrastructure/regions_az/
-      - title: Google Cloud, compare AWS and Azure services to Google Cloud
-        url: https://cloud.google.com/docs/get-started/aws-azure-gcp-service-comparison
-      - title: NIST, the definition of cloud computing (SP 800-145)
-        url: https://csrc.nist.gov/pubs/sp/800/145/final
     quiz:
       - q: What does IaaS give you?
         choices: [An empty computer to rent, A finished app like Gmail, A free website]
@@ -83,6 +74,14 @@ lessons:
         why: You just use it.
     tasks:
       - title: Availability maths
+        learn: |
+          A **load balancer** stands in front and spreads the visitors over your servers. An **AZ** is a zone.
+
+          1. First the two app servers, where one is enough: `1-(1-0.999)^2`
+          2. Then the chain of three, that all have to work: multiply the load balancer (0.9999), your answer from 1, and the database (0.9995)
+          3. Times 100 makes it a percentage
+
+          Use `awk 'BEGIN { print ... }'` as your calculator.
         text: |
           A web shop has a load balancer (99.99%), app servers, and a database (99.95%), all needed for an order to go through. The app servers are two copies in two AZs, each 99.9% and independent, and either one is enough.
 
@@ -94,6 +93,8 @@ lessons:
         check: "a=$(tr -d ' %\\n' < answers/availability.txt); awk -v a=\"$a\" 'BEGIN {w = 100 * 0.9999 * (1 - 0.001 ^ 2) * 0.9995; exit !(a != \"\" && a - w < 0.006 && w - a < 0.006)}'"
         solve: "mkdir -p ~/answers; python3 -c 'print(round(100 * 0.9999 * (1 - 0.001 ** 2) * 0.9995, 2))' > ~/answers/availability.txt"
       - title: Same idea, other clouds
+        learn: |
+          All three names are in the lesson. Write a dash instead of a space, like `Virtual-Machines`.
         text: |
           You know a team runs on AWS. Their new project is on Google Cloud. Write ~/answers/gcp.txt with the Google Cloud names for these three AWS services, one `aws gcp` pair per line, using single words joined by dashes (`EKS GKE` is an example of the format, so don't use that one): `EC2`, `S3`, `RDS`.
         hints:
@@ -152,13 +153,6 @@ lessons:
       ```
 
       Kubernetes RBAC (the Kubernetes module) is the same idea with different words: Roles list verbs on resources, and RoleBindings give them to users or ServiceAccounts.
-    sources:
-      - title: AWS docs, policy evaluation logic
-        url: https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html
-      - title: AWS docs, security best practices in IAM
-        url: https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html
-      - title: GitHub Docs, configuring OpenID Connect in AWS
-        url: https://docs.github.com/en/actions/security-for-github-actions/security-hardening-your-deployments/configuring-openid-connect-in-amazon-web-services
     quiz:
       - q: One policy allows `s3:*` on a bucket, another attached to the same role denies `s3:DeleteObject` on it. Can the role delete objects?
         choices: ['Yes, the allow is broader', 'No, an explicit deny always wins', Only the newest policy counts, 'Yes, if it has MFA']
@@ -174,6 +168,8 @@ lessons:
         why: Then a leak does less harm.
     tasks:
       - title: Read the team policy
+        learn: |
+          Ask `iam-sim` the three questions, one at a time. Then write one word on each line of `~/answers/iam.txt` with nano.
         text: |
           Use `iam-sim` with `$SANDBOX/data/cloud/team-policy.json` to answer three questions. Write ~/answers/iam.txt with three lines, each `allow` or `deny`:
 
@@ -188,6 +184,28 @@ lessons:
         check: "[ \"$(tr 'A-Z' 'a-z' < answers/iam.txt | tr -d ' \\r' | grep -v '^$' | tr '\\n' ' ')\" = 'allow deny deny ' ]"
         solve: "mkdir -p ~/answers; printf 'allow\\ndeny\\ndeny\\n' > ~/answers/iam.txt"
       - title: Write a least-privilege policy
+        learn: |
+          A policy is a JSON file. This **example** lets someone write files into a bucket called photos:
+
+          ```
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "s3:PutObject",
+                "Resource": "arn:aws:s3:::photos/*"
+              }
+            ]
+          }
+          ```
+
+          - `Version` is the version of the policy language. It's always this date
+          - `Statement` is the list of lines. Put a comma between two of them
+          - **listing** is about the bucket itself: `arn:aws:s3:::photos`
+          - **reading** is about the files in it: `arn:aws:s3:::photos/*`
+
+          So you need two lines, each with its own Resource. Make the folder first with `mkdir -p ~/cloud`, and try your policy with `iam-sim ACTION THING ~/cloud/reader.json`.
         text: |
           A log-shipping job needs to **list** the bucket `app-logs` and **read** objects in it, and nothing else. Write the policy to ~/cloud/reader.json.
 
@@ -239,15 +257,6 @@ lessons:
       $ cat $SANDBOX/data/cloud/envs/modules/app/main.tf
       $ cat $SANDBOX/data/cloud/envs/dev/main.tf
       ```
-    sources:
-      - title: FinOps Foundation, what is FinOps?
-        url: https://www.finops.org/introduction/what-is-finops/
-      - title: AWS Well-Architected, cost optimization pillar
-        url: https://docs.aws.amazon.com/wellarchitected/latest/cost-optimization-pillar/welcome.html
-      - title: OpenTofu docs, modules
-        url: https://opentofu.org/docs/language/modules/
-      - title: OpenTofu docs, state locking and backends
-        url: https://opentofu.org/docs/language/settings/backends/configuration/
     quiz:
       - q: What do you pay for in the cloud?
         choices: [Everything that's switched on, Only what you click, Nothing]
@@ -263,6 +272,17 @@ lessons:
         why: Most servers are too big.
     tasks:
       - title: Read the bill
+        learn: |
+          Three small questions:
+
+          1. **Per team.** Column 3 is the team. `awk` can keep a total for each name: `t[$3] += $5` adds column 5 to the pile with that name. At the end, print all the piles, and sort them:
+
+          ```
+          awk -F, 'NR>1 && $3!="" { t[$3] += $5 } END { for (x in t) print t[x], x }' $SANDBOX/data/cloud/bill.csv | sort -rn
+          ```
+
+          2. **Untagged.** The sum from the last step, but for lines where `$3==""`
+          3. **Idle.** Print column 1 when `$6<5` and `$6!=""` (some things have no CPU number). You only want the first word: `split($1, a, " "); print a[1]` cuts it at the space
         text: |
           `$SANDBOX/data/cloud/bill.csv` is one month of a small company's cloud bill. Columns: resource, service, team tag, env, monthly cost in USD, average CPU %.
 
@@ -276,6 +296,16 @@ lessons:
         check: "f=$SANDBOX/data/cloud/bill.csv; [ \"$(tr -d ' \\n' < answers/top-team.txt | tr 'A-Z' 'a-z')\" = \"$(awk -F, 'NR>1 && $3!=\"\" {s[$3]+=$5} END {for (t in s) print s[t], t}' $f | sort -rn | awk 'NR==1{print $2}')\" ] && awk -v a=\"$(tr -d ' $\\n' < answers/untagged.txt)\" -v w=\"$(awk -F, 'NR>1 && $3==\"\" {s+=$5} END {print s}' $f)\" 'BEGIN {exit !(a != \"\" && a-w < 0.01 && w-a < 0.01)}' && [ \"$(tr -d ' \\r' < answers/idle.txt | grep -v '^$' | sort | tr '\\n' ' ')\" = \"$(awk -F, 'NR>1 && $6!=\"\" && $6<5 {split($1, a, \" \"); print a[1]}' $f | sort | tr '\\n' ' ')\" ]"
         solve: "f=$SANDBOX/data/cloud/bill.csv; mkdir -p ~/answers; awk -F, 'NR>1 && $3!=\"\" {s[$3]+=$5} END {for (t in s) print s[t], t}' $f | sort -rn | awk 'NR==1{print $2}' > ~/answers/top-team.txt; awk -F, 'NR>1 && $3==\"\" {s+=$5} END {printf \"%.2f\\n\", s}' $f > ~/answers/untagged.txt; awk -F, 'NR>1 && $6!=\"\" && $6<5 {split($1, a, \" \"); print a[1]}' $f > ~/answers/idle.txt"
       - title: Add a prod environment
+        learn: |
+          This uses **OpenTofu**, a tool that makes things from files. It has its own lessons in the Infrastructure as Code topic. This is what you need now:
+
+          - `cp -r FOLDER ~/envs`: copy a whole folder
+          - `tofu init`: get ready. Once, in each folder
+          - `tofu apply`: do what the file says. It asks if you're sure: type `yes`
+          - a **module** is a recipe that several environments share. `dev/main.tf` only says which recipe, and which settings
+          - **state** is Tofu's own list of what it made, in a file called `terraform.tfstate`
+
+          Look at `~/envs/dev/main.tf` first. Make the folder with `mkdir ~/envs/prod`, copy that file into it with `cp`, and change the three settings with nano. The line that starts with `source` stays the same: it points to the shared recipe.
         text: |
           Copy the example to your home: `cp -r $SANDBOX/data/cloud/envs ~/envs`. Apply dev (`cd ~/envs/dev && tofu init && tofu apply`). Then make `~/envs/prod/main.tf` that uses the **same module** with `env = "prod"`, `instances = 3` and `size = "large"`, and apply it in its own folder.
 

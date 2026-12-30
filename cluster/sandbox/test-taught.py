@@ -103,8 +103,99 @@ def known(x, have):
     return bool(o) and f"* {o}" in have
 
 
+# ---------- the topic lessons (modules/*.yaml, with their steps in walks/*.yaml) ----------
+
+TSUB = {"git": "init clone add commit status log diff show branch switch checkout merge rebase revert reset restore stash tag push pull fetch remote config reflog bisect blame cherry-pick rm mv worktree",
+        "docker": "run ps images build pull push exec logs stop start rm rmi inspect network volume compose tag cp stats history system top port create save load login restart kill",
+        "kubectl": "get describe apply create delete logs exec rollout scale expose set run edit patch label annotate top explain port-forward diff auth config wait cp drain cordon uncordon autoscale kustomize",
+        "helm": "install upgrade uninstall list repo template create lint history rollback show get status pull", "terraform": "init plan apply destroy fmt validate output state import show workspace",
+        "restic": "init backup snapshots restore check forget prune ls diff find stats", "gh": "run pr repo auth workflow", "pip": "install freeze list", "tofu": "init plan apply destroy fmt validate output state import show workspace"}
+SQLW = "SELECT FROM WHERE JOIN LEFT INNER GROUP HAVING ORDER LIMIT OFFSET INSERT UPDATE DELETE CREATE ALTER DROP INDEX PRIMARY REFERENCES UNIQUE CHECK DEFAULT DISTINCT UNION WITH OVER PARTITION BEGIN COMMIT ROLLBACK EXPLAIN ANALYZE VIEW GRANT REVOKE ROLE LIKE ILIKE BETWEEN COALESCE CASE EXISTS RETURNING CONFLICT COUNT SUM AVG MIN MAX ROUND IN NULL CASCADE CONSTRAINT SERIAL NUMERIC TRUNCATE date_trunc row_number lag rank interval extract now string_agg pg_dump pg_restore".split()
+
+
+def words_of(cmd, lab):
+    """what a piece of Python, SQL or YAML inside a solution needs to know"""
+    out = set()
+    if lab == "sql" or "psql" in cmd or "sqlite3" in cmd:
+        out |= {f"SQL {w}" for w in SQLW if re.search(rf"(?i)(?<![\w.-]){w}(?![\w-])", cmd)} if re.search(r"(?i)\b(select|insert|update|delete|create|alter|grant|begin|explain)\b", cmd) else set()
+    if lab == "python" or re.search(r"\.py\b|python3 -", cmd):
+        if re.search(r"(?m)^\s*(import|from|def|for|print|with)\b|\\n|<<", cmd):
+            out |= {f"py {w}" for w in re.findall(r"\b(?:import|from) ([\w.]+)", cmd)} | {f"py .{w}(" for w in re.findall(r"\.([a-z_]+)\(", cmd)}
+            out |= {f"py {w}" for w in ("def", "class", "try", "except", "with", "lambda", "yield", "raise", "assert", "while", "elif", "return", "sorted(", "len(", "open(", "range(", "enumerate(", "sum(", "input(", "int(", "float(", "str(", "zip(", "any(", "all(", "set(", "dict(", "isinstance(") if re.search(rf"(?m)(?<![\w.]){re.escape(w)}" + ("" if w.endswith("(") else r"\b"), cmd)}
+    if re.search(r"\.ya?ml|kubectl apply|Dockerfile|\.tf\b", cmd):
+        out |= {f"key {k}" for k in re.findall(r"(?m)(?:^|\\n)\s*(?:- )?([A-Za-z][\w-]*):(?=\s|$|\\n)", cmd)} | {f"key {k}" for k in re.findall(r"(?m)(?:^|\\n)(FROM|RUN|COPY|ADD|USER|ENV|ARG|CMD|ENTRYPOINT|HEALTHCHECK|WORKDIR|EXPOSE)\b", cmd)}
+    return out
+
+
+def solves(lab):
+    out, cur = {}, None; p = os.path.join(HERE, "envs", lab, "missions.md")
+    for line in open(p, encoding="utf-8") if os.path.exists(p) else []:
+        if line.startswith("## "): cur = line[3:].strip()
+        elif line.startswith("solve:") and cur: out[cur] = line[6:].strip()
+    return out
+
+
+# Words in backticks that aren't commands, and a "command" the solution notes start with.
+NOTCMD = set("skip The In Or then or see quote field true hello netlab tool visiting shout built managed gate vpc public private aws name services exec pi5 page web add def newest versions instances size format".split())
+NANO = {"printf", "["}                                                   # the solution's way to write a file: a person uses nano
+# The solution takes a shortcut that the lesson replaces with "read it, and type the answer".
+SHORTCUT = {"git/commits": {"git --porcelain"}, "git/branches": {"grep -E"}, "net/subnets": {"kubectl --field-selector", "py .ip_address(", "py .ip_network(", "py .strip("}, "net/nat": {"docker -S"},
+            "docker/run": {"docker --filter", "docker stop"}, "docker/networks": {"tee"}, "containers/inside": {"basename"}, "security/secrets": {"basename"}, "k8s/pods": {"kubectl --wait"}, "k8s/debug": {"break"},
+            "cloud/build": {"tofu --auto-approve", "tofu --input"}, "iac/why": {"tofu --auto-approve", "tofu --input"}}
+LONGOPT = {"tofu", "openssl", "sqlite3", "yq", "java", "find"}       # options with one dash and a whole word
+
+
+def files_of(cmd):
+    """a solution that copies a worked example: what's in that file"""
+    out = []
+    for f in re.findall(r"\$SANDBOX/(envs/(?:python|sql)/solutions/[\w.-]+)", cmd): out.append((f, open(os.path.join(HERE, f), encoding="utf-8").read()))
+    return out
+
+
+def topics(only):
+    import server
+    SUB.update(TSUB); have, seen, bad, links = set(), "", [], []
+    fix = lambda cmd: re.sub(r"\b(%s)((?:\s+[^|;&\n]*)?)" % "|".join(LONGOPT), lambda m: m[1] + re.sub(r"(?<=\s)-(?=[a-z][\w-]+)", "--", m[2]), cmd)
+    def need(where, cmd, lab, extra=(), more=""):
+        cmd = fix(cmd); looks = seen + "\n" + more; body = "\n".join(t for _, t in files_of(cmd))
+        w = words_of(cmd, lab) | (words_of("import .py\n" + body, "python") if ".py" in cmd else set()) | (words_of(body, "sql") if ".sql" in cmd or "sqlite3" in body else set())
+        miss = sorted(x for x in uses(cmd) if not known(x, have | set(extra)) and x not in BYHAND | NANO and x.split()[0] not in NOTCMD) + sorted(x for x in w if not re.search("(?i)" + (r"\b" + x[4:].rstrip("(") + r"\b" if " ." in x else r"(?<![\w])" + re.escape(x.split(" ", 1)[1])), looks))
+        miss = [x for x in miss if x not in SHORTCUT.get(where.split()[0], ())]
+        if miss and (not only or where.split("/")[0] in only): bad.append(f"{where}: {', '.join('`%s`' % m for m in miss)}")
+    for m in server.COURSE:
+        for l in m["lessons"]:
+            for i, s in enumerate(l["walk"]):
+                have |= taught_by(fix(s["say"])); run = fix(s.get("run") or ""); ps = s.get("parts") or []
+                parts = fix("x " + " ".join(str(k) for k, _ in ps)); u = uses(run)
+                shown = {x for x in u if (x.partition(" ")[2] or x).strip("-") in parts or re.search(r" -\w$", x) and re.search(r"(^|\s)-\w*" + x[-1], parts) or x in ("$( )", "$(( ))", "{ , }") and x[:2].strip() in parts}
+                here = "\n".join([parts] + [str(d) for _, d in ps] + [s["say"]])
+                if run: need(f"{l['key']} step {i + 1}", s["run"], "", shown, here)
+                if run and not ps: bad.append(f"{l['key']} step {i + 1}: a command without an explanation")
+                have |= u | taught_by(fix(s.get("see") or "")); seen += "\n" + "\n".join([run, parts] + [x for y in (s["say"], str(s.get("see") or ""), *(str(d) for _, d in ps)) for z in code(y) for x in z])
+                for _, d in ps: have |= taught_by(fix(str(d)))
+            for _, d in l["words"]: have |= taught_by(fix(str(d)))
+            if not l.get("quiz"): have |= taught_by(fix(l["deep"])); seen += "\n" + l["deep"]      # a project shows its whole assignment
+            for q in l.get("quiz") or []:
+                spans = " ; ".join(x for x in re.findall(r"`([^`\n]+)`", q["q"] + " " + str(q["choices"][q["answer"]])) if " " in x and re.match(r"[a-z./]", x))
+                if spans: need(f"{l['key']} quiz / {q['q'][:60]}", spans, "")
+            for t in l["tasks"]:
+                learn = t.get("learn") or ""; have |= taught_by(fix(learn)); seen += "\n" + learn
+                c = t.get("solve") or (solves(t["lab"]).get(t["mission"]) if t.get("mission") else "") or "\n".join(t.get("hints") or [])
+                need(f"{l['key']} task / {t['title']}", c, t["lab"])
+                spans = " ; ".join(x for x in re.findall(r"`([^`\n]+)`", t["text"]) if " " in x and re.match(r"[a-z./]+ ", x))
+                if spans: need(f"{l['key']} task text / {t['title']}", spans, "")
+            for k in ("deep", "sources"):
+                if re.search(r"\]\(https?://", str(l.get(k) or "")) or k == "sources" and l.get(k): links.append(l["key"])
+    print(f"topics: {len(bad)} places ask for something that wasn't taught yet"); [print(" -", b) for b in bad]
+    links = sorted(set(links))
+    if links: print(f"topics: {len(links)} lessons still send people to other sites: {' '.join(links[:8])}")
+    return bool(bad or links)
+
+
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("only", nargs="*"); ap.add_argument("--course", default="linux1"); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument("only", nargs="*"); ap.add_argument("--course", default="linux1")
+    ap.add_argument("--topics", action="store_true", help="check the topic lessons instead"); a = ap.parse_args()
+    if a.topics: return topics(a.only)
     c = A.COURSES[a.course]; have, bad = set(), []
     made = {}                                        # programs that a setup puts on the server: the task names them
     def need(where, cmd, extra=(), lesson="", hand=False):

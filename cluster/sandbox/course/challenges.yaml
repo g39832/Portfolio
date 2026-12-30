@@ -1406,7 +1406,7 @@ challenges:
 
     The SLO math: 99.5% leaves an error budget of 0.5% of requests. One bad day (a 3% error rate)
     burned most of the month's budget. That's the point of **burn-rate** alerts: page when the
-    budget is going fast, not on every blip. See the Google SRE workbook, "Alerting on SLOs".
+    budget is going fast, not on every blip.
   solve: |
     cd ~/incidents/slo-burn && sed -i 's/) < 0.05/) > 0.05/; s/for: 5 minutes/for: 5m/; s/severity: page/severity: critical/' alerts.yaml && python3 - <<'P'
     import csv
@@ -2168,8 +2168,6 @@ challenges:
     2. **Then write it up**, blameless: "the config had no validation" rather than "someone typed a comma".
        Good action items prevent the whole *class* of problem: validate config in CI, a startup
        health check in `ctl.sh`, an alert on the process exiting, a port check in deploys.
-
-    Google's SRE book chapter "Postmortem Culture" is the classic read.
   solve: |
     cd ~/incidents/outage-postmortem && printf '{\n  "port": 8098,\n  "workers": 2\n}\n' > config.json && chmod 755 logs && ./ctl.sh start >/dev/null && sleep 1.5
     cat > postmortem.md <<'M'

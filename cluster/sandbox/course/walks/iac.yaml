@@ -21,12 +21,13 @@ lessons:
       run: cat ~/ansible/site.yml
       parts:
       - ['state: directory', there should be a folder here]
-      see: It doesn't say "make a folder". It says "there should be a folder". If there is one, it's done.
+      see: 'It doesn''t say "make a folder". It says "there should be a folder". If there is one, it''s done. `hosts` = which computers. `gather_facts: false` = don''t collect information about them first, that saves time. `tasks` = the list. And `{{ lookup(''env'', ''HOME'') }}` fills in your home folder.'
     - title: Run it
       say: Now let Ansible make it so.
       run: ansible-playbook -i ~/ansible/inventory.ini ~/ansible/site.yml | tail -3
       parts:
       - [ansible-playbook, make it like this file]
+      - [-i ~/ansible/inventory.ini, the list of computers it may touch]
       see: '`changed=1` or `changed=0`.'
     - title: And again
       say: This is where the script went wrong. Run it a second time.
@@ -47,6 +48,8 @@ lessons:
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: rm -rf ~/walk-iac
+      parts:
+      - [rm -rf ~/walk-iac, delete the practice files]
     remember:
     - Say how it should be, not what to do.
     - 'Run it twice: the second time nothing should change.'
@@ -71,6 +74,8 @@ lessons:
       parts:
       - [-i, use this list of computers]
       - [-m ping, just check if you can get in]
+      - [ansible, run one small thing on all those computers]
+      - [lab, the name of the group in the list]
       see: '`SUCCESS` and `pong`.'
     - title: What should it look like?
       say: This is a small playbook. Read it like a wish list.
@@ -93,7 +98,7 @@ lessons:
       run: cd ~ && ansible-playbook -i ansible/inventory.ini ansible/site.yml | tail -3
       parts:
       - [tail -3, only the last 3 lines]
-      see: '`changed=0`. The folder was already there.'
+      see: '`changed=0`. The folder was already there. You can also look before you do it: `--check` only says what **would** change, and `--diff` shows the exact lines.'
       ask:
         q: The second run says `changed=0`. Is that good?
         choices:
@@ -121,12 +126,14 @@ lessons:
       parts:
       - [resource "local_file", I want a file]
       - [content, with this in it]
-      see: A setting called `greeting`, and a file.
+      see: A setting called `greeting`, and a file. At the top is a **variable** called `greeting`, with a default. `var.greeting` fills it in.
     - title: Get ready
       say: Tofu first has to download a helper that knows how to make files.
       run: cd ~/tofu && tofu init -no-color -input=false | grep successfully; cd ~
       parts:
       - [tofu init, download what you need. Only the first time]
+      - [-input=false, don't ask me questions]
+      - [-no-color, 'plain text, without colours']
       see: '`successfully initialized`.'
     - title: What would you do?
       say: Before it touches anything, ask what it's planning.
@@ -157,6 +164,14 @@ lessons:
       - [tofu plan, ask again what it would do]
       - [tail -2, only the end]
       see: '`No changes`. It''s already how you wanted it. If somebody changes something by hand, Tofu will notice here.'
+    - title: When somebody changed it by hand
+      say: 'Tofu compares three things: your file, its notes, and the real world. What if someone changed the real thing? That''s called **drift**.'
+      run: cd ~/tofu && echo "changed by hand" > out/hello.txt && tofu plan -input=false -no-color | grep Plan; tofu apply -auto-approve -input=false -no-color | grep Apply; cat out/hello.txt; cd ~
+      parts:
+      - [echo "..." > out/hello.txt, somebody changes the file by hand]
+      - [tofu plan, 'Tofu notices, and wants to put it back']
+      - [tofu apply, put it back]
+      see: '`Plan: 1 to add`, and the old text is back. What''s in the code wins.'
     remember:
     - '`tofu init`, `tofu plan`, `tofu apply`.'
     - Read the plan. Watch out for "destroy".
@@ -175,7 +190,7 @@ lessons:
       - ['default = ["web", "blog"]', the list]
       - [for_each = var.apps, make one of these for each item]
       - [each.key, the item whose turn it is]
-      see: 'Read it slowly. It says: for `web` and for `blog`, make a file with that name.'
+      see: 'Read it slowly. It says: for `web` and for `blog`, make a file with that name. Is it a list of names? Then `each.key` and `each.value` are the same: the name. The `output` at the bottom tells you the names of the files when it''s done.'
       check: test -f ~/walk-hcl/main.tf
     - title: Get ready
       say: The same start as last time, plus two small checks.
@@ -203,7 +218,7 @@ lessons:
       run: cd ~/walk-hcl && tofu plan -no-color -input=false -var 'apps=["web","shop"]' | grep -E '^\s+# |Plan:'; cd ~
       parts:
       - ['-var ''apps=[...]''', use this list instead]
-      see: '`blog` goes, `shop` comes, and `web` stays as it is.'
+      see: '`blog` goes, `shop` comes, and `web` stays as it is. In a plan, `+` means it will be made, `-` it will be removed, `~` it will be changed. And watch out for `-/+`: removed **and** made again. With a database, that means your data is gone.'
       ask:
         q: You take one name off the list. What happens to the others?
         choices:

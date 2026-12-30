@@ -16,6 +16,13 @@ lessons:
         **3** copies, on **2** kinds of storage, with **1** somewhere else. Your cluster does this every night: one at home, one at Backblaze.
 
         ![The 3-2-1 rule, on your homelab.](img/321.svg)
+    - title: Give it the password once
+      say: A restic backup is locked. You don't want to type the password every time, so you tell restic where to find it.
+      run: echo $RESTIC_PASSWORD_FILE; export RESTIC_PASSWORD_FILE=~/.restic-pass
+      parts:
+      - [$RESTIC_PASSWORD_FILE, 'a setting that restic looks for: the file with the password in it']
+      - [export NAME=value, 'set it, and pass it on to every program you start from this terminal']
+      see: In this lab it's set already, so restic never asks. On your own computer you'd do the second part.
     - title: Make a place for them
       say: First restic needs a place to keep things.
       run: restic -r ~/walk-repo init
@@ -35,7 +42,7 @@ lessons:
       run: restic -r ~/walk-repo backup ~/data | tail -4
       parts:
       - [tail -4, only the last 4 lines]
-      see: Almost nothing added. restic only saves what's **new**, so a backup every night doesn't take much room.
+      see: Almost nothing added. restic only saves what's **new**, so a backup every night doesn't take much room. It cuts your files into pieces, and only keeps the pieces it doesn't have yet. That's called **deduplication**. So a big folder costs almost nothing the second time.
       ask:
         q: Nothing changed since yesterday. How much does the new backup add?
         choices:
@@ -61,9 +68,20 @@ lessons:
         - When it's new
         answer: 0
         why: Until then you're hoping.
+    - title: Which ones do I have?
+      say: Every backup is a **snapshot**. You can list them, look inside one, and throw old ones away.
+      run: restic -r ~/walk-repo snapshots; restic -r ~/walk-repo ls latest | head -5; restic -r ~/walk-repo forget --keep-last 1 --prune | tail -2
+      parts:
+      - [snapshots, list all the backups]
+      - [ls latest, 'which files are in the newest one?']
+      - [forget --keep-last 1, 'only keep the last one, and forget the others']
+      - [--prune, and really delete what nobody needs anymore]
+      see: First two snapshots, then a list of files. Without `--prune` the list gets shorter, but the disk stays just as full.
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: rm -rf ~/walk-repo ~/walk-restore
+      parts:
+      - [rm -rf ~/walk-repo ~/walk-restore, delete the practice files]
     remember:
     - 3 copies, 2 kinds of storage, 1 somewhere else.
     - '`restic backup`, `restic snapshots`, `restic restore`.'
@@ -112,6 +130,8 @@ lessons:
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: rm -f ~/walk-copy.db
+      parts:
+      - [rm -f ~/walk-copy.db, delete the practice files]
     remember:
     - Let the database make the copy.
     - 'Then check it: `PRAGMA integrity_check`.'

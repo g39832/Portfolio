@@ -76,13 +76,6 @@ lessons:
       - Declarative + idempotent: describe the result; repeat runs change nothing.
       - OpenTofu provisions things; Ansible configures them.
       - State records what was made; drift is the world changing behind the code's back.
-    sources:
-      - title: OpenTofu docs, introduction
-        url: https://opentofu.org/docs/intro/
-      - title: Ansible docs, introduction
-        url: https://docs.ansible.com/ansible/latest/getting_started/introduction.html
-      - title: Martin Fowler, infrastructure as code
-        url: https://martinfowler.com/bliki/InfrastructureAsCode.html
     quiz:
       - q: You run the same playbook twice. What should the second run report?
         choices: ['changed=0: everything is already right', The same changes again, An error, It deletes everything first]
@@ -98,6 +91,26 @@ lessons:
         why: A file remembers for you.
     tasks:
       - title: An idempotent playbook
+        learn: |
+          A playbook of your own. This **example** makes a file called hello.txt:
+
+          ```
+          - name: A friendly file
+            hosts: lab
+            gather_facts: false
+            tasks:
+              - name: Write hello
+                ansible.builtin.copy:
+                  dest: "{{ lookup('env', 'HOME') }}/managed/hello.txt"
+                  content: "hello\n"
+                  mode: "0644"
+          ```
+
+          - `ansible.builtin.copy`: there should be a file with this in it
+          - `dest`: where it should be. `content`: what's in it. `mode`: who may read and change it
+          - `{{ lookup('env', 'HOME') }}`: your home folder. Ansible doesn't know `~` here
+
+          Make the folder first with `mkdir -p ~/managed`, and write yours with `nano ~/ansible/motd.yml`. Run it twice with `ansible-playbook -i ~/ansible/inventory.ini ~/ansible/motd.yml`.
         text: |
           Write `~/ansible/motd.yml`: a playbook for hosts **lab** that uses `ansible.builtin.copy` to create `~/managed/motd.txt` containing `managed by ansible`. Run it twice: the second run must show **changed=0**.
         hints:
@@ -118,6 +131,31 @@ lessons:
           Y
           ansible-playbook -i ~/ansible/inventory.ini ~/ansible/motd.yml >/dev/null
       - title: No changes pending
+        learn: |
+          You'll meet OpenTofu properly in two lessons. This is enough to start. A file called `main.tf` says what should exist:
+
+          ```
+          terraform {
+            required_providers {
+              local = { source = "hashicorp/local", version = "~> 2.5" }
+            }
+          }
+
+          resource "local_file" "todo" {
+            filename = "${path.module}/out/todo.txt"
+            content  = "buy milk\n"
+          }
+          ```
+
+          - the first part says which helper it needs. A **provider** is a helper that knows how to make one kind of thing. `local` makes files
+          - `resource` is one thing you want: a `local_file`, that we call `todo`
+          - `${path.module}` is the folder the file is in
+
+          Make the folder, go into it, and change the example to what the task asks. Then:
+
+          - `tofu init`: download the helper
+          - `tofu apply`: make it real. Type `yes` when it asks
+          - `tofu plan`: is there still something to do? With `tofu plan -detailed-exitcode` the number it leaves behind (`echo $?`) says so: 0 means no changes
         text: |
           In a new folder `~/iac-start`, write `main.tf` with a `local_file` resource that creates `out/notes.txt` containing `built by code`. Init and apply it, so that `tofu plan -detailed-exitcode` reports **no changes** (exit code 0).
         hints:
@@ -185,13 +223,6 @@ lessons:
 
       ### On the job
       Ansible configures servers: packages, users, config files, services. Teams use it to build machine images (often with **Packer**), set up on-premises fleets and network gear, and run repeatable operations like rolling OS patches. Roles are shared through Ansible Galaxy. With containers and managed services, there's less server configuration than there used to be, but every company still has machines that need it.
-    sources:
-      - title: Ansible docs, getting started
-        url: https://docs.ansible.com/ansible/latest/getting_started/index.html
-      - title: Ansible docs, loops
-        url: https://docs.ansible.com/ansible/latest/playbook_guide/playbooks_loops.html
-      - title: Ansible docs, check mode and diff mode
-        url: https://docs.ansible.com/ansible/latest/playbook_guide/playbooks_checkmode.html
     quiz:
       - q: You run a correct playbook twice in a row. What should the second run say?
         choices: [changed=all tasks, changed=0, failed=1, It refuses to run]
@@ -208,7 +239,30 @@ lessons:
     tasks:
       - mission: Run your first playbook
       - mission: Add a task
+        learn: |
+          Open `~/ansible/site.yml` with nano, and go to the bottom. Your new task starts with a `-`, straight under the `-` of the task above it:
+
+          ```
+              - name: Leave a note
+                ansible.builtin.copy:
+                  dest: "{{ lookup('env', 'HOME') }}/managed/note"
+                  content: "hello\n"
+          ```
+
+          Count the spaces: 4 in front of the `-`, 6 in front of `ansible`, 8 in front of the rest.
       - mission: Loops
+        learn: |
+          With `loop` one task runs once for each thing in a list. `{{ item }}` is the one whose turn it is:
+
+          ```
+              - name: Rooms
+                ansible.builtin.file:
+                  path: "{{ lookup('env', 'HOME') }}/managed/rooms/{{ item }}"
+                  state: directory
+                loop: [kitchen, garden]
+          ```
+
+          `ansible.builtin.file` with `state: directory` means: there should be a folder here.
 
   - id: tofu
     title: OpenTofu makes new things
@@ -249,13 +303,6 @@ lessons:
 
       ### On the job
       **Terraform** (and its open-source fork OpenTofu, which works the same way) is the most asked-for IaC tool in DevOps job adverts. Real setups keep state in a **remote backend with locking** (S3 + a lock, Azure Storage, GCS, Terraform Cloud / HCP), split code into **modules**, keep each environment in its own state, and run `plan` in CI on every pull request so reviewers see exactly what will change before anyone applies it. Alternatives you'll meet: **Pulumi** (real programming languages), **CloudFormation** (AWS only) and **Bicep** (Azure only). The Cloud module has a task where you build a dev and prod environment from one module.
-    sources:
-      - title: OpenTofu docs, the core workflow
-        url: https://opentofu.org/docs/intro/core-workflow/
-      - title: OpenTofu docs, state
-        url: https://opentofu.org/docs/language/state/
-      - title: Cloudflare provider (manage your real DNS as code)
-        url: https://registry.terraform.io/providers/cloudflare/cloudflare/latest/docs
     quiz:
       - q: What is the state file for?
         choices: [It holds your passwords, 'It''s Tofu''s record of what it created, so it can tell what changed', A backup of your .tf files, Logs of every apply]
@@ -272,8 +319,22 @@ lessons:
     tasks:
       - mission: Plan, then apply
       - mission: Change a variable
+        learn: |
+          You can give a variable another value on the command line: `tofu plan -var 'greeting=good morning'`. The file `main.tf` stays the same. Do a `plan` first, then the `apply` with the same `-var`.
       - mission: Drift
+        learn: |
+          You did this in the last step. Use the same `-var` as in the task before, otherwise Tofu also wants to change the greeting. The line looks like `Plan: 1 to add, 0 to change, 0 to destroy.` Save the first number.
       - mission: Outputs
+        learn: |
+          An **output** is something Tofu tells you at the end. A block looks like this:
+
+          ```
+          output "greeting" {
+            value = var.greeting
+          }
+          ```
+
+          Put one like it at the bottom of `main.tf`, with another name and value. After the `apply`, `tofu output` shows it.
 
   - id: hcl
     title: Tofu with less typing
@@ -364,13 +425,6 @@ lessons:
       - `var.x`, `local.y`, `each.key`, `TYPE.NAME.attr` connect them.
       - `for_each` for many similar things; prefer it to `count`.
       - init → fmt → validate → plan → apply; read the plan's `+ ~ - -/+`.
-    sources:
-      - title: OpenTofu docs, the configuration language
-        url: https://opentofu.org/docs/language/
-      - title: OpenTofu docs, for_each
-        url: https://opentofu.org/docs/language/meta-arguments/for_each/
-      - title: OpenTofu docs, input variables
-        url: https://opentofu.org/docs/language/values/variables/
     quiz:
       - q: What does `for_each` do?
         choices: [Makes one for every item in a list, Runs a test, Deletes everything]
@@ -386,6 +440,8 @@ lessons:
         why: Replace. Stop and check before applying.
     tasks:
       - title: One file per app
+        learn: |
+          Start from the example: copy `main.tf` from the lesson with `cp $SANDBOX/data/walk/main.tf ~/tofu-hcl/` (make the folder first). Then change the list, and look if the rest is right for you. `set(string)` means: a list of texts, each one only once.
         text: |
           In a new folder `~/tofu-hcl`, write `main.tf` with a variable **apps** (a set of strings, default `["web", "blog", "ledger"]`) and a `local_file` resource using **for_each** to make `out/<app>.txt` for each. Apply it; the plan must then show no changes.
         hints:
@@ -413,6 +469,8 @@ lessons:
           T
           cd ~/tofu-hcl && tofu init -input=false >/dev/null && tofu apply -auto-approve -input=false >/dev/null
       - title: An output
+        learn: |
+          `length(...)` counts how many there are. The block has the same shape as in the last lesson. To read one output: `tofu output file_count`. Two extras: `tofu output -raw file_count` prints it without quotes, and `tofu -chdir=tofu-hcl` does it in that folder, without going there.
         text: |
           Add an output named **file_count** to `~/tofu-hcl/main.tf` whose value is the number of files made (hint: `length(local_file.app)`), and apply. `tofu -chdir=tofu-hcl output -raw file_count` must print `3`.
         hints:

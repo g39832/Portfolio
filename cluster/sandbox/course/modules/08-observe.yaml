@@ -43,13 +43,6 @@ lessons:
         cmd: "kubectl get pods -A -o custom-columns='NS:.metadata.namespace,POD:.metadata.name,RESTARTS:.status.containerStatuses[*].restartCount,AGE:.metadata.creationTimestamp' --sort-by='.status.containerStatuses[0].restartCount' | tail -8"
       - title: "Errors: 5xx responses in your site's last 500 log lines"
         cmd: "kubectl -n graysoncodes logs deploy/web --tail=500 2>/dev/null | awk '$9 ~ /^5/' | wc -l"
-    sources:
-      - title: Google SRE book, monitoring distributed systems (golden signals)
-        url: https://sre.google/sre-book/monitoring-distributed-systems/
-      - title: Prometheus docs, overview
-        url: https://prometheus.io/docs/introduction/overview/
-      - title: Grafana Loki docs, overview
-        url: https://grafana.com/docs/loki/latest/get-started/overview/
     quiz:
       - q: What is a metric?
         choices: [A number you follow over time, A line of text, An alarm]
@@ -65,6 +58,8 @@ lessons:
         why: Prometheus does the collecting.
     tasks:
       - title: Find the hungriest pod
+        learn: |
+          The first line has the names of the columns. With `-A` the first column is the namespace (the folder), and the second is the name of the pod. Save it with `echo NAME > ~/answers/hungry.txt`. Or let the computer do it: `--no-headers` leaves out the first line, and `awk 'NR==1{print $2}'` prints word 2 of line 1.
         text: |
           Using `kubectl top`, find the pod using the most **memory** in your whole cluster right now. Save just its name to `~/answers/hungry.txt`.
         hints:
@@ -72,6 +67,8 @@ lessons:
           - "kubectl top pods -A --sort-by=memory --no-headers | awk 'NR==1{print $2}' > ~/answers/hungry.txt"
         check: "mkdir -p answers; a=$(tr -d ' \\n' < answers/hungry.txt 2>/dev/null); [ -n \"$a\" ] && kubectl top pods -A --sort-by=memory --no-headers 2>/dev/null | head -5 | awk '{print $2}' | grep -qx \"$a\""
       - title: Count your site's visitors
+        learn: |
+          In this log, the status is word number 9 of each line. `awk '$9 == 200'` only lets through the lines where word 9 is 200. Then count them.
         text: |
           How many requests are in the **last 200 lines** of your real website's log (namespace `graysoncodes`, deployment `web`) that got a **200** status? Save the number to `~/answers/ok200.txt`. It moves as people visit, so anything close counts.
         hints:
@@ -165,13 +162,6 @@ lessons:
       - title: Targets that are down right now
         cmd: "curl -s 'http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090/api/v1/query?query=up==0' | jq -r '.data.result[] | .metric.job + \" \" + .metric.instance' ; echo '(empty means every target is up)'"
         note: Straight from your real Prometheus.
-    sources:
-      - title: Prometheus Docs, overview
-        url: https://prometheus.io/docs/introduction/overview/
-      - title: Google SRE book, monitoring distributed systems (the four golden signals)
-        url: https://sre.google/sre-book/monitoring-distributed-systems/
-      - title: Prometheus Docs, metric types
-        url: https://prometheus.io/docs/concepts/metric_types/
     quiz:
       - q: How does Prometheus get its numbers?
         choices: [It pulls /metrics from each target on a schedule, Apps push them to Grafana, It reads log files, Kubernetes emails them]
@@ -187,6 +177,14 @@ lessons:
         why: Each has a page with numbers.
     tasks:
       - title: How many targets are up?
+        learn: |
+          Use the helper: `ask-prom 'count(up == 1)'`. If you want to see what the helper does for you, this is the same question without it:
+
+          ```
+          curl -s -G http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090/api/v1/query --data-urlencode 'query=count(up == 1)'
+          ```
+
+          `-G` puts the question behind the address, and `--data-urlencode` takes care of the odd characters in it. The answer is JSON, with the number near the end.
         text: |
           Ask your real Prometheus how many targets are up (the PromQL `count(up == 1)`) and save just the number to `~/answers/up.txt`.
         hints:
@@ -195,6 +193,8 @@ lessons:
         check: "P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090; n=$(curl -s -G \"$P/api/v1/query\" --data-urlencode 'query=count(up == 1)' | jq -r '.data.result[0].value[1]'); a=$(tr -d ' \\n' < answers/up.txt); [ -n \"$a\" ] && [ \"$a\" -ge $((n-2)) ] && [ \"$a\" -le $((n+2)) ]"
         solve: "mkdir -p ~/answers && curl -s -G http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090/api/v1/query --data-urlencode 'query=count(up == 1)' | jq -r '.data.result[0].value[1]' > ~/answers/up.txt"
       - title: Read an exporter
+        learn: |
+          You did this in step 1. A line with `# HELP` explains what the number under it means. Use `grep '^# HELP node_load1 '`, where `^` means "the line starts with this". The space at the end matters, because there's also a node_load15.
         text: |
           node-exporter serves raw metrics at `http://monitoring-prometheus-node-exporter.monitoring.svc:9110/metrics`. Save its `# HELP` line for **node_load1** to `~/answers/help.txt`.
         hints:
@@ -280,13 +280,6 @@ lessons:
       - `rate(counter[5m])` for per-second rates; never graph a raw counter.
       - `sum/avg/max/count by (label)` to aggregate.
       - Add `> threshold` and the query becomes an alert.
-    sources:
-      - title: Prometheus Docs, querying basics
-        url: https://prometheus.io/docs/prometheus/latest/querying/basics/
-      - title: PromLabs, PromQL cheat sheet
-        url: https://promlabs.com/promql-cheat-sheet/
-      - title: Prometheus Docs, query functions (rate, increase…)
-        url: https://prometheus.io/docs/prometheus/latest/querying/functions/
     quiz:
       - q: What does `{instance="minipc"}` do?
         choices: [Shows only the mini PC, Restarts it, Renames it]
@@ -302,6 +295,8 @@ lessons:
         why: Alert rules fire for every series the query returns.
     tasks:
       - title: CPU busy per node
+        learn: |
+          You have it nearly complete in step 5. That's how much of the time it did **nothing**. Busy is the rest: `1 - ...`. And times 100 for a percentage. Try it with `ask-prom` first, then put only the question in the file, with nano.
         text: |
           Write a PromQL query that returns **one series per node** with its CPU busy percent, and save **the query itself** to `~/answers/cpu.promql`. (The check runs it against your Prometheus.)
         hints:
@@ -310,6 +305,8 @@ lessons:
         check: "P=http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090; [ \"$(curl -s -G \"$P/api/v1/query\" --data-urlencode query@answers/cpu.promql | jq '.data.result | length')\" = \"$(kubectl get nodes --no-headers | wc -l | tr -d ' ')\" ] && grep -q 'rate(' answers/cpu.promql"
         solve: "mkdir -p ~/answers && printf '%s\\n' '100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])))' > ~/answers/cpu.promql"
       - title: Pods per namespace
+        learn: |
+          `kube_pod_info` has one line for each pod, with a label `namespace`. Count them by that label: `count by (LABEL) (NAME)`. Try it with `ask-prom` first.
         text: |
           Write a query returning **the number of pods in each namespace** (one series per namespace, using `kube_pod_info`), and save it to `~/answers/pods.promql`.
         hints:
@@ -390,13 +387,6 @@ lessons:
       - LogQL: `{labels}` picks streams, `|=`, `!=`, `|~` filter lines.
       - `count_over_time` and `rate` turn logs into numbers.
       - Metrics say that, logs say why. Never log secrets.
-    sources:
-      - title: Grafana Loki Docs, LogQL
-        url: https://grafana.com/docs/loki/latest/query/
-      - title: Grafana Loki Docs, log queries
-        url: https://grafana.com/docs/loki/latest/query/log_queries/
-      - title: Grafana Alloy Docs, introduction
-        url: https://grafana.com/docs/alloy/latest/introduction/
     quiz:
       - q: Why ship logs to Loki instead of using kubectl logs?
         choices: ['Logs from replaced pods are kept, and you can search everything at once', kubectl logs is broken, Loki makes apps faster, It's required by Kubernetes]
@@ -412,6 +402,8 @@ lessons:
         why: Logs are copied widely and kept for a long time.
     tasks:
       - title: Count requests from the logs
+        learn: |
+          The step "Count them", with another namespace. The rule for a word goes behind the `}` and in front of the `[1h]`: `{namespace="..."} |= "WORD" [1h]`.
         text: |
           Using Loki's API, count the log lines from namespace **graysoncodes** containing `GET` in the **last hour**, and save just the number to `~/answers/gets.txt`.
         hints:
@@ -420,6 +412,8 @@ lessons:
         check: "grep -Eqx '[0-9]+' answers/gets.txt"
         solve: "mkdir -p ~/answers && curl -s -G http://loki.monitoring.svc:3100/loki/api/v1/query --data-urlencode 'query=sum(count_over_time({namespace=\"graysoncodes\"} |= \"GET\" [1h]))' | jq -r '.data.result[0].value[1] // 0' > ~/answers/gets.txt"
       - title: A query for 404s
+        learn: |
+          Put only the question in the file, not the command around it. Mind the spaces inside the quotes: `" 404 "` also has to match them, so a longer number with 404 in it doesn't count.
         text: |
           Write a LogQL query that selects the **graysoncodes** namespace and keeps only lines containing ` 404 `, and save it to `~/answers/notfound.logql`. (The check runs it against Loki.)
         hints:
@@ -464,13 +458,6 @@ lessons:
       - title: Anything not healthy right now?
         cmd: "kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded 2>&1; echo; echo 'Nodes:'; kubectl get nodes"
         note: '"No resources found" here is the good answer.'
-    sources:
-      - title: Google SRE workbook, alerting on SLOs
-        url: https://sre.google/workbook/alerting-on-slos/
-      - title: "Rob Ewaschuk, My Philosophy on Alerting"
-        url: https://docs.google.com/document/d/199PqyG3UsyXlwieHaqbGiWVa8eMWi8zzAn0YfcApr8Q/edit
-      - title: Uptime Kuma
-        url: https://github.com/louislam/uptime-kuma
     quiz:
       - q: Which is the better alert?
         choices: [CPU above 70% on pi2 for 1 minute, graysoncodes.org failing health checks for 3 minutes, A pod restarted once, Disk 40% full]
@@ -486,6 +473,14 @@ lessons:
         why: Prometheus spots it, Alertmanager sends it.
     tasks:
       - title: Health check script
+        learn: |
+          Three pieces make this script:
+
+          - `bad=$(kubectl get pods ... --no-headers)`: put the list in a box. Take the command from step 5
+          - `if [ -z "$bad" ]`: is the box empty? Then print that all is well, and `exit 0`
+          - otherwise print it with `echo "$bad"`, and `exit 1`
+
+          `mkdir -p ~/bin` makes the folder, and `chmod +x ~/bin/health` makes it executable.
         text: |
           Write `~/bin/health` (make it executable) that prints the pods across the cluster that are **not** Running or Succeeded, and **exits 1** if there are any (0 if all is well). Run it and look at its exit code with `echo $?`. Scripts like this one are what monitoring tools run for you.
         hints:

@@ -52,9 +52,10 @@
     let i = 0;
     while (i < lines.length) {
       const line = lines[i];
-      if (/^```/.test(line)) {
+      const fence = /^(```|~~~)/.exec(line);   // ~~~ is for showing a piece of text that has ``` in it
+      if (fence) {
         const body = []; i++;
-        while (i < lines.length && !/^```/.test(lines[i])) body.push(lines[i++]);
+        while (i < lines.length && !lines[i].startsWith(fence[1])) body.push(lines[i++]);
         i++;
         if (body.some((l) => l.startsWith("$ "))) {
           out.push('<div class="code">' + body.filter((l) => l.trim()).map((l) => l.startsWith("$ ")
@@ -99,7 +100,7 @@
         continue;
       }
       const para = [];
-      while (i < lines.length && lines[i].trim() && !/^(```|#{2,4}\s|>|!\[|\||\s*([-*]|\d+\.)\s+)/.test(lines[i])) para.push(lines[i++].trim());
+      while (i < lines.length && lines[i].trim() && !/^(```|~~~|#{2,4}\s|>|!\[|\||\s*([-*]|\d+\.)\s+)/.test(lines[i])) para.push(lines[i++].trim());
       out.push(`<p>${inline(para.join(" "))}</p>`);
     }
     return out.join("\n");
@@ -316,6 +317,7 @@
     const s = lessonState(key), all = allLessons(), idx = all.findIndex((y) => y.key === key), nextL = all[idx + 1];
     // One thing at a time: the idea, the words, small steps, what to remember, 3 questions. The rest is optional.
     const hasQuiz = !!l.quiz.length, read = (s.walk || 0) >= l.walk.length, quizPassed = !!(s.quiz && s.quiz.passed), tasksDone = l.tasks.filter((t) => s.tasks && s.tasks[t.id]).length;
+    const seen = new Set(), known = l.walk.flatMap((w) => w.parts || []).filter(([a]) => !seen.has(a) && seen.add(a));
     const real = /^\*\*Do it on a real app:\*\*[^\n]*/m.exec(l.deep || "");
     view.innerHTML = `
       <div class="crumbs"><a href="#/topics">Topics</a><span>/</span><a href="#/t/${m.id}">${esc(m.title)}</a><span>/</span><span>Lesson ${li + 1} of ${m.lessons.length}</span></div>
@@ -346,14 +348,14 @@
       ${hasQuiz ? "" : `<details class="section drawer" open><summary>${m.id === "projects" ? "The full assignment" : "The full project"}</summary><article class="prose" style="margin-top:12px">${md(l.deep)}</article></details>`}
       <details class="section drawer" id="tasks" ${hasQuiz ? "" : "open"}><summary>${hasQuiz ? `Practice on your own (${l.tasks.length})` : "The tasks"}</summary>
         <p class="muted">Do ${l.tasks.length === 1 ? "it" : "these"} in the terminal${isPhone() ? " (the Terminal tab below)" : " on the right"}, then press Check: it looks at what you really did.</p>
+        ${read ? "" : `<p class="anote">Do the steps first. They show everything these tasks need, or it's in the task itself under "New in this task".</p>`}
+        ${known.length ? `<details class="drawer"><summary>What you learned in this lesson</summary><dl class="parts">${known.map(([a, b]) => `<div><dt><code>${esc(a)}</code></dt><dd>${inline(b)}</dd></div>`).join("")}</dl></details>` : ""}
         ${l.tasks.map((t) => taskCard(key, t, s)).join("")}</details>
-      ${hasQuiz || l.live.length || (l.sources || []).length ? `<details class="section drawer" id="deeper"><summary>Go deeper</summary>
+      ${hasQuiz || l.live.length ? `<details class="section drawer" id="deeper"><summary>Go deeper</summary>
         ${hasQuiz ? `<p class="muted">The long version, with more detail. Skip it for now if you like, and come back when you're curious.</p><article class="prose" style="margin-top:12px">${md(l.deep)}</article>` : ""}
         ${l.live.length ? `<section class="section"><h2>On your cluster, right now</h2>
           ${l.live.map((v, n) => `<div class="card live" data-live="${n}"><header><b>${esc(v.title)}</b><button type="button" class="btn ghost small" data-refresh="${n}">Refresh</button></header>
             ${v.note ? `<p class="note">${inline(v.note)}</p>` : ""}<div class="cmd"></div><pre><span class="spin"></span> asking the cluster…</pre></div>`).join("")}</section>` : ""}
-        ${l.sources && l.sources.length ? `<section class="section"><h2>Where this comes from</h2>
-          <div class="sources">${l.sources.map((src) => `<a class="card" href="${esc(src.url)}" target="_blank" rel="noopener"><span>${esc(src.title)}<small>${esc(src.url.replace(/^https?:\/\//, ""))}</small></span><span>↗</span></a>`).join("")}</div></section>` : ""}
       </details>` : ""}
       <div class="row section" style="justify-content:space-between">
         ${idx > 0 ? `<a class="btn ghost" href="#/l/${all[idx - 1].key}">← ${esc(all[idx - 1].l.title)}</a>` : "<span></span>"}
@@ -478,6 +480,7 @@
     return `<div class="card task ${done ? "done" : ""}" data-task="${t.id}">
       <h3><span class="st">${done ? "✓" : ""}</span>${esc(t.title)}</h3>
       <div class="prose" style="font-size:15.5px">${missionText(t.text)}</div>
+      ${t.learn ? `<div class="learn"><p class="walk-label">New in this task</p><div class="prose" style="font-size:15.5px">${md(t.learn)}</div></div>` : ""}
       <div class="row"><button type="button" class="btn ${done ? "ghost" : ""}" data-check="${t.id}">${done ? "Check again" : "Check my work"}</button>
         ${t.hints && t.hints.length ? `<button type="button" class="btn ghost small" data-hint>Hint (${t.hints.length})</button>` : ""}
         <span class="result" data-res>${done ? '<span class="result ok">✓ Done</span>' : ""}</span></div>
@@ -753,12 +756,12 @@
           <small class="muted">${q.kind === "project" ? "Project" : "Learn"} · ${early ? "from " : ""}${niceDay(q.day)}${q.lab ? ` · ${esc(LAB_NAMES[q.lab] || q.lab)} lab` : ""}</small></div>
         ${q.text ? `<div class="prose" style="margin-top:8px">${md(q.text)}</div>` : ""}
         ${q.lessons.length ? `<p class="muted small" style="margin:8px 0 4px">Lessons in this course:</p><ul class="ready">${q.lessons.map((k) => `<li><a href="#/l/${esc(k)}">${isDone(k) ? "✓ " : ""}${esc(lessonTitle(k))}</a></li>`).join("")}</ul>` : ""}
-        ${q.links.length ? `<p class="muted small" style="margin:10px 0 4px">Free resources:</p><ul class="ready">${q.links.map((l) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title)} ↗</a></li>`).join("")}</ul>` : ""}
+        ${q.links.length ? `<p class="muted small" style="margin:10px 0 4px">Watch:</p><ul class="ready">${q.links.map((l) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title)} ↗</a></li>`).join("")}</ul>` : ""}
         ${q.hints.length ? `<details style="margin-top:8px"><summary class="muted">Hints</summary><ul>${q.hints.map((h) => `<li>${inline(h)}</li>`).join("")}</ul></details>` : ""}
         <div class="row" style="margin-top:10px;gap:8px">
           ${q.checked ? `${q.lab ? `<button type="button" class="btn ghost small" data-qterm="${esc(q.lab)}">Open the ${esc(LAB_NAMES[q.lab] || q.lab)} terminal</button>` : ""}
             <button type="button" class="btn small" data-qcheck="${esc(q.id)}">${d ? "Check again" : "Check my work"}</button>`
-            : `<label class="mile ${d ? "on" : ""}" style="flex:1"><input type="checkbox" data-qtick="${esc(q.id)}" ${d ? "checked" : ""}><span>${q.kind === "project" ? "I've done this" : "I've done the lessons and read the resources"}</span></label>`}
+            : `<label class="mile ${d ? "on" : ""}" style="flex:1"><input type="checkbox" data-qtick="${esc(q.id)}" ${d ? "checked" : ""}><span>${q.kind === "project" ? "I've done this" : "I've done this one"}</span></label>`}
         </div><pre class="qout" hidden style="white-space:pre-wrap;margin-top:8px"></pre></div>`;
     };
     view.innerHTML = `<p class="eyebrow">Event · ${niceDay(ev.start)} – ${niceDay(ev.end)}</p>

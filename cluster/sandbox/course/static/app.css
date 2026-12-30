@@ -170,6 +170,8 @@ a.card:hover { border-color: var(--line-2); transform: translateY(-1px); }
 .task h3 { display: flex; gap: 10px; align-items: center; margin: 0 0 8px; }
 .task h3 .st { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line-2); display: grid; place-items: center; font-size: 13px; }
 .task.done h3 .st { background: var(--ok); border-color: var(--ok); color: var(--accent-ink); }
+.task .learn { border-left: 2px solid var(--line-2); padding-left: 14px; margin: 0 0 14px; }
+.task .learn .walk-label { margin-top: 0; }
 .task .hints { margin: 10px 0 0; display: grid; gap: 6px; }
 .task .hint { font: 13px/1.5 var(--mono); background: #0b0d10; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: flex; gap: 8px; align-items: flex-start; }
 .task .hint code { flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-word; }

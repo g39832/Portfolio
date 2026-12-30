@@ -64,7 +64,7 @@ jobs:
           print(len(server.LESSONS), 'lessons OK')
           sys.exit(1 if server.PROBLEMS else 0)"
       - name: Nothing is asked before it's taught
-        run: python ../test-taught.py
+        run: python ../test-taught.py && python ../test-taught.py --topics
 
   manifests:
     runs-on: ubuntu-latest

@@ -156,6 +156,14 @@ lessons:
         - Always
         answer: 0
         why: It turns "ever" into "how fast right now".
+    - title: One answer for each group
+      say: You often want one number for each computer, and not one for each core. Put them in groups first.
+      run: ask-prom 'avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))'
+      parts:
+      - [avg, take the average]
+      - [by (instance), one group for each computer. An **instance** is the computer the number is from]
+      - [count by (...), 'works the same, but counts how many there are']
+      see: 'One line for each computer, between 0 and 1: the part of the time its CPU did nothing. 0.9 means 90% of the time.'
     - title: Too much?
       say: Compare with a number, and you only get what's over it.
       run: ask-prom '100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 30'
@@ -194,7 +202,7 @@ lessons:
       run: ask-logs '{namespace="graysoncodes"} |= "GET"'
       parts:
       - ['|= "GET"', only lines with GET in them]
-      see: Only visits now. With `!=` instead, you'd get everything **without** it.
+      see: Only visits now. With `!=` instead, you'd get everything **without** it. What you print, ends up here for everybody who can read the logs. So a program should never print passwords or tokens.
       ask:
         q: What does `|= "error"` do?
         choices:
@@ -203,6 +211,16 @@ lessons:
         - Counts them
         answer: 0
         why: It's like grep.
+    - title: Count them
+      say: You can also ask how many lines there were, over some time. Loki has a function for that.
+      run: curl -s -G http://loki.monitoring.svc:3100/loki/api/v1/query --data-urlencode 'query=sum(count_over_time({namespace="monitoring"}[1h]))' | jq -r '.data.result[0].value[1] // 0'
+      parts:
+      - ['count_over_time( ... [1h])', 'how many lines in the last hour?']
+      - [sum( ... ), add up all the pods]
+      - [curl -s -G, 'ask, and put the question behind the address']
+      - [--data-urlencode 'query=...', the question. This takes care of the odd characters in it]
+      - [jq -r '... // 0', 'only take the number out of the answer, or 0 if there''s nothing']
+      see: One number. `ask-logs` shows lines, and can't count, so here you ask Loki directly.
     - title: In a nice window
       say: Open **http://192.168.1.35:30030**, click **Explore**, and choose **Loki**. Type the same thing there and you get colours and a chart.
     - title: Why not just kubectl logs?

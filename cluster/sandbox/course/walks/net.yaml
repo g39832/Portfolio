@@ -9,6 +9,8 @@ lessons:
     - [packet, a small piece of data travelling over a network]
     - [layer, one of the envelopes]
     - [ping, '"are you there?"']
+    - [MAC address, 'the serial number of a network card. It never changes, unlike an IP address']
+    - [MTU, the biggest packet a network card sends at once]
     steps:
     - title: The envelopes
       say: |-
@@ -45,6 +47,14 @@ lessons:
         - The whole internet
         answer: 0
         why: You got through to a number, so only the names are the problem.
+    - title: Look at your own network card
+      say: The part of a computer that talks to the network is the **network card**. In Linux it often has the name `eth0`. Linux keeps facts about it in small files.
+      run: ls /sys/class/net; cat /sys/class/net/lo/mtu
+      parts:
+      - [/sys/class/net, a folder with one entry for each network card]
+      - [lo, a pretend card. The computer uses it to talk to itself]
+      - [cat .../lo/mtu, how big one packet may be on that card]
+      see: '`eth0` and `lo`. The number is the **MTU**: the biggest packet, in bytes. On a normal cable that''s 1500.'
     remember:
     - Data travels in envelopes, one job each.
     - 'No internet? Check in order: `ping 1.1.1.1`, then `dig NAME`, then `curl`.'
@@ -137,6 +147,7 @@ lessons:
       parts:
       - [traceroute, show every stop on the way]
       - [-m 8, 8 stops at most]
+      - [-n, 'only show numbers, don''t look up names. That''s faster']
       see: One line for each stop. First your own house, then your internet provider, and then further away. Stars mean "that one didn't answer", and that's fine.
     - title: Who's listening?
       say: 'Now the other side: what''s waiting for visitors on this computer?'
@@ -149,6 +160,14 @@ lessons:
         `127.0.0.1` in front means only this computer may knock. `0.0.0.0` means everyone may.
     - title: Well-known doors
       say: '**22** is SSH (logging in), **53** is DNS, **80** is http, **443** is https. Your own apps use numbers like 30300.'
+    - title: Doors on your cluster
+      say: Apps on your cluster are behind a door too. A door that's open on every one of your computers is called a **NodePort**.
+      run: kubectl -n graysoncodes get svc
+      parts:
+      - [kubectl, the command for talking to your cluster]
+      - [-n graysoncodes, look in the folder of your website]
+      - [get svc, 'list the Services: the steady names in front of the apps']
+      see: Look at the PORT(S) column. In `80:30080/TCP` the first number is the door inside the cluster. The second one, 30080, is the NodePort.
     remember:
     - Neighbours directly, the rest through the gateway.
     - '`ip route` = the way out, `traceroute` = every stop, `ss -tln` = open doors.'
@@ -187,12 +206,15 @@ lessons:
       run: echo "hello over TCP" | nc -q 1 127.0.0.1 9099; sleep 0.3; cat /tmp/walk-nc.txt; rm -f /tmp/walk-nc.txt
       parts:
       - [echo "..." | nc ..., send this text to door 9099]
+      - [-q 1, hang up 1 second after sending]
       see: Your message came out on the other side. You just made two programs talk.
     - title: Knock on an empty door
       say: And if nobody's there?
       run: nc -zv -w 2 127.0.0.1 9099; nc -zv -w 2 127.0.0.1 9098
       parts:
       - [nc -zv, 'is this door open?']
+      - [-w 2, wait 2 seconds at most]
+      - [127.0.0.1, this same computer]
       see: '`Connection refused`. The computer answered: "nobody here".'
     - title: Refused or silence?
       say: 'There''s a difference. **Refused**: the computer is there, but the program isn''t running. **Silence** (a timeout): something in between is blocking you, often a firewall.'
@@ -214,6 +236,7 @@ lessons:
     words:
     - [subnet, a group of neighbouring addresses]
     - [/24, 'a group of 256 addresses, the most common size']
+    - [CIDR, 'the way to write a group of addresses, like 192.168.1.0/24']
     steps:
     - title: Your street at home
       say: |-
@@ -256,11 +279,19 @@ lessons:
         You have a few:
 
         - `192.168.1.x`: your home Wi-Fi
-        - `10.42.x.x`: apps on your cluster
-        - `10.43.x.x`: the names those apps use
-        - `100.x.x.x`: Tailscale
+        - `10.42.x.x`: the pods on your cluster (running apps). As a CIDR: `10.42.0.0/16`
+        - `10.43.x.x`: the Services (steady addresses for those apps). `10.43.0.0/16`
+        - `100.64.x.x` to `100.127.x.x`: Tailscale. `100.64.0.0/10`
 
         They don't overlap, so nothing gets lost.
+      see: 'A `/16` is 65,536 addresses: the first **two** numbers are fixed.'
+    - title: Who gets which slice?
+      say: Your cluster gives each computer its own slice of the pod addresses. So you can see from an address which computer an app is on.
+      run: kubectl get nodes -o custom-columns=NAME:.metadata.name,SLICE:.spec.podCIDR
+      parts:
+      - [kubectl get nodes, list the computers in the cluster]
+      - [-o custom-columns=..., 'only show these columns: the name, and the slice']
+      see: Three lines. Each computer has its own `/24`. A pod with the address 10.42.1.17 lives on the computer with `10.42.1.0/24`.
     remember:
     - A subnet is a street of addresses.
     - /24 = 256. Bigger number, smaller group.
@@ -295,6 +326,14 @@ lessons:
         - It sends it to everyone
         answer: 0
         why: Like the front desk.
+    - title: A tiny house to practise in
+      say: 'You don''t want to break your real router. This lab can build a pretend house: a laptop, a router and "the internet", each in its own **container** (a small computer inside this one).'
+      run: netlab nat up && docker exec nat-client ip -brief addr
+      parts:
+      - [netlab nat up, a helper in this lab. It builds the pretend house]
+      - [docker exec nat-client, run the next command **inside** the pretend laptop]
+      - [ip -brief addr, 'you know this one: what are your addresses?']
+      see: The laptop has 10.10.0.10, a private address. The router is `nat-router`, and "the internet" is `nat-server` at 203.0.113.10. The router doesn't swap addresses yet. That's the first task.
     - title: And the other way around?
       say: 'Someone outside can''t just call your Pi. The front desk doesn''t know who they want. Unless you make a **port forward**: "door 443 goes to the Pi". That opens a hole in your wall.'
     - title: You don't need one
@@ -375,6 +414,9 @@ lessons:
       - [ssh-keygen, make keys]
       - [-t ed25519, the modern kind]
       - [-N '', no extra password (fine for practice)]
+      - [-q, 'quiet, don''t print a drawing']
+      - [-f /tmp/walk_key, 'where to put it, and what to call it']
+      - [-C walk-demo, 'a note at the end, so you know which key it is']
       see: Two files. The one that ends in `.pub` is the padlock. The other one is your key.
       check: test -f /tmp/walk_key.pub
     - title: The padlock
@@ -405,9 +447,12 @@ lessons:
         ```
 
         Then `ssh pi5` is enough.
+      see: 'With SSH you can also copy a file to that computer: `scp app.log pi5:/tmp/`. First the file here, then the computer, a `:`, and the folder there.'
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: rm -f /tmp/walk_key /tmp/walk_key.pub /tmp/walk_sshcfg
+      parts:
+      - [rm -f /tmp/walk_key /tmp/walk_key.pub /tmp/walk_sshcfg, delete the practice files]
     remember:
     - '`ssh USER@COMPUTER` logs you in, `exit` leaves.'
     - '`.pub` = share it. The other one = never.'
@@ -496,6 +541,13 @@ lessons:
       parts:
       - [get svc web, show the Service called web]
       see: 'The same number twice: once by name, once from the cluster itself.'
+    - title: Which pods are behind it?
+      say: A Service is only a name. Behind it is a list of pods, and each has its own address. That list is called **endpoints**.
+      run: kubectl -n graysoncodes get endpointslices -l kubernetes.io/service-name=web
+      parts:
+      - [get endpointslices, show the lists of addresses]
+      - [-l kubernetes.io/service-name=web, only the list of the Service called web]
+      see: The ENDPOINTS column has the address of every pod, and PORTS has the door the app really listens on. That's called the **target port**.
     - title: 5. The pod
       say: The app writes down each visit.
       run: kubectl -n graysoncodes logs deploy/web --tail=5
@@ -559,6 +611,11 @@ lessons:
       run: echo | openssl s_client -connect graysoncodes.org:443 -servername graysoncodes.org 2>/dev/null | openssl x509 -noout -subject -issuer -dates
       parts:
       - [openssl ..., show me the certificate]
+      - [echo |, 'send an empty line, so it doesn''t wait for you to type']
+      - ['openssl s_client -connect graysoncodes.org:443', call this website on its secure door]
+      - [-servername graysoncodes.org, say which website you want. One computer can have many]
+      - [openssl x509 -noout, 'read the certificate, and don''t print all of it']
+      - [-subject -issuer -dates, 'only: who it''s for, who signed it, and from when until when']
       see: Who it's for, who signed it, and until when. If it's past that date, your browser shows a big warning.
       ask:
         q: What does the padlock mean?

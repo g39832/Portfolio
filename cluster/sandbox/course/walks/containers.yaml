@@ -16,12 +16,20 @@ lessons:
       - [ps aux, every running program I can see]
       - [wc -l, count them]
       see: A handful. The computer itself runs hundreds, but they're hidden from you.
+    - title: Who's the first one?
+      say: Every running program has a number. Number 1 is the first one that started. Linux keeps facts about each program in a folder with its number, in `/proc`.
+      run: cat /proc/1/cmdline | tr '\0' ' '; echo
+      parts:
+      - [/proc/1/cmdline, the command that started program number 1]
+      - [tr '\0' ' ', swap one character for another. The words in this file have an invisible character in between. This turns it into a space]
+      - [echo, and end with a new line]
+      see: On a normal computer, number 1 is the boss of the whole system. Here it's just the program this container was made for.
     - title: It has a limit
       say: Linux keeps the limits in files. Read this container's own limit.
       run: cat /sys/fs/cgroup/memory.max; echo "$(( $(cat /sys/fs/cgroup/memory.max 2>/dev/null || echo 0) / 1024 / 1024 )) MiB"
       parts:
       - [memory.max, the most memory this container may use]
-      see: A number, and the same in MiB. Go over it and it gets killed.
+      see: A number, and the same in MiB. Go over it and it gets killed. The part of the kernel that guards a limit like this is called **cgroups**. And the part that puts the blinders on is called **namespaces**.
       ask:
         q: A container shows `OOMKilled`. What happened?
         choices:
@@ -37,7 +45,8 @@ lessons:
       run: docker pull -q python:3.13-slim >/dev/null && docker history python:3.13-slim | head -8
       parts:
       - [docker history, 'how was this image made?']
-      see: One line for each step. If two images share the first steps, you only store them once.
+      - [docker pull -q, 'download the image, quietly']
+      see: One line for each step. If two images share the first steps, you only store them once. Images on the internet can be looked at without downloading them. That's what the tool `skopeo` is for.
     remember:
     - A container is a program that only sees its own world.
     - It shares the computer's kernel, so it starts fast.
@@ -82,12 +91,16 @@ lessons:
       run: skopeo inspect --raw docker://docker.io/library/alpine:latest | jq -r '.manifests[] | .platform.architecture + " " + (.platform.variant // "")' | head -8
       parts:
       - [skopeo, look at an image without downloading it]
-      see: 'A list: `amd64` for PCs, `arm64` for your Pis. Docker picks the right one by itself.'
+      - ['inspect --raw docker://...', show the list exactly as it's stored in the library]
+      - [jq -r '...', 'pick out the kind of CPU for each version. `jq` is a tool for JSON, with its own lesson in the CI/CD topic']
+      see: 'A list: `amd64` for PCs, `arm64` for your Pis. Docker picks the right one by itself. An image like this is called **multi-arch**: one name, with a version for each kind of CPU.'
     - title: Don't trust `latest`
       say: '`latest` can be a different image tomorrow. If something breaks, you can''t tell what changed. So write a real version.'
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: docker rmi walk/alpine:demo
+      parts:
+      - ['docker rmi walk/alpine:demo', 'remove an image (or, as here, one of its names)']
     remember:
     - Registry = library, tag = label that can move, digest = fingerprint.
     - Use a version like `nginx:1.29`, not `latest`.
@@ -129,16 +142,17 @@ lessons:
       - [docker build, follow the recipe]
       - [-t walk-app, call the result walk-app]
       - [., the recipe is in this folder]
+      - [2>&1 | tail -4, only show the last 4 lines]
       see: The last line has `walk-app` in it. You made an image.
       check: docker image inspect walk-app >/dev/null 2>&1
     - title: Change something and build again
       say: '![Order a Dockerfile so the build cache helps you.](img/build-cache.svg)'
-      run: cd ~/walk-app && echo "# tiny change" >> app.py && docker build -t walk-app . 2>&1 | grep -E 'CACHED|pip|DONE' | head -6; cd ~
+      run: cd ~/walk-app && echo "# tiny change" >> app.py && docker build -t walk-app . 2>&1 | grep -B1 CACHED; cd ~
       parts:
       - [echo ... >> app.py, change the app a tiny bit]
       - [docker build, follow the recipe again]
-      - [grep, only show the interesting lines]
-      see: '`CACHED`. It skipped the slow step, because the shopping list didn''t change. That''s why the list goes in **before** your code.'
+      - [grep -B1 CACHED, 'show the lines with CACHED, and the one line above each']
+      see: '`CACHED`, also under the line with `pip install`. It skipped the slow step, because the shopping list didn''t change. That''s why the list goes in **before** your code. The order of the lines decides this. A line that changed, and **every line after it**, runs again. With `COPY . .` (copy everything) above `RUN pip install`, one letter changed in the code is enough to install everything again.'
       ask:
         q: Why do you copy the shopping list before the code?
         choices:
@@ -152,7 +166,33 @@ lessons:
       run: hadolint ~/app/Dockerfile || true
       parts:
       - [hadolint, checks Dockerfiles]
+      - ['|| true', 'some advice counts as a failure. This says: that''s fine, carry on']
       see: A list of tips about the bad one in this lab. In the tasks you fix them.
+    - title: Three habits for a good image
+      say: |-
+        - **Not as root.** `USER 1000` near the end means: run as user number 1000, not as the boss. A break-in can do less then.
+        - **A real version.** `FROM python:3.13-slim`, not `latest`. `slim` is the small one.
+        - **Two stages.** Build in one image, and copy only the result into a clean one. The tools you needed for building stay behind:
+
+        ```
+        FROM node:22 AS build
+        WORKDIR /src
+        COPY . .
+        RUN npm run build
+
+        FROM nginx:1.29-alpine
+        COPY --from=build /src/dist /usr/share/nginx/html
+        ```
+
+        `AS build` gives the first stage a name, and `--from=build` copies from it. This example is for a website.
+      ask:
+        q: Why build in two stages?
+        choices:
+        - The final image stays small
+        - It builds twice as fast
+        - Docker needs two
+        answer: 0
+        why: Only what you copy over ends up in the last one.
     remember:
     - '`FROM`, `WORKDIR`, `COPY`, `RUN`, `CMD`.'
     - '`docker build -t NAME .`'
@@ -216,6 +256,8 @@ lessons:
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: docker rm walk-c1 walk-c2 walk-c3
+      parts:
+      - [docker rm walk-c1 walk-c2 walk-c3, remove the stopped containers]
     remember:
     - First `docker logs NAME`, then the exit code.
     - 1 = the app, 127 = typo, 137 = memory.
@@ -272,6 +314,8 @@ lessons:
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: docker rm -f walk-app
+      parts:
+      - [docker rm -f walk-app, stop the practice container and remove it]
     remember:
     - Push, build, library, cluster.
     - '`latest` is a moving label. A version tells you exactly what''s running.'

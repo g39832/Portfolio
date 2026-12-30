@@ -47,13 +47,6 @@ lessons:
       - title: Your real backup jobs
         cmd: "kubectl get cronjobs -A -o custom-columns='NS:.metadata.namespace,NAME:.metadata.name,SCHEDULE:.spec.schedule,TZ:.spec.timeZone,LAST-RUN:.status.lastScheduleTime,LAST-OK:.status.lastSuccessfulTime'"
         note: LAST-OK should be from last night. If it isn't, Discord should already have told you.
-    sources:
-      - title: restic docs, getting started
-        url: https://restic.readthedocs.io/en/stable/020_installation.html
-      - title: restic docs, removing snapshots (forget and prune)
-        url: https://restic.readthedocs.io/en/stable/060_forget.html
-      - title: Backblaze, the 3-2-1 backup strategy
-        url: https://www.backblaze.com/blog/the-3-2-1-backup-strategy/
     quiz:
       - q: What does the 1 in 3-2-1 mean?
         choices: [One copy somewhere else, One backup a year, One file]
@@ -69,7 +62,13 @@ lessons:
         why: Only new or changed chunks are uploaded and stored.
     tasks:
       - mission: Look at an old backup
+        learn: |
+          Use `ls latest`, and add `| grep data/files/` to only see that folder. Count the files in it. (If the folder itself is in your list, don't count it.)
       - mission: Restore a lost file
+        learn: |
+          With `--include lost.txt` you only get that one file back: `restic -r ~/old-backups restore latest --target /tmp/r --include lost.txt`.
+
+          restic puts it back with its whole old path in front. So look where it is, with `find /tmp/r -name lost.txt`, and copy it to its place with `cp`.
       - mission: Make your own backup repo
       - mission: Back up three times
       - mission: Keep only what you need
@@ -105,13 +104,6 @@ lessons:
 
       ### On the job
       **Disaster recovery** plans are built from RPO and RTO. The four standard strategies, cheapest and slowest first: **backup and restore**, **pilot light** (a minimal copy always running in another region), **warm standby** (a scaled-down full copy), and **multi-site active/active**. Teams prove their numbers with scheduled restore tests and DR drills, because a plan that's never been run usually fails the first time.
-    sources:
-      - title: SQLite, the online backup API
-        url: https://www.sqlite.org/backup.html
-      - title: restic docs, checking integrity
-        url: https://restic.readthedocs.io/en/stable/045_working_with_repos.html#checking-integrity-and-consistency
-      - title: Google SRE book, data integrity
-        url: https://sre.google/sre-book/data-integrity/
     quiz:
       - q: Why use `sqlite3 db ".backup copy.db"` and not `cp db copy.db`?
         choices: [It's faster, It makes a consistent copy even while the app is writing, cp can't copy .db files, It compresses the file]
@@ -127,5 +119,11 @@ lessons:
         why: It should say `ok`.
     tasks:
       - mission: Copy a live database safely
+        learn: |
+          The command from step 2, with another name for the copy. Then check the copy like in step 3.
       - mission: Trust, but verify
+        learn: |
+          `restic check` looks if the whole repository is still in one piece. `restic dump latest PATH` prints one file from the newest backup, so you can compare it. This needs `~/backup-repo` from the last lesson.
       - mission: How many notes?
+        learn: |
+          You can ask this database things in SQL. `SELECT count(*) FROM notes;` counts the rows of the table notes. The question goes behind the file, between quotes: `sqlite3 ~/data/app.db 'SELECT ...'`.

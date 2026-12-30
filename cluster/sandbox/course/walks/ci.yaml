@@ -45,6 +45,8 @@ lessons:
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: rm -f walk-pipe.sh
+      parts:
+      - [rm -f walk-pipe.sh, delete the practice files]
     remember:
     - CI tests every change, CD puts it live.
     - A pipeline is steps in a row. One fails, everything stops.
@@ -86,6 +88,23 @@ lessons:
         - An error
         answer: 0
         why: 'The dot means: go inside.'
+    - title: Only some of them
+      say: '`select` works like `WHERE` in SQL: it only lets through what''s true.'
+      run: jq -r '.services[] | select(.port > 30100) | .name' ~/data/services.json
+      parts:
+      - ['.services[]', go through the list]
+      - ['|', 'hand each one to the next part. This pipe is inside the quotes, so it belongs to jq']
+      - [select(.port > 30100), only keep it if this is true]
+      - [.name, and take its name]
+      see: 'Only the names of the services with a high port. A setting that''s `true` or `false` can go in there by itself: `select(.up)`.'
+    - title: Change one setting
+      say: Robots often have to change one line in a YAML file. `yq` can do that without touching the rest.
+      run: 'printf ''spec:\n  color: red\n  size: 1\n'' > walk.yaml && yq -y -i ''.spec.size = 2'' walk.yaml && cat walk.yaml; rm walk.yaml'
+      parts:
+      - [.spec.size = 2, 'go to spec, then size, and make it 2']
+      - [-y, 'give me YAML back, not JSON']
+      - [-i, 'change the file itself, instead of printing it']
+      see: '`size: 2`. The color is still red.'
     - title: The trap
       say: YAML guesses what you mean. Here are two versions, with and without quotes. Watch the first one.
       run: 'printf ''a: 1.10\nb: "1.10"\n'' | yq .'
@@ -128,7 +147,7 @@ lessons:
       - [runs-on, which kind of computer to use]
       - [uses, borrow a step that someone else made]
       - [run, type this command]
-      see: You can find `on`, `jobs` and `steps`. There are a few mistakes in this one, and that's on purpose.
+      see: 'You can find `on`, `jobs` and `steps`. There are a few mistakes in this one, and that''s on purpose. `on: [push, pull_request]` means: for both. And `uses: actions/checkout@v5` is in almost every workflow: it gets your code onto the robot''s computer, which starts out empty.'
       ask:
         q: Which word says when it runs?
         choices:
@@ -180,7 +199,10 @@ lessons:
       run: 'python3 -B -m unittest discover -s ~/walk-tests -v; echo "exit: $?"'
       parts:
       - [python3 -m unittest discover, find the tests and run them]
-      see: Two times `ok`.
+      - [-B, don't leave extra files behind]
+      - [-s ~/walk-tests, look in this folder]
+      - [-v, show the name of each test]
+      see: Two times `ok`. There's another tool for this, `pytest`, which you used in the Python topic. This one is called `unittest`, and it comes with Python.
     - title: Break it
       say: Now make a mistake on purpose. Does a test notice?
       run: sed -i 's/return n [*] 2/return n + 2/' ~/walk-tests/test_double.py && python3 -B -m unittest discover -s ~/walk-tests 2>&1 | tail -6
@@ -207,6 +229,8 @@ lessons:
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: rm -rf ~/walk-tests
+      parts:
+      - [rm -rf ~/walk-tests, delete the practice files]
     remember:
     - Small tests, and lots of them.
     - Red test, no entry.
@@ -230,6 +254,8 @@ lessons:
       run: grep -n "platforms\|buildx\|ghcr" ~/real/cluster-images.yml | head
       parts:
       - [platforms, for which kinds of CPU]
+      - [grep -n, show the line number too]
+      - ['"platforms\|buildx\|ghcr"', lines with one of these three words. `\|` means "or"]
       see: '`linux/arm64` is for the Pis. `linux/amd64` is for the mini PC. (This is an older copy that only did the Pis. Fixing that is a task.)'
       ask:
         q: An app says "exec format error". What's wrong?
@@ -244,7 +270,7 @@ lessons:
       run: kubectl -n argocd get pods
       parts:
       - [-n argocd, look in the folder called argocd]
-      see: A few pods, all `Running`. They keep comparing Git with your cluster.
+      see: A few pods, all `Running`. They keep comparing Git with your cluster. In your setup it looks at the folder `cluster/k8s/` of your repo. Change a file there and push, and it makes the cluster match.
     - title: When was the last time?
       say: How long has this version of your site been running?
       run: kubectl -n graysoncodes get pods -l app=web -o wide
@@ -254,6 +280,7 @@ lessons:
       see: Look at `AGE`. That's how long ago your site was last updated.
     - title: Test first
       say: 'If the test comes **after** the build, you''ve already shipped the mistake. So: test, then build, then ship. In a workflow you write `needs: test`.'
+      see: '`needs: test` says: wait for the job called test, and only start when it''s green. And under `on: push:` you can write `paths:`, a list of folders. Then the workflow only runs when something in there changed.'
     remember:
     - Push, build, sync, swap, watch.
     - Build for ARM and x86.

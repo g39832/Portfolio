@@ -61,6 +61,8 @@ lessons:
       - ['&&', '"and then"']
       - ['>', put the answer in a file instead of on the screen]
       - [cat, show what's in a file]
+      - [nproc, 'the command from step 2: how many cores?']
+      - [~/start, the folder called start inside your own home folder. `~` is short for "my home folder"]
       see: The same number as before. This time it came out of a file you made.
       check: test -s ~/start/cpus.txt
     remember:
@@ -103,6 +105,24 @@ lessons:
       parts:
       - [ps, '"process status": what''s running here?']
       see: A short list. The number in front of each line is its **PID**. `bash` is the program that reads what you type.
+    - title: Keep only the lines you want
+      say: 'Lists get long. `grep` is a filter: it only lets through the lines that have your word in them. The `|` in the middle is a **pipe**. It hands the list from `ps` to `grep`.'
+      run: ps | grep bash; echo $$
+      parts:
+      - [ps |, 'make the list, and hand it to the next command']
+      - [grep bash, only show the lines with the word bash]
+      - [;, 'when that''s done, do the next thing']
+      - [echo $$, show the PID of the terminal you're typing in. `$$` is a name bash fills in for you]
+      see: One or more lines that end in `bash`, and then a number. Look for that same number at the start of a line. That line is your own terminal.
+      ask:
+        q: What does `ps
+        choices:
+        - grep bash` show?
+        - Only the lines with bash in them
+        - Every process
+        - A new bash
+        answer: 0
+        why: '`grep` lets through the lines with your word. The rest stay out.'
     - title: Stop a process
       say: '`sleep 30` is a program that does nothing for 30 seconds. Start it, and then stop it early: press **Ctrl+C** in the terminal.'
       run: sleep 30
@@ -159,6 +179,10 @@ lessons:
       parts:
       - [python3 -m http.server 8099, a tiny web server on port 8099]
       - ['&', 'keep it running in the background, so you can keep typing']
+      - [cd ~/walk-site, go into the folder with your page. The server hands out what's in this folder]
+      - ['> /dev/null 2>&1', 'throw away what the server prints, normal text and errors, so it doesn''t mix with your typing']
+      - [( ), 'the brackets start it on its own, apart from your terminal']
+      - [sleep 1, 'wait one second, so it has time to start']
       see: '`started`. Nothing else happens. Servers just wait.'
       check: curl -s localhost:8099/ | grep -q Hello
     - title: Be the client
@@ -175,6 +199,8 @@ lessons:
       parts:
       - [pkill -f "...", stop the process with this text in its name]
       - ['|| echo "..."', 'if that failed, print this']
+      - [;, 'when that''s done, do the next thing, even if it failed']
+      - [sleep 1, 'wait a second, so it can stop']
       see: '`nobody answers now`. That''s all "the site is down" means: someone asked and nobody answered.'
     - title: Keep your page
       say: Save a copy where the lab task looks for it, and tidy up.
@@ -208,7 +234,7 @@ lessons:
       - [ls, list files (the command)]
       - [-l, '"long": show the details (a flag)']
       - [/etc/hostname, which file (an argument)]
-      see: One line with details about that file.
+      see: 'One line with details about that file. A copy works the same way: in `cp -r photos backup`, `cp` is the command (copy), `-r` is the flag (the whole folder), and `photos` and `backup` are the arguments.'
       ask:
         q: In `ls -l photos`, what is `-l`?
         choices:
@@ -319,11 +345,32 @@ lessons:
       parts:
       - ['>>', add to the end]
       see: Both lines. With a single `>` the first line would be gone. This catches everybody once.
+    - title: Make a copy, and write a file by hand
+      say: |-
+        `cp` copies a file. And for longer text you want an editor: **nano** is the simple one. Run the copy below, and then type `nano ~/walk-files/list.txt` yourself.
+
+        In nano you just type. **Ctrl+O** and then **Enter** saves. **Ctrl+X** closes it.
+      run: mkdir -p ~/walk-files/backup && cp ~/walk-files/notes/today.txt ~/walk-files/backup/today.txt && ls ~/walk-files/backup
+      parts:
+      - [cp, copy]
+      - [~/walk-files/notes/today.txt, 'first: what to copy']
+      - [~/walk-files/backup/today.txt, 'then: where the copy goes, and what it''s called']
+      see: '`today.txt`. The same note is now in two places. Change one, and the other stays as it is.'
+      ask:
+        q: In `cp a.txt b.txt`, which file is the new one?
+        choices:
+        - b.txt
+        - a.txt
+        - Both
+        answer: 0
+        why: First what you copy, then where it goes.
     - title: Delete, carefully
       say: There's no recycle bin here. Gone is gone. So look first, then delete.
       run: cd ~ && ls ~/walk-files && rm -r ~/walk-files && ls ~/walk-files 2>&1 | head -1
       parts:
       - [rm -r, remove a folder and everything in it]
+      - [cd ~, go home first. You can't stand in a folder you're deleting]
+      - [2>&1 | head -1, 'also catch the error message, and show its first line']
       see: First what's in it, then an error saying the folder isn't there anymore. That's right, you deleted it.
     remember:
     - '`pwd` = where am I, `ls` = what''s here, `cd` = go there.'
@@ -385,6 +432,7 @@ lessons:
       run: mkdir -p ~/start && getent ahostsv4 localhost | head -1 | awk '{print $1}' > ~/start/localhost.txt && cat ~/start/localhost.txt
       parts:
       - ['awk ''{print $1}''', keep only the first word]
+      - ['> ~/start/localhost.txt', and put it in this file]
       see: '`127.0.0.1`. On every computer in the world, that number means "me".'
       check: grep -qx 127.0.0.1 ~/start/localhost.txt
     remember:

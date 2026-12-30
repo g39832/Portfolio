@@ -20,6 +20,8 @@ lessons:
       run: 'awk ''BEGIN { m = 30*24*60; printf "99.9%%: %.1f minutes of downtime allowed per 30 days\n", m*0.001 }'''
       parts:
       - [30*24*60, the minutes in a month]
+      - ['awk ''BEGIN { ... }''', use the terminal as a calculator]
+      - [m*0.001, 0.1% of the month]
       see: About 43 minutes. That's how long you may be down.
       ask:
         q: Your goal is 99.9% and you've been down 40 of your 43 minutes. What now?
@@ -34,6 +36,9 @@ lessons:
       run: awk '{ total++; if ($9 !~ /^5/) good++ } END { printf "%d of %d good = %.1f%%\n", good, total, 100*good/total }' ~/practice/logs/access.log
       parts:
       - [$9 !~ /^5/, the status code doesn't start with 5]
+      - [total++, count every line]
+      - [good++, count this one as good]
+      - ['END { ... }', 'after the last line, do the sum']
       see: Something like `95%`.
     - title: Why not 100%?
       say: Because then you could never change anything. A little room for mistakes lets you keep building.
@@ -70,7 +75,7 @@ lessons:
       run: kubectl get pods -A -o wide --field-selector spec.nodeName=pi2 | head -15
       parts:
       - [spec.nodeName=pi2, only what runs on pi2]
-      see: That's what stops, or moves, when you turn it off. It goes under "What stops working".
+      see: 'That''s what stops, or moves, when you turn it off. It goes under "What stops working". Turning it off safely goes in there too: `kubectl drain` moves everything off first, and `kubectl uncordon` opens the computer again. You know them from the lesson "Which computer does it run on?".'
       ask:
         q: Which step is best in a runbook?
         choices:

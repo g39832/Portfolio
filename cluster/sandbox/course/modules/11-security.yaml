@@ -47,13 +47,6 @@ lessons:
       - title: Can this lab read your real Secrets?
         cmd: "for ns in ledger graysoncodes crowdsec; do printf '%-14s get secrets: ' $ns; kubectl auth can-i get secrets -n $ns; done"
         note: '"no" is the right answer. This lab is a learner, not an admin.'
-    sources:
-      - title: Kubernetes docs, good practices for Secrets
-        url: https://kubernetes.io/docs/concepts/security/secrets-good-practices/
-      - title: OWASP Secrets Management cheat sheet
-        url: https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html
-      - title: gitleaks
-        url: https://github.com/gitleaks/gitleaks
     quiz:
       - q: Is `cGFzc3dvcmQ=` in a Secret's YAML protected?
         choices: ['Yes, it''s encrypted', 'No, it''s base64, and anyone can decode it', Only on arm64, 'Yes, if the repo is private']
@@ -69,8 +62,14 @@ lessons:
         why: Private repos get shared, copied and leaked too.
     tasks:
       - mission: Secrets are only base64
+        learn: |
+          The password is on the line that starts with `password:`. Copy the scrambled word behind it, and turn it back like in step 2.
       - mission: Find the leaked key
+        learn: |
+          `grep -rn` shows `path/to/file:line:text`. You only want the name of the file, so what's between the last `/` and the first `:`. Save it with `echo NAME > ~/answers/leak.txt`.
       - mission: Least privilege, for real
+        learn: |
+          Kubernetes can tell you what you may do: `kubectl auth can-i VERB THING -n NAMESPACE`. For example `kubectl auth can-i get pods -n ledger`. It answers yes or no.
 
   - id: keys
     title: Keys and fingerprints
@@ -113,13 +112,6 @@ lessons:
 
       ### On the job
       Hashes and signatures are the base of **supply-chain security**: checking downloads against published checksums, signing container images with **Sigstore cosign**, producing an **SBOM** (a list of everything inside an image, with Syft or Trivy) and following the **SLSA** levels for how builds are protected. SSH keys for people are increasingly replaced by short-lived certificates or SSO-based access (AWS SSM, Teleport, Tailscale SSH).
-    sources:
-      - title: GitHub Docs, generating a new SSH key
-        url: https://docs.github.com/en/authentication/connecting-to-github-with-ssh/generating-a-new-ssh-key-and-adding-it-to-the-ssh-agent
-      - title: OpenSSH manual, ssh-keygen
-        url: https://man.openbsd.org/ssh-keygen
-      - title: OWASP Password Storage cheat sheet
-        url: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
     quiz:
       - q: Which half of an SSH key do you put on GitHub?
         choices: [id_ed25519, id_ed25519.pub, Both, 'Neither, GitHub uses passwords']
@@ -136,7 +128,11 @@ lessons:
     tasks:
       - mission: Make an SSH key
       - mission: SSH folder permissions
+        learn: |
+          From the Linux lessons: `chmod 700` = only you may go in (for a folder), and `chmod 600` = only you may read and change it (for a file).
       - mission: Verify a download
+        learn: |
+          `sha256sum` prints the fingerprint and then the name of the file. `| cut -d' ' -f1` cuts at the space and keeps the first piece.
       - mission: A strong random password
 
   - id: least
@@ -176,13 +172,6 @@ lessons:
         note: "\"-\" means it uses the image's default user, often root. Worth looking at: could that app run as non-root?"
       - title: CrowdSec, your watchman
         cmd: kubectl get pods -n crowdsec -o wide
-    sources:
-      - title: Kubernetes docs, Pod Security Standards
-        url: https://kubernetes.io/docs/concepts/security/pod-security-standards/
-      - title: Kubernetes docs, security context
-        url: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
-      - title: CrowdSec docs
-        url: https://docs.crowdsec.net/
     quiz:
       - q: Which of these is least privilege?
         choices: [Give the CI token admin so it never fails, The backup job's key can only write to its one bucket, Everyone shares one login, Turn off RBAC on a homelab]
@@ -198,4 +187,8 @@ lessons:
         why: The tunnel connects out to Cloudflare. That's one less layer for an attacker to get through.
     tasks:
       - mission: Not root
+        learn: |
+          `id -u` prints only your number. In the second command, `-o yaml` prints everything Kubernetes knows about the pods, and `grep -A5 securityContext` shows that part. Look for `runAsNonRoot: true`: it refuses to start as root.
       - mission: Find the watchman
+        learn: |
+          `kubectl get pods -A` lists the pods in every folder, and `grep -i` doesn't care about capitals. Count the lines, or use `grep -ci`.

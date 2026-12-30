@@ -4,9 +4,9 @@ badge: Builder
 lab: projects
 summary: One app, five projects, no recipe. You get a goal and a checker, from an empty Dockerfile to an alert on your phone.
 intro: |
-  The topics showed you how. Here you do it without being told which commands to type. You get a small Python program, `~/checker`, that asks services whether they're up. Five projects turn it into something a company would run, in a GitHub repo of your own that you can show people.
+  The topics showed you how. Here you put the pieces together yourself. You get a small Python program, `~/checker`, that asks services whether they're up. Five projects turn it into something a company would run, in a GitHub repo of your own that you can show people.
 
-  Each project says what you should know first, so you don't have to wait until you've finished everything. The first one only needs Docker. **Stuck is normal here.** Look things up, reread a lesson, ask an AI to explain (not to write it), and open the hints one at a time.
+  Each project says what you should know first, so you don't have to wait until you've finished everything. The first one only needs Docker. **Stuck is normal here.** Every piece you need is on the project's own page, under **Toolbox**, shown on another example. Reread a lesson, and open the hints one at a time.
 lessons:
   - id: container
     title: 'Project 1: Put it in a container'
@@ -43,11 +43,72 @@ lessons:
       - Scan your image with `trivy image checker:1`. What's in there that you never asked for?
       - Try `python:3.13-alpine`. What gets smaller, and what could go wrong?
 
+      ### Toolbox
+      Every piece you need, shown on **another** program: a small one called `greeter.py`. Take what you need, and change it to fit yours.
+
+      **A repo without the secret.** Do it in this order, inside the folder:
+
+      ```
+      git init
+      echo ".env" > .gitignore
+      git add .
+      git status --short
+      git commit -m "Start with the greeter"
+      ```
+
+      Look at the list from `git status` before you commit. `.env` shouldn't be in it.
+
+      **A Dockerfile.** From an empty machine to a running program:
+
+      ```
+      FROM python:3.13-slim
+      WORKDIR /app
+      COPY greeter.py .
+      USER 10001
+      CMD ["python", "greeter.py"]
+      ```
+
+      - `FROM`: start from an image that has Python. `slim` is the small one, about 120 MB
+      - `WORKDIR`: work in this folder. It's made if it isn't there
+      - `COPY greeter.py .`: only the file the program needs, and nothing else
+      - `USER 10001`: not root. The number doesn't have to exist
+      - `CMD [...]`: start it directly, without a shell in between. That matters for stopping, see below
+
+      **Build, run, look:**
+
+      ```
+      docker build -t greeter:1 .
+      docker run --rm -e NAME="Sam" greeter:1; echo $?
+      docker images greeter
+      docker run --rm greeter:1 ls -a
+      ```
+
+      `-e` gives the program a setting. `echo $?` shows the exit code. `docker images` shows the size. The last line shows which files are inside.
+
+      **Keep files out.** If you use `COPY . .`, put a file called `.dockerignore` next to the Dockerfile, with one name on each line: `.env` and `.git`.
+
+      **Stop when asked.** `docker stop` sends a message called **SIGTERM**: "please finish". It waits 10 seconds, and then pulls the plug. The first program in a container ignores that message, unless it says what to do with it. In Python:
+
+      ```
+      import signal, sys
+
+      def goodbye(number, frame):
+          sys.exit(0)
+
+      signal.signal(signal.SIGTERM, goodbye)
+      ```
+
+      It means: when SIGTERM comes, run `goodbye`. Python always hands such a function two things, a number and where the program was. You don't need them. Put it at the start of `main()`, before the loop. Test it:
+
+      ```
+      docker run -d --name g greeter:1
+      time docker stop g
+      ```
+
+      `time` in front of a command tells you how long it took.
+
       ### In an interview
       "Walk me through a Dockerfile you wrote" is a very common question. After this you have one, and a reason for every line.
-    sources:
-      - title: Dockerfile reference
-        url: https://docs.docker.com/reference/dockerfile/
     tasks:
       - title: Your own repo, without the secret
         text: Make `~/checker` a git repo and commit your work. `.env` must be ignored, and never committed.
@@ -117,13 +178,105 @@ lessons:
       - Keep your tests free of a database: they should still pass on a laptop without one.
       - Delete rows older than 30 days, once a day.
 
+      ### Toolbox
+      Every piece you need, shown on **another** app: a guest book that stores names.
+
+      **Two containers in one file.** `compose.yaml`:
+
+      ```
+      services:
+        db:
+          image: postgres:17-alpine
+          environment:
+            POSTGRES_DB: guests
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+          volumes:
+            - guestdata:/var/lib/postgresql/data
+          healthcheck:
+            test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+            interval: 2s
+            retries: 30
+
+        book:
+          build: .
+          environment:
+            DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db/guests
+          depends_on:
+            db:
+              condition: service_healthy
+
+      volumes:
+        guestdata:
+      ```
+
+      - `${POSTGRES_PASSWORD}` comes from the file `.env` next to it. Compose reads that by itself. So the password isn't in the file that goes into Git
+      - `/var/lib/postgresql/data` is the folder where Postgres keeps everything. The volume `guestdata` sits there, so the data survives
+      - `healthcheck`: ask every 2 seconds if the database is ready
+      - `depends_on` with `service_healthy`: don't start the book before the answer is yes
+      - `build: .` means: build the Dockerfile in this folder
+      - there's no `ports:` under `db`, so nobody outside can reach it
+      - in `DATABASE_URL`, `db` is the name of the other service. That's how containers find each other. It reads: user postgres, this password, on db, in the database guests
+
+      Some commands: `docker compose up -d --build` builds and starts, `docker compose logs -f book` follows the log (Ctrl+C stops watching), `docker compose ps` shows what's running, and `docker compose exec db psql -U postgres guests` opens the database.
+
+      **A package in your image.** Your program needs `psycopg` to talk to Postgres. Put it in `requirements.txt`, with a version:
+
+      ```
+      psycopg[binary]==3.2.10
+      ```
+
+      And in the Dockerfile, above the line that copies your program:
+
+      ```
+      COPY requirements.txt .
+      RUN pip install --no-cache-dir -r requirements.txt
+      ```
+
+      **Save a row from Python:**
+
+      ```
+      import os
+      import sys
+      import psycopg
+
+      def save(name, age):
+          try:
+              with psycopg.connect(os.environ["DATABASE_URL"], connect_timeout=3) as con:
+                  con.execute("CREATE TABLE IF NOT EXISTS guests ("
+                              " name TEXT NOT NULL, age INTEGER NOT NULL,"
+                              " vip BOOLEAN NOT NULL,"
+                              " at TIMESTAMPTZ NOT NULL DEFAULT now())")
+                  con.execute("INSERT INTO guests (name, age, vip) VALUES (%s, %s, %s)", (name, age, False))
+          except psycopg.Error as e:
+              print("couldn't save:", e, file=sys.stderr, flush=True)
+      ```
+
+      - `with ... as con`: open the database, save at the end, and close it. A new connection every time is the simplest way to survive an outage
+      - `connect_timeout=3`: give up after 3 seconds
+      - `%s` is the placeholder here. It was a `?` in SQLite
+      - `BOOLEAN` is true or false. `TIMESTAMPTZ` is a moment in time, and `DEFAULT now()` lets the database fill it in
+      - the `except` catches only database problems. The program says so, and goes on
+      - `flush=True`: show it in the log right away
+
+      Do your tests run without a database? Then put `import psycopg` inside the function, and only save when `DATABASE_URL` is set: `if os.environ.get("DATABASE_URL"):`.
+
+      **Percentages in SQL:**
+
+      ```
+      SELECT name, ROUND(100.0 * COUNT(*) FILTER (WHERE vip) / COUNT(*), 1) AS vip_percent
+      FROM guests
+      WHERE at > now() - INTERVAL '7 days'
+      GROUP BY name
+      ORDER BY vip_percent;
+      ```
+
+      - `COUNT(*) FILTER (WHERE vip)`: only count the rows where vip is true
+      - `100.0` and not `100`: with whole numbers, Postgres throws away what's behind the comma
+      - `ROUND(..., 1)`: one decimal
+      - `now() - INTERVAL '7 days'`: a week ago
+
       ### In an interview
       "What happens to your app when the database is down?" Most people haven't tried. You have.
-    sources:
-      - title: "psycopg 3: basic usage"
-        url: https://www.psycopg.org/psycopg3/docs/basic/usage.html
-      - title: Docker Compose docs
-        url: https://docs.docker.com/compose/
     tasks:
       - title: Every answer is saved
         text: Both services run, and the table `checks` keeps getting new rows. This check takes up to half a minute.
@@ -137,9 +290,9 @@ lessons:
       - title: It remembers, and keeps a secret
         text: Replace the `db` container and the rows are still there. No password in git, no published database port, and the checker waits for a healthy `db`. (The check really does replace the container.)
         hints:
-          - A named volume on the folder where Postgres keeps its data. The page of the postgres image on Docker Hub says which one.
+          - A named volume on the folder where Postgres keeps its data. It's /var/lib/postgresql/data.
           - "Compose reads .env by itself. In the Compose file you write ${POSTGRES_PASSWORD}."
-          - "Look up healthcheck with pg_isready, and depends_on with condition: service_healthy."
+          - "The Toolbox shows a healthcheck with pg_isready, and depends_on with condition: service_healthy."
         check: python3 "$SANDBOX/envs/projects/check.py" remembers
         solve: bash "$SANDBOX/envs/projects/solutions/solve.sh" stack
       - title: Survive an outage
@@ -192,13 +345,98 @@ lessons:
       - Use a cache, and compare how long the build takes.
       - Put the status badge in your README.
 
+      ### Toolbox
+      **Put your code on GitHub.** In the terminal, inside `~/checker`:
+
+      ```
+      gh auth login
+      gh repo create checker --public --source=. --remote=origin --push
+      ```
+
+      `gh repo create` makes the repo, calls it `origin` here, and sends your commits. After that, `git push` is enough. If Git asks for a name and password when you push, run `gh auth setup-git` once.
+
+      **The shape of the workflow.** A file in `.github/workflows/`, for example `ship.yml`. First the part that runs always:
+
+      ```
+      name: ship
+      on:
+        push:
+          branches: [main]
+        pull_request:
+
+      permissions:
+        contents: read
+
+      jobs:
+        test:
+          runs-on: ubuntu-latest
+          steps:
+            - uses: actions/checkout@v5
+            - uses: actions/setup-python@v6
+              with:
+                python-version: "3.13"
+            - run: python -m unittest -v
+      ```
+
+      - `on`: after a push to main, and for every pull request
+      - `permissions: contents: read`: this robot may read the code, and nothing else
+      - `uses` borrows a ready-made step, and `with` gives it settings
+      - do your tests need a package? Then add a step in front: `- run: pip install -r requirements.txt`
+
+      Get this green first. Then add the second job, at the same height as `test`:
+
+      ```
+        image:
+          needs: test
+          if: github.event_name == 'push'
+          runs-on: ubuntu-latest
+          permissions:
+            contents: read
+            packages: write
+          steps:
+            - uses: actions/checkout@v5
+            - uses: docker/setup-qemu-action@v3
+            - uses: docker/setup-buildx-action@v3
+            - uses: docker/login-action@v3
+              with:
+                registry: ghcr.io
+                username: ${{ github.actor }}
+                password: ${{ secrets.GITHUB_TOKEN }}
+            - uses: docker/build-push-action@v6
+              with:
+                platforms: linux/amd64,linux/arm64
+                push: true
+                tags: ghcr.io/${{ github.repository }}:${{ github.sha }}
+      ```
+
+      - `needs: test`: only when the tests are green
+      - `if:`: only for a push, not for a pull request
+      - `packages: write`: this job may put images in the library
+      - **qemu** lets a normal PC pretend to be another kind of CPU, and **buildx** is the Docker builder that can make both versions
+      - `secrets.GITHUB_TOKEN` is a password that GitHub makes for this one run. You don't have to make it
+      - `github.repository` is your name and the repo, `github.sha` is the number of the commit. Both have to be lower case in an image name. Do you have capitals in your user name? Then type the name by hand, in small letters
+
+      `actionlint` in this terminal checks the file before you push.
+
+      **Watch it:** `gh run list` shows the last runs, `gh run watch` follows one, and `gh run view --log-failed` shows only the step that went wrong.
+
+      **Make the image public.** On github.com: your profile, then Packages, the package, Package settings, and Change visibility.
+
+      **Your first pull request:**
+
+      ```
+      git switch -c break-a-test
+      nano test_checker.py
+      git commit -am "Break a test on purpose"
+      git push -u origin break-a-test
+      gh pr create --fill
+      gh pr checks
+      ```
+
+      Change what a test expects, so it has to fail. `--fill` uses your commit message as the text. When it's red, put the test right, commit and push again: the same pull request runs again. Green? Then `gh pr merge --merge`, and `git switch main` and `git pull` to get it here.
+
       ### In an interview
       A link to a repo with a green pipeline says more than the word "CI/CD" on a resume. Expect "why did you build for arm64?", and you'll have a good answer: half of your cluster is Pis.
-    sources:
-      - title: "GitHub docs: publishing Docker images"
-        url: https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images
-      - title: "GitHub docs: building and testing Python"
-        url: https://docs.github.com/en/actions/tutorials/build-and-test-code/python
     tasks:
       - title: Write the workflow
         text: A workflow in `.github/workflows`, in git, that runs the tests on push and pull request, and builds for both kinds of machine. This check only reads the file.
@@ -263,11 +501,120 @@ lessons:
       - Let Argo CD keep `k8s/` in sync, as it does for your real apps.
       - Drain the node that runs the checker, and time how long you're blind.
 
+      ### Toolbox
+      You wrote Deployments, Services and claims in the Kubernetes topic. These are the new pieces, again shown on **another** app: the guest book. Put yours in `~/checker/k8s/`.
+
+      **A password that isn't in a file:**
+
+      ```
+      kubectl -n playground create secret generic guestbook --from-literal=password=SOMETHING-LONG
+      ```
+
+      **Use it in a Deployment.** This goes under the container, at the same height as `image:`
+
+      ```
+                env:
+                  - name: PASSWORD
+                    valueFrom:
+                      secretKeyRef: {name: guestbook, key: password}
+                  - name: DATABASE_URL
+                    value: postgresql://postgres:$(PASSWORD)@guestbook-db/guests
+      ```
+
+      `secretKeyRef` takes the value from the Secret. `$(PASSWORD)` uses the setting above it, so the order matters. `guestbook-db` is the name of the Service in front of the database.
+
+      **The database** needs three things: a claim, a Deployment and a Service. The container part:
+
+      ```
+            containers:
+              - name: postgres
+                image: postgres:17-alpine
+                env:
+                  - {name: POSTGRES_DB, value: guests}
+                  - {name: PGDATA, value: /var/lib/postgresql/data/pg}
+                  - name: POSTGRES_PASSWORD
+                    valueFrom:
+                      secretKeyRef: {name: guestbook, key: password}
+                resources:
+                  requests: {memory: 64Mi}
+                  limits: {memory: 256Mi}
+                readinessProbe:
+                  exec:
+                    command: [pg_isready, -U, postgres, -h, 127.0.0.1]
+                volumeMounts:
+                  - {name: data, mountPath: /var/lib/postgresql/data}
+      ```
+
+      - `PGDATA` points at a folder **inside** the storage. Postgres wants an empty folder, and a fresh disk sometimes has a file in it already
+      - `readinessProbe` with `exec`: run this command inside, and it's ready when that works
+      - put `strategy: {type: Recreate}` under the outer `spec` of this Deployment. It means: stop the old one before you start the new one. Two databases on one disk is a disaster
+
+      And the Service, so the app can find it:
+
+      ```
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: guestbook-db
+      spec:
+        selector: {app: guestbook-db}
+        ports:
+          - port: 5432
+      ```
+
+      **A good neighbour.** Under the container of your own app:
+
+      ```
+                livenessProbe:
+                  httpGet: {path: /health, port: 8000}
+                  initialDelaySeconds: 15
+                resources:
+                  requests: {memory: 32Mi}
+                  limits: {memory: 128Mi}
+                securityContext:
+                  allowPrivilegeEscalation: false
+      ```
+
+      And under the inner `spec`, next to `containers:`
+
+      ```
+            securityContext:
+              runAsNonRoot: true
+      ```
+
+      - `livenessProbe`: ask for this page now and then. No good answer a few times in a row? Then it's started again. `initialDelaySeconds` gives it time to wake up
+      - `runAsNonRoot: true`: refuse to start as root. It only believes a **number** behind `USER` in your Dockerfile
+      - `allowPrivilegeEscalation: false`: it can't get more rights later on
+
+      **A small web page in your program.** It has to answer while the program is busy with its rounds. A **thread** is a second pair of hands: it does something at the same time.
+
+      ```
+      import threading, time
+      from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+      last_round = time.time()
+
+      class Web(BaseHTTPRequestHandler):
+          def do_GET(self):
+              ok = self.path == "/health" and time.time() - last_round < 60
+              self.send_response(200 if ok else 503)
+              self.end_headers()
+              self.wfile.write(b"ok" if ok else b"no")
+
+      server = ThreadingHTTPServer(("", 8000), Web)
+      threading.Thread(target=server.serve_forever, daemon=True).start()
+      ```
+
+      `time.time()` is the moment right now, in seconds. After every round, set `last_round` again (inside a function you need `global last_round` first). `daemon=True` means: don't stay alive for this alone. Start it before your loop.
+
+      **Names of other apps.** Inside the cluster, an app in another folder is `http://NAME.NAMESPACE.svc.cluster.local`. `kubectl get svc -A` lists the names and the doors.
+
+      **When a pod never shows up at all,** `kubectl get events -n playground --sort-by=.lastTimestamp | tail` says why. Does it say `exceeded quota`? The playground has a **quota**, a limit for everything in it together: 2 GB of memory and 2 storage claims. `kubectl describe quota -n playground` shows what's in use. Delete old practice Deployments and claims to make room.
+
+      **Break it, and go back:** `kubectl -n playground set image deployment/guestbook main=ghcr.io/you/guestbook:nope` rolls out a version that doesn't exist (`main` is the name of the container). `kubectl rollout status`, `kubectl get pods` and `kubectl rollout undo` you know.
+
       ### In an interview
       "Tell me about a deploy that went wrong." Now you've caused one yourself, watched the old version keep working, and gone back in one command.
-    sources:
-      - title: "Kubernetes docs: configure probes"
-        url: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
     tasks:
       - title: It works in the cluster
         text: The Deployment `checker` is ready, runs an image from `ghcr.io` with a version, and its database got new checks in the last 5 minutes.
@@ -328,13 +675,104 @@ lessons:
       ### The README
       This is what someone hiring looks at, often the only thing. What it is, a picture, how to start it, how it's built and deployed, and one thing that went wrong and what you learned. Pin the repo to your GitHub profile and link it from your portfolio.
 
+      ### Toolbox
+      Once more, shown on **another** app: a greenhouse that measures the temperature of its rooms.
+
+      **The page with numbers.** Plain text, one line for each value:
+
+      ```
+      # TYPE room_warm gauge
+      room_warm{room="fern"} 1
+      room_warm{room="cactus"} 0
+      ```
+
+      The first line says what kind of number it is. Between the `{ }` is the label. In Python you make such a line with an f-string. A `{` that has to stay is written twice:
+
+      ```
+      lines = ["# TYPE room_warm gauge"]
+      for name, warm in rooms.items():
+          lines.append(f'room_warm{{room="{name}"}} {int(warm)}')
+      text = "\n".join(lines) + "\n"
+      ```
+
+      `int(True)` is 1 and `int(False)` is 0. Remember the last answers in a dictionary, so the page can show them. In `do_GET`, add a second page next to `/health`: when `self.path == "/metrics"`, send `text.encode()`. Send this header before `end_headers()`: `self.send_header("Content-Type", "text/plain; version=0.0.4")`.
+
+      **Tell Prometheus where to look.** First give the door in your Deployment a name: `ports: [{name: http, containerPort: 8000}]`. Then a **PodMonitor**:
+
+      ```
+      apiVersion: monitoring.coreos.com/v1
+      kind: PodMonitor
+      metadata:
+        name: greenhouse
+      spec:
+        selector:
+          matchLabels: {app: greenhouse}
+        podMetricsEndpoints:
+          - port: http
+            path: /metrics
+      ```
+
+      It reads: visit every pod with this sticker, on the door called http. After a minute, `ask-prom room_warm` should answer.
+
+      **An alarm** is a **PrometheusRule**:
+
+      ```
+      apiVersion: monitoring.coreos.com/v1
+      kind: PrometheusRule
+      metadata:
+        name: greenhouse
+      spec:
+        groups:
+          - name: greenhouse
+            rules:
+              - alert: RoomTooCold
+                expr: room_warm == 0
+                for: 2m
+                labels:
+                  severity: warning
+                annotations:
+                  summary: "{{ $labels.room }} has been too cold for 2 minutes. Check its heater."
+      ```
+
+      - `expr`: a question in PromQL. If something comes back, there's a problem
+      - `for: 2m`: only when it stays like that for 2 minutes
+      - `severity: warning`: your Alertmanager sends these on to Discord
+      - `{{ $labels.room }}` fills in the name
+
+      And when the program itself is gone, there are no numbers at all. `absent(room_warm)` answers exactly then.
+
+      **Look at it from close by:** `kubectl -n playground port-forward deploy/greenhouse 8000` connects door 8000 here to door 8000 of the pod. Leave it running, and use `curl localhost:8000/metrics` in a second tab. Ctrl+C stops it. `ask-prom 'ALERTS{alertname="RoomTooCold"}'` shows whether your alarm is on.
+
+      **A chart.** Open Grafana at http://192.168.1.35:30030, then Dashboards, New, New dashboard, Add visualization, and choose Prometheus. Type `room_warm` in the query box and run it. On the right you can pick another kind of picture: **State timeline** is made for things that are up or down. Save it. Then use Export on the dashboard, copy the JSON, and put it in a file in `~/checker/grafana/` with nano.
+
+      **A README** is a file called `README.md`. It's written in Markdown, like most text on GitHub:
+
+      ~~~
+      # Greenhouse
+
+      Measures how warm each room is, and warns me when one gets too cold.
+
+      ## Start it
+
+      ```
+      docker compose up -d
+      ```
+
+      ## How it works
+
+      ```mermaid
+      flowchart LR
+        app[Greenhouse] --> db[(Postgres)]
+        app --> prom[Prometheus] --> phone[My phone]
+      ```
+      ~~~
+
+      - `#` is a title, `##` a smaller one
+      - three backticks above and below make a code block
+      - a code block that starts with the word `mermaid` becomes a picture. Every `-->` is an arrow
+
       ### In an interview
       "Tell me about something you built." An app with a pipeline, a database, a cluster and alerts, where you made every decision and can explain each one.
-    sources:
-      - title: "Prometheus Operator: getting started"
-        url: https://prometheus-operator.dev/docs/developer/getting-started/
-      - title: Make a README
-        url: https://www.makeareadme.com/
     tasks:
       - title: Prometheus sees it
         text: Prometheus has `checker_up` from the playground.

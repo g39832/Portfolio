@@ -11,7 +11,7 @@ lessons:
     steps:
     - title: Take your time
       say: |-
-        This is a project. There's no "type this". You have a goal, and you can look everything up. It's **normal** to get stuck, and it's normal to need a few days.
+        This is a project. There's no "type this". You have a goal, and every piece you need is on this page, under **Toolbox**. It's **normal** to get stuck, and it's normal to need a few days.
 
         ![One app that grows over five projects.](img/projects-path.svg)
     - title: What you need to know
@@ -54,7 +54,7 @@ lessons:
 
         ![The checker asks the services and saves the answers in Postgres.](img/projects-stack.svg)
     - title: What you need to know
-      say: Project 1, the Docker lesson "Keep your data", and the SQL lessons on Postgres and Python.
+      say: 'The Toolbox on this page has every new piece. From before: Project 1, the Docker lesson "Keep your data", and the SQL lessons on Postgres and Python.'
     - title: Do it in this order
       say: |-
         1. Write a `compose.yaml` with only the **database**. Does it start?
@@ -89,7 +89,7 @@ lessons:
 
         ![From a push to an image, with the tests as the gate.](img/projects-pipeline.svg)
     - title: What you need to know
-      say: Project 1, and the CI/CD lessons.
+      say: Project 1, and the CI/CD lessons. The new pieces are in the Toolbox on this page.
     - title: 'First: is it safe?'
       say: 'Your repo will be public. **Everyone** can see it, also the old save points. So look for passwords first:'
       run: cd ~/checker && git log --oneline | head
@@ -123,7 +123,7 @@ lessons:
     - title: What you're making
       say: Your checker and its database, in the `playground`. You can't break anything else from there.
     - title: What you need to know
-      say: Projects 1 to 3, and the Kubernetes lessons up to "New version, no downtime".
+      say: Projects 1 to 3, and the Kubernetes lessons up to "New version, no downtime". The new pieces are in the Toolbox on this page.
     - title: Is the playground empty?
       say: Start with a clean playground.
       run: kubectl -n playground get deployments,pods
@@ -162,7 +162,7 @@ lessons:
 
         ![From the checker to a message on your phone.](img/projects-watch.svg)
     - title: What you need to know
-      say: Project 4, and the lessons about Prometheus and alarms.
+      say: Project 4, and the lessons about Prometheus and alarms. The new pieces are in the Toolbox on this page.
     - title: What a number looks like
       say: |-
         One line for each site. 1 is up, 0 is down:

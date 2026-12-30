@@ -8,6 +8,7 @@ lessons:
     words:
     - [prompt, 'the bit that ends in `$`. It means "ready, type something". You never type the `$` yourself']
     - [hidden file, a file whose name starts with a dot. Mostly settings]
+    - [symbolic link, 'a signpost: a small file that points to another file']
     steps:
     - title: Where am I?
       say: You're always **in** some folder. Ask which one.
@@ -27,7 +28,7 @@ lessons:
       parts:
       - [-l, show the details]
       - [-a, 'show all, hidden files too']
-      see: A line that starts with `d` is a folder ("directory"). A line that starts with `-` is a file. The name is at the end.
+      see: A line that starts with `d` is a folder ("directory"). A line that starts with `-` is a file. The name is at the end. With only `ls -a` you get the hidden files too, but without the details.
     - title: Go somewhere
       say: Walk into the `practice` folder and look around.
       run: cd practice && pwd && ls
@@ -57,6 +58,15 @@ lessons:
       - [practice, where to look]
       - [-name '*.conf', names that end in .conf. The `*` means "anything"]
       see: The routes to a few settings files. Keep the quotes around `'*.conf'`, so `find` gets the star and not the shell.
+    - title: A signpost to a file
+      say: 'Some files are far away. A **symbolic link** is a signpost: a small file that only points to another one. Open the signpost, and you get the real file.'
+      run: ln -s ~/practice/etc/app/app.conf ~/walk-link && ls -l ~/walk-link && rm ~/walk-link
+      parts:
+      - [ln -s, make a signpost]
+      - [~/practice/etc/app/app.conf, 'first: the real file']
+      - [~/walk-link, 'then: the name of the signpost']
+      - [rm ~/walk-link, delete the signpost. The real file stays]
+      see: A line that starts with `l` and ends in `walk-link -> .../app.conf`. The arrow shows where it points.
     remember:
     - '`pwd` where, `ls` what, `cd` go.'
     - '`cd ..` up, `cd ~` home.'
@@ -160,6 +170,7 @@ lessons:
       parts:
       - [printf '...' > walk-case.txt, make a small file to test on]
       - [-i, ignore capitals]
+      - [;, 'when that''s done, do the next thing']
       see: '`1`, and then `3`. With `-i` it also finds `Error` and `ERROR`.'
       check: test -f walk-case.txt
     - title: Search a whole folder
@@ -207,7 +218,7 @@ lessons:
       run: awk '{print $1}' practice/logs/access.log | sort | uniq -c | head -8
       parts:
       - [uniq -c, 'squash repeats into one line, with a count in front']
-      see: Now each address shows once, with how many times it came by.
+      see: Now each address shows once, with how many times it came by. Do you only want each one once, without the count? Then `sort -u` is enough (u for unique).
       ask:
         q: Why sort before `uniq -c`?
         choices:
@@ -248,7 +259,7 @@ lessons:
       run: id
       parts:
       - [id, 'who am I, and which groups am I in?']
-      see: '`uid` is your user number. Yours is 1000, so you''re a normal user. Root is always number 0.'
+      see: '`uid` is your user number. Yours is 1000, so you''re a normal user. Root is always number 0. `id -u` prints only that number.'
     - title: Get told no
       say: There's a file with everyone's scrambled passwords. Try to read it.
       run: cat /etc/shadow
@@ -319,7 +330,7 @@ lessons:
       run: stat -c '%a %A %n' practice/secret.key
       parts:
       - [stat -c '%a %A %n', 'show the number, the letters and the name']
-      see: '`644`, and the same thing in letters.'
+      see: '`644`, and the same thing in letters. A folder works the same way, but its `x` means "you may go in". `rwxr-x---` is **750**: you can do everything, your group can look and go in, the rest gets nothing.'
       ask:
         q: What number is `rw-`?
         choices:
@@ -343,7 +354,9 @@ lessons:
       see: '`-rw-------`. Now it''s private.'
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
-      run: rm -rf walk-perm; umask
+      run: rm -rf walk-perm
+      parts:
+      - [rm -rf walk-perm, delete the practice files]
     remember:
     - 'Three groups: you, your group, everyone else.'
     - r=4, w=2, x=1. **600** = private, **644** = normal file, **755** = a program or folder.
@@ -434,6 +447,14 @@ lessons:
         - It needs Wi-Fi
         answer: 0
         why: It's gone in an instant, mid-sentence.
+    - title: Remember its number
+      say: Every program has a number, its **PID**. Bash keeps the number of the last thing you started in the background in `$!`.
+      run: sleep 200 & echo "its number is $!"; kill $!
+      parts:
+      - [sleep 200 &, start something in the background]
+      - [$!, the number of what I just started]
+      - [kill $!, ask that one to stop]
+      see: '`its number is` and a number. With a `%1` you stop a **job**, with a number you stop a **process**. Both work.'
     - title: The same idea in Kubernetes
       say: Your cluster does exactly this when it stops an app. First the polite stop, then it waits 30 seconds, then the hard stop.
     remember:
@@ -474,6 +495,13 @@ lessons:
       - [dpkg -l, list every installed package]
       - ['| grep -c ''^ii''', count the installed ones]
       see: A number. Each one came from the app store.
+    - title: Which package did this come from?
+      say: You see a program, and you want to know where it came from. Ask the list.
+      run: dpkg -S /usr/bin/grep
+      parts:
+      - [dpkg -S, 'search: which package put this file here?']
+      - [/usr/bin/grep, the full path of the program]
+      see: '`grep: /usr/bin/grep`. In front of the `:` is the package, behind it the file.'
     - title: The caretaker
       say: |-
         On your Pi you talk to the caretaker with `systemctl`:
@@ -491,6 +519,7 @@ lessons:
         - apt update
         answer: 0
         why: '`enable` is what makes it start at boot.'
+      see: '`sudo systemctl start NAME` starts one that''s off, and `stop` turns it off.'
     - title: Reading a service's diary
       say: |-
         When a service won't start, its log says why: `journalctl -u NAME -n 30` shows the last 30 lines.
@@ -527,6 +556,9 @@ lessons:
       - [--max-depth=1, only one level deep]
       - [sort -h, sort by size]
       - [tail -5, 'the last 5, so the 5 biggest']
+      - [2>/dev/null, throw the error messages away. There are folders you may not look in]
+      - [/usr, the folder to measure]
+      - [du -h, 'how big, in human sizes']
       see: The biggest folder is on the bottom line. You'd go into that one, run it again, and so on until you find the big thing.
       ask:
         q: The disk is 97% full. What do you do first?
@@ -541,6 +573,23 @@ lessons:
         Plug in a USB drive and Linux doesn't give it a letter like D:. It connects the drive to a folder, say `/mnt/usb`. Open that folder and you're looking at the drive. That's called mounting.
 
         ![From a physical disk to the folders you see](img/disk-layers.svg)
+    - title: Which disk am I on?
+      say: Every folder lives on some disk. This tells you which one, and where that disk is mounted.
+      run: findmnt -T /etc -o TARGET,SOURCE,FSTYPE
+      parts:
+      - [findmnt, 'show what''s mounted, and where']
+      - [-T /etc, only the one that holds this folder]
+      - ['-o TARGET,SOURCE,FSTYPE', only show these three columns]
+      see: A small table. **TARGET** is the folder where the disk is connected, **SOURCE** is the disk, and **FSTYPE** is how the disk is organized. (In this lab it says `overlay`, because you're in a container.)
+    - title: Hunt for big files
+      say: '`du` measures folders. `find` can measure files: let it print the size and the name of each one, and put them in order.'
+      run: find practice/etc -type f -printf '%s %p\n' | sort -n | tail -3
+      parts:
+      - [-type f, 'only files, no folders']
+      - [-printf '%s %p\n', 'print the size (s), the path (p), and a new line (\n)']
+      - [sort -n, 'put them in order, by number']
+      - [tail -3, 'the last 3, so the 3 biggest']
+      see: Three lines, each with a size in bytes and a path. The biggest is at the bottom.
     remember:
     - '`df -h` = how full are the disks.'
     - '`du -h --max-depth=1 | sort -h` = which folder is the big one.'

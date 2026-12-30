@@ -114,7 +114,6 @@
         <a href="#/feed/${mid}"><b>${f.learned}/${f.total}</b><small>Feed cards</small></a>
         <a href="#hub-fix"><b>${chs.filter((c) => medalOf(c.id)).length}/${chs.length}</b><small>incidents</small></a>
         <a href="#/boss/${mid}" class="${b.beaten ? "beaten" : ""}"><b>${b.beaten ? "★" : (b.quiz ? 1 : 0) + (b.task ? 1 : 0) + "/2"}</b><small>${b.beaten ? D.esc(m.badge || "Boss beaten") : "boss level"}</small></a>
-        <a href="#hub-res"><b>${res.filter((r) => rd[r.url]).length}/${res.length}</b><small>resources</small></a>
       </div>
       ${m.intro ? `<details class="card intro"><summary>About this topic</summary><div class="prose">${D.md(m.intro)}</div></details>` : ""}
 
@@ -140,10 +139,10 @@
         <span style="flex:1"><b>${b.beaten ? `Beaten: ${D.esc(m.badge || m.title)}` : `Beat it to earn the gold ${D.esc(m.badge || m.title)} badge`}</b>
         <small class="muted">${b.quiz ? "✓" : "○"} Timed quiz (${Math.min(C().boss_pools[mid] || 0, mid === "capstone" ? 15 : 10)} questions)  ·  ${b.task ? "✓" : "○"} Boss incident${bc ? `: ${D.esc(bc.title)}` : ""}</small></span><span>→</span></a>
 
-      <h2 id="hub-res">Free resources outside the course</h2>
-      <p class="muted" style="margin-top:-6px">All free, all in the browser. Tick one off when you've done it (+5 XP).</p>
+      ${res.length ? `<h2 id="hub-res">Videos to go with this topic</h2>
+      <p class="muted" style="margin-top:-6px">Free, and optional. Everything there is to read is in the course.</p>
       <div class="reslist">${res.map((r) => `<label class="card res ${rd[r.url] ? "on" : ""}"><input type="checkbox" data-res="${D.esc(r.url)}" ${rd[r.url] ? "checked" : ""}>
-        <span><span class="kind k-${r.kind}">${KIND[r.kind] || r.kind}</span> <a href="${D.esc(r.url)}" target="_blank" rel="noopener"><b>${D.esc(r.title)}</b> ↗</a><small>${D.inline(r.note || "")}</small></span></label>`).join("")}</div>
+        <span><span class="kind k-${r.kind}">${KIND[r.kind] || r.kind}</span> <a href="${D.esc(r.url)}" target="_blank" rel="noopener"><b>${D.esc(r.title)}</b> ↗</a><small>${D.inline(r.note || "")}</small></span></label>`).join("")}</div>` : ""}
 
       <div class="row section" style="justify-content:space-between">
         ${prev ? `<a class="btn ghost" href="#/t/${prev.id}">← ${D.esc(prev.title)}</a>` : "<span></span>"}
@@ -152,7 +151,7 @@
     wireTicks();
   };
 
-  // Tick boxes for outside links (resources and certifications), saved with the rest of the progress.
+  // Tick boxes for outside links (video series and certifications), saved with the rest of the progress.
   const wireTicks = () => {
     D.view.querySelectorAll("[data-res]").forEach((cb) => cb.addEventListener("change", async () => {
       try {

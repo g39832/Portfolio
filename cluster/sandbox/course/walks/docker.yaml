@@ -20,6 +20,7 @@ lessons:
       run: docker images --format 'table {{.Repository}}\t{{.Tag}}\t{{.Size}}' | head -8
       parts:
       - [docker images, 'which packed boxes do I have here?']
+      - [--format '...', 'only show these columns: the name, the tag (which version) and the size']
       see: A few names and sizes. `alpine` is a complete tiny Linux, only a few MB.
     - title: Open one
       say: Open a box and look at something inside.
@@ -29,7 +30,7 @@ lessons:
       - [--rm, throw it away when it's done]
       - [alpine, which box]
       - [cat /etc/os-release, what to run inside]
-      see: '`Alpine Linux`. This lab is a different Linux. So the box has its own files.'
+      see: '`Alpine Linux`. This lab is a different Linux. So the box has its own files. The part behind the name of the box is just a command. You could put any command there.'
       ask:
         q: What's the difference between an image and a container?
         choices:
@@ -43,6 +44,7 @@ lessons:
       run: docker run --rm python:3.13-slim python -c "import sys; print('Python', sys.version.split()[0], 'says', 2**100)"
       parts:
       - ['python:3.13-slim', a box with Python in it]
+      - [python -c "...", 'the command to run inside: a tiny Python program that prints its version and a big number']
       see: Python did some math. You didn't install anything.
     - title: One that keeps running
       say: Those boxes closed again right away. This one stays open.
@@ -51,6 +53,8 @@ lessons:
       - [-d, in the background]
       - [--name, give it a name]
       - [docker ps, 'which ones are running?']
+      - [sleep 120, 'what it does: wait 2 minutes']
+      - [--format '...', 'show only the name, the image and the status']
       see: '`walk-sleeper`, and `Up`.'
       check: docker inspect walk-sleeper >/dev/null 2>&1
     - title: Throw it away
@@ -116,6 +120,20 @@ lessons:
       parts:
       - [docker exec, run a command **inside** a running container]
       see: It's Alpine Linux in there.
+    - title: Step inside
+      say: |-
+        You can also walk into a box and look around, like you're logged in to another computer. Type `docker run -it --rm alpine sh` yourself. The prompt changes: you're inside. Try `ls /`, and type `exit` to come back out.
+
+        - `-it` = connect my keyboard and screen to it
+        - `sh` = a shell, a program that reads commands. In bigger boxes it's called `bash`
+      ask:
+        q: You're inside a container. How do you get out?
+        choices:
+        - exit
+        - docker stop
+        - Close the browser
+        answer: 0
+        why: '`exit` ends the shell. With `--rm`, the box is thrown away after that.'
     - title: Get rid of it
       say: Remove it, and check that it's gone.
       run: docker rm -f walk-web && docker ps -a
@@ -182,6 +200,9 @@ lessons:
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: docker rm -f walk-web
+      see: Everything you wrote inside the container goes with it. An image is made of layers that never change, and a container adds one thin layer of its own on top. `docker rm` throws that one away.
+      parts:
+      - [docker rm -f walk-web, stop the practice container and remove it]
     remember:
     - '`docker ps` = running, `docker ps -a` = stopped ones too.'
     - Name taken? `docker rm -f NAME`.
@@ -223,6 +244,7 @@ lessons:
       - [--memory 64m, use at most 64 MB]
       - [--cpus 0.5, at most half a CPU core]
       - [docker stats, 'how much is it using?']
+      - [--no-stream, 'show it once, and don''t keep updating']
       see: A little bit, out of `64MiB`.
       check: docker inspect walk-lim >/dev/null 2>&1
     - title: Go over it
@@ -231,7 +253,8 @@ lessons:
       parts:
       - [--memory 16m, at most 16 MB]
       - [the rest, a small program that keeps eating memory]
-      see: '`exit code: 137`. It wanted more memory than it was allowed.'
+      - [--memory-swap 16m, and no extra room on the disk either. **Swap** is disk that's used as slow memory]
+      see: '`exit code: 137`. It wanted more memory than it was allowed. Docker remembers why it died: `docker inspect -f ''{{.State.OOMKilled}}'' NAME` says `true` when it ran out of memory.'
       ask:
         q: A container stops with code 137. What probably happened?
         choices:
@@ -243,6 +266,8 @@ lessons:
     - title: Clean up
       say: '![Limits: one machine''s CPU and memory, shared out](img/container-limits.svg)'
       run: docker rm -f walk-lim walk-oom
+      parts:
+      - [docker rm -f walk-lim walk-oom, stop the practice container and remove it]
     remember:
     - '`-e NAME=value` for one setting, `--env-file` for many.'
     - '`--memory` and `--cpus` set limits.'
@@ -273,6 +298,7 @@ lessons:
       parts:
       - [busybox, a tiny box with handy tools]
       - ['wget -qO- http://walk-api', get the page from the one called walk-api]
+      - [docker run --rm, 'a throwaway container, for one question']
       see: The nginx page. It found the other container by its **name**.
     - title: From outside the group
       say: The same question, but from a container that didn't join.
@@ -289,9 +315,19 @@ lessons:
         - They can't
         answer: 0
         why: Docker keeps a little phone book for each network.
+    - title: On two networks at once
+      say: A container can join a second group later on, without stopping it.
+      run: docker network create walk-net2 && docker network connect walk-net2 walk-api && docker inspect -f '{{range $name, $x := .NetworkSettings.Networks}}{{$name}} {{end}}' walk-api
+      parts:
+      - [docker network connect walk-net2 walk-api, let walk-api join walk-net2 as well]
+      - [docker inspect -f '...' walk-api, show the names of all the networks it's on]
+      see: '`walk-net walk-net2`. Containers on either one can find it now.'
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
-      run: docker rm -f walk-api && docker network rm walk-net
+      run: docker rm -f walk-api && docker network rm walk-net walk-net2
+      parts:
+      - [docker rm -f walk-api, stop the practice container and remove it]
+      - [docker network rm walk-net, remove the network]
     remember:
     - '`docker network create NAME`, then `--network NAME` on each container.'
     - They find each other by name.
@@ -339,16 +375,21 @@ lessons:
       run: echo "<h1>Edited without restarting</h1>" > ~/walk-site/index.html && curl -s localhost:8091
       parts:
       - [echo "..." > index.html, put new text in the page]
+      - ['curl -s localhost:8091', ask for the page again]
       see: The new text, straight away. You didn't restart anything.
     - title: Many containers, one file
       say: Long commands get annoying. With **Compose** you write them down once and start everything with `docker compose up -d`.
       run: cat ~/stack/compose.yaml
       parts:
       - ['services:', the list of containers]
-      see: Two containers, described in one short file.
+      see: 'Two containers, described in one short file. `depends_on` means "start that one first". A line like `ports: ["8081:80"]` under a service is the same as `-p 8081:80`. And `docker compose down` stops and removes everything again.'
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: docker rm -f walk-site; docker volume rm walk-notes; rm -rf ~/walk-site
+      parts:
+      - [rm -rf ~/walk-site, delete the practice files]
+      - [docker rm -f walk-site, stop the practice container and remove it]
+      - [docker volume rm walk-notes;, 'remove the volume, and the data in it']
     remember:
     - '`-v NAME:/folder` keeps data. `-v ~/folder:/folder` shares yours.'
     - '`docker compose up -d` starts everything in the file.'

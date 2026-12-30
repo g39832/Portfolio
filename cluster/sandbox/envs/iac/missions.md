@@ -29,7 +29,7 @@ check: [ -f tofu/out/hello.txt ] && [ -f tofu/terraform.tfstate ]
 solve: cd ~/tofu && tofu init -input=false && tofu apply -auto-approve -input=false
 
 ## Change a variable
-Change the greeting to "hello from tofu v2" without editing main.tf (use -var), and see the plan show a replacement before you apply.
+Change the greeting to "hello from tofu v2" without editing main.tf (use -var), and look at the plan before you apply: it wants to make the file again.
 hint: tofu apply -var 'greeting=hello from tofu v2'
 check: grep -qx 'hello from tofu v2' tofu/out/hello.txt
 solve: cd ~/tofu && tofu apply -auto-approve -input=false -var 'greeting=hello from tofu v2'

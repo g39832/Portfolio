@@ -52,13 +52,6 @@ lessons:
       The day-to-day overlaps a lot. All of them need Linux, networking, Git, containers, CI/CD, infrastructure as code, a cloud, and monitoring, which is this course.
 
       > Your homelab is a small version of a real platform: Git is the source of truth, CI builds the images, Argo CD deploys them, Prometheus watches them. Keep that picture in mind as you go.
-    sources:
-      - title: Atlassian, what is DevOps?
-        url: https://www.atlassian.com/devops
-      - title: Google Cloud, DevOps capabilities (DORA research)
-        url: https://dora.dev/capabilities/
-      - title: AWS, what is DevOps?
-        url: https://aws.amazon.com/devops/what-is-devops/
     quiz:
       - q: What is the best short description of DevOps?
         choices: ['Building and running software together, with small changes that go out often', A program you install, A faster kind of server]
@@ -74,6 +67,14 @@ lessons:
         why: After the deploy, people use the new version.
     tasks:
       - title: Draw the loop
+        learn: |
+          One way to write a file with several lines is `printf`. It prints text, and `\n` means "start a new line":
+
+          ```
+          printf 'eggs\nmilk\nbread\n' > ~/answers/shopping.txt
+          ```
+
+          That file has three lines. Your lab already has a folder called `answers`, but if you ever miss it, `mkdir -p ~/answers` makes it. You can also use `nano ~/answers/loop.txt` and type the lines yourself.
         text: |
           Write the eight stages of the DevOps loop into ~/answers/loop.txt, one per line, in order, starting with `plan`. Use these words: build, code, deploy, monitor, operate, plan, release, test.
         hints:
@@ -82,8 +83,21 @@ lessons:
         check: "[ \"$(tr -d ' \\r' < answers/loop.txt | tr 'A-Z' 'a-z' | grep -v '^$' | tr '\\n' ' ')\" = 'plan code build test release deploy operate monitor ' ]"
         solve: "mkdir -p ~/answers; printf 'plan\\ncode\\nbuild\\ntest\\nrelease\\ndeploy\\noperate\\nmonitor\\n' > ~/answers/loop.txt"
       - title: Where does each tool live?
+        learn: |
+          You haven't used these tools yet. Here's what each one does, and that's all you need to know now:
+
+          - `git` keeps every version of your code
+          - `docker` packs an app into a box, ready to run
+          - `pytest` runs your tests
+          - `argocd` puts new versions on the cluster
+          - `prometheus` keeps watching the numbers, like how busy a computer is
+          - `ansible` keeps servers set up the way you want
+
+          And the words again: **code** it, **build** it, **test** it, **release** it, **deploy** it, **operate** it (keep it running), **monitor** it (watch it).
+
+          A line in the file looks like this: `hammer build`.
         text: |
-          Match each tool to the loop stage it's mostly used in. Write ~/answers/tools.txt with one `tool stage` pair per line, for these six tools: `git`, `docker`, `pytest`, `argocd`, `prometheus`, `ansible`. Use the stage words from the loop (code, build, test, release, deploy, operate, monitor).
+          Now give each tool its place in the loop. Write ~/answers/tools.txt with one `tool stage` pair per line, for these six tools: `git`, `docker`, `pytest`, `argocd`, `prometheus`, `ansible`. Use the stage words from the loop (code, build, test, release, deploy, operate, monitor).
 
           Some tools are used in more than one place. Pick the main one: the check accepts the sensible answers.
         hints:
@@ -129,13 +143,6 @@ lessons:
       Each row is one deploy: which service, when its newest commit was made, when it reached production, whether it failed, and when it was fixed.
 
       > A metric that becomes a target stops being a good metric. Use DORA numbers to find what's slowing a team down, never to rank people.
-    sources:
-      - title: DORA, the four keys (dora.dev)
-        url: https://dora.dev/guides/dora-metrics-four-keys/
-      - title: DORA research program
-        url: https://dora.dev/research/
-      - title: Google Cloud blog, use Four Keys to measure your DevOps performance
-        url: https://cloud.google.com/blog/products/devops-sre/using-the-four-keys-to-measure-your-devops-performance
     quiz:
       - q: Which two are about speed?
         choices: [How often you ship and how long a change takes, How many break and how fast you fix, CPU and RAM]
@@ -151,6 +158,20 @@ lessons:
         why: It's the time from broken to working.
     tasks:
       - title: Change failure rate
+        learn: |
+          Three commands from the steps do it:
+
+          1. `grep -c ',failed,' $SANDBOX/data/deploys.csv` counts the failed ones
+          2. `tail -n +2 $SANDBOX/data/deploys.csv | wc -l` counts all of them
+          3. `awk 'BEGIN { print 100 * 4 / 40 }'` does the sum, with your numbers instead of 4 and 40
+
+          Put `> ~/answers/cfr.txt` behind the last one to save the answer.
+
+          There's also a shorter way, in one go. `awk` can read the file itself: `-F,` says that commas separate the columns, `$5` is column 5, `n++` counts one up, and `END` is what to do after the last line.
+
+          ```
+          awk -F, 'NR>1 {n++} $5=="failed" {f++} END {print 100*f/n}' $SANDBOX/data/deploys.csv
+          ```
         text: |
           Using `$SANDBOX/data/deploys.csv`, work out the change failure rate: failed deploys divided by all deploys, as a percentage. Save just the number (like `12.5`) to ~/answers/cfr.txt.
         hints:
@@ -166,13 +187,42 @@ lessons:
         check: "a=$(tr -d ' \\n' < answers/per-week.txt); want=$(awk -F, 'NR>1 {n++} END {print n/4}' $SANDBOX/data/deploys.csv); awk -v a=\"$a\" -v w=\"$want\" 'BEGIN {exit !(a != \"\" && a-w < 0.1 && w-a < 0.1)}'"
         solve: "awk -F, 'NR>1 {n++} END {print n/4}' $SANDBOX/data/deploys.csv > ~/answers/per-week.txt"
       - title: Lead time and recovery time
+        learn: |
+          **Median** means the one in the middle: put all the numbers in order and take the middle one. **Average** means add them all up and divide by how many there are.
+
+          Make the program with `nano ~/lead.py`, and paste this in:
+
+          ```
+          import csv, os, statistics
+          from datetime import datetime
+
+          rows = list(csv.DictReader(open(os.environ["SANDBOX"] + "/data/deploys.csv")))
+          time = datetime.fromisoformat
+
+          hours = [(time(r["deployed"]) - time(r["committed"])).total_seconds() / 3600 for r in rows]
+          print(round(statistics.median(hours)))
+          ```
+
+          Run it with `python3 ~/lead.py > ~/answers/lead-hours.txt`. Line by line:
+
+          - `import ...`: use these ready-made tools
+          - `rows`: every line of the file, with a name for each column
+          - `time(...)`: turn text like 2026-11-04T07:27 into a real time, so you can subtract
+          - `total_seconds() / 3600`: the difference in hours. For minutes it's `/ 60`
+          - `for r in rows`: do this for every deploy. Put `if r["result"] == "failed"` behind it to only take the failed ones
+          - `statistics.median(...)`: the middle one. `statistics.mean(...)` is the average
+          - `round`: make it a whole number
+
+          You can also type a small program straight after `python3 -c '...'`, but a file is easier.
+
+          For the recovery time, copy the file (`cp ~/lead.py ~/recovery.py`) and change it: from `deployed` to `restored`, only the failed ones, in minutes, and the average.
         text: |
           Two more of the four keys, from the same file:
 
           1. The **median change lead time** in hours (from `committed` to `deployed`), rounded to a whole number. Save it to ~/answers/lead-hours.txt.
           2. The **average recovery time** in minutes for the failed deploys (from `deployed` to `restored`), rounded to a whole number. Save it to ~/answers/recovery-min.txt.
 
-          Python is the easy way to do date maths. Start with `python3`, then `import csv, datetime, statistics`.
+          This one uses a small Python program. You haven't learned Python yet, so you get the first program for free. For the second number you only change two lines.
         hints:
           - "rows = list(csv.DictReader(open('/opt/sandbox/data/deploys.csv')))   (use your $SANDBOX path)"
           - "t = lambda s: datetime.datetime.fromisoformat(s)   then   statistics.median((t(r['deployed']) - t(r['committed'])).total_seconds() / 3600 for r in rows)"
@@ -224,17 +274,6 @@ lessons:
       ```
       $ kubectl get pods -A --show-labels | head -8
       ```
-    sources:
-      - title: Kubernetes docs, Deployments (rolling updates)
-        url: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
-      - title: Martin Fowler, blue-green deployment
-        url: https://martinfowler.com/bliki/BlueGreenDeployment.html
-      - title: Martin Fowler, canary release
-        url: https://martinfowler.com/bliki/CanaryRelease.html
-      - title: Martin Fowler, feature toggles
-        url: https://martinfowler.com/articles/feature-toggles.html
-      - title: The Twelve-Factor App, config
-        url: https://12factor.net/config
     quiz:
       - q: Which one flips everybody over at once, and back just as fast?
         choices: [Blue/green, Canary, Rolling]
@@ -250,13 +289,77 @@ lessons:
         why: It's as close to the real one as you can get.
     tasks:
       - title: Blue/green with a Service
+        learn: |
+          You tell Kubernetes what you want in a text file, and hand it over. Three kinds of things here:
+
+          - a **pod** is one running copy of an app
+          - a **Deployment** keeps copies of an app running
+          - a **Service** is one steady address in front of them. It finds its pods by their **labels**, which are like stickers
+
+          **1. The old version.** Type `nano ~/blue.yaml`, paste this, and save it:
+
+          ```
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: shop-blue
+          spec:
+            selector:
+              matchLabels: {app: shop, version: blue}
+            template:
+              metadata:
+                labels: {app: shop, version: blue}
+              spec:
+                containers:
+                  - name: web
+                    image: nginxinc/nginx-unprivileged:1.28-alpine
+                    ports:
+                      - containerPort: 8080
+          ```
+
+          `kind` is what you want, `name` is its name, `labels` are the stickers, `image` is the app, and `containerPort` is the door it listens on. `selector` says which pods belong to it, so it has the same stickers. The spaces at the start of each line matter.
+
+          **2. Hand it over**, and wait until it runs:
+
+          ```
+          kubectl apply -f ~/blue.yaml
+          kubectl rollout status deployment/shop-blue --timeout=120s
+          ```
+
+          **3. The new version.** Copy the file, and change the words in the copy. `sed` replaces text: `s/old/new/`.
+
+          ```
+          sed -e 's/blue/green/' -e 's/1.28/1.29/' ~/blue.yaml > ~/green.yaml
+          ```
+
+          Hand that one over too.
+
+          **4. The Service**, in `~/shop.yaml`. `port` is the door people use, `targetPort` is the door of the app:
+
+          ```
+          apiVersion: v1
+          kind: Service
+          metadata:
+            name: shop
+          spec:
+            selector: {app: shop, version: blue}
+            ports:
+              - port: 80
+                targetPort: 8080
+          ```
+
+          **5. The switch.** Everything runs, and everybody gets blue. `kubectl patch` changes one small thing. Here it changes which sticker the Service looks for:
+
+          ```
+          kubectl patch service shop -p '{"spec": {"selector": {"app": "shop", "version": "green"}}}'
+          ```
         lab: k8s
         text: |
           In the playground, make two Deployments of the same app: `shop-blue` with image `nginxinc/nginx-unprivileged:1.28-alpine` and `shop-green` with `nginxinc/nginx-unprivileged:1.29-alpine`. Give their pods the labels `app=shop` plus `version=blue` or `version=green`.
 
           Then make a Service `shop` (port 80 to targetPort 8080) that selects `app=shop,version=blue`, and switch it to green. The check wants both Deployments ready and the Service pointing at green only.
 
-          `kubectl create deployment` labels pods `app=<name>`, so write YAML for this one (`kubectl create deployment shop-blue --image=... --port=8080 --dry-run=client -o yaml > blue.yaml` gives you a start to edit).
+          This is a big one. Everything you need is below, and the Kubernetes topic explains each piece slowly. You can also skip it now and come back after that topic.
         hints:
           - "In blue.yaml, set both spec.selector.matchLabels and spec.template.metadata.labels to {app: shop, version: blue}, then kubectl apply -f blue.yaml. Copy it to green.yaml and change the name, label and image."
           - "kubectl create service clusterip shop --tcp=80:8080 --dry-run=client -o yaml > svc.yaml, then set spec.selector to {app: shop, version: blue} and apply"
@@ -264,6 +367,16 @@ lessons:
         check: "[ \"$(kubectl get svc shop -o jsonpath='{.spec.selector.version}')\" = green ] && [ \"$(kubectl get svc shop -o jsonpath='{.spec.selector.app}')\" = shop ] && for c in blue green; do [ \"$(kubectl get deploy shop-$c -o jsonpath='{.status.readyReplicas}')\" -ge 1 ] && [ \"$(kubectl get deploy shop-$c -o jsonpath='{.spec.template.metadata.labels.version}')\" = $c ] || exit 1; done && kubectl get deploy shop-green -o jsonpath='{.spec.template.spec.containers[0].image}' | grep -q '1.29' && ips=$(kubectl get endpointslices -l kubernetes.io/service-name=shop -o jsonpath='{.items[*].endpoints[*].addresses[*]}') && [ -n \"$ips\" ] && green=$(kubectl get pods -l app=shop,version=green -o jsonpath='{.items[*].status.podIP}') && for ip in $ips; do echo \" $green \" | grep -q \" $ip \" || exit 1; done"
         solve: "for c in blue green; do t=1.28; [ $c = green ] && t=1.29; printf 'apiVersion: apps/v1\\nkind: Deployment\\nmetadata: {name: shop-%s}\\nspec:\\n  selector: {matchLabels: {app: shop, version: %s}}\\n  template:\\n    metadata: {labels: {app: shop, version: %s}}\\n    spec:\\n      containers: [{name: web, image: \"nginxinc/nginx-unprivileged:%s-alpine\", ports: [{containerPort: 8080}]}]\\n' $c $c $c $t | kubectl apply -f -; done; printf 'apiVersion: v1\\nkind: Service\\nmetadata: {name: shop}\\nspec:\\n  selector: {app: shop, version: blue}\\n  ports: [{port: 80, targetPort: 8080}]\\n' | kubectl apply -f - && kubectl rollout status deploy/shop-blue --timeout=120s && kubectl rollout status deploy/shop-green --timeout=120s && kubectl patch service shop -p '{\"spec\":{\"selector\":{\"app\":\"shop\",\"version\":\"green\"}}}' && sleep 5"
       - title: A 25% canary
+        learn: |
+          Copy `~/shop.yaml` from the last task to `~/canary.yaml`, and change two things: the name becomes `shop-canary`, and the selector becomes `{app: shop}`. Without a version, both colours match. Then `kubectl apply -f ~/canary.yaml`.
+
+          How many copies run is one command:
+
+          ```
+          kubectl scale deployment shop-blue --replicas=3
+          ```
+
+          **Replicas** are the copies. Three blue and one green makes four, so one in four visitors gets green.
         lab: k8s
         text: |
           Now a canary, the simple Kubernetes way: one Service in front of two Deployments, where the share of traffic follows the number of pods. Make a Service `shop-canary` that selects only `app=shop` (no version), scale `shop-blue` to **3** replicas and keep `shop-green` at **1**. About one request in four now reaches green.

@@ -43,13 +43,6 @@ lessons:
     live:
       - title: This very terminal's limits, from its pod spec
         cmd: "kubectl -n sandbox get pod -l app=sandbox -o jsonpath='{range .items[0].spec.containers[*]}{.name}: requests {.resources.requests} limits {.resources.limits}{\"\\n\"}{end}'; echo; echo -n 'memory.max seen from inside: '; cat /sys/fs/cgroup/memory.max"
-    sources:
-      - title: Docker docs, understanding image layers
-        url: https://docs.docker.com/get-started/docker-concepts/building-images/understanding-image-layers/
-      - title: Julia Evans, what even is a container?
-        url: https://jvns.ca/blog/2016/10/10/what-even-is-a-container/
-      - title: Open Container Initiative, image spec
-        url: https://github.com/opencontainers/image-spec/blob/main/spec.md
     quiz:
       - q: Why does a container start so fast?
         choices: [It doesn't start a whole operating system, It's very small, It cheats]
@@ -65,7 +58,20 @@ lessons:
         why: Namespaces control what a process can *see*. cgroups control how much it can *use*.
     tasks:
       - mission: A container is just a process
+        learn: |
+          You did this in step 2. The program name is the first word. If there's a path in front (like `/usr/bin/tini`), only keep what's behind the last `/`. Save it with `echo NAME > ~/answers/pid1.txt`.
       - mission: Look inside a real image
+        learn: |
+          `skopeo inspect` shows the facts about an image, as JSON:
+
+          ```
+          skopeo inspect --override-os linux --override-arch arm64 docker://docker.io/library/alpine:latest
+          ```
+
+          - `docker://...`: which image, with the address of the library in front
+          - `--override-os linux --override-arch arm64`: which version of it. Your Pis are arm64
+
+          `jq` picks things out of JSON. `| jq '.Layers'` shows the list of layers, and `| jq '.Layers | length'` counts them.
 
   - id: registry
     title: Where images live
@@ -142,13 +148,6 @@ lessons:
       - Tags are movable names; digests are content hashes and never change.
       - `docker tag` adds a name; `docker push` uploads missing layers.
       - `skopeo inspect` reads a registry without pulling.
-    sources:
-      - title: Docker Docs, image tags and digests
-        url: https://docs.docker.com/reference/cli/docker/image/tag/
-      - title: GitHub Docs, working with the Container registry
-        url: https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry
-      - title: skopeo on GitHub (README)
-        url: https://github.com/containers/skopeo
     quiz:
       - q: 'Why is `image: myapp:latest` risky in production?'
         choices: ['The tag can be moved, so the code can change without anyone editing the deploy', latest images are slower, latest is always broken, Registries delete latest]
@@ -164,6 +163,8 @@ lessons:
         why: The registry stores a manifest list; Docker picks the right platform.
     tasks:
       - title: What exactly is alpine:latest?
+        learn: |
+          Take the command from step 2, and only ask for the digest: `-f '{{index .RepoDigests 0}}'`. It means: the first one in the list called RepoDigests.
         text: |
           Save the full **repo digest** of your local `alpine:latest` image (it looks like `alpine@sha256:…`) to `~/answers/alpine-digest.txt`.
         hints:
@@ -235,13 +236,6 @@ lessons:
       - title: How your real sandbox image is built (first lines)
         cmd: "curl -fsS https://raw.githubusercontent.com/g39832/Portfolio/main/cluster/sandbox.Dockerfile | grep -E '^(FROM|ARG|USER|COPY --from|RUN apt)' | head -15"
         note: Pinned versions in ARGs, apt in one RUN with cleanup, COPY --from another image, USER 1000.
-    sources:
-      - title: Docker docs, building best practices
-        url: https://docs.docker.com/build/building/best-practices/
-      - title: Docker docs, multi-stage builds
-        url: https://docs.docker.com/build/building/multi-stage/
-      - title: hadolint rules
-        url: https://github.com/hadolint/hadolint#rules
     quiz:
       - q: What is a Dockerfile?
         choices: [A recipe for an image, A running container, A log]
@@ -257,10 +251,37 @@ lessons:
         why: Copy the requirements file first, install, then copy the rest.
     tasks:
       - mission: Pin the base image
+        learn: |
+          Open it with `nano ~/app/Dockerfile`. It's the first line that starts with `FROM`.
       - mission: Make hadolint happy
+        learn: |
+          Run `hadolint ~/app/Dockerfile` and fix one line at a time. Every message starts with the line number. What they ask for:
+
+          - **one `RUN` for apt**, joined with `&&` and with the list thrown away at the end:
+
+          ```
+          RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+          ```
+
+          - `-y` says yes to every question, `--no-install-recommends` skips extras you didn't ask for
+          - **`COPY` instead of `ADD`**, for your own files
+          - **`pip install --no-cache-dir`**: don't keep the downloads, so the image stays smaller
+          - **`CMD ["python", "app.py"]`**: every word between quotes, in a list. Then Docker starts your program directly
+          - it also wants a version for curl. Write this on the line above that `RUN` to say you don't need one: `# hadolint ignore=DL3008`
       - mission: Cache-friendly order
+        learn: |
+          Two `COPY` lines. The first brings only the shopping list (`requirements.txt`), then comes `RUN pip install`, and only then `COPY . .` with the rest.
       - mission: Don't run as root
+        learn: |
+          `USER 1000` is enough. If you want a user with a name: `RUN useradd -u 1000 app` makes one, and then `USER app`.
       - mission: Multi-stage builds
+        learn: |
+          The example in the lesson was for a website. For Python, two things are different:
+
+          - `pip install --prefix=/install` puts the packages in the folder `/install`, instead of all over the system
+          - in the last stage, `COPY --from=build /install /usr/local` puts them where Python looks
+
+          The first stage needs `requirements.txt`. The last stage needs the packages, your app, and the `CMD`.
 
   - id: crash
     title: When a container won't start
@@ -337,13 +358,6 @@ lessons:
       - Above 128 = killed by signal (code − 128).
       - `docker logs` + `docker inspect` on the dead container; don't use `--rm` while debugging.
       - `--entrypoint sh` gets you inside an image that won't start.
-    sources:
-      - title: Docker Docs, docker container inspect
-        url: https://docs.docker.com/reference/cli/docker/container/inspect/
-      - title: Kubernetes Docs, debug running pods
-        url: https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/
-      - title: Bash manual, exit status (why 128 + signal)
-        url: https://www.gnu.org/software/bash/manual/html_node/Exit-Status.html
     quiz:
       - q: A container exits with code 127. What's the likely cause?
         choices: [The command it tries to run doesn't exist, It ran out of memory, It finished normally, It was stopped with docker stop]
@@ -359,6 +373,8 @@ lessons:
         why: Then you'll often see OOMKilled too.
     tasks:
       - title: Decode an exit
+        learn: |
+          `sh -c '...'` runs a bit of shell inside the container. The number it left behind is in `docker inspect -f '{{.State.ExitCode}}' NAME`.
         text: |
           Run a container named **lab-crash** from `busybox:1.37` with the command `sh -c 'exit 3'` (no `--rm`). Then use `docker inspect` to save its **exit code** to `~/answers/crash-code.txt`.
         hints:
@@ -367,6 +383,8 @@ lessons:
         check: "[ \"$(docker inspect -f '{{.State.ExitCode}}' lab-crash 2>/dev/null)\" = 3 ] && [ \"$(tr -d ' \\n' < answers/crash-code.txt)\" = 3 ]"
         solve: "mkdir -p ~/answers; docker rm -f lab-crash >/dev/null 2>&1; docker run --name lab-crash busybox:1.37 sh -c 'exit 3'; docker inspect -f '{{.State.ExitCode}}' lab-crash > ~/answers/crash-code.txt"
       - title: Catch an OOM kill
+        learn: |
+          The command is in step 4. Only the name is different. Then `docker inspect -f '{{.State.OOMKilled}}' NAME` says true or false.
         text: |
           Run a container named **lab-oom** from `busybox:1.37` with a **16m** memory limit (and `--memory-swap 16m`) that tries to hold 100 MB: `sh -c 'head -c 100m /dev/zero | tail'`. Then save what `docker inspect` says for **OOMKilled** (true or false) to `~/answers/oom.txt`.
         hints:
@@ -412,13 +430,6 @@ lessons:
       - title: Where your real images come from
         cmd: "kubectl get pods -A -o jsonpath='{range .items[*]}{range .spec.containers[*]}{.image}{\"\\n\"}{end}{end}' | sed -E 's#/.*##' | sort | uniq -c | sort -rn"
         note: "Registries by count. Names with no registry part are Docker Hub's."
-    sources:
-      - title: Docker docs, docker build reference
-        url: https://docs.docker.com/reference/cli/docker/buildx/build/
-      - title: GitHub Docs, working with the Container registry
-        url: https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry
-      - title: Kubernetes docs, images
-        url: https://kubernetes.io/docs/concepts/containers/images/
     quiz:
       - q: How does a new version of your site's image get onto the Pis?
         choices: [You copy it over SSH, 'CI builds it and pushes it to GHCR, then pods pull it when they restart', k3s builds it from the repo, Docker Hub syncs it]
@@ -435,3 +446,11 @@ lessons:
     tasks:
       - mission: Build it and run it
       - mission: Run a container on the cluster
+        learn: |
+          A **pod** is a container that runs on your cluster. The commands look a lot like Docker's:
+
+          - `kubectl run box --image=busybox:1.36 -- sleep 3600`: start one. Everything behind the `--` is the command to run inside
+          - `kubectl wait --for=condition=Ready pod/box --timeout=120s`: wait until it's up, 2 minutes at most
+          - `kubectl exec box -- uname -a`: run a command inside it. The same as `docker exec`
+
+          You're in the `playground` by itself, a folder on your cluster where you can't break anything.

@@ -93,13 +93,6 @@ lessons:
       - Edit → `git add` (staging) → `git commit` (history).
       - `status` tells you where things are; `diff` shows lines; `log` shows history.
       - Small commits with clear messages.
-    sources:
-      - title: Pro Git book, Getting started and Git basics (free)
-        url: https://git-scm.com/book/en/v2/Getting-Started-What-is-Git%3F
-      - title: GitHub Docs, about Git
-        url: https://docs.github.com/en/get-started/using-git/about-git
-      - title: Learn Git Branching (interactive, works on a phone)
-        url: https://learngitbranching.js.org/
     quiz:
       - q: What is a commit?
         choices: [A save point with a message, A folder, A mistake]
@@ -115,6 +108,8 @@ lessons:
         why: log lists commits; --oneline shortens each to its hash and message.
     tasks:
       - title: Your own repository
+        learn: |
+          All the pieces are in the steps: `mkdir`, `git init`, make a file, `git add`, `git commit -m`. Then change the file and save again with `git commit -am`. `git status` at the end tells you if anything is left. Some people write `-q` (quiet) behind a Git command. Then it prints less.
         text: |
           Create a Git repo in `~/notes-repo` with **at least two commits**, and leave nothing uncommitted (`git status` says "nothing to commit").
         hints:
@@ -123,6 +118,14 @@ lessons:
         check: "[ \"$(git -C notes-repo rev-list --count HEAD 2>/dev/null)\" -ge 2 ] && [ -z \"$(git -C notes-repo status --porcelain)\" ]"
         solve: "mkdir -p ~/notes-repo && cd ~/notes-repo && git init -q && echo '# Notes' > README.md && git add README.md && git commit -qm 'Start notes' && echo '- Pi 5 runs k3s' >> README.md && git commit -qam 'Note what the Pi 5 runs'"
       - title: The very first commit
+        learn: |
+          Three handy extras for `git log`:
+
+          - `--reverse`: oldest first, instead of newest first
+          - `--format=%s`: only the messages (`%s` stands for subject, the message)
+          - `git -C ~/repo log`: do it in that folder, without walking there first
+
+          You can put `| head -1` behind it to keep one line.
         text: |
           In the lab's main repo `~/repo`, find the **message** of the very first commit and save it (just the message) to `~/answers/first-commit.txt`.
         hints:
@@ -169,13 +172,6 @@ lessons:
       - title: The latest commits in your Portfolio repo (from GitHub)
         cmd: "curl -fsS 'https://api.github.com/repos/g39832/Portfolio/commits?per_page=6' | jq -r '.[] | \"\\(.sha[0:7])  \\(.commit.author.date[0:10])  \\(.commit.message | split(\"\\n\")[0])\"'"
         note: The repo your whole cluster is built from. Pulled from GitHub's public API.
-    sources:
-      - title: Pro Git book, Git basics (free)
-        url: https://git-scm.com/book/en/v2/Git-Basics-Getting-a-Git-Repository
-      - title: gitignore documentation
-        url: https://git-scm.com/docs/gitignore
-      - title: Learn Git Branching (interactive, works on a phone)
-        url: https://learngitbranching.js.org/
     quiz:
       - q: What does `.gitignore` do?
         choices: [Lists files Git shouldn't see, Deletes files, Undoes a commit]
@@ -191,8 +187,23 @@ lessons:
         why: Git already saves the name and the time.
     tasks:
       - mission: Count the commits
+        learn: |
+          `git log --oneline` gives one line for each commit, so you could count the lines with `| wc -l`. Git can also count by itself: `git rev-list --count main` says how many commits main has. Do it inside `~/repo`, or use `git -C ~/repo` in front.
       - mission: Ignore the logs
+        learn: |
+          `*.log` means every file that ends in .log. The `.gitignore` file itself does belong in Git, so add it and commit it.
       - mission: Find who changed a line
+        learn: |
+          `git blame FILE` shows the file with, in front of every line, who wrote it and when:
+
+          ```
+          $ git blame app.sh
+          a1b2c3d4 (Sam 2026-11-02 10:00:00 +0000 1) #!/bin/bash
+          ```
+
+          First the commit, then the name. It sounds mean, but you use it to find out **why** a line is there.
+
+          Run it inside `~/repo`, read the name, and save it with `echo NAME > ~/answers/blame.txt`.
 
   - id: remotes
     title: 'GitHub: a copy somewhere else'
@@ -276,13 +287,6 @@ lessons:
       - `clone` to get it, `push` to share commits, `pull` to get others'.
       - Rejected push → `git pull`, then push. Never force-push shared branches.
       - GitHub = a hosted shared copy, plus pull requests and Actions.
-    sources:
-      - title: Pro Git, working with remotes
-        url: https://git-scm.com/book/en/v2/Git-Basics-Working-with-Remotes
-      - title: GitHub Docs, about remote repositories
-        url: https://docs.github.com/en/get-started/getting-started-with-git/about-remote-repositories
-      - title: GitHub Docs, connecting with SSH
-        url: https://docs.github.com/en/authentication/connecting-to-github-with-ssh
     quiz:
       - q: Your push is rejected with "fetch first". What do you do?
         choices: ['git pull, fix any conflicts, then push', git push --force, Delete your repo and clone again, Wait and push again]
@@ -298,6 +302,8 @@ lessons:
         why: Commits are local until pushed.
     tasks:
       - title: Push to a shared repo
+        learn: |
+          The steps used a folder called `walk-shared.git`. Now you do the same with your own names. In this order: `git init --bare`, `git clone`, `cd` into the copy, make a file, `git add`, `git commit`, `git push -u origin main`.
         text: |
           Make a bare repo at `~/shared.git` (your "GitHub"), clone it to `~/alice`, make a commit there, and **push** it so `~/shared.git` has it.
         hints:
@@ -352,13 +358,6 @@ lessons:
 
       ### On the job
       Most companies use **pull requests** on GitHub, GitLab (where they're called merge requests) or Bitbucket, with **branch protection** on `main`: CI must pass and someone must approve before a merge. **Trunk-based development** (short branches, merged daily, unfinished work hidden behind feature flags) is what DORA's research links to high-performing teams. GitFlow, with long-lived `develop` and `release/*` branches, still shows up in older projects.
-    sources:
-      - title: Pro Git, basic branching and merging
-        url: https://git-scm.com/book/en/v2/Git-Branching-Basic-Branching-and-Merging
-      - title: GitHub Docs, about pull requests
-        url: https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/about-pull-requests
-      - title: Trunk-based development
-        url: https://trunkbaseddevelopment.com/
     quiz:
       - q: What is a branch for?
         choices: [Working on something without touching main, Making Git faster, Deleting old work]
@@ -375,7 +374,18 @@ lessons:
     tasks:
       - mission: Work on a branch
       - mission: Merge and fix a conflict
+        learn: |
+          Go to `~/repo`, switch to main, and merge. Git says there's a conflict in `index.html`. Then:
+
+          1. `nano index.html`: delete the three lines that start with `<<<<<<<`, `=======` and `>>>>>>>`. Leave both footers. Save with Ctrl+O and Enter, close with Ctrl+X
+          2. `git add index.html`: "I fixed it"
+          3. `git commit --no-edit`: finish the merge
       - mission: Tag a release
+        learn: |
+          A **tag** is a name for one save point, like `v1.0.0` for the version you gave to people. A branch moves on when you save. A tag stays where it is.
+
+          - `git tag -a NAME -m "message"`: put a tag on the save you're standing on, with a message
+          - `git tag`: list them
 
   - id: flow
     title: How teams work together on GitHub
@@ -463,13 +473,6 @@ lessons:
       - `.gitignore` keeps logs, builds and secrets out; already-tracked files need `git rm --cached`.
       - GitHub flow: branch → commits → PR → review + CI → merge → deploy.
       - Keep main deployable; keep PRs small.
-    sources:
-      - title: How to write a Git commit message (Chris Beams)
-        url: https://cbea.ms/git-commit/
-      - title: GitHub Docs, GitHub flow
-        url: https://docs.github.com/en/get-started/using-github/github-flow
-      - title: gitignore documentation
-        url: https://git-scm.com/docs/gitignore
     quiz:
       - q: What comes after pushing your branch?
         choices: [Opening a pull request, Deleting main, Starting over]
@@ -485,6 +488,8 @@ lessons:
         why: PRs are where review and tests happen, so main stays deployable.
     tasks:
       - title: Ignore the junk
+        learn: |
+          Make an empty file with `touch NAME`. If `~/notes-repo` isn't there yet, make it with `mkdir` and `git init`, like in the first Git lesson.
         text: |
           In `~/notes-repo` (from the first chapter; create it if needed), add a committed `.gitignore` that ignores every `*.tmp` file. Then create `scratch.tmp`: `git status` should still say there's nothing to commit.
         hints:
@@ -493,6 +498,8 @@ lessons:
         check: "git -C notes-repo ls-files --error-unmatch .gitignore >/dev/null 2>&1 && touch notes-repo/check.tmp && [ -z \"$(git -C notes-repo status --porcelain)\" ]; r=$?; rm -f notes-repo/check.tmp; exit $r"
         solve: "mkdir -p ~/notes-repo && cd ~/notes-repo && { [ -d .git ] || git init -q; } && echo '*.tmp' > .gitignore && git add .gitignore && git commit -qm 'Ignore temp files' && touch scratch.tmp"
       - title: A message worth reading
+        learn: |
+          Change a file first, because Git won't save when nothing changed. `git add -A` picks everything that changed, new and deleted files too.
         text: |
           In `~/notes-repo`, make one more commit whose message **starts with a capital letter**, is **at least 20 characters** long and has **no full stop at the end**, for example `Add notes about the Pi 5 setup`.
         hints:
@@ -531,13 +538,6 @@ lessons:
 
       ### On the job
       `git revert` is how teams roll back a bad change in GitOps: revert the commit, merge it, and the pipeline (or Argo CD) applies the old state. Force-pushing to a shared branch is usually blocked by branch protection, and that's on purpose.
-    sources:
-      - title: Pro Git, undoing things
-        url: https://git-scm.com/book/en/v2/Git-Basics-Undoing-Things
-      - title: git revert documentation
-        url: https://git-scm.com/docs/git-revert
-      - title: GitHub CLI manual
-        url: https://cli.github.com/manual/
     quiz:
       - q: A bad commit is already pushed to main and deployed. What's the safe undo?
         choices: [git reset --hard HEAD~1 and force-push, git revert <commit> and push, Delete the repo, Edit the files back by hand without committing]
@@ -553,4 +553,8 @@ lessons:
         why: The reflog remembers where HEAD has been, so you can branch from the lost commit.
     tasks:
       - mission: Undo a bad commit safely
+        learn: |
+          In `~/repo`, use `git log --oneline` to find the bad commit. The letters and numbers in front are its name. Then `git revert NUMBER`. Git opens nano with a message: Ctrl+O, Enter and Ctrl+X is enough. Or add `--no-edit` and it won't ask.
       - mission: Stash unfinished work
+        learn: |
+          `git stash` is enough. With `git stash push -m "a note"` you also write on the shelf what it is, and `git stash list` shows what's there.

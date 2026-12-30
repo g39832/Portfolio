@@ -87,11 +87,6 @@ lessons:
       - Text in single quotes.
       - `IS NULL`, never `= NULL`.
       - No `ORDER BY`, no promised order.
-    sources:
-      - title: "SQLBolt: interactive lessons 1 to 5"
-        url: https://sqlbolt.com/
-      - title: "PostgreSQL tutorial: querying a table"
-        url: https://www.postgresql.org/docs/current/tutorial-select.html
     quiz:
       - q: What does `SELECT name FROM nodes` show?
         choices: [The name column of the nodes table, Every table, Nothing]
@@ -107,7 +102,13 @@ lessons:
         why: Nothing equals NULL.
     tasks:
       - mission: List the public services
+        learn: |
+          Type your question into a file: `nano ~/queries/public.sql`. One question, with a `;` at the end. `public` is a column with a 1 for yes and a 0 for no, so `WHERE public = 1`. Without `DESC`, `ORDER BY name` goes from a to z.
+
+          Try it first: `db "SELECT ..."`. When it's right, put it in the file. `db < queries/public.sql` runs the file.
       - mission: Find the slowest deploys
+        learn: |
+          Look at the columns first: `db "SELECT * FROM deploys LIMIT 3"`.
 
   - id: group
     title: Count things
@@ -179,11 +180,6 @@ lessons:
       - `GROUP BY` gives one line per value.
       - `WHERE` before counting, `HAVING` after.
       - Every column you select is either grouped or aggregated.
-    sources:
-      - title: "SQLBolt: queries with aggregates"
-        url: https://sqlbolt.com/lesson/select_queries_with_aggregates
-      - title: "PostgreSQL tutorial: aggregate functions"
-        url: https://www.postgresql.org/docs/current/tutorial-agg.html
     quiz:
       - q: What does `COUNT(*)` do?
         choices: [Counts the rows, Adds them up, Shows them all]
@@ -199,7 +195,11 @@ lessons:
         why: Rows with the same status end up in one pile, and each pile gives one line.
     tasks:
       - mission: Count deploys by result
+        learn: |
+          You can also sort by the count: `ORDER BY COUNT(*) DESC`. It goes at the end, after `GROUP BY`.
       - mission: Find the busy machines
+        learn: |
+          Three rules in one question. The order is always: `SELECT`, `FROM`, `WHERE`, `GROUP BY`, `HAVING`, `ORDER BY`. An empty spot is `NULL`, so rows **with** a node are `WHERE node_id IS NOT NULL`.
 
   - id: joins
     title: Put two tables together
@@ -270,11 +270,6 @@ lessons:
       - `JOIN b ON b.id = a.b_id` for rows that match.
       - `LEFT JOIN` to keep rows that don't.
       - `WHERE b.id IS NULL` finds what's missing.
-    sources:
-      - title: "SQLBolt: multi-table queries with JOINs"
-        url: https://sqlbolt.com/lesson/select_queries_with_joins
-      - title: "PostgreSQL tutorial: joins between tables"
-        url: https://www.postgresql.org/docs/current/tutorial-join.html
     quiz:
       - q: What does a JOIN do?
         choices: [Puts matching rows of two tables together, Deletes a table, Sorts rows]
@@ -290,8 +285,14 @@ lessons:
         why: Without it, everything is paired with everything.
     tasks:
       - mission: What runs where?
+        learn: |
+          The step with `JOIN` has almost everything. Add an `ORDER BY` at the end: `ORDER BY s.name`.
       - mission: Which services never had an incident?
+        learn: |
+          The same trick as "which computer has nothing on it", but with services and incidents. The incidents table has a column `service_id`.
       - mission: Total the downtime
+        learn: |
+          Take the question from the step with `SUM`. Put `COALESCE( ... , 0)` around the sum. To sort by two things, put a comma between them: `ORDER BY minutes DESC, s.name`.
 
   - id: change
     title: Change data without tears
@@ -371,11 +372,6 @@ lessons:
       - `SELECT` first, then `UPDATE` or `DELETE` with the same `WHERE`.
       - `BEGIN` ... `COMMIT` or `ROLLBACK`.
       - A transaction happens completely or not at all.
-    sources:
-      - title: "PostgreSQL tutorial: transactions"
-        url: https://www.postgresql.org/docs/current/tutorial-transactions.html
-      - title: "SQLite: transactions"
-        url: https://www.sqlite.org/lang_transaction.html
     quiz:
       - q: What does `DELETE FROM users;` do?
         choices: [Deletes every row in the table, Deletes the table itself, Asks for confirmation, Nothing without a WHERE]
@@ -391,7 +387,20 @@ lessons:
         why: You see exactly what you're about to lose.
     tasks:
       - mission: Move everything off pi2
+        learn: |
+          Look up a number inside your question by putting a small question between brackets:
+
+          ```
+          UPDATE services SET port = 1
+          WHERE node_id = (SELECT id FROM nodes WHERE name = 'minipc');
+          ```
+
+          First the part between the brackets gives a number. Then the rest uses it. It works behind `SET` too: `SET node_id = (SELECT ...)`.
+
+          Start the file with `BEGIN;` and end it with `COMMIT;`. Everything in between happens together, or not at all. Made a mess? `db-reset` gives you the old database back.
       - mission: Clean up old failures
+        learn: |
+          Look first: `SELECT * FROM deploys WHERE ...` with two rules and `AND` between them. Dates are written like `'2026-07-01'`, and `<` means before.
 
   - id: design
     title: Tables that say no
@@ -467,11 +476,6 @@ lessons:
       - Each fact in one place.
       - Many-to-many needs a table in the middle.
       - Money in whole cents or `NUMERIC`.
-    sources:
-      - title: "PostgreSQL docs: constraints"
-        url: https://www.postgresql.org/docs/current/ddl-constraints.html
-      - title: "SQLite: foreign key support"
-        url: https://www.sqlite.org/foreignkeys.html
     quiz:
       - q: Your app already checks that an email is filled in. Why add NOT NULL as well?
         choices: ['Other programs, scripts and people write to the table too', It makes the app faster, The app can't check empty text, It isn't needed]
@@ -487,6 +491,23 @@ lessons:
         why: It's a foreign key. It also stops you deleting a service that others still point to.
     tasks:
       - mission: Design a certificates table
+        learn: |
+          Put these four together:
+
+          - `id INTEGER PRIMARY KEY`: a whole number that tells the rows apart
+          - `NOT NULL`: has to be filled in
+          - `UNIQUE`: only once
+          - `REFERENCES services(id)`: has to be the id of a service that exists. You saw it in the last step
+
+          Dates are `TEXT` here. Put a comma after every column, but not after the last one:
+
+          ```
+          CREATE TABLE pets (
+            id INTEGER PRIMARY KEY,
+            name TEXT NOT NULL,
+            owner_id INTEGER REFERENCES people(id)
+          );
+          ```
 
   - id: index
     title: Why is it slow?
@@ -556,13 +577,6 @@ lessons:
       - `SCAN` reads everything, `SEARCH ... USING INDEX` doesn't.
       - Columns with `=` first, then the range.
       - Every index makes writing a bit slower.
-    sources:
-      - title: "Use The Index, Luke: a free book about indexes"
-        url: https://use-the-index-luke.com/
-      - title: "SQLite: EXPLAIN QUERY PLAN"
-        url: https://www.sqlite.org/eqp.html
-      - title: "PostgreSQL docs: using EXPLAIN"
-        url: https://www.postgresql.org/docs/current/using-explain.html
     quiz:
       - q: What does an index do?
         choices: [Helps the database find rows fast, Counts rows, Makes backups]
@@ -578,6 +592,8 @@ lessons:
         why: The database has to keep all of them up to date.
     tasks:
       - mission: Make a slow query fast
+        learn: |
+          An index can hold two columns. **The order counts**: first the one you compare with `=`, then the one you compare with `<` or `>`. It's like a phone book: sorted by last name first, and by first name after that. Check your plan with `EXPLAIN QUERY PLAN`. It should say SEARCH.
 
   - id: postgres
     title: A real database server
@@ -665,13 +681,6 @@ lessons:
       - `psql`, with `\dt` and `\d table` to look around.
       - One role for each app, with only the rights it needs.
       - The connection string is a secret.
-    sources:
-      - title: "PostgreSQL docs: psql"
-        url: https://www.postgresql.org/docs/current/app-psql.html
-      - title: "PostgreSQL docs: privileges"
-        url: https://www.postgresql.org/docs/current/ddl-priv.html
-      - title: "SQLite: appropriate uses"
-        url: https://www.sqlite.org/whentouse.html
     quiz:
       - q: Your app needs to run as three copies on three machines, all writing data. SQLite or Postgres?
         choices: ['Postgres: many clients can write to one server', 'SQLite, with the file copied three times', SQLite on a shared drive, It makes no difference]
@@ -687,7 +696,11 @@ lessons:
         why: Give it only what it needs.
     tasks:
       - mission: Run a Postgres server
+        learn: |
+          All the commands are in the steps. Only the names are different. Several rows in one go: `INSERT INTO services (name, port) VALUES ('web', 30080), ('blog', 5080), ('ledger', 30505)`. A column that only says `INTEGER` is a whole number.
       - mission: Give an app less power
+        learn: |
+          Two commands: `CREATE ROLE` and `GRANT`. To give the user a password: `CREATE ROLE reader LOGIN PASSWORD 'read-only'`. Then try it: open the database with `-U reader`, read something, and try to delete something.
 
   - id: code
     title: Use a database from Python
@@ -759,13 +772,6 @@ lessons:
       - Never build SQL from input.
       - `with con:` commits or rolls back.
       - One `JOIN` beats a query in a loop.
-    sources:
-      - title: "Python docs: sqlite3"
-        url: https://docs.python.org/3/library/sqlite3.html
-      - title: "OWASP: SQL injection prevention cheat sheet"
-        url: https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html
-      - title: "Bobby Tables: preventing SQL injection, for every language"
-        url: https://bobby-tables.com/python
     quiz:
       - q: Which line is safe?
         choices: ['con.execute("SELECT * FROM users WHERE name = ?", (name,))', 'con.execute(f"SELECT * FROM users WHERE name = ''{name}''")', con.execute("SELECT * FROM users WHERE name = '" + name + "'"), con.execute("SELECT * FROM users WHERE name = '%s'" % name)]
@@ -781,6 +787,16 @@ lessons:
         why: Use `with con:` or call con.commit().
     tasks:
       - mission: Look something up, safely
+        learn: |
+          `fetchone()` gives you one row. `COUNT(*)` always gives one row with one value, so the number is `fetchone()[0]`.
+
+          The deploys have a `service_id`, not a name. So you need a `JOIN` in your question, and a `?` for the name:
+
+          ```
+          SELECT COUNT(*) FROM incidents i JOIN services s ON s.id = i.service_id WHERE s.name = ?
+          ```
+
+          That one counts incidents. You want deploys. A `?` always wants its value in brackets with a comma: `(sys.argv[1],)`.
 
   - id: migrate
     title: Change a table that's in use
@@ -848,11 +864,6 @@ lessons:
       - One transaction for each file.
       - Expand first, contract later.
       - Test on a copy of real data, and make a backup first.
-    sources:
-      - title: "Martin Fowler: evolutionary database design"
-        url: https://martinfowler.com/articles/evodb.html
-      - title: "PostgreSQL docs: modifying tables"
-        url: https://www.postgresql.org/docs/current/ddl-alter.html
     quiz:
       - q: What is a migration?
         choices: [A file with one change to the database, Moving house, A backup]
@@ -868,6 +879,26 @@ lessons:
         why: Databases that already ran the old file will never look at it again.
     tasks:
       - mission: Write a migration runner
+        learn: |
+          This is a bigger program, so build it in pieces. In words:
+
+          1. Open the database from `sys.argv[1]`
+          2. Make the list if it isn't there: `CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY)`
+          3. Read which names are on it already
+          4. Go through the files in order. On the list? Skip it. Otherwise run it, and put its name on the list
+
+          The pieces of Python you need:
+
+          - `import os`: tools for files and folders
+          - `os.path.dirname(os.path.abspath(__file__))`: the folder your program is in. `os.path.join(folder, "migrations")` sticks a name behind it with a `/`
+          - `os.listdir(folder)`: the names of the files in it. `sorted(...)` puts them in order, and `name.endswith(".sql")` asks if it ends like that
+          - `f.read()`: the whole file as one text
+          - `con.executescript(sql)`: run a text with several commands in it
+          - `con.commit()`: save. `con.rollback()`: throw away what wasn't saved
+          - `continue`: skip the rest, and go on with the next one in the loop
+          - `except sqlite3.Error as e:` catches a mistake in the SQL. Then `sys.exit(f"{name} failed: {e}")` prints that and stops with an error
+
+          To be sure that a file and its name on the list go together, run them as one text: `BEGIN;`, the file, an `INSERT INTO schema_migrations VALUES (...)`, and `COMMIT;`.
 
   - id: ops
     title: Take care of a database
@@ -945,11 +976,6 @@ lessons:
       - A replica isn't a backup.
       - `pg_stat_activity` shows who's waiting and why.
       - Watch disk, connections and the age of the last restore test.
-    sources:
-      - title: "PostgreSQL docs: SQL dump"
-        url: https://www.postgresql.org/docs/current/backup-dump.html
-      - title: "PostgreSQL docs: monitoring activity"
-        url: https://www.postgresql.org/docs/current/monitoring-stats.html
     quiz:
       - q: What's the best proof that your backups work?
         choices: [You restored one into a new database and compared it, The backup job is green, The file is big, The file has today's date]
@@ -965,3 +991,5 @@ lessons:
         why: Everything since the last copy is gone. Keeping the WAL as well closes that gap.
     tasks:
       - mission: Back up and really restore
+        learn: |
+          The same three commands as in the steps: `pg_dump`, `createdb`, and `psql` with `<`. Your server is called `sql-pg`, and the dump goes in `~/answers/homelab-pg.sql`. In the last one, `-i` lets the container read what you feed it. Removed `sql-pg` already? Make it again like in the Postgres lesson.

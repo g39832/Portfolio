@@ -16,7 +16,7 @@ solve: printf '%s\n' 'name: Tests' 'on:' '  push:' '    branches: [main]' 'jobs:
 
 ## Write a workflow
 Write ~/workflows/lint.yml: run on push and pull_request, one job on ubuntu-latest that checks out the code and runs shellcheck scripts/*.sh. It must pass actionlint.
-hint: on: [push, pull_request]  /  jobs: lint: runs-on: ubuntu-latest  /  steps: - uses: actions/checkout@v4  - run: shellcheck scripts/*.sh
+hint: on: [push, pull_request]  /  jobs: lint: runs-on: ubuntu-latest  /  steps: - uses: actions/checkout@v5  - run: shellcheck scripts/*.sh
 check: actionlint workflows/lint.yml && grep -q pull_request workflows/lint.yml && grep -q shellcheck workflows/lint.yml
 solve: printf '%s\n' 'name: Lint' 'on: [push, pull_request]' 'jobs:' '  lint:' '    runs-on: ubuntu-latest' '    steps:' '      - uses: actions/checkout@v5' '      - run: shellcheck scripts/*.sh' > ~/workflows/lint.yml
 

@@ -83,13 +83,6 @@ lessons:
       - `chmod +x` then `./script.sh`, or `bash script.sh`.
       - `$(cmd)` puts a command's output into a line.
       - `PATH` is where bash looks for commands; put your scripts in `~/bin`.
-    sources:
-      - title: BashGuide on wooledge.org (start with Commands and Arguments)
-        url: https://mywiki.wooledge.org/BashGuide
-      - title: The Linux Command Line, free book (chapter 24, Writing your first script)
-        url: https://linuxcommand.org/tlcl.php
-      - title: Ryan's Tutorials, Bash scripting (beginner friendly)
-        url: https://ryanstutorials.net/bash-scripting-tutorial/
     quiz:
       - q: What is a script?
         choices: [Commands saved in a file, A kind of computer, A password]
@@ -105,6 +98,8 @@ lessons:
         why: $(...) is replaced by the command's output before echo runs.
     tasks:
       - title: Hello, DevOps
+        learn: |
+          Your scripts go in `~/scripts`. That folder is already there. You can write the file with `nano ~/scripts/hello.sh`: type the lines, **Ctrl+O** and **Enter** to save, **Ctrl+X** to close.
         text: |
           Write `~/scripts/hello.sh`: a script with a `#!/bin/bash` shebang that prints exactly `Hello, DevOps`. Make it executable so `./scripts/hello.sh` runs it.
         hints:
@@ -215,13 +210,6 @@ lessons:
       - Double quotes: expand but keep as one word. Single quotes: literal.
       - `$(cmd)` for output, `$(( ))` for whole-number maths, `${x:-default}` for defaults.
       - `export` passes a variable to child programs.
-    sources:
-      - title: BashGuide, Parameters (variables) on wooledge.org
-        url: https://mywiki.wooledge.org/BashGuide/Parameters
-      - title: Quotes, on wooledge.org
-        url: https://mywiki.wooledge.org/Quotes
-      - title: Bash manual, shell parameter expansion
-        url: https://www.gnu.org/software/bash/manual/html_node/Shell-Parameter-Expansion.html
     quiz:
       - q: Why does `name = web` fail?
         choices: [There are spaces around the =, web isn't a word, It needs capitals]
@@ -350,13 +338,6 @@ lessons:
       - `if command; then …; elif …; else …; fi` branches on that code.
       - `[ ]` tests files (`-f -d -x`), strings (`= != -z -n`) and numbers (`-eq -lt -gt`).
       - `a && b` runs b on success, `a || b` on failure; scripts should `exit 1` on failure.
-    sources:
-      - title: BashGuide, Tests and Conditionals on wooledge.org
-        url: https://mywiki.wooledge.org/BashGuide/TestsAndConditionals
-      - title: Bash manual, conditional expressions
-        url: https://www.gnu.org/software/bash/manual/html_node/Bash-Conditional-Expressions.html
-      - title: Ryan's Tutorials, If statements
-        url: https://ryanstutorials.net/bash-scripting-tutorial/bash-if-statements.php
     quiz:
       - q: In bash, which exit code means success?
         choices: ['0', '1', '-1', '255']
@@ -486,13 +467,6 @@ lessons:
       - `while read -r line; do …; done < file` once per line.
       - `until cmd; do …; done` retries; always add a limit; `break`/`continue` control the loop.
       - `name() { … }` defines a function; `$1`/`"$@"` are its arguments; `local`, `return`.
-    sources:
-      - title: BashGuide, Tests and Conditionals (loops section) on wooledge.org
-        url: https://mywiki.wooledge.org/BashGuide/TestsAndConditionals
-      - title: BashFAQ 001, how to read a file line by line
-        url: https://mywiki.wooledge.org/BashFAQ/001
-      - title: Ryan's Tutorials, Functions
-        url: https://ryanstutorials.net/bash-scripting-tutorial/bash-functions.php
     quiz:
       - q: What does a for loop do?
         choices: [Repeats commands for each item in a list, Runs one command once, Stops a script]
@@ -508,6 +482,8 @@ lessons:
         why: It handles spaces in the lines too.
     tasks:
       - title: Visit every server
+        learn: |
+          The loop from step 3 is nearly the answer. In a script the file needs its full path: `< ~/data/servers.txt`.
         text: |
           Write an executable `~/scripts/visit.sh` that reads `~/data/servers.txt` and prints `visiting NAME` for every line, in order.
         hints:
@@ -516,6 +492,8 @@ lessons:
         check: "[ -x scripts/visit.sh ] && [ \"$(./scripts/visit.sh)\" = \"$(sed 's/^/visiting /' data/servers.txt)\" ]"
         solve: "printf '#!/bin/bash\\nwhile read -r s; do\\n  echo \"visiting $s\"\\ndone < ~/data/servers.txt\\n' > scripts/visit.sh && chmod +x scripts/visit.sh"
       - title: A function library
+        learn: |
+          `tr a-z A-Z` swaps letters: every small one becomes the capital one. It works on what comes in through a pipe, so `echo "abc" | tr a-z A-Z` prints `ABC`.
         text: |
           Create `~/scripts/lib.sh` defining a function `shout` that prints its first argument in UPPER CASE. (`source scripts/lib.sh; shout hello` should print `HELLO`.)
         hints:
@@ -564,19 +542,12 @@ lessons:
 
       ### On the job
       Bash is the glue of DevOps: CI steps, container entrypoints, cron jobs and deploy scripts are mostly small shell scripts. Teams lint them with ShellCheck in CI and keep them short. When a script grows past a page or needs real data structures, it usually gets rewritten in Python or Go, which are easier to test.
-    sources:
-      - title: ShellCheck (paste a script, get explanations)
-        url: https://www.shellcheck.net/
-      - title: BashGuide on wooledge.org
-        url: https://mywiki.wooledge.org/BashGuide
-      - title: Bash Pitfalls
-        url: https://mywiki.wooledge.org/BashPitfalls
     quiz:
       - q: What does `set -e` do?
         choices: [Stops the script at the first error, Makes it faster, Hides errors]
         answer: 0
         why: e for error.
-      - q: '`dest=""; rm -rf $dest/*`. What can happen?'
+      - q: 'A script has `dest=""` and then `rm -rf $dest/*`. What can happen?'
         choices: ['Nothing, an empty variable is skipped', It becomes `rm -rf /*` and tries to delete everything, Bash refuses to run it, It deletes only the current folder]
         answer: 1
         why: An empty variable vanishes, leaving `/*`. `set -u` plus checking the value first (`[ -n "$dest" ]`) and quoting stop this.
@@ -586,8 +557,16 @@ lessons:
         why: It reads it like a teacher would.
     tasks:
       - mission: Make shellcheck happy
+        learn: |
+          Each warning tells you the line and what to change. Three things you'll see in this script:
+
+          - `"$src"`: quotes around a variable, so a name with a space stays in one piece
+          - `[ -z "$dest" ]`: is it empty? (z for zero letters)
+          - `for f in "$src"/*`: go through everything in that folder. The star stays **outside** the quotes
       - mission: Bash strict mode
       - mission: Exit codes mean something
+        learn: |
+          Three things you know: `[ -f FILE ]` asks if the file is there, `exit 3` stops with that number, and `echo $?` shows the number. In a script, write the full path: `"$HOME/data/ready"`. `$HOME` is your home folder, like `~`, and it also works inside quotes.
 
   - id: tools
     title: Scripts that take input
@@ -641,13 +620,6 @@ lessons:
       - title: Environment variables your real apps get
         cmd: "kubectl get deploy -A -o jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name}: {range .spec.template.spec.containers[*].env[*]}{.name} {end}{\"\\n\"}{end}' | grep -v ': $' | head -20"
         note: Names only. Values can be secrets. Every one of these reaches the app the same way `APP_ENV` reaches your script.
-    sources:
-      - title: Bash manual, shell parameter expansion (${VAR:-default})
-        url: https://www.gnu.org/software/bash/manual/html_node/Shell-Parameter-Expansion.html
-      - title: BashFAQ 001, how to read a file line by line
-        url: https://mywiki.wooledge.org/BashFAQ/001
-      - title: Bash manual, the trap builtin
-        url: https://www.gnu.org/software/bash/manual/html_node/Bourne-Shell-Builtins.html
     quiz:
       - q: In `./backup.sh photos`, what is `$1`?
         choices: [photos, ./backup.sh, backup]

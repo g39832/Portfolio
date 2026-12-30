@@ -76,6 +76,8 @@ lessons:
       parts:
       - ['column -s, -t', line the columns up neatly]
       - [head -10, only the first 10 lines]
+      - [<, read this file and give it to the command on the left]
+      - [$SANDBOX/data/deploys.csv, 'the file. `$SANDBOX` is a name this lab fills in for you: the folder where the course keeps its practice files']
       see: One line for each deploy. The `result` column says if it went well or failed.
     - title: Count the failures
       say: How many went wrong?
@@ -84,6 +86,14 @@ lessons:
       - [grep -c, count the lines that contain this]
       - [''',failed,''', 'the word failed, as its own column']
       see: 'One number: the failed deploys.'
+    - title: How many deploys are there?
+      say: The first line of the file only has the names of the columns. So skip it, and count the rest.
+      run: tail -n +2 $SANDBOX/data/deploys.csv | wc -l
+      parts:
+      - [tail -n +2, show the file from line 2 on]
+      - ['|', hand that to the next command]
+      - [wc -l, count the lines]
+      see: The number of deploys. Together with the failed ones, that's all you need for a percentage.
     - title: Turn it into a percentage
       say: Failed deploys divided by all deploys, times 100. If 4 out of 40 failed, that's 10%.
       ask:
@@ -94,6 +104,14 @@ lessons:
         - 50%
         answer: 0
         why: 5 divided by 50 is 0.10, so 10%.
+    - title: Let the computer do the sum
+      say: You can use the terminal as a calculator. `awk` is good at that. Here's 4 out of 40, as a percentage, and 40 deploys spread over 4 weeks.
+      run: awk 'BEGIN { print 100 * 4 / 40; print 40 / 4 }'
+      parts:
+      - ['awk ''BEGIN { ... }''', 'do this sum. `awk` can do much more, but a calculator is enough for now']
+      - [100 * 4 / 40, 'times is `*`, divided by is `/`']
+      - [print, show the answer]
+      see: '`10` and `10`: ten percent failed, and ten deploys a week.'
     remember:
     - 'Speed: how often you ship, and how long a change takes.'
     - 'Safety: how many deploys break, and how fast you recover.'

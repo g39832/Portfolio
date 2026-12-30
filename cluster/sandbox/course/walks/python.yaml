@@ -44,6 +44,23 @@ lessons:
       parts:
       - [python3 FILE, 'run this file, top to bottom']
       see: A sentence with the values filled in. The `f` before the quotes means "fill in whatever is between the { }".
+    - title: Fill in a value
+      say: You can put a name inside a text. Write an `f` in front of the quotes, and put the name between `{ }`. That's called an **f-string**.
+      run: python3 -c 'name = "minipc"; cores = 4; print(f"{name} has {cores} cores")'
+      parts:
+      - [name = "minipc", put the text minipc in a box called name]
+      - [cores = 4, and the number 4 in a box called cores]
+      - [;, 'only needed here, to fit it on one line. In a file each one gets its own line']
+      - ['f"{name} has {cores} cores"', fill in what's in the boxes]
+      see: '`minipc has 4 cores`. Forget the `f`, and you get `{name}` itself.'
+      ask:
+        q: What does the `f` in `f"{name} is up"` do?
+        choices:
+        - It fills in the value of name
+        - It makes the text bigger
+        - It starts a function
+        answer: 0
+        why: Without it, Python prints the letters `{name}`.
     - title: Make a mistake
       say: Python can't glue text to a number. Look at how it tells you.
       run: python3 -c 'print("port " + 8080)'
@@ -51,7 +68,7 @@ lessons:
       - ['"port "', this is text]
       - ['8080', this is a number]
       - [+, Python won't glue those two together]
-      see: 'Read the **last line** first: `TypeError`. It says what''s wrong. The fix is `print(f"port {8080}")`.'
+      see: 'Read the **last line** first: `TypeError`. It says what''s wrong. The fix is `print(f"port {8080}")`. The error itself is called a **traceback**. The last line has the name of the error and what''s wrong. Here: `TypeError`, you mixed two kinds of things.'
       ask:
         q: You get a long error. Which line do you read first?
         choices:
@@ -120,6 +137,22 @@ lessons:
       - [python3, start Python]
       - [examples/services.py, the program you just read]
       see: One line for each service, and a total at the end.
+    - title: Yes or no
+      say: In a loop you often want to do something only sometimes. That's `if`. And `not` turns it around.
+      run: |-
+        python3 -c '
+        for s in [{"name": "tv", "on": True}, {"name": "lamp", "on": False}]:
+            if s["on"]:
+                print(s["name"], "is on")
+            if not s["on"]:
+                print(s["name"], "is off")
+        '
+      parts:
+      - ['for s in [...]:', 'take each item, one at a time, and call it s']
+      - [True / False, 'yes and no, in Python. With a capital, and without quotes']
+      - ['if s["on"]:', only do the next line when this is True]
+      - ['if not s["on"]:', only when it's **not** True]
+      see: '`tv is on` and `lamp is off`. See the spaces in front? Four for what''s in the loop, eight for what''s in the `if`.'
     remember:
     - '`[ ]` list, counted from 0. `{ }` dictionary, with labels.'
     - '`for x in things:` and then indent what should repeat.'
@@ -141,6 +174,18 @@ lessons:
       - [double(4), use it]
       see: The code, then `8` and `42`. Written once, used twice.
       check: test -f walk_a.py
+    - title: Answers can be yes or no
+      say: A function can also answer with `True` or `False`. A comparison gives you one of those by itself.
+      run: |-
+        python3 -c '
+        def is_warm(t):
+            return 20 <= t <= 30
+        print(is_warm(25), is_warm(35))
+        '
+      parts:
+      - [return 20 <= t <= 30, 'is t from 20 up to 30? Hand back True or False']
+      - [<=, 'less than, or the same']
+      see: '`True False`.'
     - title: A useful one
       say: Now one that gives something back, so you can use the answer.
       run: cat examples/disk.py
@@ -169,9 +214,12 @@ lessons:
         Many files end with `if __name__ == "__main__":`. It means "only do this when someone **runs** this file, not when they borrow from it". You'll see it everywhere, and that's all it is.
 
         ![The same file, run as a script or imported by another file.](img/py-main.svg)
+      see: 'Mind the two underscores on each side: `__name__`.'
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: rm walk_a.py
+      parts:
+      - [rm walk_a.py, delete the practice files]
     remember:
     - '`def name(thing):` and `return answer`.'
     - '`from file import function` borrows it.'
@@ -226,6 +274,21 @@ lessons:
         - Nothing
         answer: 0
         why: From a file it's always text.
+    - title: Is it the biggest one so far?
+      say: To find the biggest, you keep the best one you've seen. See a bigger one? Then that's your new best.
+      run: |-
+        python3 -c '
+        best = 0
+        for word in "12 48 930 3".split():
+            if int(word) > best:
+                best = int(word)
+        print(best)
+        '
+      parts:
+      - [best = 0, 'start low, so the first one always wins']
+      - ['if int(word) > best:', 'is this one bigger than the best so far?']
+      - [best = int(word), then remember this one]
+      see: '`930`. You can remember more than the number, for example which page it was.'
     - title: Count who keeps asking for missing pages
       say: Python has a counter built in. This program puts together everything you just did.
       run: cat examples/top_ips.py; python3 examples/top_ips.py
@@ -233,7 +296,7 @@ lessons:
       - [Counter, counts how often each thing shows up]
       - [most_common(3), the top three]
       - [if status == "404", only count pages that don't exist]
-      see: The one who asked for the most missing pages is on top. Probably a bot.
+      see: 'The one who asked for the most missing pages is on top. Probably a bot. A counter works like a dictionary: `counts["404"]` is how many. And `sorted(counts.items())` gives you all the pairs, in order.'
     remember:
     - '`with open("file") as f:` then `for line in f:`'
     - '`.split()` cuts a line into pieces.'
@@ -272,7 +335,7 @@ lessons:
       parts:
       - ['try:', try this]
       - ['except FileNotFoundError:', 'if the file isn''t there, do this instead']
-      see: '`That file is not there.` No crash.'
+      see: '`That file is not there.` No crash. In many programs you''ll see `except ValueError as e:`. That puts the error in a box called `e`, so you can print it.'
       ask:
         q: What goes under `try:`?
         choices:
@@ -293,6 +356,29 @@ lessons:
       parts:
       - ['except: pass', 'if anything goes wrong, say nothing']
       see: 'No message, and exit code 0: "all fine". But the backup isn''t there. Nobody knows until they need it.'
+    - title: What did they type, and how do you stop?
+      say: '`sys` is the part of Python that knows about the command line. It gives you the words behind the program''s name, and lets you stop with a number.'
+      run: |-
+        python3 -c '
+        import sys
+        print("you typed:", sys.argv[1])
+        print("something is wrong", file=sys.stderr)
+        sys.exit(2)
+        ' hello; echo "exit code: $?"
+      parts:
+      - [import sys, use Python's tools for the command line]
+      - ['sys.argv[1]', the first word after the program's name]
+      - [file=sys.stderr, print it as an error message]
+      - [sys.exit(2), 'stop now, and leave the number 2 behind']
+      see: '`you typed: hello`, the message, and `exit code: 2`.'
+      ask:
+        q: Someone runs `python3 port.py web.json`. What's in `sys.argv[1]`?
+        choices:
+        - web.json
+        - port.py
+        - python3
+        answer: 0
+        why: Number 0 is the program itself. Number 1 is the first word after it.
     remember:
     - '`try:` the risky part, `except TheError:` what to do.'
     - Say what went wrong, and leave a number that isn't 0.
@@ -326,13 +412,27 @@ lessons:
       - [json.load(f), turn the file into lists and dictionaries]
       - ['s["name"]', the label you want]
       see: One line for each service. After loading it's just the lists and loops you know.
+    - title: Write JSON
+      say: 'The other way around works too: turn your list into text, and put it in a file.'
+      run: |-
+        python3 -c '
+        import json
+        names = sorted(["web", "blog"])
+        with open("walk.json", "w") as f:
+            json.dump(names, f)
+        '; cat walk.json; echo; rm walk.json
+      parts:
+      - ['sorted([...])', 'a new list, in alphabetical order']
+      - ['open("walk.json", "w")', 'open a file to **write** in it (w). It''s made if it isn''t there, and emptied if it is']
+      - ['json.dump(names, f)', write this as JSON into that file]
+      see: '`["blog", "web"]`, sorted and with the quotes that JSON wants.'
     - title: What YAML looks like
       say: YAML says the same kind of things, but it's easier for people to read.
       run: cat data/app.yaml
       parts:
       - [indentation, what belongs inside what]
       - ['-', one item of a list]
-      see: The settings of an app in Kubernetes. No brackets, just spaces.
+      see: 'The settings of an app in Kubernetes. No brackets, just spaces. Python reads it with `yaml.safe_load(f)`, and you get dictionaries and lists again. To get to a value deep inside, go down one label at a time: `doc["spec"]["replicas"]`.'
       ask:
         q: In YAML, how do you show that something is inside something else?
         choices:
@@ -348,6 +448,7 @@ lessons:
       - ['version: 1.10', without quotes]
       - ['enabled: no', also without quotes]
       - [yaml.safe_load, read it as YAML]
+      - [sys.stdin, read what comes in through the pipe]
       see: '`1.10` became `1.1`, and `no` became `False`. YAML thought it was a number. Put versions in quotes: `"1.10"`.'
     remember:
     - 'JSON: `{ }`, `[ ]` and quotes. YAML: spaces and dashes.'
@@ -388,6 +489,23 @@ lessons:
         - You
         answer: 0
         why: You only list the options, it does the rest.
+    - title: How is it made?
+      say: These few lines are all it takes to read options. Try the program with other words behind it.
+      run: |-
+        python3 -c '
+        import argparse
+        p = argparse.ArgumentParser(description="Water the plants.")
+        p.add_argument("plant", nargs="?", default="cactus")
+        p.add_argument("--cups", type=int, default=1)
+        a = p.parse_args()
+        print(f"{a.cups} cups for the {a.plant}")
+        ' fern --cups 3
+      parts:
+      - [ArgumentParser(description=...), 'start a new command, with this text in the help']
+      - ['add_argument("plant", nargs="?", default="cactus")', 'one word without dashes. `nargs="?"` means you may leave it out. Then it''s cactus']
+      - ['add_argument("--cups", type=int, default=1)', 'an option with a whole number, normally 1']
+      - [a = p.parse_args(), read what was typed. `a.cups` and `a.plant` are the answers]
+      see: '`3 cups for the fern`. You never wrote a help page, but `--help` works too.'
     - title: Run another command from Python
       say: Python can also type commands for you.
       run: |-
@@ -401,7 +519,10 @@ lessons:
       - ['subprocess.run(["ls", "/nope"])', run `ls /nope`]
       - [returncode, the number it left behind]
       - [stderr, its error message]
-      see: '`code: 2`, and what `ls` said. Python doesn''t warn you by itself when a command fails. You have to look at the number.'
+      - [import subprocess, use Python's tool for running commands]
+      - ['capture_output=True, text=True', 'keep what it prints, as text']
+      - [.strip(), cut off the empty space around a text]
+      see: '`code: 2`, and what `ls` said. Python doesn''t warn you by itself when a command fails. You have to look at the number. Or add `check=True`: then your program stops with an error.'
     - title: Hand it over as a list
       say: |-
         See the `["ls", "/nope"]`? That's a list, one word per piece. Write it like that, and nobody can sneak an extra command into it.
@@ -424,6 +545,7 @@ lessons:
       run: fuser -k 8195/tcp 2>/dev/null; python3 api/fakeapi.py & sleep 1
       parts:
       - [python3 api/fakeapi.py &, 'run it, and give me my prompt back']
+      - [fuser -k 8195/tcp, 'first stop whatever is behind door 8195, if there''s something']
       see: A job number. It's waiting on port 8195.
       check: curl -fs -m 5 localhost:8195/health
     - title: Ask it something
@@ -485,6 +607,7 @@ lessons:
       parts:
       - [fuser -k 8195/tcp, stop whatever sits behind door 8195]
       - ['|| echo "stopped"', 'if it doesn''t answer, say "stopped"']
+      - [curl -m 2, wait 2 seconds at most]
       see: '`stopped`.'
     remember:
     - An API answers programs, usually in JSON.
@@ -512,6 +635,7 @@ lessons:
       parts:
       - [walk/.venv/bin/pip, the pip from **this** box]
       - [install -q tabulate, install a package called tabulate]
+      - [pip list, show what's in the box]
       see: A short list with `tabulate` in it.
       check: walk/.venv/bin/python -c 'import tabulate'
     - title: Only in the box
@@ -521,6 +645,7 @@ lessons:
       - [walk/.venv/bin/python, the Python in the box]
       - [python3, 'the normal Python, outside the box']
       - [import, 'can you find this package?']
+      - [-c, run the bit of Python behind it]
       see: The box has it. The rest of the computer doesn't. That's what we wanted.
       ask:
         q: You install a package in the venv of project A. Can project B use it?
@@ -583,7 +708,7 @@ lessons:
       run: pytest -q walk
       parts:
       - [pytest -q, find all the tests and run them]
-      see: '`2 passed`.'
+      see: '`2 passed`. Did it say `no tests ran`? Then it didn''t find them. The file has to be called `test_something.py`, and each function has to start with `test_`.'
       check: pytest -q walk
     - title: Now break the code
       say: |-
@@ -606,6 +731,8 @@ lessons:
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: rm -r walk
+      parts:
+      - [rm -r walk, delete the practice files]
     remember:
     - '`def test_something():` with an `assert` in it.'
     - '`pytest` runs them all.'
@@ -623,13 +750,25 @@ lessons:
       run: fuser -k 8195/tcp 2>/dev/null; python3 examples/exporter.py & sleep 1
       parts:
       - ['&', in the background]
+      - [examples/exporter.py, the program. It waits behind door 8195]
       see: '`listening on :8195`. It''s waiting for questions.'
       check: curl -fs -m 5 localhost:8195/healthz
+    - title: How is it made?
+      say: Most of it is ready-made. You only write what to answer. Look at the part that decides.
+      run: sed -n '12,28p' examples/exporter.py
+      parts:
+      - ['sed -n ''12,28p'' FILE', show lines 12 to 28 of a file]
+      - ['class Handler(...):', a **class** is a bundle of functions that belong together. This one handles visitors]
+      - ['def do_GET(self):', runs each time someone asks for a page. `self` is this one visitor]
+      - [global requests_total, I want to change the counter from outside this function]
+      - [if self.path, '... elif ... else == which page do they want? `elif` means "or else, if"']
+      see: 'One counter that goes up, and three answers: `/healthz`, `/metrics`, and 404 for everything else.'
     - title: Are you okay?
       say: Kubernetes asks this every few seconds, and restarts the program when it gets no answer.
       run: curl -s -w 'status %{http_code}\n' localhost:8195/healthz
       parts:
       - [/healthz, 'the usual address for "are you okay?"']
+      - ['-w ''status %{http_code}\n''', also print the number that says how it went]
       see: '`ok` and `status 200`.'
     - title: How busy are you?
       say: '![Users, Kubernetes and Prometheus each ask the same service for something different.](img/py-service.svg)'
@@ -706,6 +845,19 @@ lessons:
         - Deletes a phase
         answer: 0
         why: One label at a time, like folders.
+    - title: Look one level deeper
+      say: A pod can hold more than one container, so there's a list inside each pod. That means a loop inside a loop.
+      run: |-
+        cat data/pods.json | python3 -c '
+        import json, sys
+        for p in json.load(sys.stdin)["items"]:
+            for c in p["spec"]["containers"]:
+                print(p["metadata"]["name"], "uses", c["image"])
+        '
+      parts:
+      - ['for c in p["spec"]["containers"]:', 'for each pod, go through its own list of containers']
+      - ['c["image"]', the image (the packed app) of that container]
+      see: One line for each container. The part behind the last `:` is the version, called the **tag**.
     - title: Now your real cluster
       say: The same thing, but with what's running at your home right now.
       run: kubectl get pods -A -o json | python3 examples/podreport.py

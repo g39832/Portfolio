@@ -62,13 +62,6 @@ lessons:
         note: Both are Linux machines. Look at the OS-IMAGE and KERNEL-VERSION columns.
       - title: This lab's own Linux
         cmd: "cat /etc/os-release | head -4; echo; uname -a"
-    sources:
-      - title: The Linux command line for beginners (Ubuntu tutorial)
-        url: https://ubuntu.com/tutorials/command-line-for-beginners
-      - title: Filesystem Hierarchy Standard (what /etc, /var... are for)
-        url: https://refspecs.linuxfoundation.org/FHS_3.0/fhs/index.html
-      - title: The Linux Command Line, free book by William Shotts
-        url: https://linuxcommand.org/tlcl.php
     quiz:
       - q: Which command tells you what folder you're in?
         choices: [pwd, ls, cd]
@@ -84,8 +77,18 @@ lessons:
         why: The a stands for all.
     tasks:
       - mission: Who am I, where am I?
+        learn: |
+          - `whoami`: prints your user name, and nothing else
+          - `>`: puts the answer in a file instead of on the screen. So `pwd > answers/here.txt` saves where you are
+          - `answers/` is a folder that's already in this lab. If it's ever gone, `mkdir -p ~/answers` makes it again
+
+          For the bonus: `id` shows your user and your groups, and `ps aux` shows every running program.
       - mission: Make a folder for your projects
+        learn: |
+          `mkdir` makes a folder. With `-p` it also makes the folders above it that don't exist yet: `mkdir -p ~/shop/fruit/apples` makes all three.
       - mission: Find every .conf file
+        learn: |
+          You know `find` and `>`. Put them together: first the search, then `> answers/confs.txt`.
       - mission: A shortcut to the log
 
   - id: reading
@@ -166,13 +169,6 @@ lessons:
       - `head` shows the start, `tail` the end; `-n N` picks how many lines.
       - `tail -f` follows a file live; Ctrl+C stops it.
       - `wc -l` counts lines, which is often the quickest answer to "how many?".
-    sources:
-      - title: The Linux Command Line, free book by William Shotts (chapter 3, Exploring the system)
-        url: https://linuxcommand.org/tlcl.php
-      - title: Ubuntu, the Linux command line for beginners
-        url: https://ubuntu.com/tutorials/command-line-for-beginners
-      - title: less(1) manual page
-        url: https://man7.org/linux/man-pages/man1/less.1.html
     quiz:
       - q: Something just broke on a server. Which command shows the most recent lines of its log?
         choices: [tail /var/log/app.log, head /var/log/app.log, cat /var/log/app.log, wc /var/log/app.log]
@@ -188,6 +184,8 @@ lessons:
         why: Count with wc, -l for lines.
     tasks:
       - title: The five latest requests
+        learn: |
+          Two pieces from before: `tail -3 FILE` shows the last 3 lines, and `> FILE` saves the answer in a file.
         text: |
           Save the **last 5 lines** of `practice/logs/access.log` to `~/answers/last5.txt`.
         hints:
@@ -196,6 +194,8 @@ lessons:
         check: "cmp -s answers/last5.txt <(tail -5 practice/logs/access.log)"
         solve: "mkdir -p answers && tail -5 practice/logs/access.log > answers/last5.txt"
       - title: How many requests?
+        learn: |
+          `wc -l FILE` prints the number **and** the name of the file. Use a `<` and you only get the number: `wc -l < FILE`. The `<` feeds the file to the command, so it never hears the name.
         text: |
           Save the number of lines in `practice/logs/access.log` (just the number) to `~/answers/requests.txt`.
         hints:
@@ -282,13 +282,6 @@ lessons:
       - `-i` any case, `-v` non-matching, `-c` count, `-n` line numbers, `-r` whole folders, `-l` file names.
       - `^` start of line, `$` end of line, `.` any character, `\.` a real dot.
       - Quote your patterns.
-    sources:
-      - title: GNU grep manual
-        url: https://www.gnu.org/software/grep/manual/grep.html
-      - title: The Linux Command Line, free book (chapter 19, Regular expressions)
-        url: https://linuxcommand.org/tlcl.php
-      - title: grep(1) manual page
-        url: https://man7.org/linux/man-pages/man1/grep.1.html
     quiz:
       - q: What does `grep error app.log` show?
         choices: [Every line with "error" in it, The first line, How big the file is]
@@ -304,6 +297,8 @@ lessons:
         why: -r searches the whole folder, -l prints only the names of the files that matched.
     tasks:
       - title: Every request for /.env
+        learn: |
+          In `grep` a dot means "any letter". You want a real dot, so put a `\` in front: `grep '/\.env' FILE`.
         text: |
           Save every line of `practice/logs/access.log` that asks for `/.env` to `~/answers/env-probes.txt`. Then look at the first field: these are the IPs you'd block.
         hints:
@@ -364,13 +359,6 @@ lessons:
       - title: The last few requests to your real website
         cmd: "kubectl -n graysoncodes logs deploy/web --tail=200 2>/dev/null | awk '$9 ~ /^[0-9][0-9][0-9]$/ {print $9}' | sort | uniq -c | sort -rn | head; echo '(status code counts from the last 200 log lines)'"
         note: The same pipeline as in the lesson, pointed at your real nginx. Column 9 of nginx's log line is the status code.
-    sources:
-      - title: GNU grep manual
-        url: https://www.gnu.org/software/grep/manual/grep.html
-      - title: The GNU Awk User's Guide, getting started
-        url: https://www.gnu.org/software/gawk/manual/html_node/Getting-Started.html
-      - title: Bash manual, redirections
-        url: https://www.gnu.org/software/bash/manual/html_node/Redirections.html
     quiz:
       - q: What does `|` do?
         choices: [Hands one command's output to the next, Saves a file, Stops a command]
@@ -474,13 +462,6 @@ lessons:
       - The kernel uses UIDs; root is UID 0 and may do anything.
       - `id` shows your UID and groups; `/etc/passwd` lists every account.
       - `sudo` runs one command as root, with a log entry; avoid working as root.
-    sources:
-      - title: The Linux Command Line, free book (chapter 9, Permissions)
-        url: https://linuxcommand.org/tlcl.php
-      - title: passwd(5) manual page (the /etc/passwd format)
-        url: https://man7.org/linux/man-pages/man5/passwd.5.html
-      - title: Arch Wiki, sudo (what it is and how it is set up)
-        url: https://wiki.archlinux.org/title/Sudo
     quiz:
       - q: What is root's UID?
         choices: ['0', '1', '1000', '65534']
@@ -504,6 +485,8 @@ lessons:
         check: "[ \"$(tr -d ' \\n' < answers/uid.txt)\" = \"$(id -u)\" ]"
         solve: "mkdir -p answers && id -u > answers/uid.txt"
       - title: Count the service accounts
+        learn: |
+          `nologin` means: this user can't log in. In `/etc/passwd` it's the last word on the line. A `$` in `grep` means "the end of the line", so `grep 'nologin$' /etc/passwd` finds the lines that **end** in nologin. And `-c` counts them.
         text: |
           Save the number of accounts in `/etc/passwd` whose shell is `/usr/sbin/nologin` to `~/answers/nologin.txt`.
         hints:
@@ -601,13 +584,6 @@ lessons:
       - r=4, w=2, x=1; add them per audience: 644, 600, 755, 750, 700.
       - `chmod 600 f` sets all bits; `chmod u+x f` changes one.
       - On folders: r lists, w creates and deletes, x enters.
-    sources:
-      - title: chmod, GNU coreutils manual
-        url: https://www.gnu.org/software/coreutils/manual/html_node/chmod-invocation.html
-      - title: The Linux Command Line, free book (chapter 9, Permissions)
-        url: https://linuxcommand.org/tlcl.php
-      - title: chmod(1) manual page
-        url: https://man7.org/linux/man-pages/man1/chmod.1.html
     quiz:
       - q: Which number is right for an SSH private key?
         choices: ['600', '644', '755', '777']
@@ -688,13 +664,6 @@ lessons:
       - title: Who runs as which user in your cluster
         cmd: "kubectl get pods -A -o custom-columns='NS:.metadata.namespace,POD:.metadata.name,RUN-AS-USER:.spec.securityContext.runAsUser' | head -25"
         note: "<none> means the image's own default user, which is often root."
-    sources:
-      - title: chmod, GNU coreutils manual
-        url: https://www.gnu.org/software/coreutils/manual/html_node/chmod-invocation.html
-      - title: proc(5) man page (loadavg and friends)
-        url: https://man7.org/linux/man-pages/man5/proc.5.html
-      - title: Linux Journey (free, short lessons)
-        url: https://linuxjourney.com/
     quiz:
       - q: What does `chmod +x hello.sh` do?
         choices: [Lets you run the file, Deletes the file, Hides the file]
@@ -712,6 +681,10 @@ lessons:
       - mission: Lock down the key
       - mission: Your first command
       - mission: Read the load average
+        learn: |
+          `/proc/loadavg` looks like `0.42 0.35 0.30 2/310 9120`. The first number says how much work there was in the last minute. **Load** is the number of programs that want the CPU.
+
+          `cut -d' ' -f1 FILE` cuts each line at the spaces (`-d' '`) and keeps the first piece (`-f1`). You used `cut` on `/etc/passwd` in the last lessons, with a `:` instead of a space.
 
   - id: signals
     title: Starting and stopping programs
@@ -796,13 +769,6 @@ lessons:
       - `cmd &` runs in the background; `jobs`, `fg`, `bg`, and Ctrl+Z manage jobs.
       - `kill PID` sends SIGTERM (polite); `kill -9 PID` sends SIGKILL (forced, no cleanup).
       - Ctrl+C sends SIGINT; Kubernetes sends SIGTERM, then SIGKILL after a grace period.
-    sources:
-      - title: signal(7) manual page (every signal and what it does)
-        url: https://man7.org/linux/man-pages/man7/signal.7.html
-      - title: The Linux Command Line, free book (chapter 10, Processes)
-        url: https://linuxcommand.org/tlcl.php
-      - title: Kubernetes, termination of pods (SIGTERM then SIGKILL)
-        url: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-termination
     quiz:
       - q: Why is `kill -9` a last resort?
         choices: ['The process can''t clean up, so files or data may be left half-written', It restarts the computer, It needs root, It's slower than SIGTERM]
@@ -818,6 +784,11 @@ lessons:
         why: It's the polite one, SIGTERM.
     tasks:
       - title: Start and stop a background job
+        learn: |
+          Save the number right after you start it, because `$!` changes when you start something else:
+
+          - `echo $! > ~/answers/sleep.pid`: put the number in a file
+          - `kill NUMBER`: the polite stop. That's SIGTERM
         text: |
           Start `sleep 900` in the background, save its **PID** to `~/answers/sleep.pid`, then stop it with a polite SIGTERM.
         hints:
@@ -827,6 +798,8 @@ lessons:
         check: "p=$(tr -d ' \\n' < answers/sleep.pid) && [ \"$p\" -gt 1 ] 2>/dev/null && ! ps -p \"$p\" -o cmd= 2>/dev/null | grep -q 'sleep 900'"
         solve: "mkdir -p answers && sleep 900 & p=$!; echo $p > ~/answers/sleep.pid; kill $p"
       - title: Which number is SIGKILL?
+        learn: |
+          Every signal has a name and a number. `kill -l` lists them all (l for list). `kill -l KILL` gives you just the number of that one. You've already seen it: the hard stop in this lesson is `kill -9`.
         text: |
           `kill -l` lists every signal. Save the **number** of the KILL signal to `~/answers/sigkill.txt`.
         hints:
@@ -932,13 +905,6 @@ lessons:
       - `dpkg -l` lists what's installed, `dpkg -S file` finds a file's package.
       - Services are background programs run by systemd (PID 1) from unit files.
       - `systemctl status|start|stop|restart|enable name`, and `journalctl -u name` for logs.
-    sources:
-      - title: Debian Reference, package management (chapter 2)
-        url: https://www.debian.org/doc/manuals/debian-reference/ch02.en.html
-      - title: Arch Wiki, systemd (clear, works for any distro)
-        url: https://wiki.archlinux.org/title/Systemd
-      - title: systemd.service(5) manual page
-        url: https://man7.org/linux/man-pages/man5/systemd.service.5.html
     quiz:
       - q: You ran `sudo systemctl start myapp` and it works, but after a reboot it's gone. What did you forget?
         choices: [sudo systemctl enable myapp, sudo apt update, chmod +x on the unit file, journalctl -u myapp]
@@ -954,6 +920,8 @@ lessons:
         why: Like a web server or Pi-hole.
     tasks:
       - title: Who owns ls?
+        learn: |
+          `dpkg -S FILE` prints `package: file`. You only want the part in front of the `:`. You know `cut` for that: `cut -d: -f1` cuts at the `:` and keeps the first piece.
         text: |
           Save the name of the package that installed `/usr/bin/ls` (just the name) to `~/answers/ls-package.txt`.
         hints:
@@ -1042,13 +1010,6 @@ lessons:
       - `lsblk` shows disks, `df -h` shows how full each mount is.
       - `du -sh` totals a folder; `du -h --max-depth=1 | sort -h` shows where the space went.
       - When full: confirm with df, drill down with du, fix the cause.
-    sources:
-      - title: Arch Wiki, file systems (partitions, formats and mounting explained)
-        url: https://wiki.archlinux.org/title/File_systems
-      - title: The Linux Command Line, free book (chapter 15, Storage media)
-        url: https://linuxcommand.org/tlcl.php
-      - title: du, GNU coreutils manual
-        url: https://www.gnu.org/software/coreutils/manual/html_node/du-invocation.html
     quiz:
       - q: Which command tells you how full each mounted filesystem is?
         choices: [df -h, du -sh, lsblk, ls -l]
@@ -1064,6 +1025,8 @@ lessons:
         why: Mounting attaches a filesystem to a folder in the single tree.
     tasks:
       - title: Which mount holds your files?
+        learn: |
+          `findmnt -T ~` gives you a table. For only the answer, add two options: `-n` leaves out the line with the names, and `-o TARGET` only shows that column.
         text: |
           Save the **mount point** that your home folder lives on to `~/answers/mount.txt`.
         hints:
@@ -1072,6 +1035,8 @@ lessons:
         check: "[ \"$(tr -d ' \\n' < answers/mount.txt)\" = \"$(findmnt -n -o TARGET -T \"$HOME\" | tr -d ' \\n')\" ]"
         solve: "mkdir -p answers && findmnt -n -o TARGET -T ~ > answers/mount.txt"
       - title: The biggest file
+        learn: |
+          Use the last step, but look in all of `practice/`, and keep one line. Then keep only the path: `cut -d' ' -f2` cuts the line at the space and takes the second piece.
         text: |
           Find the biggest file anywhere under `practice/` and save its **path** to `~/answers/biggest.txt`.
         hints:
