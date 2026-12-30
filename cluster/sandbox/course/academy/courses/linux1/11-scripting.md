@@ -83,6 +83,22 @@ rest :: takes everything that's left
 @see
 Three people with their departments.
 
+@step A value if none is given
+`${2:-3}` means: the second argument, or 3 if there's none. So the number can be left out.
+@run
+cat > ~/work/first/longest.sh <<'X'
+#!/bin/bash
+file="$1"
+n="${2:-3}"
+sort -t, -k5,5nr "$file" | head -n "$n" | cut -d, -f2,5
+X
+bash ~/work/first/longest.sh /srv/class/data/staff.csv; echo ---; bash ~/work/first/longest.sh /srv/class/data/staff.csv 1
+---
+"${2:-3}" :: argument 2, or 3 if it's missing
+head -n "$n" :: as many lines as the variable says
+@see
+Three names with their salaries, then only one. Everything you know about pipes also works in a script.
+
 @watch kgII-YWo3Zw :: The Missing Semester, lecture 2: shell scripts :: MIT :: 0:00-17:12
 From a one-liner to a script with arguments.
 - What do $0, $#, $? and $@ hold?
@@ -145,7 +161,8 @@ Then your script behaves like `grep` and `sort`, and others can put it in a pipe
 @setup mk $W/first
 @task A tool for logs
 Write `~/work/first/top.sh`. It takes a log file, and optionally a number: `top.sh FILE [N]`. It prints the N visitors (column 1) with the most lines, as `uniq -c | sort -rn` shows them. Without a number, N is 5. With no file at all, it prints a usage line to stream 2 and ends with 2.
-@hint n="${2:-5}"
+@hint The pipeline is the "most useful line in Linux" from module 4: cut, sort, uniq -c, sort -rn, head.
+@hint n="${2:-5}", as in the last step of Start. The usage message is in step 3.
 @check
 f $W/first/top.sh; L=/srv/class/logs/access.log
 want(){ cut -d' ' -f1 $L | sort | uniq -c | sort -rn | head -$1 | awk '{print $1}'; }
@@ -213,9 +230,6 @@ X
 - `#!/bin/bash`, arguments with names, usage message with code 2.
 - `"$@"` keeps every argument whole.
 - `while IFS= read -r line; do ... done < file`.
-@books
-The Linux Command Line, chapters 24 and 32 :: https://linuxcommand.org/tlcl.php :: Required reading :: Writing your first script, and positional parameters.
-Bash Guide: parameters :: https://mywiki.wooledge.org/BashGuide :: Recommended :: Read "Parameters" and "Input and output".
 
 @lesson decisions :: Tests, loops and functions :: 50
 @goals
@@ -276,6 +290,42 @@ local :: only known inside this function
 return 1 :: the exit code of the function
 @see
 `ssh: up`, `shop: down`, `code was 1`. A function behaves like a small command.
+
+@step Go through a folder
+A loop over all files in a folder, whatever they're called.
+@run
+mkdir -p ~/work/decisions/mix && cd ~/work/decisions/mix && touch A.JPG "b c.jpg" d.txt
+for f in ./*; do
+  [[ -f "$f" ]] || continue
+  case "${f,,}" in
+    *.jpg) echo "picture: $f" ;;
+    *) continue ;;
+  esac
+done
+---
+for f in ./* :: once for each name here. f holds the name
+[[ -f "$f" ]] || continue :: if it isn't a normal file, go on with the next one
+"${f,,}" :: the name in small letters, so .JPG and .jpg are the same
+continue :: skip the rest, and go on with the next one
+@see
+`picture: ./A.JPG` and `picture: ./b c.jpg`. The quotes kept the name with the space together.
+
+@step Wait, with an end
+bash counts the seconds in the variable `SECONDS`. Use it, so a loop can't wait forever.
+@run end=$((SECONDS + 2)); while (( SECONDS < end )); do [[ -e /tmp/never ]] && break; sleep 0.5; done; [[ -e /tmp/never ]] || echo "it didn't come"
+end=$((SECONDS + 2)) :: two seconds from now
+while (( SECONDS < end )) :: as long as that time isn't reached
+[[ -e FILE ]] && break :: if the file exists, leave the loop
+@see
+After two seconds: `it didn't come`. In a script, you'd use `exit 0` in place of `break`, and `exit 1` after the loop.
+
+@step Is it a number?
+`=~` compares a text with a regular expression from module 4.
+@run for x in 42 4x2 ""; do if [[ "$x" =~ ^[0-9]+$ ]]; then echo "[$x] is a number"; else echo "[$x] isn't"; fi; done
+=~ :: does it fit this pattern? Don't put the pattern in quotes
+^[0-9]+$ :: from start to end only digits, and at least one
+@see
+Only `42` is a number. Check what people give to your script before you calculate with it.
 
 @watch YrE1Qg-Aw0Q :: If statements :: Learn Linux TV :: 1:13-22:00
 Conditions, step by step, in useful scripts.
@@ -346,13 +396,26 @@ Use `local` for all variables inside. Without it they're global, and two functio
 
 A good layout for anything longer than a screen: settings at the top, then functions, then a short `main "$@"` at the end that reads like a summary.
 
+## Lists
+A variable can hold a list of values, called an **array**:
+
+```
+names=()                      # an empty list
+names+=("web")                # add one
+names+=("data base")          # add another, with a space in it
+for n in "${names[@]}"; do echo "$n"; done
+echo "${#names[@]}"           # how many there are: 2
+```
+
+`"${names[@]}"` gives all of them, each kept whole. That's what you need if an option can be given several times: each time, add its value to the list. After that, go through the list.
+
 @lab
 @setup
 mk $W/decisions
 [ -e $W/decisions/.ready ] || { cd $W/decisions; mk in; for x in one.jpg two.JPG three.png notes.txt data.csv strange "with space.jpg"; do echo "$x" > "in/$x"; done; touch .ready; own $W/decisions; }
 @task Sort by kind
 Write `~/work/decisions/sort.sh FOLDER`. It moves pictures (`.jpg`, `.png`, in any case) into `FOLDER/pictures`, `.txt` and `.csv` into `FOLDER/texts`, and leaves all other files. Names can have spaces. Run on a folder **without** any pictures, it must not make a folder `pictures`. If FOLDER doesn't exist: a message, and code 1.
-@hint case "${f,,}" compares in small letters.
+@hint The loop from Start does most of it. In each choice of case, set a variable to pictures or texts.
 @hint Make the target folder only when you're about to move something.
 @check
 f $W/decisions/sort.sh; T=/tmp/dt; rm -rf $T; mk $T/a $T/b; touch $T/a/{1.jpg,2.PNG,"a b.JPG",x.txt,y.csv,z}; touch $T/b/{q.txt,k}
@@ -378,7 +441,7 @@ exit 0
 X
 @task Wait, but not forever
 Write `~/work/decisions/waitfor.sh FILE SECONDS`. It checks twice a second or so whether FILE exists. As soon as it does, it ends with 0. If it doesn't appear in time, it prints a message to stream 2 and ends with 1.
-@hint A loop with a counter, and exit 0 inside it.
+@hint It's the waiting loop from Start, with $1 and $2 in it, exit 0 inside and exit 1 after it.
 @timeout 40
 @check
 f $W/decisions/waitfor.sh; rm -f /tmp/wf; (sleep 1.2; touch /tmp/wf) & s=$SECONDS; st 'bash ~/work/decisions/waitfor.sh /tmp/wf 6' >/dev/null 2>&1 || no "The file appeared after a second, and the script said no."
@@ -435,9 +498,6 @@ X
 - `if` looks at an exit code. `[[ ]]` for text and files, `(( ))` for numbers.
 - Every loop that waits needs an end.
 - Functions with `local`, and a `main` at the bottom.
-@books
-The Linux Command Line, chapters 26 to 33 :: https://linuxcommand.org/tlcl.php :: Required reading :: Top-down design, if, while, case and for. One chapter a day is enough.
-Bash Guide: tests and conditionals :: https://mywiki.wooledge.org/BashGuide :: Recommended :: With the reasons behind each rule.
 
 @lesson robust :: Scripts you can trust :: 50
 @goals
@@ -490,6 +550,16 @@ grep -qxF X || echo X >> :: only add the line if it isn't there. -x whole line, 
 mkdir -p, ln -sfn :: these don't mind if it's done already
 @see
 One line after three rounds, and no errors.
+
+@step Take a path apart
+A script is often given a full path, and needs only a part of it.
+@run p="/srv/class/reports/2026 final"; dirname "$p"; basename "$p"; echo "${p##*/}"; echo "${p##* }"; x="91%"; echo "${x%\%}"
+dirname, basename :: the folder part, and the last part
+${p##*/} :: cut everything up to the last / from the front
+${p##* } :: cut everything up to the last space from the front
+${x%\%} :: cut one percent sign from the end
+@see
+`/srv/class/reports`, `2026 final`, the same again, then `final`, and `91`. With these you can pack a folder from its parent: `tar -czf out.tar.gz -C "$(dirname "$p")" "$(basename "$p")"`.
 
 @watch kgII-YWo3Zw :: The Missing Semester, lecture 2: a script with errors, and how to find them :: MIT :: 12:23-17:12
 A script that handles files that might not have what it looks for.
@@ -554,7 +624,8 @@ mk $W/robust /srv/notes; [ -e /srv/notes/a.txt ] || echo one > /srv/notes/a.txt;
 @task A backup you can trust
 Write `~/work/robust/backup.sh SOURCE TARGETDIR`. It packs SOURCE into `TARGETDIR/backup-YYYY-MM-DD.tar.gz` (today's date). It creates TARGETDIR if needed. If SOURCE doesn't exist, it ends with a code other than 0, and leaves **nothing** in TARGETDIR. It writes to a temporary file first and then moves it. Running it twice on one day is fine. Its paths may have spaces. Afterwards there's exactly one file for today, and nothing temporary.
 @hint Check the source before you make anything. Put the temporary file into TARGETDIR.
-@hint A trap removes the temporary file if something fails.
+@hint A trap removes the temporary file if something fails: trap 'rm -f "$tmp"' EXIT.
+@hint dirname and basename, as in the last step of Start, let tar pack SOURCE with a short path.
 @check
 f $W/robust/backup.sh; T="/tmp/bk t"; rm -rf "$T"; mkdir -p "$T"; chown student "$T"; D=$(date +%F); mk "$T/my src"; echo hi > "$T/my src/file one"; own "$T"
 st 'bash ~/work/robust/backup.sh "/tmp/bk t/my src" "/tmp/bk t/out"' >/dev/null 2>&1 || no "It fails with a good source (with spaces in the paths)."
@@ -648,9 +719,6 @@ X
 - `set -euo pipefail`, and still check the important steps.
 - mktemp, `trap ... EXIT`, then `mv` into place.
 - Describe the state you want, and the script can run twice.
-@books
-BashPitfalls :: https://mywiki.wooledge.org/BashPitfalls :: Required reading :: Read the first 15. You'll recognise your own scripts.
-Google's shell style guide :: https://google.github.io/styleguide/shellguide.html :: Recommended :: How a large company writes shell, and when it stops using it.
 
 @lesson debug :: Finding mistakes :: 45
 @goals
@@ -703,7 +771,7 @@ It stops at `08`: *value too great for base*. A number with a 0 in front is read
 * A date with a leading zero in a calculation
 - cron
 - The weather
-= Write $((10#$day)) to force the normal counting.
+= Write $((10#$day)) to force the normal counting: 10# means "in tens". Try it: echo $((10#08 + 1)) prints 9.
 
 @step Write a test
 A few lines that prove it works, and keep proving it.
@@ -718,7 +786,8 @@ exit "${fail:-0}"
 X
 bash ~/work/test.sh; echo "code $?"
 ---
-ok NAME RESULT EXPECTED :: compare, and say which one failed
+ok NAME RESULT EXPECTED :: a function: compare, and say which one failed
+"${fail:-0}" :: the value of fail, or 0 if it was never set
 @flags fails
 @see
 Two *ok*, one *FAIL* with what was expected and what came out, and `code 1`. That's all a test is.
@@ -801,7 +870,7 @@ touch $W/debug/.ready; own $W/debug; }
 @task Four mistakes
 `~/work/debug/invoice.sh` should add up a file such as `march invoice.csv` and print `large invoice` and `total: 115`. It has four mistakes. Find and repair them.
 @hint Run shellcheck first. It finds three of them.
-@hint 08 is the fourth. $((total + 10#$price))
+@hint 08 is the fourth, the same trap as in Start. $((total + 10#$price))
 @check
 o="$(st 'bash ~/work/debug/invoice.sh ~/work/debug/"march invoice.csv" 2>&1')"; [ "$o" = "$(printf 'large invoice\ntotal: 115')" ] || no "It prints: $o"
 printf 'a,1\nb,2\n' > /tmp/i2; [ "$(st 'bash ~/work/debug/invoice.sh /tmp/i2 2>&1')" = "total: 3" ] || no "For a small invoice of 1 and 2, it doesn't print only: total: 3"
@@ -878,9 +947,6 @@ X
 - Reproduce, read, make it smaller, one guess at a time, then a test.
 - `bash -n`, `shellcheck`, `bash -x`.
 - More than 100 lines, or nested data: use Python.
-@books
-MIT Missing Semester: debugging and profiling :: https://missing.csail.mit.edu/2020/debugging-profiling/ :: Required reading :: The part on debugging, with its exercises.
-ShellCheck wiki :: https://www.shellcheck.net/wiki/ :: Reference :: Look up the number of each warning you get.
 
 @solo A disk watcher
 Write `~/work/solo/diskwatch.sh LIMIT < table`. It reads lines like `/srv/data 91%` from standard input (path, a space, percent) and prints `WARN PATH PERCENT` for each at or above LIMIT, in the given order. It ends with 0 if there was none, with 1 if there was at least one, and with 2 (usage message to stream 2) if LIMIT is missing or isn't a whole number. Paths may have spaces. `shellcheck` must be satisfied.

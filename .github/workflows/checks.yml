@@ -63,6 +63,8 @@ jobs:
           for p in server.PROBLEMS: print('::error::' + p)
           print(len(server.LESSONS), 'lessons OK')
           sys.exit(1 if server.PROBLEMS else 0)"
+      - name: Nothing is asked before it's taught
+        run: python ../test-taught.py
 
   manifests:
     runs-on: ubuntu-latest

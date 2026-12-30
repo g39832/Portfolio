@@ -54,12 +54,12 @@ Make a copy of `auth.log` that may be shared: `~/work/hw2/shared.log`. In every 
 Good engineers build small tools for themselves. Make three, and make them available in every new shell. All of them must handle names with spaces.
 @setup mk $W/hw3 $U/bin
 @task A place for your tools
-Every new interactive shell must have `~/bin` in its PATH, exactly once, however often `.bashrc` is read again with `source`.
+Every new interactive shell must have `~/bin` in its PATH, exactly once, however often `.bashrc` is read again with `source`. If an earlier lab made you add a line for `~/bin`, replace that line.
 @check
 p="$(st 'env -i HOME=$HOME TERM=dumb PATH=/usr/bin:/bin bash -ic "source ~/.bashrc; source ~/.bashrc; echo P=\$PATH" 2>/dev/null' | sed -n 's/^P=//p')"
 n=$(tr ':' '\n' <<<"$p" | sed 's:/$::' | grep -cx "$U/bin"); [ "$n" = 1 ] || no "After reading .bashrc three times, ~/bin is in PATH $n times."
 @solve
-printf '%s\n' 'case ":$PATH:" in *":$HOME/bin:"*) ;; *) PATH="$HOME/bin:$PATH" ;; esac' >> ~/.bashrc
+sed -i '/HOME\/bin/d' ~/.bashrc; printf '%s\n' 'case ":$PATH:" in *":$HOME/bin:"*) ;; *) PATH="$HOME/bin:$PATH" ;; esac' >> ~/.bashrc
 @task extract
 `extract FILE` unpacks a `.tar.gz`, `.tar` or `.gz` file into the current folder (for `.gz`: `name.gz` becomes `name`, and the original stays). For anything else, it prints a message to stream 2 and ends with code 1.
 @check
@@ -449,7 +449,7 @@ printf "Host $N2\n    HostName localhost\n    User guest-$N2\n    StrictHostKeyC
 @project A server you'd be proud of
 Everything from this course, in one piece: take an empty server and turn it into a small, safe home for a web service. It runs by itself, repairs itself, backs itself up, and someone else could take it over from your notes.
 @brief
-A small bakery called **Morning Loaf** wants to show its opening hours and take orders by a simple web address. You're the only technical person. There's no checklist of commands here, only what the owner needs. How you do it is up to you, as long as every goal is met.
+A small bakery called **Morning Loaf** wants to show its opening hours and take orders by a simple web address. You're the only technical person. There's no checklist of commands here, only what the owner needs. How you do it is up to you, as long as every goal is met. The small web server from the lesson *Writing your own service* is all you need for the page.
 
 Build it on your campus server first. Then, if you like, build it again on a real machine in your homelab, and note what was different. That second time is worth more than the first.
 
@@ -536,6 +536,7 @@ printf '[Unit]\nDescription=Check Morning Loaf every 5 minutes\n[Timer]\nOnCalen
 sudo systemctl daemon-reload; sudo systemctl enable --now loaf-check.timer 2>/dev/null
 @task Safe from outside
 SSH takes keys only and no root, and `sshd -t` is satisfied. No file or folder under `/srv/loaf`, `/etc/systemd/system`, `/usr/local/bin` or `/var/backups/loaf` can be written by everyone.
+@early
 @check
 c="$(sshd -T 2>/dev/null)" || no "sshd's settings have a mistake."; grep -qx 'passwordauthentication no' <<<"$c" && grep -qx 'permitrootlogin no' <<<"$c" || no "SSH still allows passwords, or root."
 f /srv/loaf/site /var/backups/loaf; x="$(find /srv/loaf /etc/systemd/system /usr/local/bin /var/backups/loaf ! -type l -perm -o+w | head -3)"; [ -z "$x" ] || no "Everyone can write to: $x"

@@ -22,6 +22,8 @@ DNS :: the system that turns names into addresses
 @step My address
 `-br` is the short form.
 @run ip -br addr; ip route
+ip -br addr :: the addresses of this machine, one line for each network card
+ip route :: where its traffic goes
 lo :: the machine itself, 127.0.0.1
 eth0 :: the network card
 default via :: the gateway: where everything goes that isn't local
@@ -31,7 +33,8 @@ default via :: the gateway: where everything goes that isn't local
 @step Who's listening?
 One line for each open door.
 @run sudo ss -tlnp
--t :: TCP
+ss :: list network connections
+-t :: TCP, the kind of connection that web and SSH use
 -l :: only those that listen
 -n :: numbers, not names
 -p :: which program
@@ -57,10 +60,21 @@ Is a port open? And what does a web server say?
 @run nc -zv -w2 127.0.0.1 22; nc -zv -w2 127.0.0.1 81; curl -sI -m 5 http://deb.debian.org | head -3
 nc -zv :: only try to connect, and tell me
 -w2 :: give up after two seconds
-curl -sI :: show only the headers of the answer
+curl :: ask a web server, from the command line
+-s :: quiet, without a progress bar
+-I :: show only the headers: facts about the answer, not the page itself
+-m 5 :: give up after 5 seconds
 @flags fails
 @see
 Port 22 *open* or *succeeded*, port 81 *refused*, and `HTTP/1.1 200 OK` or a redirect.
+
+@step Headers and page together
+`-i` shows both. Look at your own little web server for a moment.
+@run cd /srv/class/site; python3 -m http.server 8901 --bind 127.0.0.1 > /dev/null 2>&1 & sleep 1; curl -si localhost:8901 | tr -d '\r'; sudo ss -tlnp | grep 8901; kill $!
+curl -i :: show the headers, an empty line, and then the page
+tr -d '\r' :: headers end in \r, so take it away
+@see
+First lines such as `Server:` and `Content-type:`, each with a name and a value. Then the page. The last line shows the program on port 8901, with its PID.
 
 @watch wHfIFZlDxtU :: The ip command :: Learn Linux TV :: 2:38-16:43
 Addresses, links and routes with one tool.
@@ -124,12 +138,13 @@ pgrep -f bin/mystery-web >/dev/null || { setsid su nweb -s /bin/bash -c 'exec py
 @task The hidden web server
 A web server of the user `nweb` is listening on this machine. Find its port, and save it in `~/work/netview/port.txt`. Then read the **header** `X-Campus-Code` of its answer, and save the value in `~/work/netview/code.txt`.
 @hint sudo ss -tlnp shows ports with their programs. ps shows the user of a PID.
-@hint curl -i shows the headers too.
+@hint curl -i localhost:PORT shows the headers too. You want the value behind X-Campus-Code.
 @check is $W/netview/port.txt 8437; is $W/netview/code.txt heron-52
 @solve sudo ss -tlnp | grep -o '127.0.0.1:8437' | cut -d: -f2 > ~/work/netview/port.txt; curl -si localhost:8437 | tr -d '\r' | awk '/X-Campus-Code/{print $2}' > ~/work/netview/code.txt
 @task A name of your own
 Make the name `shop.campus` lead to `127.0.0.1` on this server.
-@hint Which file does the system read before it asks DNS?
+@hint The system reads /etc/hosts before it asks DNS. A line there has an address, a space, and a name.
+@hint Add the line with sudoedit, or with echo and sudo tee -a.
 @check [ "$(getent ahostsv4 shop.campus | awk 'NR==1{print $1}')" = 127.0.0.1 ] || no "shop.campus doesn't lead to 127.0.0.1 yet."
 @solve echo '127.0.0.1 shop.campus' | sudo tee -a /etc/hosts >/dev/null
 @task Refused, or silent?
@@ -176,9 +191,6 @@ Three addresses: `127.0.0.1:22`, `127.0.0.1:2`, `192.0.2.1:22`. Try each with `n
 - `ip -br a`, `ip route`, `ss -tlnp`, `getent hosts`.
 - `127.0.0.1` is only for this machine, `0.0.0.0` for everyone.
 - Refused: look at the service. Timeout: look at the way there.
-@books
-The Linux Command Line, chapter 16 :: https://linuxcommand.org/tlcl.php :: Required reading :: Networking.
-LPI 102, topic 109 :: https://learning.lpi.org/en/learning-materials/102-500/ :: Recommended :: Networking fundamentals.
 
 @lesson ssh :: SSH and keys :: 55
 @goals
@@ -198,7 +210,12 @@ tunnel :: carry other traffic through an SSH connection
 Ed25519 is the modern kind. On your own computer, give it a passphrase. Here we leave it empty, for practice.
 @run mkdir -p ~/.ssh && chmod 700 ~/.ssh; [ -e ~/.ssh/id_ed25519 ] || ssh-keygen -q -t ed25519 -N '' -C 'campus practice' -f ~/.ssh/id_ed25519; ls -l ~/.ssh; cat ~/.ssh/id_ed25519.pub
 -t ed25519 :: the kind of key
+ssh-keygen :: make a pair of keys
 -N '' :: no passphrase. Only for this exercise
+-C 'campus practice' :: a comment, so you know later which key it is
+-f FILE :: where to save it
+-q :: quiet
+[ -e FILE ] || :: only if there's no such file yet
 .pub :: the public half
 @see
 Two files. The private one is `-rw-------`. The public one is a single short line that anyone may see.
@@ -206,7 +223,10 @@ Two files. The private one is `-rw-------`. The public one is a single short lin
 @step Put the lock on the door
 The server is this same machine, for practice, with the user maria.
 @run id maria >/dev/null 2>&1 || sudo useradd -m -s /bin/bash maria; sudo install -d -m 700 -o maria -g maria /home/maria/.ssh; sudo install -m 600 -o maria -g maria ~/.ssh/id_ed25519.pub /home/maria/.ssh/authorized_keys; ssh -o StrictHostKeyChecking=accept-new maria@localhost 'whoami; hostname'
+install -d -m 700 -o maria -g maria :: make a folder with this mode, owner and group
+install -m 600 ... :: copy a file, with this mode, owner and group
 authorized_keys :: the locks that are on this account
+-o ... :: set an option of ssh for this one time
 accept-new :: remember a server you've never met, but refuse one that changed
 ssh USER@HOST 'command' :: run one command there and come back
 @see
@@ -239,6 +259,16 @@ The uptime. `scp`, `rsync` and `git` use the same short name.
 -v :: tell me everything. -vvv tells even more
 @see
 Connecting, offering a key, server accepts, authenticated. If it fails, the last of these lines shows how far it got.
+
+@step The server's own settings
+The server program is called `sshd`. It can check its settings, and tell you which ones count.
+@run sudo sshd -t && echo "no mistakes"; sudo sshd -T | grep -e '^passwordauth' -e '^permitroot'; ls /etc/ssh/sshd_config.d; sudo journalctl -u ssh -n 3 --no-pager
+sshd -t :: test the settings. No output means that all is well
+sshd -T :: print every setting that really counts now
+/etc/ssh/sshd_config.d :: the folder for your own changes, as files that end in .conf
+journalctl -u ssh :: the server's log. It says why a login was refused
+@see
+`no mistakes`, two settings, perhaps an empty folder, and the last lines of the log.
 
 @watch YS5Zh7KExvE :: OpenSSH for absolute beginners :: Learn Linux TV :: 9:36-60:40
 The complete guide: connecting, the config file, keys, and agents. Long and worth it. Split it over two evenings.
@@ -301,6 +331,7 @@ mk $W/ssh; for u in maria courier; do id $u >/dev/null 2>&1 || useradd -m -s /bi
 @task A new door
 Set up a login with your key for the user `courier`. In your `~/.ssh/config`, make the short name `parcel` for it, so that `ssh parcel whoami` prints `courier` without asking anything.
 @hint The steps are the same as for maria. Mind the owner and permissions of courier's .ssh.
+@hint In the config, a line StrictHostKeyChecking accept-new under Host parcel stops the question at the first visit.
 @check
 o="$(st 'ssh -o BatchMode=yes parcel whoami 2>&1' | tail -1)"; [ "$o" = courier ] || no "ssh parcel whoami says: $o"
 @solve
@@ -318,7 +349,8 @@ systemctl show ssh -p ActiveState --value | grep -q active && [ "$(sshd -T | awk
 @solve sudo chmod 755 /home/ruth
 @task Harden it
 On this server, allow **no** passwords over SSH, and no login for root. Use a drop-in in `/etc/ssh/sshd_config.d/`, test it, and reload.
-@hint sudo sshd -T | grep -e passwordauth -e permitroot shows what counts.
+@hint The reading has both lines. Write them into a file such as 10-local.conf with sudo tee.
+@hint sudo sshd -t, then sudo systemctl reload ssh. sudo sshd -T | grep -e passwordauth -e permitroot shows what counts.
 @check
 c="$(sshd -T 2>/dev/null)" || no "sshd's settings have a mistake: sudo sshd -t"
 grep -qx 'passwordauthentication no' <<<"$c" || no "Passwords are still allowed."
@@ -365,9 +397,6 @@ m="$(st 'ssh -o BatchMode=yes -o PubkeyAuthentication=no -o StrictHostKeyCheckin
 - The public key goes on servers. The private one stays with you, with a passphrase.
 - `~/.ssh` 700, keys 600, and a home folder that others can't write to.
 - Change sshd: test, reload, second window, and only then close the first.
-@books
-OpenSSH manual pages :: https://www.openssh.com/manual.html :: Required reading :: ssh_config: Host, ProxyJump and IdentityFile. sshd_config: the options used above.
-MIT Missing Semester: remote machines :: https://missing.csail.mit.edu/2020/command-line/ :: Recommended :: With exercises for your own computer.
 
 @lesson transfer :: Moving data :: 40
 @goals
@@ -385,6 +414,7 @@ bandwidth :: how much fits through the line per second
 @step One file over SSH
 scp works like cp, with a server in front of the path.
 @run id maria >/dev/null 2>&1 || sudo useradd -m -s /bin/bash maria; [ -e ~/.ssh/id_ed25519 ] || { mkdir -p -m 700 ~/.ssh; ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519; }; sudo install -d -m 700 -o maria -g maria /home/maria/.ssh; sudo install -m 600 -o maria -g maria ~/.ssh/id_ed25519.pub /home/maria/.ssh/authorized_keys; scp -q -o StrictHostKeyChecking=accept-new /srv/class/text/poem.txt maria@localhost:poem.txt && ssh maria@localhost ls -l poem.txt
+the long first part :: makes a key if you have none, and puts it on maria's account, as in the last lesson
 scp FILE USER@HOST:PATH :: copy it there. Without a leading / it's counted from their home
 @see
 The first part only makes sure your key works. Then the file is listed on the "other" server.
@@ -417,6 +447,22 @@ text :: the folder text
 --delete :: remove in the target what's missing in the source
 @see
 *deleting old.txt*, first only as a plan. After the real run, it's gone.
+
+@step Leave something out
+`--exclude` works as it does with tar.
+@run cd ~/work/transfer && rm -rf c && rsync -a --exclude=css /srv/class/site/ c/ && find c
+--exclude=css :: don't copy anything called css
+@see
+`c` and `c/index.html`, without the folder `css`.
+
+@step Compare the contents
+By default, rsync only looks at size and time. With `-c` it reads the files.
+@run cd ~/work/transfer && rm -rf d && cp -a /srv/class/text d && sed -i 's/One/Two/' d/poem.txt && touch -r /srv/class/text/poem.txt d/poem.txt && touch -r /srv/class/text d; rsync -ani /srv/class/text/ d/; echo ---; rsync -anci /srv/class/text/ d/
+touch -r A B :: give B the same time as A, so the change is hidden. Here for the file and for its folder
+-i :: show one line for each difference
+-c :: compare the contents, by checksum
+@see
+Nothing for the first one: same size, same time. Then a line with `poem.txt`. `diff -r` would find it as well.
 
 @watch KG78O53u8rY :: File transfers made easy with rsync :: Learn Linux TV
 Local, remote, dry runs and backups.
@@ -463,6 +509,16 @@ tar -C /srv -czf - site | ssh server 'tar -C /srv -xzf -'
 - `sha256sum` on both sides, for single files.
 - For a database: restore it, and ask it something. A file copied from a **running** database is often useless, because it changed during the copy. Use its own dump tool.
 
+## Run a script there, without copying it
+You can send a script through ssh. The other side starts bash, and bash reads the script from the connection:
+
+```
+ssh maria@localhost bash -s < check.sh
+ssh maria@localhost bash -s -- one two < check.sh
+```
+
+`-s` means: read the commands from the input. What comes after `--` are the arguments for the script. Nothing is saved on the other machine.
+
 @lab
 @setup
 mk $W/transfer
@@ -479,8 +535,8 @@ cd $W/transfer; [ ! -e live/site ] || no "You copied the folder itself. Mind the
 The folders `~/work/transfer/left` and `~/work/transfer/right` should be the same, but one file has other contents, with the same size and time. Save its path inside the folder in `~/work/transfer/differs.txt`.
 @setup
 [ -e $W/transfer/left ] || { mk $W/transfer/left/x/y; cd $W/transfer; for i in 1 2 3 4 5 6; do echo "file $i" > left/x/f$i; done; echo "file 7" > left/x/y/f7; cp -a left right; echo "file 9" > right/x/y/f7; touch -r left/x/y/f7 right/x/y/f7; own $W/transfer; }
-@hint By default, rsync only looks at size and time.
-@hint rsync -anc -i left/ right/, or diff -rq
+@hint By default, rsync only looks at size and time. The last step of Start shows what helps.
+@hint rsync -anci left/ right/
 @check is $W/transfer/differs.txt x/y/f7
 @solve cd ~/work/transfer; rsync -anc --out-format='%n' left/ right/ | grep -v '/$' > differs.txt
 
@@ -523,9 +579,6 @@ The folders `~/work/transfer/left` and `~/work/transfer/right` should be the sam
 - `rsync -avn` first, then without `-n`.
 - A slash at the end means "the contents of".
 - A mirror isn't a backup. 3 copies, 2 kinds, 1 elsewhere.
-@books
-rsync(1) :: https://download.samba.org/pub/rsync/rsync.1 :: Required reading :: The parts USAGE, "-a", "--delete" and FILTER RULES (only the beginning).
-The Linux Command Line, chapter 18 :: https://linuxcommand.org/tlcl.php :: Recommended :: Synchronising files and directories.
 
 @lesson troubleshoot :: Finding a fault, step by step :: 55
 @goals
@@ -545,6 +598,7 @@ postmortem :: a written account of a fault, without blame
 A small set of commands that you always run first, in the same order.
 @run uptime; free -h | sed -n 2p; df -h / | tail -1; systemctl --failed --no-pager | head -3; sudo journalctl -p err --since "15 min ago" --no-pager | tail -3
 uptime :: busy? restarted lately?
+sed -n 2p :: only line 2, so without the heading
 free, df :: memory, disk
 --failed :: services that are down
 -p err --since :: new errors
@@ -555,7 +609,9 @@ Five answers in five seconds. Most days one of them already points the way.
 For a website that doesn't answer, go from the bottom to the top.
 @run h=deb.debian.org; getent hosts $h | head -1; ip route | head -1; nc -zv -w3 $h 80 2>&1 | tail -1; curl -s -o /dev/null -m 5 -w 'status %{http_code}, %{time_total}s\n' http://$h/
 getent :: does the name work?
+ip route :: is there a way out?
 nc -zv :: does the port answer?
+-o /dev/null :: throw the page itself away
 curl -w :: what does the program say, and how fast?
 @see
 A name, a route, an open port, a status. The first step that fails is where you look.
@@ -573,6 +629,14 @@ On your campus server, whatever you've done today. On a real one, often the answ
 - Find the cause first
 - Wait for a colleague
 = Stop the pain first. But keep the logs of the broken version.
+
+@step Check a settings file
+Many programs keep their settings as **JSON**: names and values in quotes, inside braces. One comma too many, and the program won't start. Python can check it.
+@run echo '{"port": 80, "name": "shop",}' > ~/work/try.json; python3 -m json.tool ~/work/try.json; echo '{"port": 80, "name": "shop"}' > ~/work/try.json; python3 -m json.tool ~/work/try.json
+python3 -m json.tool FILE :: read this JSON file, print it nicely, or say where the mistake is
+@flags fails
+@see
+First a complaint, with the line and the place of the mistake: there's a comma after the last item. Then the repaired one, neatly printed.
 
 @watch KZ8oEh3dTfw :: Linux troubleshooting: network tools :: Red Hat Enterprise Linux :: 40:29-55:00
 Two Red Hat engineers work through real tools. The full video is four hours of cases, for later.
@@ -657,7 +721,8 @@ setsid python3 /opt/kiosk/old-test.py >/dev/null 2>&1 </dev/null &
 systemctl daemon-reload; systemctl enable kiosk 2>/dev/null; systemctl start kiosk 2>/dev/null; touch $W/trouble/.ready; own $W/trouble; }
 @task Three faults in a row
 Read `~/work/trouble/README`. The kiosk doesn't work, and behind each fault there's another. Repair them all. Don't change `/opt/kiosk/kiosk.py`, and don't run it as root.
-@hint journalctl -u kiosk -n 10. JSON doesn't allow a comma after the last item.
+@hint Start with systemctl status kiosk and sudo journalctl -u kiosk -n 10. The first fault is in the settings file.
+@hint sudo python3 -m json.tool /etc/kiosk/kiosk.json. JSON doesn't allow a comma after the last item.
 @hint Address already in use: who's sitting on port 8611? sudo ss -tlnp
 @hint A 500 comes from the program itself. Its log says which file. Which user is it running as?
 @check
@@ -721,9 +786,6 @@ X
 - What exactly, what still works, what has changed, cut in half.
 - Stop the pain first, then find the cause.
 - Write it down, without blame.
-@books
-Google SRE book: effective troubleshooting :: https://sre.google/sre-book/effective-troubleshooting/ :: Required reading :: Chapter 12. Read all of it. You now know enough to enjoy it.
-Google SRE book: postmortem culture :: https://sre.google/sre-book/postmortem-culture/ :: Recommended :: Why no blame isn't softness, but engineering.
 
 @solo The night shift
 At night, `~/work/solo/sync.sh` should make `~/work/solo/mirror` an exact copy of the folder `outbox` in the home of the user `night` (over SSH, with your key, as `night@localhost`), without `*.part` files. But the login doesn't work yet, and the script has mistakes. Repair both, and run the script. If the login fails, the script must end with a code other than 0 and leave the mirror alone.

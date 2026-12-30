@@ -13,20 +13,35 @@ Where Linux came from, what its parts are, and how to talk to it and ask it for 
 @big Linux is a free operating system that runs most of the world's servers. Its ideas come from Unix, made in 1969.
 @like A family recipe. Unix wrote it, many people cooked from it, and Linux is the version anyone may copy, change and share.
 @words
+operating system :: the main software of a computer. It starts first and runs all other programs. Windows, Android and macOS are others
+file :: a piece of saved text or data, with a name
+folder :: a place that holds files, and other folders
 Unix :: the operating system from Bell Labs (1969) that Linux copies its ideas from
 Linux :: a free system that behaves like Unix, started by Linus Torvalds in 1991
 server :: a computer whose job is to answer other computers
 source code :: the text a programmer writes, before it becomes a program
 open source :: software whose source code anyone may read, change and share
 
-@step Meet your server
-This course has its own Linux server, called **campus**. It's yours. You can break it, and get a new one with one command.
+@step What you're looking at
+You don't need to know anything yet. Next to this text is a black window, the **terminal**. You type a line of text there and press **Enter**, and the computer answers with text. Such a line is called a **command**.
 
-Ask it what it's running.
+The computer that answers isn't the one in front of you. It's a **server** made for this course, called **campus**, and it's all yours.
+
+Click into the terminal, type `date` and press Enter. Or press **Run** here, which types it for you.
+@run date
+date :: print the date and time
+@see
+A line with today's date and the time. Below it, the terminal waits for your next command. The time may be off by some hours, because servers often use the world's standard time (UTC).
+
+@step Meet your server
+Your server runs a system called Linux. You can't hurt anything outside of it, so try things out. If a command goes wrong or never ends, hold the **Ctrl** key and press **C**. That stops it.
+
+A **file** is a piece of saved text or data with a name. This one says which Linux your server runs.
 @run cat /etc/os-release | head -4
 cat :: print a file on the screen
-/etc/os-release :: the file where a Linux system writes its own name
-| head -4 :: only show the first 4 lines
+/etc/os-release :: a file. The part in front of the last `/` is the folder it's in
+| :: a pipe. It hands the text on to the next command
+head -4 :: only show the first 4 lines
 @see
 The name **Debian GNU/Linux** and a version number. Debian is one kind of Linux.
 
@@ -34,6 +49,7 @@ The name **Debian GNU/Linux** and a version number. Debian is one kind of Linux.
 Now ask for the name of the system's core.
 @run uname -s && uname -r
 uname :: print the system's name
+-s and -r :: a word with a dash is an **option**: it says how you want the command to work
 -s :: the name of the core
 -r :: its version (release)
 && :: then do the next one, if the first worked
@@ -51,6 +67,44 @@ The class folder has a short text about the people who made Unix. Read it.
 /srv/class :: a folder of files made for this course
 @see
 Three short paragraphs. Look for the line about garden hose. You'll use that idea every day.
+
+@step Ask for your server's name
+Every Linux system has a name on the network. It's called its **hostname**.
+@run hostname
+hostname :: print the name of this machine
+@see
+One word: `campus`. You also see it in front of your cursor, after the `@`.
+
+@step Print a word yourself
+`echo` prints whatever you write after it. It looks useless. In the next step it isn't.
+@run echo hello
+echo :: print the words that come after it
+@see
+`hello`
+
+@step Save it in a file
+The sign `>` sends the text into a file, and not to the screen. If the file isn't there yet, it's made. If it's there already, its old contents are replaced.
+@run echo hello > ~/hello.txt && cat ~/hello.txt
+> :: put what the command prints into this file
+~ :: short for your own folder, your home folder. Here it's /home/student
+~/hello.txt :: the file hello.txt in your home folder
+cat ~/hello.txt :: print the file, to see that it worked
+@see
+`hello`. It comes from `cat`. The first command printed nothing, because its text went into the file.
+@ask What does `hostname > ~/me.txt` do?
+* It puts the server's name into the file me.txt in your home folder
+- It gives the server the name me.txt
+- It prints the name on the screen
+= Anything a command prints can go into a file this way, not only the words of echo.
+
+@step Look into a folder
+The labs keep their files in folders inside `~/work`. A `/` stands between a folder and what's in it.
+@run mkdir -p ~/work/story && date > ~/work/story/today.txt && ls ~/work/story
+mkdir -p :: make this folder, if it isn't there yet
+~/work/story/today.txt :: in your home folder: the folder work, in it the folder story, in it the file today.txt
+ls :: list what's in a folder
+@see
+`today.txt`. If you ever wonder whether a lab file is in the right place, look with `ls` and `cat`, just like this.
 
 @watch tc4ROCJYbm0 :: AT&T Archives: The UNIX Operating System (1982) :: Bell Labs, with Ken Thompson, Dennis Ritchie and Brian Kernighan :: 0:00-17:12
 The people who made Unix explain it themselves. Everything they show still works on your server today.
@@ -104,20 +158,20 @@ For you this means something practical. When something on a server behaves stran
 | Today | Most web servers, all of the biggest supercomputers, and Android phones run the Linux core |
 
 @lab
-Your first two answers go into files. Every lab works like this, and Check looks at the server to see what you did.
+Your first two answers go into files, as in the last steps of Start. Every lab works like this. **Check my work** looks at your server to see what you did.
 @setup mk $W/story
 @task Save your server's name
-Every Linux system has a name on the network, its hostname. Find yours and save it in the file `~/work/story/name.txt`.
+You asked for your server's name in Start. Now save it in the file `~/work/story/name.txt`.
 
-`~` is short for your home folder. The sign `>` sends what a command prints into a file.
-@hint The command is called hostname. Try it on its own first.
+It's one line: the command, then `>`, then the file. Look at the file with `cat` before you press Check.
+@hint The command that prints the name is hostname. Try it on its own first.
 @hint hostname > ~/work/story/name.txt
 @check is $W/story/name.txt "$(hostname)"
 @solve hostname > ~/work/story/name.txt
 @task Answer from the text
 Read `/srv/class/text/unix.txt`. In which year were pipes added? Save only the year in `~/work/story/year.txt`.
 
-`echo hello > file` puts the word hello in a file.
+`echo` and `>` do this together, as with the word hello.
 @hint Look for the line with garden hose. The year is on the next line.
 @hint echo 1973 > ~/work/story/year.txt
 @check is $W/story/year.txt 1973
@@ -162,9 +216,6 @@ Read `/srv/class/text/unix.txt`. In which year were pipes added? Save only the y
 - Unix (1969) gave the ideas. GNU gave the tools. Linux (1991) gave the core.
 - Small tools, one job each, joined by text.
 - Open source means you may read, change and share the code.
-@books
-The Linux Command Line, Introduction :: https://linuxcommand.org/tlcl.php :: Required reading :: Free book by William Shotts. The textbook for this course.
-LPI Linux Essentials, Topic 1 :: https://learning.lpi.org/en/learning-materials/010-160/ :: Recommended :: Free official lessons: Linux evolution and open source licences.
 
 @lesson parts :: The kernel, the tools and the distributions :: 45
 @goals
@@ -185,13 +236,15 @@ The kernel shares out the processor and the memory. Ask it how much of each ther
 @run nproc && free -h | head -2
 nproc :: the number of processor cores
 free -h :: memory, in sizes a human can read
+| head -2 :: only the first 2 lines
 @see
 A number of cores, then a line starting with `Mem:`. The kernel hands this memory out to programs as they ask for it.
 
 @step Count the programs around it
 Everything else is a program. Debian installs them as packages. Count how many this server has.
 @run dpkg -l | grep -c ^ii
-dpkg -l :: list every installed package
+dpkg -l :: list every installed package, one per line
+| :: hand that list on to the next command
 grep -c ^ii :: count the lines that start with ii, which means installed
 @see
 A few hundred. That's a small server. A desktop has a few thousand.
@@ -209,6 +262,35 @@ strace :: run a program and print its system calls
 echo hello :: the program to watch
 @see
 `write(1, "hello\n", 6)`. The program can't touch the screen itself. It asks the kernel: write these 6 bytes to output number 1.
+
+@step Count the requests
+A program makes many requests. `-c` counts them for you, and `-o` puts the report into a file.
+@run strace -c -o ~/count.txt echo hello && head -5 ~/count.txt
+-c :: count the requests, and don't print each one
+-o ~/count.txt :: write the report into this file
+echo hello :: the program to watch, as before
+@see
+`hello`, then the first lines of a table: one line for each kind of request, with how often it was made.
+
+@step Add a line to a file
+You know that `>` starts a file from the beginning. `>>` adds to the end.
+@run echo one > ~/list.txt; echo two >> ~/list.txt; cat ~/list.txt
+>> :: add this at the end of the file, and keep what's there
+; :: end of one command. The next one starts after it
+@see
+`one`, then `two`. With `>` twice, only `two` would be left.
+@ask You use `>` on a file that already has 100 lines. What happens?
+* The old lines are gone, and only the new text is in it
+- The new text is added at the end
+- You're asked first
+= Nobody asks. If you want to add, use >>.
+
+@step Find one line in a file
+You used `grep` to count lines. Without `-c` it prints them.
+@run grep VERSION /etc/os-release
+grep WORD FILE :: print the lines of the file that have this word in them
+@see
+A few lines, such as `VERSION_ID=` and `VERSION_CODENAME=`. Each Debian version has a number, and also a codename: a name from the film Toy Story.
 
 @watch 2beOYY4S0B8 :: How operating systems actually work (kernel mode and user mode) :: Ben Dicken :: 0:00-17:25
 The clearest short explanation of why programs aren't allowed to touch hardware, and what they do instead.
@@ -270,17 +352,15 @@ A question worth asking at work: *until when does this version get security upda
 @task Two versions, one file
 Make the file `~/work/parts/versions.txt` with two lines: the kernel's version on line 1, and the codename of this Debian (one word) on line 2.
 
-The codename is inside `/etc/os-release`. `>` starts a new file, and `>>` adds a line to the end of one.
+The codename is inside `/etc/os-release`: you saw its line in the last step of Start. Use `>` for the first line, and `>>` for the second.
 @hint You know the command for the kernel's version from the last lesson.
 @hint The codename is on the line VERSION_CODENAME=
 @hint uname -r > ~/work/parts/versions.txt; echo trixie >> ~/work/parts/versions.txt
 @check is $W/parts/versions.txt "$(uname -r) $(. /etc/os-release; echo $VERSION_CODENAME)"
 @solve uname -r > ~/work/parts/versions.txt; echo trixie >> ~/work/parts/versions.txt
 @task Count the requests
-`strace -c` runs a program and counts its system calls instead of printing them. Use it on `ls /`, and save the summary table in `~/work/parts/calls.txt`.
-
-strace has an option to write its report to a file. Find it with `strace --help`.
-@hint Look for the line in the help that mentions FILE and output.
+In Start you counted the system calls of `echo hello`. Now count those of `ls /`, and save the summary table in `~/work/parts/calls.txt`.
+@hint You need two options: one to count, and one that names the file.
 @hint strace -c -o ~/work/parts/calls.txt ls /
 @check
 f $W/parts/calls.txt
@@ -327,9 +407,6 @@ grep -q 'total' $W/parts/calls.txt && grep -q 'syscall' $W/parts/calls.txt || no
 - The kernel controls the hardware. Everything else is a program that asks it.
 - A system call is a program asking the kernel.
 - A distribution is a kernel, tools, packages and updates. On servers, boring is good.
-@books
-Operating Systems: Three Easy Pieces, chapter 2 (Introduction) :: https://pages.cs.wisc.edu/~remzi/OSTEP/intro.pdf :: Required reading :: The free textbook many universities use. Sections 2.1 to 2.4.
-The Debian Administrator's Handbook :: https://www.debian.org/doc/manuals/debian-handbook/ :: Recommended :: Chapter 1 explains how Debian is made and supported.
 
 @lesson shell :: The terminal, the shell and the anatomy of a command :: 45
 @goals
@@ -356,7 +433,7 @@ pwd :: the folder you're in (print working directory)
 ; :: end of one command, start of the next
 @see
 `student`, `campus` and `/home/student`. The prompt writes `/home/student` as `~`.
-@ask One day your prompt ends in
+@ask One day your prompt ends in a hash sign (`#`), and not in `$`. What does it mean?
 * You are root, the user who may do anything. Be careful
 - The server is busy
 - Your command had a mistake
@@ -386,12 +463,35 @@ A list of fruit, some of them more than once.
 @step Look back
 The shell remembers what you typed. Press **Ctrl+R** and type `fruit` to search it. Press Ctrl+C to leave the search.
 
-You can also print the list.
+You can also print the list. (`Ctrl` is the key at the bottom left of your keyboard. Hold it, and press the other one.)
 @run history | tail -5
 history :: every command you've typed
-| tail -5 :: only the last 5
+| tail -5 :: only the last 5. `head` takes the first lines, `tail` the last ones
 @see
 Your last five commands, each with a number.
+
+@step Keep a name together
+The shell splits your line at the spaces. If a file's name has a space in it, put quotes around the name. Go to a folder first, so you can use short names.
+@run mkdir -p ~/work/shell && cd ~/work/shell && echo tea > "shopping list.txt" && cat "shopping list.txt"
+cd :: go to this folder
+"shopping list.txt" :: the quotes make one word out of two
+@see
+`tea`. Without the quotes, `cat` would look for two files, `shopping` and `list.txt`, and find neither.
+
+@step A name with a dash in front
+A word that starts with a dash looks like an option. `--` says: no more options from here on.
+@run cd ~/work/shell && echo milk > -list.txt && cat -- -list.txt
+-- :: what comes after this is a name, even if it starts with a dash
+@see
+`milk`. Without the `--`, `cat` would complain about an *invalid option*. (In front of `>`, no `--` is needed: the shell itself makes that file.)
+
+@step Did it work?
+Each command leaves a number behind, its **exit code**: 0 for yes, anything else for a problem. The shell keeps the last one in `$?`.
+@run ls /srv; echo $?; ls /not-there; echo $?
+$? :: the exit code of the command right before
+/not-there :: a folder that doesn't exist, so ls fails
+@see
+The folder's contents and `0`. Then an error and `2`. The number belongs to the command **right before** it, so ask at once.
 
 @watch MSgoeuMqUmU :: The Missing Semester, lecture 1: Introduction to the shell :: MIT :: 7:06-28:02
 This is the lecture MIT gives to its own new students. It covers this lesson, and looks ahead to the next modules.
@@ -476,14 +576,14 @@ The file `my notes.txt` in `~/work/shell` has a year in it. Read the file, then 
 @task A name that starts with a dash
 Copy the contents of the file `-odd.txt` (same folder) into `~/work/shell/odd-copy.txt`.
 
-Go to the folder first with `cd ~/work/shell`. Plain `cat -odd.txt` fails. Work out why, and find a way around it.
+Go to the folder first with `cd ~/work/shell`. Plain `cat -odd.txt` fails, for the reason you saw in Start.
 @hint cat thinks -odd.txt is a set of options.
 @hint Tell it there are no more options with --
 @hint cd ~/work/shell && cat -- -odd.txt > odd-copy.txt
 @check is $W/shell/odd-copy.txt "you found the odd one"
 @solve cd ~/work/shell && cat -- -odd.txt > odd-copy.txt
 @task The number for "it failed"
-Run `ls /nothing-here`. Directly after it, save its exit code in `~/work/shell/code.txt`.
+Run `ls /nothing-here`. Directly after it, save its exit code in `~/work/shell/code.txt`. You know how to print it, and how to send something into a file.
 @hint The exit code of the last command is in $?
 @hint Any command you run in between changes $?, so do it straight away.
 @hint ls /nothing-here; echo $? > ~/work/shell/code.txt
@@ -531,9 +631,6 @@ Run `ls /nothing-here`. Directly after it, save its exit code in `~/work/shell/c
 - Program first, then options (with dashes), then arguments. Spaces separate them.
 - Tab fills in names, Ctrl+R searches old commands, Ctrl+C stops.
 - Quiet means it worked. `$?` holds the exit code.
-@books
-The Linux Command Line, chapters 1 and 5 :: https://linuxcommand.org/tlcl.php :: Required reading :: What is the shell, and working with commands.
-MIT Missing Semester: course notes for the shell :: https://missing.csail.mit.edu/2020/course-shell/ :: Recommended :: Written notes for the lecture, with exercises at the end.
 
 @lesson help :: Finding answers in the manual :: 45
 @goals
@@ -573,6 +670,16 @@ DEST :: fill in where to
 - You can make only one folder at a time
 = DIRECTORY has no brackets, so it's needed. The dots after it mean more than one is fine.
 
+@step Search inside a manual
+In a long page, searching is quicker than reading. You want `ls` to show the newest file first. Open the manual, type `/newest` and press Enter.
+@run man ls
+/newest :: search for this word in the page
+n :: go to the next place where it's found
+q :: leave the manual
+@flags screen
+@see
+You land on the line `-t   sort by time, newest first`. That's your option. Press `q`, and try it: `ls -t /srv/class/logs`.
+
 @step Search when you don't know the name
 You want to count words, but which command does that? Search the short descriptions of every manual page.
 @run apropos -s 1 count
@@ -580,7 +687,7 @@ apropos :: search the manual's descriptions
 -s 1 :: only section 1, ordinary commands
 count :: the word to look for
 @see
-A short list. One of them is `wc`: *print newline, word, and byte counts for each file*.
+A short list. One of them is `wc`: *print newline, word, and byte counts for each file*. Now you can use it: `wc /etc/hostname`.
 
 @step What kind of command is it?
 Some commands are programs in a file. Some are part of the shell. `type` tells you which.
@@ -588,6 +695,22 @@ Some commands are programs in a file. Some are part of the shell. `type` tells y
 type :: say what the shell would run for each name
 @see
 `cd` is a **shell builtin**. `ll` is an **alias**, a nickname for a longer command. For builtins the manual is `help cd`, not `man cd`.
+
+@step Sort some lines
+Here's one more command to look up. `sort` puts lines in order.
+@run sort /srv/class/data/fruit.txt; man sort | grep numeric
+sort FILE :: print the lines of the file in order
+man sort | grep numeric :: only the lines of the manual that have the word numeric in them
+@see
+The fruit in the order of the alphabet, and then the lines about sorting numbers, such as `-n`. Searching a manual with `grep` is quick when you already know which word you need.
+
+@step The manual of a settings file
+The manual also explains files. Those pages are in **section 5**, so you write a 5 in front of the name. This is the one for `/etc/hosts`, a small list of machines.
+@run man 5 hosts | head -20; grep localhost /etc/hosts
+man 5 hosts :: the page about the file hosts, in section 5
+grep localhost /etc/hosts :: a line from the real file, to compare
+@see
+The page says how a line is built: an address, then a name. The line from the file looks just like that.
 
 @watch RzAkjX_9B7E :: Mastering Linux man pages, a definitive guide :: Linux Training Academy :: 0:00-28:24
 A slow, complete walk through one manual page. After this, no manual page looks strange.
@@ -641,16 +764,16 @@ Section 5 is the one beginners miss. When you need to edit a settings file on a 
 Section 7 has some of the best writing in Linux. Try `man 7 signal` or `man 7 hier` later in this course.
 
 ## Reading well is a skill
-Senior engineers don't know every option. They know how to find one in thirty seconds. A good habit for this course: when a lesson shows an option you haven't seen, look it up before you go on, even if the lesson explains it.
+Senior engineers don't know every option. They know how to find one in thirty seconds. A good habit for this course: when a lesson shows an option you haven't seen, look it up with `man`, even if the lesson explains it.
 
 Also be careful with commands from the web or from an AI. Before you run one, look up each option. A command that's right on one system can do harm on another, and you're the one who pressed Enter. The manual on the server is always about the exact version you have.
 
 @lab
-Only use the manual on the server for these: man, --help, help and apropos. No web searches.
+For these you look something up in the manual on the server, in the ways you've just tried. The lab doesn't tell you the option or the command, because finding it is the exercise.
 @setup mk $W/help
 @task Find an option
 `ls` can sort files by size, largest first. Find the one-letter option in its manual. Use it to list `/srv/class/photos`, one name per line, and save the list in `~/work/help/by-size.txt`.
-@hint In man ls, search with /sort
+@hint Open man ls, and search with /size or /sort. The option is a capital letter.
 @hint ls prints one name per line by itself when its output goes to a file.
 @hint ls -S /srv/class/photos > ~/work/help/by-size.txt
 @check
@@ -666,8 +789,9 @@ There's a command that prints a file with its lines in reverse order, last line 
 @solve tac /srv/class/text/poem.txt > ~/work/help/poem-reversed.txt
 @task Section 5
 Each line of `/etc/passwd` has seven fields with colons between them. Use section 5 of the manual to find out what the **last** field holds. Save the last field of your own line (user `student`) in `~/work/help/field.txt`.
-@hint man 5 passwd
+@hint man 5 passwd explains the seven fields, one after another.
 @hint Your line: grep student /etc/passwd
+@hint Read the text after the last colon, and save it with echo.
 @hint echo /bin/bash > ~/work/help/field.txt
 @check is $W/help/field.txt "$(getent passwd student | cut -d: -f7)"
 @solve echo /bin/bash > ~/work/help/field.txt
@@ -712,9 +836,6 @@ Each line of `/etc/passwd` has seven fields with colons between them. Use sectio
 - `--help` for a reminder, `man` for the full story, `help` for builtins, `apropos` when you don't know the name.
 - In a synopsis, [brackets] can be left out, and dots mean one or more.
 - Section 5 is about files, section 8 about admin commands.
-@books
-The Linux Command Line, chapter 5 :: https://linuxcommand.org/tlcl.php :: Required reading :: Working with commands: type, which, help, man, apropos.
-LPI Linux Essentials 2.2: getting help :: https://learning.lpi.org/en/learning-materials/010-160/ :: Recommended :: The certification body's own lesson, with exercises.
 
 @solo Find your way alone
 Use only the manual. Find the option of `sort` that puts human-readable sizes (like `2K` and `1G`) in the right order. The file `~/work/solo/sizes.txt` has such sizes. Save them, smallest first, in `~/work/solo/sorted.txt`.

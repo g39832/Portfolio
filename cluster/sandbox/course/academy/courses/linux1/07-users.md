@@ -47,7 +47,8 @@ Add a group, and a user who is in it.
 groupadd -f :: add a group. No complaint if it exists
 useradd -m :: add a user, and make a home folder
 -s /bin/bash :: the shell they get
--G web :: extra groups
+-G web :: extra groups. Several with commas and no spaces: -G web,adm
+id maria 2>/dev/null || :: only if there's no maria yet
 @see
 `uid=1001(maria)` or so, with the group `web`.
 
@@ -59,6 +60,23 @@ passwd -l :: lock the password
 passwd -S :: show the state. L means locked
 @see
 `adm` in her list, and a line with an `L`.
+
+@step A user for a program
+A service gets a user of its own too. It has no home folder, and nobody can log in with it.
+@run id robot 2>/dev/null || sudo useradd -r -s /usr/sbin/nologin robot; id robot; grep ^robot /etc/passwd
+useradd -r :: a system user, with a number below 1000
+-s /usr/sbin/nologin :: in place of a shell: a program that only says no
+@see
+A `uid` below 1000, and a line that ends in `/usr/sbin/nologin`.
+
+@step Someone leaves
+Locking the password isn't enough, because there are other ways to log in. Set a date in the past on which the account ended.
+@run sudo usermod -L -e 1 robot; sudo chage -l robot | head -4
+usermod -L :: lock the password, like passwd -l
+-e 1 :: the account ends on day 1, counted from 1 January 1970
+chage -l :: list the dates of an account
+@see
+*Account expires: Jan 02, 1970*. The account and its files are still there, but nobody can use it.
 
 @watch 19WOD84JFxA :: Managing users :: Learn Linux TV :: 1:58-31:10
 Making, changing and removing users, and what's in the two files.
@@ -107,7 +125,7 @@ Groups are read at login. After `usermod -aG docker you`, nothing changes in the
 @setup mk $W/users; groupadd -f web
 @task A new colleague
 Make the user `tom` with a home folder, `/bin/bash` as shell, and the extra groups `web` and `adm`.
-@hint useradd takes several groups with commas between them.
+@hint It's one command, as for maria. The groups go behind -G, with a comma between them.
 @check
 id tom >/dev/null 2>&1 || no "There's no user tom."
 [ -d /home/tom ] || no "tom has no home folder."
@@ -127,7 +145,7 @@ id shopd >/dev/null 2>&1 || no "There's no user shopd."
 @task Someone leaves
 `nick` no longer works here. Lock the password **and** make the account expired, but keep the account and its files.
 @setup id nick >/dev/null 2>&1 || { useradd -m -s /bin/bash nick; echo 'nick:lantern-42' | chpasswd; }
-@hint usermod -L locks, and usermod -e sets the day it ends. 1 is a day in 1970.
+@hint You did both with one command in the last step of Start.
 @check
 id nick >/dev/null 2>&1 && [ -d /home/nick ] || no "Keep the account and the home folder."
 [ "$(passwd -S nick | cut -d' ' -f2)" = L ] || no "nick's password isn't locked."
@@ -173,9 +191,6 @@ e="$(getent shadow nick | cut -d: -f8)"; [ -n "$e" ] && [ "$e" -lt "$(( $(date +
 - The kernel only knows numbers. 0 is root.
 - `usermod -aG`, never without the `a`. Then log in again.
 - Programs get their own user, without a login.
-@books
-The Linux Command Line, chapter 9 :: https://linuxcommand.org/tlcl.php :: Required reading :: Permissions. Read the first part now, and the rest with the next lesson.
-LPI 102, topic 107 :: https://learning.lpi.org/en/learning-materials/102-500/ :: Recommended :: Managing user and group accounts.
 
 @lesson permissions :: Reading and setting permissions :: 50
 @goals
@@ -230,6 +245,22 @@ On a folder, `x` means "may pass through", and `r` means "may see the list". Tak
 @flags fails
 @see
 *Permission denied* for the note. You may still see its name, but nothing about it. With `700` it works again.
+
+@step Every folder on the way
+To reach a file, you need `x` on **each** folder above it. `namei -l` lists them all.
+@run namei -l ~/work/perm/room/note
+namei -l PATH :: show every part of this path, with its permissions and owner
+@see
+One line for each part, from `/` down to `note`. `room` is `drwx------`: only you can pass. To let others pass through, and nothing more, you'd use `chmod o+x room`.
+
+@step Folders and files, each their own
+In a whole tree, folders need `x` and most files don't. Let `find` pick the kind.
+@run cd ~/work/perm && mkdir -p tree/sub && touch tree/a tree/sub/b && find tree -type d -exec chmod 750 {} + && find tree -type f -exec chmod 640 {} + && ls -lR tree
+-type d -exec chmod 750 {} + :: all folders get 750
+-type f -exec chmod 640 {} + :: all normal files get 640
+ls -lR :: list this folder and all folders in it
+@see
+`sub` is `drwxr-x---`, and both files are `-rw-r-----`.
 
 @watch 4e669hSjaX8 :: File and directory permissions :: Learn Linux TV :: 0:00-30:38
 Letters, numbers and folders, one after the other.
@@ -288,14 +319,14 @@ mk $W/perm
 [ -e $W/perm/.ready ] || { cd $W/perm; mk site/css site/tools; echo page > site/index.html; echo css > site/css/main.css; printf '#!/bin/bash\necho built\n' > site/tools/build.sh; chmod -R 777 site; echo "secret" > key.pem; chmod 644 key.pem; printf '#!/bin/bash\necho hello\n' > hello.sh; chmod 644 hello.sh; touch .ready; own $W/perm; }
 @task Three small ones
 In `~/work/perm`: make `key.pem` readable and writable for you only. Make `hello.sh` a program that everybody may read and run, but only you may change.
-@hint 600 and 755.
+@hint Add them up: read 4, write 2, run 1. The first is 600, the second 755.
 @check
 [ "$(stat -c %a $W/perm/key.pem)" = 600 ] || no "key.pem should be 600."
 [ "$(stat -c %a $W/perm/hello.sh)" = 755 ] || no "hello.sh should be 755."
 @solve cd ~/work/perm; chmod 600 key.pem; chmod 755 hello.sh
 @task Repair a 777 tree
 Someone ran `chmod -R 777` on `~/work/perm/site`. Bring it back: folders `755`, normal files `644`, and `tools/build.sh` stays executable with `755`.
-@hint find can treat folders and files differently.
+@hint It's the last step of Start, with other numbers.
 @hint find site -type d -exec chmod 755 {} + and the same with -type f and 644. Then the script.
 @check
 cd $W/perm/site
@@ -353,9 +384,6 @@ su maria -c 'cat /srv/projects/plans/2027/plan.txt' >/dev/null 2>&1 || no "maria
 - r=4, w=2, x=1, for owner, group, others.
 - On a folder, `x` lets you pass through, and `w` lets you add and remove names.
 - Never 777. Find out who needs what. `namei -l` shows the path.
-@books
-The Linux Command Line, chapter 9 :: https://linuxcommand.org/tlcl.php :: Required reading :: Permissions, the rest of the chapter.
-inode(7): the file type and mode :: https://man7.org/linux/man-pages/man7/inode.7.html :: Reference :: The bits behind the letters.
 
 @lesson ownership :: Ownership, umask and sharing a folder :: 45
 @goals
@@ -394,9 +422,19 @@ umask 077 :: turn off everything for group and others
 @step A folder for a team
 Three things make sharing work: the group, write for the group, and the setgid bit.
 @run sudo groupadd -f web; sudo mkdir -p /srv/team && sudo chgrp web /srv/team && sudo chmod 2775 /srv/team && ls -ld /srv/team && sudo touch /srv/team/test && ls -l /srv/team/test
-2775 :: 775, with a 2 in front for setgid
+chgrp web :: change only the group
+2775 :: 775, with a 2 in front for setgid. 2770 would shut out everyone else
 @see
 `drwxrwsr-x`, with an `s` where the group's x was. The new file has the group `web`, although root made it.
+
+@step Private from the start
+If you make a file first and use `chmod` after, it's open for a moment. Set the umask first, and it never is.
+@run cd ~/work/own && rm -f secret && (umask 077; head -c 4 /dev/urandom | xxd -p > secret); ls -l secret; cat secret
+rm -f :: remove it, and don't complain if it isn't there
+head -c 4 /dev/urandom :: 4 random bytes
+xxd -p :: write each byte as two readable characters
+@see
+`-rw-------` right away, and 8 random characters.
 
 @watch 4e669hSjaX8 :: File and directory permissions: changing ownership :: Learn Linux TV :: 27:17-35:48
 chown on a file and on a whole tree.
@@ -462,7 +500,7 @@ g=$(stat -c %G /srv/magazine/.t); rm -f /srv/magazine/.t; [ "$g" = editors ] || 
 @solve sudo mkdir -p /srv/magazine; sudo chgrp editors /srv/magazine; sudo chmod 2770 /srv/magazine
 @task A secret, private from the start
 Write a script `~/work/own/makekey.sh` that creates `~/work/own/token` with 32 random characters in it, so that the file is `600` **from the first moment**. Don't use chmod in it.
-@hint umask before the file is made.
+@hint A script starts with #!/bin/bash. Then come the two commands from the last step of Start.
 @hint umask 077; head -c 16 /dev/urandom | xxd -p > ~/work/own/token
 @check
 f $W/own/makekey.sh; ! grep -q chmod $W/own/makekey.sh || no "Do it without chmod."
@@ -514,9 +552,6 @@ X
 - `chown user:group`. Careful with `-R`.
 - umask switches bits off: 022 gives 644 and 755.
 - Team folder: a group, `2775`, and umask 002.
-@books
-LPI 101, objective 104.5 :: https://learning.lpi.org/en/learning-materials/101-500/ :: Required reading :: Manage file permissions and ownership, with exercises.
-Debian reference: users and permissions :: https://www.debian.org/doc/manuals/debian-reference/ch01.en.html :: Reference :: Section 1.2.3.
 
 @lesson sudo :: root and sudo :: 45
 @goals
@@ -553,6 +588,8 @@ maria ALL= :: this person, on every machine
 (root) :: may act as root
 /usr/bin/systemctl restart cron :: only this, with exactly these words
 visudo -cf :: check this file, change nothing
+install -m 440 A B :: copy A to B, with the mode 440, in one step
+sudo -l -U maria :: list what maria may do
 @see
 `parsed OK`, then the one command that maria may use.
 @ask Why check with `visudo` first?
@@ -564,9 +601,25 @@ visudo -cf :: check this file, change nothing
 @step It's written down
 sudo keeps a record of each use.
 @run sudo journalctl -t sudo --no-pager | tail -4
-journalctl -t sudo :: log lines from sudo
+journalctl :: show the system's log
+-t sudo :: only lines from sudo
+--no-pager :: print them, and don't open them in less
 @see
 Who, from which folder, as whom, and which command. When you share one root password, you lose this.
+
+@step Read the rules that are there
+Each file in this folder holds rules. Normal users can't read them.
+@run sudo ls /etc/sudoers.d; sudo cat /etc/sudoers.d/student
+/etc/sudoers.d :: the folder with extra rules, one file for each purpose
+@see
+The names of the files, and the rule that gives you all your rights on this server. A name with a `%` in front, such as `%support`, stands for a group.
+
+@step How a small right becomes a big one
+Some programs can start **other** programs. Whoever may run one of those as root, may run anything.
+@run sudo find /etc/hostname -exec whoami \;
+-exec whoami \; :: for each file found, run this command. \; marks its end
+@see
+`root`. If a rule allowed only `find`, you could still run every command as root this way. `less` and `vim` can do it as well. Such a rule gives away the whole server.
 
 @watch 07JOqKOBRnU :: The sudo command and visudo :: Learn Linux TV :: 2:44-22:32
 From the basics to single commands in the sudoers file.
@@ -616,7 +669,7 @@ It's easy to give more than you meant:
 - `/usr/bin/systemctl restart *`: the star matches anything, also extra options.
 - `/home/deploy/run.sh`: if the user can **write** to that script, they can put anything in it.
 
-Before you allow a program, ask: can it open a shell, write a file, or be changed by that user? The website *GTFOBins* lists hundreds of such tricks.
+Before you allow a program, ask: can it open a shell, write a file, or be changed by that user? The usual ones to refuse: `find` (with `-exec`), `less`, `more` and `man` (type `!sh` inside), `vim` and `nano` (they can start commands and write any file), `awk`, `python3`, `perl`, `tar`, `env`, and of course every shell. `cp`, `tee` and `chmod` don't start a shell, but they can change `/etc/sudoers`, which is just as good.
 
 ## Smaller pieces of root
 Since 1999 root's power is also divided into about 40 **capabilities**. A web server only needs `CAP_NET_BIND_SERVICE` to use port 80, so it can have that one, and run as a normal user for everything else. `getcap /usr/bin/ping` shows an example. Containers use the same idea: root in a container has only some of them. That's why you can't mount disks on this campus server, even with sudo.
@@ -637,7 +690,7 @@ In `/etc/sudoers.d` there's a rule for the group `support` that looks harmless, 
 @setup
 groupadd -f support
 [ -e $W/sudo/.ready ] || { echo '%support ALL=(root) NOPASSWD: /usr/bin/systemctl status cron' > /etc/sudoers.d/support-status; echo '%support ALL=(root) NOPASSWD: /usr/bin/find /var/log -name *' > /etc/sudoers.d/support-logs; chmod 440 /etc/sudoers.d/support-*; touch $W/sudo/.ready; }
-@hint Which of the two programs can start other programs?
+@hint List the files with sudo ls /etc/sudoers.d, and read each with sudo cat. Which rule allows a program that can start other programs?
 @hint find has -exec, and the star at the end lets people add anything.
 @check
 [ ! -e /etc/sudoers.d/support-logs ] || no "The dangerous rule is still there."
@@ -658,7 +711,7 @@ visudo -c >/dev/null 2>&1 || no "sudoers has a mistake now."
 - The log has passwords in it
 - less can edit files
 - It isn't
-= Many programs can start others. Check GTFOBins before you allow one.
+= Many programs can start others. Ask what a program can start and write before you allow it.
 
 @q You put a rule in /etc/sudoers.d/deploy.conf and it does nothing. Why?
 * Files with a dot in their name are skipped
@@ -683,9 +736,6 @@ visudo -c >/dev/null 2>&1 || no "sudoers has a mistake now."
 - Work as yourself. Borrow root for one command.
 - Check rules with `visudo -c`. Files go in `/etc/sudoers.d/`, without a dot.
 - A program that can start others gives away everything.
-@books
-sudoers(5) :: https://man7.org/linux/man-pages/man5/sudoers.5.html :: Required reading :: Only the section EXAMPLES. The rest is reference.
-GTFOBins :: https://gtfobins.github.io/ :: Recommended :: Look up three programs you use every day.
 
 @lesson special :: Special bits and ACLs :: 45
 @goals
@@ -728,6 +778,31 @@ setfacl -m u:maria:r :: modify the ACL: user maria may read
 getfacl :: show all permissions, also the extra ones
 @see
 A `+` at the end of the mode says "there's more". The list shows `user:maria:r--`. And she can read it.
+
+@step A folder everyone may write to
+The sticky bit is a `1` in front of the mode. Everyone may add files, but only remove their own.
+@run mkdir -p ~/work/special/box && cd ~/work/special && chmod 777 box && ls -ld box && chmod 1777 box && ls -ld box
+1777 :: 777, with a 1 in front for the sticky bit
+@see
+`drwxrwxrwx`, then `drwxrwxrwt`, with a `t` at the end, like `/tmp`.
+
+@step Take a setuid bit away
+Make a harmless program with the bit, and remove it again.
+@run cd ~/work/special && cp /usr/bin/true mine && chmod u+s mine && ls -l mine && chmod u-s mine && ls -l mine; dpkg -S ~/work/special/mine
+u+s and u-s :: switch the setuid bit on and off
+dpkg -S FILE :: which package is this file from?
+@flags fails
+@see
+An `s` in the first line, an `x` in the second. Then *no path found*: your program isn't from any package. For a setuid program, that's suspicious.
+
+@step One person, a whole folder
+Let maria read a folder with everything in it, and also what's added later.
+@run mkdir -p ~/work/special/shared && cd ~/work/special && echo 1 > shared/one && setfacl -R -m u:maria:rX shared && setfacl -d -m u:maria:rX shared && echo 2 > shared/two && getfacl shared shared/two
+-R :: this folder and everything below it
+rX :: read, and a capital X: pass through folders, but don't make files executable
+-d :: the default, for everything that's made here later
+@see
+For the folder: `user:maria:r-x`, and the same again as `default:user:maria:r-x`. The file `two`, made afterwards, has a line for maria as well.
 
 @watch uF1V8dNr06w :: SUID, SGID and the sticky bit :: Deep Developer
 What each one is for, and how they're abused.
@@ -787,12 +862,12 @@ mk $W/special; for u in maria tom; do id $u >/dev/null 2>&1 || useradd -m -s /bi
 [ -e $W/special/.ready ] || { mkdir -p /srv/dropbox /srv/finance; chmod 777 /srv/dropbox; echo 100 > /srv/finance/2026.txt; chown -R root:root /srv/finance; chmod 750 /srv/finance; chmod 640 /srv/finance/2026.txt; cp /usr/bin/id /usr/local/bin/sysinfo-helper; chmod 4755 /usr/local/bin/sysinfo-helper; touch $W/special/.ready; }
 @task A fair drop box
 Everyone may put files in `/srv/dropbox`, but people keep removing each other's files. Change the folder's mode, so that everyone can still write but only remove their own files.
-@hint It works like /tmp.
+@hint It works like /tmp, and like the box in Start. You need sudo here.
 @check [ "$(stat -c %a /srv/dropbox)" = 1777 ] || no "The mode is $(stat -c %a /srv/dropbox)."
 @solve sudo chmod 1777 /srv/dropbox
 @task The strange program
 One setuid program on this server doesn't belong to any package. Find it, save its full path in `~/work/special/strange.txt`, and take away its setuid bit (don't delete it).
-@hint dpkg -S /path says which package a file belongs to, or that no path was found.
+@hint List all setuid files as in Start (sudo find / -xdev -perm -4000 -type f). One of them is in a folder that packages don't use. Check it with dpkg -S.
 @check
 is $W/special/strange.txt /usr/local/bin/sysinfo-helper; [ -e /usr/local/bin/sysinfo-helper ] || no "Don't delete it. We want to examine it."
 [ ! -u /usr/local/bin/sysinfo-helper ] || no "It still has the setuid bit."
@@ -847,9 +922,6 @@ su maria -c 'touch /srv/finance/x' 2>/dev/null && { rm -f /srv/finance/x; no "ma
 - 4 setuid, 2 setgid, 1 sticky.
 - `+` in the listing means an ACL. `getfacl` shows it.
 - "Permission denied": which user, which file, the whole path, ACL, mount, flags.
-@books
-acl(5) :: https://man7.org/linux/man-pages/man5/acl.5.html :: Required reading :: Only the part "Access check algorithm". It's short, and exact.
-The Linux Command Line, chapter 9 :: https://linuxcommand.org/tlcl.php :: Recommended :: The part about special permissions.
 
 @solo The shop's folders
 A shop runs as the user `shoprun`. Set up `/srv/shop` so that: `app` belongs to root, and shoprun can read it but not change it; `uploads` can be written by shoprun; the group `shopteam` can add and change files in `app`, and new files there get that group by themselves; everyone else gets nothing anywhere under `/srv/shop`.

@@ -82,7 +82,7 @@ def parse(text, name="?"):
                 top = out["module"] = {"id": args[0], "title": args[1], "about": body, "goals": [], "lessons": [], "exam": [], "solo": None}
                 lesson = owner = None
             elif k == "lesson":
-                lesson = {"id": args[0], "title": args[1], "minutes": int(args[2]), "goals": [], "words": [], "steps": [], "watch": [], "quiz": [], "remember": [], "books": []}
+                lesson = {"id": args[0], "title": args[1], "minutes": int(args[2]), "goals": [], "words": [], "steps": [], "watch": [], "quiz": [], "remember": []}
                 top["lessons"].append(lesson)
                 owner = None
             elif k == "goals":
@@ -133,8 +133,6 @@ def parse(text, name="?"):
                 qlist.append(_question(b, name))
             elif k == "remember":
                 lesson["remember"] = _items(b)
-            elif k == "books":
-                lesson["books"] = [dict(zip(("title", "url", "kind", "note"), p)) for p in _pairs(b)]
             elif k == "solo":
                 owner = top["solo"] = {"title": head, "text": body, "hints": []}
             elif k == "task":

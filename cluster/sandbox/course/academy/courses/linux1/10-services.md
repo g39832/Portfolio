@@ -30,19 +30,38 @@ apt-get update :: fetch the lists of what's available. Installs nothing
 What is it, how big, and what would come along?
 @run apt-cache show cowsay | grep -e ^Package -e ^Version -e ^Depends -e ^Description-en; apt-get install -s cowsay | grep ^Inst
 apt-cache show :: details of a package
--s :: simulate: say what would happen, and do nothing
+apt-get install -s :: simulate: say what would happen, and do nothing
 @see
 The details, then the packages that would be installed. That's another dry run for your collection.
 
 @step Install, and see what you got
 Install it, and list its files.
 @run sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq cowsay >/dev/null 2>&1; dpkg -L cowsay | head -8; /usr/games/cowsay "installed"
+apt-get install cowsay :: install this package
 -y :: say yes to the question
+-qq :: print as little as possible
 DEBIAN_FRONTEND=noninteractive :: ask me nothing. For scripts
 dpkg -L :: which files belong to this package?
 @flags wait=90
 @see
 A list of files, and a cow. `/usr/games` isn't in your PATH, so you used the full path.
+
+@step Has anyone changed it?
+The package remembers the checksum of each file. Change one, and ask.
+@run echo '# changed' | sudo tee -a /usr/games/cowsay > /dev/null; dpkg -V cowsay
+dpkg -V :: compare the files on the disk with what the package brought. No output means that all is as it was
+@flags fails
+@see
+A line such as `??5?????? /usr/games/cowsay`. The `5` says that the contents differ. (It's named after MD5, a kind of checksum.)
+
+@step Keep a version
+Sometimes a program must not be upgraded yet, because something else needs exactly this version. Put it on hold.
+@run sudo apt-mark hold less; apt-mark showhold; sudo apt-mark unhold less
+apt-mark hold :: don't upgrade this package
+apt-mark showhold :: which ones are on hold?
+apt-mark unhold :: allow it again
+@see
+`less set on hold.`, the list with `less` in it, and then the hold is gone.
 
 @step Remove it
 `remove` leaves the settings, `purge` takes them too.
@@ -118,13 +137,13 @@ Install the package `sl`, and save the full path of its **program** (the file in
 @solve sudo apt-get update -qq >/dev/null 2>&1; sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq sl >/dev/null 2>&1; dpkg -L sl | grep '^/usr/games/sl$' > ~/work/packages/program.txt
 @task Don't touch this one
 Make sure that `rsync` keeps its version at the next upgrade.
-@hint apt-mark
+@hint You did this in Start, with the package less.
 @check apt-mark showhold | grep -qx rsync || no "rsync isn't on hold."
 @solve sudo apt-mark hold rsync >/dev/null
 @task What did someone change?
 One file of the package `cron` was changed after it was installed. `dpkg -V` compares files with the package. Save the changed file's path in `~/work/packages/changed.txt`.
 @setup grep -q 'campus was here' /usr/share/doc/cron/README.Debian 2>/dev/null || { [ -e /etc/init.d/cron ] && echo '# campus was here' >> /etc/init.d/cron; }
-@hint dpkg -V cron. A 5 in the line means that the contents differ.
+@hint dpkg -V cron. A 5 in the line means that the contents differ. The path is at the end of that line.
 @check is $W/packages/changed.txt "$(dpkg -V cron | grep '^..5' | awk '{print $NF}' | head -1)"
 @solve dpkg -V cron | grep '^..5' | awk '{print $NF}' | head -1 > ~/work/packages/changed.txt
 
@@ -166,9 +185,6 @@ One file of the package `cron` was changed after it was installed. `dpkg -V` com
 - `apt update` for the lists, `apt upgrade` for the programs.
 - `dpkg -L`, `dpkg -S`, `dpkg -V`: files, owner, changes.
 - Adding a repository means trusting its owner with root.
-@books
-Debian administrator's handbook, chapter 6 :: https://debian-handbook.info/browse/stable/apt.html :: Required reading :: The apt tools. Read 6.1 to 6.3.
-The Linux Command Line, chapter 14 :: https://linuxcommand.org/tlcl.php :: Recommended :: Package management, on both families of Linux.
 
 @lesson boot :: From power to prompt :: 40
 @goals
@@ -204,6 +220,7 @@ A target is a goal. Everything it wants gets started.
 @run systemctl get-default; systemctl list-dependencies multi-user.target --plain | head -12
 get-default :: the state the system goes to at start
 list-dependencies :: what that state needs
+--plain :: as a simple list, without the lines of a tree
 @see
 `graphical.target` or `multi-user.target`, then a list with `cron.service`, `ssh.service` and more.
 @ask On a server without a screen, which target makes the most sense?
@@ -220,6 +237,13 @@ is-system-running :: one word for the whole system
 @flags fails
 @see
 `running` and `0 loaded units listed`. The word would be `degraded` if one had failed.
+
+@step Choose the target
+`set-default` changes where the system goes at the next start. Nothing changes right now.
+@run sudo systemctl set-default graphical.target; systemctl get-default
+systemctl set-default :: use this target from the next start on
+@see
+`graphical.target`. In the lab, you'll set the one that fits a server.
 
 @watch EjrAzulPsT4 :: How Linux boots :: Joe Collins (EzeeLinux) :: 15:23-35:00
 BIOS and UEFI, the kernel, and then systemd.
@@ -266,7 +290,7 @@ In `~/work/boot/order.txt`, write these six words in the order in which they get
 @solve printf '%s\n' firmware bootloader kernel initramfs systemd login > ~/work/boot/order.txt
 @task A server without a desktop
 Set the default target of your campus server to the one for many users without a desktop.
-@hint systemctl set-default
+@hint It's the command from the last step of Start, with the other target.
 @check [ "$(systemctl get-default)" = multi-user.target ] || no "The default is $(systemctl get-default)."
 @solve sudo systemctl set-default multi-user.target >/dev/null 2>&1
 
@@ -308,9 +332,6 @@ Set the default target of your campus server to the one for many users without a
 - Firmware, boot loader, kernel, initramfs, systemd, login.
 - Emergency mode: look at fstab. After a restart: `systemctl --failed`.
 - `start` is for now, `enable` is for each boot.
-@books
-bootup(7) :: https://man7.org/linux/man-pages/man7/bootup.7.html :: Required reading :: The first page and the first diagram.
-LPI 101, topic 101 :: https://learning.lpi.org/en/learning-materials/101-500/ :: Recommended :: System architecture, objectives 101.2 and 101.3.
 
 @lesson systemd :: Services and systemctl :: 45
 @goals
@@ -329,6 +350,8 @@ drop-in :: a small file with your changes, next to the original
 @step Read a status
 Take the ssh service. Every line tells you something.
 @run systemctl status ssh --no-pager | head -14
+systemctl status ssh :: how is the service ssh doing?
+--no-pager :: print it, and don't open it in less
 Loaded :: which file describes it, and whether it's enabled
 Active :: is it running, and since when
 Main PID :: its number
@@ -340,6 +363,7 @@ the last lines :: its newest log entries
 Two different switches. See both.
 @run systemctl is-active cron; systemctl is-enabled cron; sudo systemctl stop cron; systemctl is-active cron; systemctl is-enabled cron; sudo systemctl start cron
 is-active :: is it running now?
+stop, start :: end it, and start it again. This needs sudo
 is-enabled :: will it start at the next boot?
 @flags fails
 @see
@@ -350,9 +374,19 @@ is-enabled :: will it start at the next boot?
 - systemctl enable shop
 = --now does both at once.
 
+@step Both at once
+`enable` only counts from the next boot. `--now` also does it right away.
+@run sudo systemctl disable --now cron 2>/dev/null; systemctl is-active cron; systemctl is-enabled cron; sudo systemctl enable --now cron 2>/dev/null; systemctl is-active cron; systemctl is-enabled cron
+systemctl disable --now :: don't start it at boot any more, and stop it now
+systemctl enable --now :: start it at each boot, and also now
+@flags fails
+@see
+`inactive`, `disabled`, and then `active`, `enabled`.
+
 @step Read the recipe
 `cat` shows the unit, with all its changes.
 @run systemctl cat cron
+systemctl cat cron :: print the file that describes the service cron
 [Unit] :: what it is, and what it comes after
 [Service] :: how to run it
 [Install] :: which target wants it when it's enabled
@@ -363,9 +397,26 @@ About ten lines, with `ExecStart=` in the middle: the command that's run.
 Put your change in a drop-in. The original stays as the package made it.
 @run sudo mkdir -p /etc/systemd/system/cron.service.d && printf '[Service]\nNice=5\n' | sudo tee /etc/systemd/system/cron.service.d/nice.conf >/dev/null && sudo systemctl daemon-reload && sudo systemctl restart cron && systemctl show cron -p Nice; systemctl cat cron | tail -4
 cron.service.d/ :: the folder for changes to this unit
+sudo tee FILE :: write the lines from the pipe into this file, as root
 daemon-reload :: tell systemd to read the files again
+restart :: stop and start the service, so it gets the new settings
+show cron -p Nice :: print one setting that counts now
 @see
 `Nice=5`, and your file at the end of the recipe. `sudo systemctl edit cron` does the same in an editor.
+
+@step Read a failure
+Make a service with a mistake on purpose, start it, and find out what's wrong.
+@run
+printf '[Unit]\nDescription=A broken one\n[Service]\nExecStart=/usr/bin/no-such-program\n' | sudo tee /etc/systemd/system/broken.service > /dev/null
+sudo systemctl daemon-reload; sudo systemctl start broken; sleep 0.5
+systemctl status broken --no-pager; sudo journalctl -u broken -n 5 --no-pager
+---
+/etc/systemd/system/broken.service :: a new service called broken. Its file is a **unit**
+ExecStart= :: the program it should run. This one doesn't exist
+journalctl -u broken -n 5 :: the last 5 log lines of this service
+@flags fails
+@see
+`Active: failed` and `status=203/EXEC`: the program wasn't found. The log says so in words: *No such file or directory*. These two commands are always the first step when a service doesn't run.
 
 @watch 5JVBpXiYMKo :: systemd: using the systemctl command :: Learn Linux TV :: 2:24-26:31
 Installing, starting, enabling, reading unit files. Calm and complete.
@@ -435,7 +486,8 @@ The service `hello` exists but isn't running. Start it, and make sure it starts 
 @solve sudo systemctl enable --now hello 2>/dev/null
 @task What's wrong with the ticket printer?
 `tickets` fails to start. Read its status, find the reason, and repair it **on the side of the system**: create what's missing. Don't change the unit.
-@hint status=217/USER
+@hint systemctl status tickets, as in the last step of Start. Look for a number and a word after status=.
+@hint status=217/USER: the user in the unit doesn't exist. Look with systemctl cat tickets.
 @hint sudo useradd -r -s /usr/sbin/nologin printers
 @check
 grep -qx 'User=printers' /etc/systemd/system/tickets.service || no "Leave the unit as it was."
@@ -443,7 +495,7 @@ grep -qx 'User=printers' /etc/systemd/system/tickets.service || no "Leave the un
 @solve sudo useradd -r -s /usr/sbin/nologin printers; sudo systemctl restart tickets
 @task A change that survives updates
 Give `hello` the memory limit `MemoryMax=64M`, with a drop-in. The file `hello.service` itself stays as it is. The limit must count for the running service.
-@hint sudo systemctl edit hello, or make the file in hello.service.d yourself.
+@hint Do what you did with cron in Start: a file in /etc/systemd/system/hello.service.d, with [Service] on the first line. Then daemon-reload and restart.
 @check
 ! grep -q MemoryMax /etc/systemd/system/hello.service || no "Use a drop-in, and leave the unit file alone."
 [ "$(systemctl show hello -p MemoryMax --value)" = 67108864 ] || no "systemd doesn't know about the limit. daemon-reload?"
@@ -489,9 +541,6 @@ Give `hello` the memory limit `MemoryMax=64M`, with a drop-in. The file `hello.s
 - `start` now, `enable` at boot, `enable --now` both.
 - Your changes go in a drop-in. Then `daemon-reload` and `restart`.
 - 203: program. 217: user. 200: folder.
-@books
-systemd.unit(5) :: https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html :: Required reading :: The description, and the part "Overriding vendor settings".
-Debian administrator's handbook, chapter 9 :: https://debian-handbook.info/browse/stable/unix-services.html :: Recommended :: Section 9.1 about systemd.
 
 @lesson units :: Writing your own service :: 50
 @goals
@@ -544,7 +593,10 @@ WantedBy=multi-user.target
 X
 sudo systemctl daemon-reload && sudo systemctl enable --now hi 2>/dev/null; sleep 1; curl -s localhost:8900
 ---
+[Unit], [Service], [Install] :: what it is, how to run it, and when to start it
+curl -s ADDRESS :: ask a web server for a page, as a browser would. localhost is this machine, and 8900 is the port
 User=hi :: run it as this user, not as root
+enable --now hi :: start it at each boot, and also right now
 Environment= :: settings from outside
 Restart=on-failure :: start it again if it crashes
 RestartSec=1 :: wait a second before that
@@ -567,8 +619,29 @@ Another PID, `NRestarts=1`, and it answers again. Nobody had to get up at night.
 systemd gives each service a mark for safety. 10 is wide open, 0 is locked down.
 @run systemd-analyze security hi --no-pager | tail -1; systemd-analyze security cron --no-pager | tail -1
 systemd-analyze security :: what may this service still do?
+--no-pager | tail -1 :: print it, and keep only the last line, with the total
 @see
 Two marks, and both are high. `cron` must be able to run anything as anyone. `hi` only says hi, so it could be locked down much more. You'll do that in the lab.
+
+@step Its own folder, and some locks
+Add a folder that it may write to, and three limits, with a drop-in.
+@run
+sudo mkdir -p /etc/systemd/system/hi.service.d
+sudo tee /etc/systemd/system/hi.service.d/more.conf >/dev/null <<'X'
+[Service]
+StateDirectory=hi
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+MemoryMax=100M
+X
+sudo systemctl daemon-reload; sudo systemctl restart hi; sleep 1; ls -ld /var/lib/hi; systemctl show hi -p NoNewPrivileges -p MemoryMax; curl -s localhost:8900
+---
+StateDirectory=hi :: make the folder /var/lib/hi, and give it to the user of this service
+NoNewPrivileges=yes :: it can never get more rights than it has now
+CapabilityBoundingSet= :: with nothing behind the =, it has none of root's special rights
+MemoryMax=100M :: it may use no more memory than this
+@see
+A folder that belongs to `hi`, then `NoNewPrivileges=yes` and `MemoryMax=104857600` (that's 100 MB in bytes). And it still says hi.
 
 @watch N1vgvhiyq0E :: systemd: introduction and unit files :: tutoriaLinux :: 0:51-9:14
 Section by section, from the simplest unit to restart rules.
@@ -627,6 +700,20 @@ Add them one at a time, and test after each. If something breaks, the journal sa
 ## Old habits to drop
 You'll find guides that start programs with `nohup ... &` in `/etc/rc.local`, or with a `while true` loop. Those have no restarts, no logs, no limits, and no clean stop. A unit file has 12 lines and does all of it.
 
+## A web server for a folder
+Python has a small web server built in. It shows the files of the folder it's started in:
+
+```
+cd /srv/class/site
+python3 -m http.server 8900 --bind 127.0.0.1
+```
+
+`-m http.server` starts it, the number is the port, and `--bind 127.0.0.1` means that only this machine can reach it. In a unit, use the full path `/usr/bin/python3`, and choose the folder with `WorkingDirectory=`. That's enough for a few simple pages.
+
+`curl` can also **send** something to a web service: `curl -X PUT -d 'some text' localhost:8900/name` sends a text. `-X` says what kind of request it is, and `-d` is the data.
+
+To ask in a script whether a service is running, use `systemctl is-active --quiet NAME`. It prints nothing. The answer is the exit code.
+
 @lab
 @setup
 mkdir -p /opt/quotes; mk $W/units
@@ -643,7 +730,8 @@ http.server.HTTPServer(("127.0.0.1", port), H).serve_forever()
 X
 @task Put it into service
 `/opt/quotes/quotes.py` is a small web server. Write `/etc/systemd/system/quotes.service` for it, so that: it runs with `python3`, gets the port `8950` in the variable `QUOTES_PORT`, doesn't run as root, can write to `/var/lib/quotes`, comes back within 3 seconds after a crash, and starts at boot.
-@hint Make a system user first. StateDirectory=quotes gives it the folder.
+@hint Start from hi.service in Start (sudo cat /etc/systemd/system/hi.service). Change the name, the user, the variable and the path.
+@hint Make a system user first, with useradd -r. StateDirectory=quotes gives it the folder.
 @hint Read the journal if it doesn't start: journalctl -u quotes -n 20
 @timeout 40
 @check
@@ -724,9 +812,6 @@ sudo mkdir -p /etc/systemd/system/quotes.service.d; printf '[Service]\nNoNewPriv
 - [Unit] order and need, [Service] how, [Install] when.
 - Own user, `Restart=on-failure`, limits, then the Protect lines.
 - ExecStart needs a full path, and isn't a shell.
-@books
-systemd.service(5) :: https://man7.org/linux/man-pages/man5/systemd.service.5.html :: Required reading :: The options Type, ExecStart and Restart, and the examples at the end.
-systemd.exec: sandboxing :: https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html :: Reference :: Look up each Protect line you use.
 
 @lesson logs :: Reading the logs :: 45
 @goals
@@ -775,10 +860,44 @@ Perhaps a few lines, perhaps *No entries*. After a crash, `journalctl -b -1 -e` 
 `logger` puts a line into the journal. Handy for your scripts.
 @run logger -t mybackup -p user.warning "disk almost full"; sleep 0.3; sudo journalctl -t mybackup -n 1 -o short-iso --no-pager; sudo journalctl -t mybackup -n 1 -o json | jq '{MESSAGE, PRIORITY, _UID}'
 logger -t mybackup :: with this name as the sender
+-p user.warning :: how serious it is
 -o short-iso :: exact times
 -o json :: all fields, for programs
 @see
 Your line. In JSON you see that each entry has many fields, and `_UID` can't be faked: the kernel adds it.
+
+@step Only the messages
+For counting and searching, the time and the name in front are in the way. `-o cat` prints only the message.
+@run for i in 1 2 3; do logger -t mybackup -p user.err "cannot write part $i"; done; sleep 0.3; sudo journalctl -t mybackup -p err -o cat --no-pager | grep -c '^cannot'
+-o cat :: only the text of each message
+-p err :: errors and worse, so the warning from before is left out
+grep -c '^cannot' :: count the lines that start with this word
+@see
+`3`, or more if you've run it several times.
+
+@step Rotate a log
+Rules for `logrotate` are small files. Make a log and a rule for it, and force one rotation.
+@run
+echo "line one" | sudo tee /var/log/demo.log > /dev/null
+sudo tee /etc/logrotate.d/demo > /dev/null <<'X'
+/var/log/demo.log {
+    weekly
+    rotate 4
+    compress
+    missingok
+    create 644 root root
+}
+X
+sudo logrotate -f /etc/logrotate.d/demo; ls -l /var/log/demo.log*
+---
+weekly :: how often. `daily` also works
+rotate 4 :: keep four old ones
+compress :: pack the old ones with gzip
+missingok :: no error if the log isn't there
+create 644 root root :: make a new, empty log with this mode and owner
+logrotate -f :: do it now, and don't wait for the week to end
+@see
+A new, empty `demo.log`, and the old one as `demo.log.1.gz`.
 
 @watch 0dG3vUYt7Uk :: journalctl basics :: Learn Linux TV :: 1:15-19:34
 All the filters, and a real SSH problem solved with them.
@@ -840,7 +959,7 @@ chmod 755 /usr/local/bin/checkoutd; printf '[Unit]\nDescription=Checkout\n[Servi
 [ -e /var/log/journeys.log ] || { for i in {1..200}; do echo "$i trip"; done > /var/log/journeys.log; chmod 644 /var/log/journeys.log; }; touch $W/logs/.ready; }
 @task The first cause
 The service `checkoutd` failed, with a lot of errors. Find the message that shows the **real cause** (it came before the errors), and save the whole message in `~/work/logs/cause.txt`. Only the message, starting with `checkoutd:`.
-@hint journalctl -u checkoutd -o cat shows only the messages.
+@hint sudo journalctl -u checkoutd -o cat shows only the messages. The first error isn't the first odd line.
 @check is $W/logs/cause.txt "checkoutd: certificate for payments.example expired"
 @solve sudo journalctl -u checkoutd -o cat --no-pager | grep certificate | head -1 > ~/work/logs/cause.txt
 @task Count the serious ones
@@ -850,8 +969,7 @@ How many messages of priority `err` or worse did the unit `checkoutd` itself pri
 @solve sudo journalctl -u checkoutd -p err -o cat --no-pager | grep -c '^checkoutd:' > ~/work/logs/count.txt
 @task Rotate it
 `/var/log/journeys.log` only ever grows. Write a rule `/etc/logrotate.d/journeys`: daily, keep 7 old ones, compress them, no error if the file is missing. Then force one rotation with `sudo logrotate -f /etc/logrotate.d/journeys`.
-@hint Look at another file in /etc/logrotate.d for the form.
-@hint daily, rotate 7, compress, missingok, create
+@hint It's the rule from the last step of Start, with other numbers. sudo cat /etc/logrotate.d/demo shows it.
 @check
 f /etc/logrotate.d/journeys; for w in daily 'rotate 7' compress missingok; do grep -Eq "^[[:space:]]*$w[[:space:]]*$" /etc/logrotate.d/journeys || no "I can't find: $w"; done
 logrotate -d /etc/logrotate.d/journeys >/dev/null 2>&1 || no "logrotate finds a mistake: sudo logrotate -d /etc/logrotate.d/journeys"
@@ -897,9 +1015,6 @@ printf '/var/log/journeys.log {\n    daily\n    rotate 7\n    compress\n    miss
 - `journalctl -u NAME -b -p err --since "1 hour ago"`.
 - Find the **first** odd line, not the loudest.
 - No secrets in logs. Rotate what grows.
-@books
-Debian reference: logs :: https://www.debian.org/doc/manuals/debian-reference/ch03.en.html :: Required reading :: The parts about system messages and the journal.
-LPI 102, objective 108.2 :: https://learning.lpi.org/en/learning-materials/102-500/ :: Recommended :: System logging, with exercises.
 
 @lesson schedule :: Cron and timers :: 45
 @goals
@@ -918,13 +1033,16 @@ overlap :: a job starts while the last one is still running
 A crontab line has five times and a command. See yours.
 @run (crontab -l 2>/dev/null | grep -v cron-demo; echo '* * * * * date >> $HOME/work/cron-demo.txt') | crontab -; crontab -l
 * * * * * :: minute, hour, day of the month, month, day of the week. All stars: each minute
-crontab - :: read the new table from the pipe. Normally you use crontab -e
+crontab -l :: show your table
+grep -v cron-demo :: without the line from an earlier try
+crontab - :: read the new table from the pipe. Normally you use crontab -e, which opens it in an editor
 @see
 Your line. In a minute at most, `cron-demo.txt` appears in `~/work`.
 
 @step Check a time before you use it
 systemd can work out when something would run.
 @run systemd-analyze calendar "Mon..Fri 03:30" --iterations=3 | grep -e Normal -e Next -e Iter
+systemd-analyze calendar "TIME" :: explain this time, and say when it comes next
 Mon..Fri 03:30 :: on weekdays at half past three
 --iterations=3 :: show the next three times
 @see
@@ -947,6 +1065,8 @@ Two or three lines, 5 seconds apart. You can also run the job by hand, with `sys
 @step All timers at once
 What's planned on this machine?
 @run systemctl list-timers --all --no-pager | head -8
+systemctl list-timers :: the plan of all timers
+--all :: also those that are switched off
 NEXT, LEFT :: when it runs next, and how long until then
 LAST, PASSED :: when it ran last
 @see
@@ -1004,6 +1124,16 @@ A job that fails makes noise. A job that no longer **runs** is silent. The serve
 
 The cure is to turn it around: the job reports each success, and something else raises an alarm **if the report doesn't come**. That's called a dead man's switch. Your homelab does this for its backups. A simple version is a file with the time of the last success, and a check of its age.
 
+## Keep only the last few
+A backup each night fills the disk one day. So the job also removes old ones. If the date is in the name (`notes-2026-12-29.tar.gz`), sorting by name also sorts by time:
+
+```
+cd /var/backups/notes
+ls notes-*.tar.gz | sort -r | tail -n +8 | xargs -r rm --
+```
+
+Read it from left to right: list the backups, the newest first, skip seven of them (so start at number 8), and remove the rest. `xargs -r` does nothing if the list is empty. Try it with `echo rm` in place of `rm` first.
+
 @lab
 @setup
 mk $W/schedule; mkdir -p /srv/notes; [ -e /srv/notes/a.txt ] || { echo one > /srv/notes/a.txt; echo two > /srv/notes/b.txt; }
@@ -1014,7 +1144,7 @@ X
 chmod 755 /usr/local/bin/count-visitors
 @task A line for cron
 Add a job to **your** crontab: on weekdays (Monday to Friday) at 6:45, run `/usr/local/bin/count-visitors`, and add its output **and** its errors to `/home/student/work/schedule/visitors.log`.
-@hint 45 6 * * 1-5
+@hint The five times are 45 6 * * 1-5. Open your table with crontab -e. Output and errors go to the file with >> FILE 2>&1.
 @check
 l="$(crontab -u student -l 2>/dev/null | grep count-visitors)"; [ -n "$l" ] || no "I can't find the job in your crontab."
 [[ "$l" =~ ^45[[:space:]]+0?6[[:space:]]+\*[[:space:]]+\*[[:space:]]+(1-5|[Mm]on-[Ff]ri)[[:space:]] ]] || no "The five times aren't right yet: $l"
@@ -1022,6 +1152,7 @@ l="$(crontab -u student -l 2>/dev/null | grep count-visitors)"; [ -n "$l" ] || n
 @solve (crontab -l 2>/dev/null; echo '45 6 * * 1-5 /usr/local/bin/count-visitors >> /home/student/work/schedule/visitors.log 2>&1') | crontab -
 @task A backup with a timer
 Make `notes-backup.service` and `notes-backup.timer`. The service packs `/srv/notes` into `/var/backups/notes.tar.gz` and ends. The timer runs it each day at 02:20, also catches up after a power cut, and is on now and at each boot. Run the service once by hand.
+@hint Start from stamp.service and stamp.timer in Start: two files in /etc/systemd/system, then daemon-reload.
 @hint Type=oneshot, and ExecStart=/usr/bin/tar -czf /var/backups/notes.tar.gz -C /srv notes
 @hint In the timer: OnCalendar=*-*-* 02:20:00 and Persistent=true
 @check
@@ -1074,9 +1205,6 @@ sudo systemctl daemon-reload; sudo systemctl enable --now notes-backup.timer 2>/
 - Minute, hour, day, month, weekday.
 - Full paths, a log, a lock.
 - Raise an alarm when the success is **missing**.
-@books
-crontab(5) :: https://man7.org/linux/man-pages/man5/crontab.5.html :: Required reading :: Short, with good examples at the end.
-LPI 102, topic 107.2 :: https://learning.lpi.org/en/learning-materials/102-500/ :: Recommended :: Cron and systemd timers side by side.
 
 @solo Bring it back
 The service `weather` should answer on port 8970, and doesn't. Several things are wrong. Repair the service (you may change the unit), so that `curl localhost:8970` answers, it doesn't run as root, and it starts at boot.

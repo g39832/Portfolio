@@ -21,6 +21,7 @@ saturation :: more work than can be done now, so a queue builds up
 @step Three numbers and one more
 Get the load and the number of cores.
 @run uptime; nproc
+uptime :: how long the server has been on, and its load
 load average :: over the last 1, 5 and 15 minutes
 nproc :: how many cores there are
 @see
@@ -30,7 +31,9 @@ For example `load average: 3.02, 3.00, 3.20` and `8`. Three of eight checkouts a
 Keep one core busy for a few seconds, and watch the first number.
 @run cat /proc/loadavg; timeout 12 sh -c 'while :; do :; done'; cat /proc/loadavg
 timeout 12 :: stop it after 12 seconds
+sh -c '...' :: run this in a new, simple shell
 while :; do :; done :: a loop that does nothing, as fast as it can
+/proc/loadavg :: the same three load numbers, straight from the kernel
 @flags wait=30 fails
 @see
 The first number has moved up a bit, and the third hardly at all. The 1-minute number reacts quickly, the 15-minute number shows the trend.
@@ -53,11 +56,20 @@ Four lines. `us + sy + id + wa` is about 100. A high `id` means the processor is
 @step How long does a command need?
 `time` splits it into three.
 @run time sleep 1; time sh -c 'i=0; while [ $i -lt 300000 ]; do i=$((i+1)); done'
+the long loop :: it counts from 0 to 300000. -lt means less than, and $(( )) calculates
 real :: time on the clock
 user :: time the processor worked for the program
 sys :: time the kernel worked for it
 @see
 `sleep` takes 1 second of real time and almost no user time: it waits. The loop's user time is close to its real time: it works. That difference tells you whether a faster processor would help.
+
+@step Divide two numbers
+A lab in this lesson needs a division. The shell only knows whole numbers, but awk can do it.
+@run echo $((3 / 2)); echo "3 2" | awk '{print $1 / $2}'
+$((3 / 2)) :: the shell throws away what's behind the dot
+$1 / $2 :: awk: the first number divided by the second
+@see
+`1`, then `1.5`.
 
 @watch 4bJmzHh4pg0 :: How to interpret load average :: Learn Linux TV :: 2:20-15:22
 Load, step by step, with the number of cores.
@@ -121,12 +133,12 @@ X
 own $W/load
 @task Four machines
 `~/work/load/cases.txt` describes four servers. Write one line for each into `~/work/load/answers.txt`, such as `A full`. Use these words: `fine` (plenty of room), `full` (cores just about all used, almost no queue), `overloaded` (too much calculating, long queue), `disk` (waiting for storage).
-@hint Divide the load by the cores first. Then look at us and wa.
+@hint Divide the load by the cores first: below 0.7 is fine, about 1 is full, far above 1 is a queue. Then look at us (calculating) and wa (waiting for the disk).
 @check is $W/load/answers.txt "A full B disk C fine D overloaded"
 @solve printf 'A full\nB disk\nC fine\nD overloaded\n' > ~/work/load/answers.txt
 @task Is it throttled?
 Your campus server has a processor limit. Read the file `cpu.max` in `/sys/fs/cgroup`: the first number is the time it may use, in each period given by the second. Save the number of **cores** that makes, such as `0.5`, in `~/work/load/cores.txt`.
-@hint Divide the first by the second.
+@hint cat /sys/fs/cgroup/cpu.max, and divide the first number by the second.
 @check is $W/load/cores.txt "$(awk '{printf "%g", $1/$2}' /sys/fs/cgroup/cpu.max)"
 @solve awk '{printf "%g\n", $1/$2}' /sys/fs/cgroup/cpu.max > ~/work/load/cores.txt
 
@@ -168,9 +180,6 @@ Your campus server has a processor limit. Read the file `cpu.max` in `/sys/fs/cg
 - Load compared with cores. Above 1 per core, work is waiting.
 - High load with an idle processor means: look at the disk.
 - USE: utilization, saturation, errors, for each resource.
-@books
-The USE method :: https://www.brendangregg.com/usemethod.html :: Required reading :: The original, two pages.
-Linux performance analysis in 60 seconds :: https://www.brendangregg.com/Articles/Netflix_Linux_Perf_Analysis_60s.pdf :: Recommended :: The ten commands Netflix engineers run first.
 
 @lesson memory :: Memory, and running out of it :: 50
 @goals
@@ -203,7 +212,9 @@ available :: what a new program could really get
 @step See the cache at work
 Read a file twice.
 @run head -c 300M /dev/zero > /tmp/big; sync; time md5sum /tmp/big; time md5sum /tmp/big; rm /tmp/big
+head -c 300M /dev/zero > /tmp/big :: make a file of 300 MB
 sync :: write everything to the disk now
+md5sum :: reads the whole file to work out a checksum
 time :: how long does it take?
 @flags wait=60
 @see
@@ -213,7 +224,10 @@ Both are quick, because the file is still in the cache from writing it. On your 
 This runs a program that wants 200 MB, in a box of 50 MB.
 @run sudo systemd-run --wait --collect -p MemoryMax=50M -p MemorySwapMax=0 python3 -c 'x = bytearray(200*1024*1024)' 2>&1 | grep -e result -e code -e peak
 systemd-run --wait :: run a command as a small service, and wait for it
+--collect :: forget the service afterwards
 -p MemoryMax=50M :: it may use no more than this
+-p MemorySwapMax=0 :: and it may not use swap instead
+python3 -c '...' :: a one-line Python program that takes 200 MB
 @flags fails
 @see
 `oom-kill`, and *status=9/KILL*. The program did nothing wrong in its code. It was stopped from outside, without a chance to write a message.
@@ -221,10 +235,31 @@ systemd-run --wait :: run a command as a small service, and wait for it
 @step Find the victim afterwards
 The program's own log is silent. The system's isn't.
 @run sudo journalctl --no-pager -n 200 | grep -i -e 'oom' | tail -3
+journalctl :: show the system's log, the journal
+--no-pager :: print it, and don't open it in less
 -n 200 :: the last 200 lines
 -i oom :: out of memory
 @see
 Lines with *killed by the OOM killer* and *oom-kill*. When a program "just disappears", this is the first place to look.
+
+@step Ask the service itself
+A program that runs in the background under the system's care is called a **service**. `systemctl show` tells you how one ended. This makes one that takes too much, and then asks.
+@run sudo systemd-run --quiet --unit=greedy -p MemoryMax=50M -p MemorySwapMax=0 python3 -c 'x = bytearray(200*1024*1024)'; sleep 2; systemctl show greedy -p Result; systemctl show greedy -p Result --value; sudo systemctl reset-failed greedy
+systemd-run --quiet :: start a service, and print nothing about it
+--unit=greedy :: give the service this name
+show NAME -p Result :: print one property: how it ended
+--value :: only the value, without the name
+reset-failed :: forget the failure, so you can do this again
+@see
+`Result=oom-kill`, then only `oom-kill`.
+
+@step One number from the table
+You know awk. Take one value out of what `free` prints.
+@run free -m | awk '/^Swap/ {print $2}'
+free -m :: in whole megabytes, without letters behind the numbers
+/^Swap/ :: only the line that starts with Swap
+@see
+One number: the size of the swap space in megabytes.
 
 @watch _3AM9fY1Rjw :: Linux memory explained, animated :: Bit Byte Talks
 Virtual memory, cache, swap and the OOM killer, all drawn.
@@ -291,10 +326,11 @@ The service `leaky` was running a moment ago, and now it's gone. Ask systemd for
 @check
 [ "$(systemctl show leaky -p Result --value)" = oom-kill ] || no "It's still running. Give it a few more seconds."
 is $W/memory/result.txt oom-kill
-@solve for i in $(seq 30); do [ "$(systemctl show leaky -p Result --value)" = oom-kill ] && break; sleep 0.5; done; systemctl show leaky -p Result --value > ~/work/memory/result.txt
+@solve sleep 8; systemctl show leaky -p Result --value > ~/work/memory/result.txt
 @task The right number
 Save the **available** memory in megabytes (`free -m`), only the number, in `~/work/memory/available.txt`. Use a pipeline, and don't type it by hand.
-@hint awk '/^Mem/ {print $7}'
+@hint It's the last step of Start, with the line for Mem. Which column is available?
+@hint free -m | awk '/^Mem/ {print $7}'
 @check
 f $W/memory/available.txt; a=$(tr -d '[:space:]' < $W/memory/available.txt); n=$(free -m | awk '/^Mem/{print $7}'); [[ "$a" =~ ^[0-9]+$ ]] || no "It should hold one number."
 d=$(( a > n ? a - n : n - a )); [ $d -lt $(( n / 4 + 50 )) ] || no "Available is about $n MB now, and you have $a."
@@ -340,9 +376,6 @@ d=$(( a > n ? a - n : n - a )); [ $d -lt $(( n / 4 + 50 )) ] || no "Available is
 - Look at **available**, not at free.
 - 137 and a silent log: look for `oom` in the journal.
 - Limits protect the neighbours. A leak needs a fix, not a bigger limit.
-@books
-Three Easy Pieces, chapter 13: address spaces :: https://pages.cs.wisc.edu/~remzi/OSTEP/vm-intro.pdf :: Required reading :: Eight pages on why programs see their own memory.
-Linux ate my RAM :: https://www.linuxatemyram.com/ :: Required reading :: One page that answers the most common question about memory.
 
 @lesson disk :: Disks and filesystems :: 50
 @goals
@@ -386,6 +419,7 @@ You don't need a real disk. A file will do, because everything's a file.
 @run mkdir -p ~/work/disk && cd ~/work/disk && truncate -s 50M disk.img && mkfs.ext4 -q -L practice disk.img && file disk.img
 truncate -s 50M :: a file of 50 MB
 mkfs.ext4 -L practice :: put an ext4 filesystem in it, with this label
+-q :: quiet: don't print what it's doing
 @see
 *Linux ... ext4 filesystem data* and *volume name "practice"*.
 
@@ -393,9 +427,18 @@ mkfs.ext4 -L practice :: put an ext4 filesystem in it, with this label
 `debugfs` reads and writes the structure directly.
 @run cd ~/work/disk && echo "hello disk" > hello.txt && debugfs -w -R "write hello.txt hello.txt" disk.img 2>/dev/null; debugfs -R "ls -l" disk.img 2>/dev/null; dumpe2fs -h disk.img 2>/dev/null | grep -e 'Inode count' -e 'Block count' -e 'Block size' -e 'Free blocks'
 debugfs -R "..." :: run one command inside the filesystem
+-w :: allow it to write
+"write A B" :: copy the file A into the filesystem, and call it B there
 dumpe2fs -h :: show its header, the superblock
 @see
 Your file, with its inode number. And the numbers from module 3: a fixed count of inodes, and blocks of 1024 or 4096 bytes.
+
+@step Empty a file, and keep it
+A log that a program is writing to must not be removed. Set its size to 0 instead.
+@run cd ~/work/disk && head -c 5M /dev/zero > old.log && ls -lh old.log && truncate -s 0 old.log && ls -lh old.log
+truncate -s 0 :: make this file 0 bytes long. The file itself stays, and programs can go on writing to it
+@see
+`5.0M`, then `0`. For a log of root, put `sudo` in front.
 
 @watch ZRs5zVv_1UU :: The df and du commands :: Learn Linux TV :: 2:14-20:27
 From the first look to the folder that's to blame.
@@ -448,6 +491,15 @@ All of them keep a **journal**: they write down what they're about to do, then d
 
 > A journal isn't a backup. Neither is RAID. Both protect you from a power cut or a dead disk, and neither from `rm`.
 
+## Only the number, for a script
+`df -h /` prints a table for people. In a script you often need one value:
+
+```
+df --output=pcent / | tail -1 | tr -d ' %'
+```
+
+`--output=pcent` prints only the column with the percentage. `tail -1` skips the heading, and `tr -d ' %'` removes the spaces and the percent sign. What's left is a number, such as `41`.
+
 @lab
 @setup
 mk $W/disk
@@ -462,7 +514,7 @@ Something under `/var` takes a lot of space. Go down with `du`, and save the ful
 @solve sudo find /var -xdev -type f -size +30M -printf '%s %p\n' | sort -rn | awk 'NR==1{print $2}' > ~/work/disk/largest.txt
 @task Empty a log that's in use
 `/var/log/chatty.log` is 20 MB, and a program is writing to it. Free the space, without stopping the program and without removing the file.
-@hint Which command sets the size of a file?
+@hint It's the last step of Start, with sudo.
 @check
 f /var/log/chatty.log; [ "$(stat -c %s /var/log/chatty.log)" -lt 100000 ] || no "It's still $(stat -c %s /var/log/chatty.log) bytes."
 p=$(pgrep -f bin/chatty-writer | head -1); [ -n "$p" ] || no "The program isn't running any more."
@@ -515,9 +567,6 @@ f $W/disk/backup.img; [ "$(stat -c %s $W/disk/backup.img)" = 31457280 ] || no "T
 - `df -h` how full, `df -i` inodes, `du --max-depth=1 | sort -rh` what fills it.
 - Don't `rm` an open log. `truncate -s 0`.
 - Neither a journal nor RAID is a backup.
-@books
-Three Easy Pieces, chapter 40 :: https://pages.cs.wisc.edu/~remzi/OSTEP/file-implementation.pdf :: Required reading :: File system implementation, sections 40.1 to 40.4. You've met every part of it by now.
-LPI 101, topic 104 :: https://learning.lpi.org/en/learning-materials/101-500/ :: Recommended :: Partitions and filesystems, with exercises.
 
 @lesson mounting :: Mounting and fstab :: 45
 @goals
@@ -536,6 +585,7 @@ bind mount :: show an existing folder at a second place
 `findmnt` draws the tree. Limit the columns, so it fits on the screen.
 @run findmnt -o TARGET,FSTYPE,OPTIONS | cut -c1-90 | head -12
 -o :: which columns
+cut -c1-90 :: only the first 90 characters of each line
 @see
 `/` at the top, and below it many small ones such as `/proc` and `/run`. Those have no disk behind them.
 
@@ -550,7 +600,7 @@ Two different answers. `/run/lock` is only in memory.
 @step The name that never changes
 `/dev/sdb1` may be `/dev/sdc1` after a restart. The UUID stays.
 @run mkdir -p ~/work/mount && cd ~/work/mount && truncate -s 20M data.img && mkfs.ext4 -q data.img && blkid -p data.img
-blkid :: show UUID, label and type
+blkid -p :: look into this disk or file, and show UUID, label and type
 @see
 `UUID="..."` and `TYPE="ext4"`. This is what you write in fstab.
 
@@ -645,7 +695,7 @@ for o in noexec noatime nofail; do [[ ",$d," == *",$o,"* ]] || no "An option is 
 @solve cd ~/work/mount; echo "UUID=$(blkid -p -o value -s UUID shop.img) /srv/shopdata ext4 defaults,noexec,noatime,nofail 0 2" > fstab
 @task What's on it?
 Put a file `stock.txt` with the word `apples` **into the filesystem** in `shop.img`, without mounting it.
-@hint You used a tool for that in the last lesson.
+@hint You did this with debugfs in the last lesson. Make the file stock.txt first.
 @hint debugfs -w -R "write stock.txt stock.txt" shop.img
 @check [ "$(debugfs -R 'cat stock.txt' $W/mount/shop.img 2>/dev/null | xargs)" = apples ] || no "There's no stock.txt with apples in shop.img."
 @solve cd ~/work/mount; echo apples > stock.txt; debugfs -w -R "write stock.txt stock.txt" shop.img 2>/dev/null
@@ -688,9 +738,6 @@ Put a file `stock.txt` with the word `apples` **into the filesystem** in `shop.i
 - Mounting hangs a filesystem on a folder. `findmnt` shows it.
 - fstab: UUID, folder, type, options, 0, 2. Use `nofail` for extra disks.
 - `findmnt --verify`, then `mount -a`, before you restart.
-@books
-LPI 101, objective 104.3 :: https://learning.lpi.org/en/learning-materials/101-500/ :: Required reading :: Control mounting and unmounting of filesystems.
-The Linux Command Line, chapter 15 :: https://linuxcommand.org/tlcl.php :: Recommended :: Storage media.
 
 @solo Detective work
 Three questions about this server. Write the answers in `~/work/solo/facts.txt`, one per line: (1) the PID of the process of the user `batch` that uses the most memory, (2) the full path of the largest file under `/opt/warehouse`, (3) the **label** of the filesystem inside `/opt/warehouse/disk.img`.

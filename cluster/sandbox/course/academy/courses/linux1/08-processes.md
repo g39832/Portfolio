@@ -24,7 +24,8 @@ zombie :: a process that has ended, whose parent hasn't asked for the result yet
 Every process has a parent. Follow the line up from your shell.
 @run echo "my shell is $$"; ps -o pid,ppid,user,comm -p $$; pstree -ps $$
 $$ :: the number of this shell
-ps -o pid,ppid :: number, and the parent's number
+-o pid,ppid,user,comm :: show these columns: number, the parent's number, user, name of the program
+-p $$ :: only this process
 pstree -ps :: draw the line from process 1 down to this one
 @see
 A chain that starts at `systemd(1)` or at the program that opened your terminal.
@@ -33,6 +34,8 @@ A chain that starts at `systemd(1)` or at the program that opened your terminal.
 Start something in the background, and look at who its parent is.
 @run sleep 30 & sleep 0.2; echo "child: $!"; ps -o pid,ppid,stat,comm --ppid $$; kill $!
 & :: start it, and don't wait
+sleep 0.2 :: wait a moment, so it has started
+stat :: a column that shows what the process is doing
 $! :: the number of the last process started that way
 --ppid $$ :: show the children of my shell
 @see
@@ -49,6 +52,14 @@ The same number twice, although it's another program now. Nothing after an `exec
 - It's faster
 - nginx needs root
 = Without it, the shell stays process 1 and often doesn't pass on the signal to stop.
+
+@step Everyone's processes, with their state
+`-e` means every process. The column STAT says what each one is doing.
+@run ps -eo pid,ppid,stat,comm | head -6; echo ---; ps -eo pid,ppid,stat,comm | awk '$3 ~ /^S/' | wc -l
+-e :: every process on this server
+$3 ~ /^S/ :: awk: only lines whose column 3 starts with S, which means sleeping
+@see
+A table, then the number of sleeping processes. Nearly all of them sleep, and that's normal. A zombie would have a `Z` there, and its PPID tells you who should have collected it.
 
 @watch SwIPOf2YAgI :: How programs start: processes, fork and exec :: Core Dumped :: 0:43-14:42
 Drawn step by step, with the memory of both processes on screen.
@@ -105,12 +116,12 @@ X
 chmod 755 /usr/local/bin/zombie-maker; setsid python3 /usr/local/bin/zombie-maker >/dev/null 2>&1 </dev/null & sleep 0.4; }
 @task Who makes the zombies?
 There are zombies on this server. Find their **parent**, and save its PID in `~/work/birth/parent.txt`.
-@hint ps -eo pid,ppid,stat,comm shows states. Zombies have a Z.
+@hint It's the last step of Start, with Z in place of S. The parent's number is in the column PPID.
 @check is $W/birth/parent.txt "$(pgrep -f 'python3 /usr/local/bin/zombie-maker' | head -1)"
 @solve ps -eo ppid,stat | awk '$2 ~ /^Z/ {print $1}' | sort | uniq -c | sort -rn | awk 'NR==1{print $2}' > ~/work/birth/parent.txt
 @task Is the number the same?
 Write a script `~/work/birth/turn.sh` that prints its own PID on the first line, and then **turns into** `sh -c 'echo $$'`. Both lines must show the same number.
-@hint Without exec, there would be two processes.
+@hint A script starts with #!/bin/bash. Make it with a here document, as in module 6.
 @hint echo $$, and then: exec sh -c 'echo $$'
 @check
 f $W/birth/turn.sh; o="$(st 'bash ~/work/birth/turn.sh')"; [ "$(wc -l <<<"$o")" = 2 ] && [ "$(sort -u <<<"$o" | wc -l)" = 1 ] && [[ "$(head -1 <<<"$o")" =~ ^[0-9]+$ ]] || no "I expect the same number twice. I got: $(xargs <<<"$o")"
@@ -158,9 +169,6 @@ printf '#!/bin/bash\necho $$\nexec sh -c '"'"'echo $$'"'"'\n' > ~/work/birth/tur
 - fork copies, exec replaces, wait collects the result.
 - Process 1 adopts orphans. Zombies need their parent.
 - `exec` at the end of a start script puts your program in charge.
-@books
-Three Easy Pieces, chapter 5: the process API :: https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-api.pdf :: Required reading :: The clearest text on fork and exec there is. Read all of it. It's 12 pages.
-Three Easy Pieces, chapter 4: processes :: https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-intro.pdf :: Recommended :: What a process is, and its states.
 
 @lesson watching :: Watching processes :: 45
 @goals
@@ -215,6 +223,15 @@ pgrep -a :: numbers and full commands of processes with this name
 -u root -c :: count those of one user
 @see
 A few parts of systemd, then a number.
+
+@step One user, with the full command
+`comm` shows only the program's name. For a script, that's just `python3` or `bash`. `args` shows the whole command line.
+@run ps -u root -o pid,rss,args --sort=-rss | head -4; ps -o args -p 1
+-u root :: only processes of this user
+args :: the full command, with its arguments
+-p 1 :: only process number 1
+@see
+root's three largest processes with their commands. Then the command of process 1. In `top`, press **c** to switch between the name and the full command.
 
 @watch wYwGNgsfN3I :: The ps command :: Learn Linux TV :: 0:45-15:18
 Column by column, and how processes are related.
@@ -282,7 +299,7 @@ pgrep -f bin/spinner >/dev/null || { setsid su worker -c 'exec nice bash /usr/lo
 sleep 1
 @task The hungry one
 Which process of the user `worker` uses the most memory? Save its PID in `~/work/watching/memory.txt`.
-@hint ps -u worker -o pid,rss,args --sort=-rss
+@hint It's the last step of Start, for the user worker.
 @check is $W/watching/memory.txt "$(pgrep -u worker -f report-builder | head -1)"
 @solve ps -u worker -o pid= --sort=-rss | head -1 | tr -d ' ' > ~/work/watching/memory.txt
 @task The busy one
@@ -329,9 +346,6 @@ Which program (the script's full path) keeps the processor busy right now? Save 
 - `ps aux`, or `ps -eo ... --sort=-rss` for your own table.
 - `R` runs, `S` sleeps, `D` waits for storage, `Z` is a zombie.
 - RSS is real memory. ps shows an average, top shows now.
-@books
-The Linux Command Line, chapter 10 :: https://linuxcommand.org/tlcl.php :: Required reading :: Processes.
-proc(5) :: https://man7.org/linux/man-pages/man5/proc.5.html :: Reference :: Look up /proc/pid/stat, where ps gets its numbers.
 
 @lesson signals :: Signals :: 40
 @goals
@@ -357,16 +371,26 @@ wait :: wait until it has ended, and take its exit code
 `exit code: 143`, which is 128 + 15. You know that number from module 6.
 
 @step A program that tidies up
-This little program removes its own temporary file when it's asked to stop.
-@run mkdir -p ~/work/signals && cd ~/work/signals && printf '#!/bin/bash\ntouch lock\ntrap "rm -f lock; echo tidied up; exit 0" TERM\nwhile :; do sleep 0.2; done\n' > tidy.sh; bash tidy.sh & sleep 0.5; ls ~/work/signals; kill %1; sleep 0.6; ls ~/work/signals
-trap "..." TERM :: when SIGTERM comes, run this
-%1 :: job number 1 of this shell
+This little script makes a file called `lock`. When it's asked to stop, it removes the file first.
+@run
+mkdir -p ~/work/signals; cd ~/work/signals
+cat > tidy.sh <<'X'
+#!/bin/bash
+touch lock
+trap 'rm -f lock; echo "tidied up"; exit 0' TERM
+while :; do sleep 0.2; done
+X
+bash tidy.sh & sleep 0.5; ls; kill $!; sleep 0.6; ls
+---
+trap '...' TERM :: when SIGTERM comes, run this
+while :; do ...; done :: a loop without an end: do this again and again. `:` always says yes
+kill $! :: ask the program you just started to stop
 @see
 First `lock` and `tidy.sh`. Then *tidied up*, and `lock` is gone.
 
 @step Pull the plug
 Now the same with `-9`. The program gets no chance.
-@run cd ~/work/signals && bash tidy.sh & sleep 0.5; kill -9 $!; sleep 0.4; ls ~/work/signals; rm -f ~/work/signals/lock
+@run cd ~/work/signals; bash tidy.sh & sleep 0.5; kill -9 $!; sleep 0.4; ls ~/work/signals; rm -f ~/work/signals/lock
 kill -9 :: SIGKILL. The kernel ends it at once
 @see
 `lock` is still there. A database that's stopped like this may leave half-written data.
@@ -375,6 +399,43 @@ kill -9 :: SIGKILL. The kernel ends it at once
 - Use -9 right away next time
 - Restart the server
 = It may be finishing requests. -9 is the last step, not the first.
+
+@step Other signals, by name
+A program can react to each signal in its own way. This one has two traps.
+@run
+cat > ~/work/signals/radio.sh <<'X'
+#!/bin/bash
+trap 'echo "reading my settings again"' HUP
+trap 'echo "bye"; exit 0' USR1
+while :; do sleep 0.2; done
+X
+bash ~/work/signals/radio.sh & sleep 0.5; kill -HUP $!; sleep 0.5; kill -USR1 $!; sleep 0.5
+---
+HUP :: many services read their settings again when they get it
+USR1 :: a signal without a fixed meaning. Each program decides
+kill -HUP $! :: send this signal, by name
+@see
+*reading my settings again*, then *bye*. If you know only the program's name, use `pkill -USR1 -f radio.sh`. Before that, check with `pgrep -af radio.sh` whom you'd hit. For a program of root, put `sudo` in front.
+
+@step Tidy up, however it ends
+`EXIT` in a trap means: whenever this script ends. `mktemp -d` makes a temporary folder with a random name.
+@run
+cat > ~/work/signals/temp.sh <<'X'
+#!/bin/bash
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+trap 'exit 143' TERM
+echo "$tmp"
+for i in {1..5}; do sleep 0.2; done
+X
+d=$(bash ~/work/signals/temp.sh); echo "it was $d"; ls -d "$d"
+---
+trap '...' EXIT :: run this at the end, whatever the reason
+trap 'exit 143' TERM :: end the script when it's asked to stop, so that EXIT runs too
+for i in {1..5}; do ...; done :: do this 5 times
+@flags fails
+@see
+A path such as `/tmp/tmp.Xy12`, and then *No such file or directory*: the folder is gone again.
 
 @watch lP7xoqkqDZQ :: Process signals :: tutoriaLinux
 The signals you'll use, and how to send them.
@@ -439,7 +500,7 @@ chmod 755 /usr/local/bin/stubborn
 [ -e $W/signals/.ready ] || { rm -f /var/tmp/stubborn.*; touch /var/tmp/stubborn.log; setsid bash /usr/local/bin/stubborn >/dev/null 2>&1 </dev/null & sleep 0.4; touch $W/signals/.ready; }
 @task A stubborn service
 `stubborn` is running as root and ignores TERM. Read its script `/usr/local/bin/stubborn`, find out which signal makes it stop **cleanly**, and use that one.
-@hint trap lines show what it does with each signal.
+@hint cat /usr/local/bin/stubborn. The trap lines show what it does with each signal.
 @hint sudo pkill -USR1 -f stubborn (look first with pgrep -af)
 @check
 ! pgrep -f 'bin/stubborn' >/dev/null || no "It's still running."
@@ -447,7 +508,7 @@ chmod 755 /usr/local/bin/stubborn
 @solve sudo pkill -USR1 -f bin/stubborn; sleep 0.6
 @task A script that tidies up
 Write `~/work/signals/job.sh`: it makes a temporary folder with `mktemp -d`, writes that folder's path to `~/work/signals/where.txt`, then sleeps for 30 seconds in short steps (`for i in {1..150}; do sleep 0.2; done`). However it ends, except with -9, the folder must be gone.
-@hint trap ... EXIT. And a TERM must end the script, so that EXIT runs.
+@hint Start from temp.sh in Start. Change where the path is written, and how long it sleeps.
 @hint trap 'rm -rf "$tmp"' EXIT; trap 'exit 143' TERM INT
 @check
 f $W/signals/job.sh; rm -f $W/signals/where.txt
@@ -503,9 +564,6 @@ X
 - TERM first, wait, look, then KILL.
 - A good service finishes its work when it gets TERM.
 - `trap '...' EXIT` tidies up in scripts.
-@books
-signal(7) :: https://man7.org/linux/man-pages/man7/signal.7.html :: Required reading :: The first half, up to and including the list of standard signals.
-MIT Missing Semester: command-line environment :: https://missing.csail.mit.edu/2020/command-line/ :: Recommended :: Job control, with exercises.
 
 @lesson jobs :: Jobs, tmux and priorities :: 45
 @goals
@@ -549,8 +607,10 @@ Ctrl+C :: stop it
 Make a tmux session that runs something, without opening it. Then look inside.
 @run tmux new-session -d -s night 'for i in 1 2 3; do echo "step $i"; sleep 1; done; sleep 60'; sleep 2.5; tmux ls; tmux capture-pane -pt night | head -3; tmux kill-session -t night
 new-session -d -s night :: a new session called night, in the background
+'for i in 1 2 3; do ...; done' :: what runs in it: say the step and wait a second, three times
 tmux ls :: list sessions
-capture-pane -p :: print what's on its screen
+capture-pane -pt night :: print what's on the screen of night
+kill-session -t night :: end it
 @see
 The session `night`, and `step 1`, `step 2`... It belongs to tmux, and not to your connection. It would go on if you closed the laptop.
 
@@ -558,7 +618,8 @@ The session `night`, and `step 1`, `step 2`... It belongs to tmux, and not to yo
 A heavy job shouldn't slow down everyone else.
 @run nice -n 15 sleep 5 & sleep 0.2; ps -o pid,ni,comm -p $!; renice -n 19 -p $! ; ps -o pid,ni,comm -p $!
 nice -n 15 :: start it with niceness 15
-renice :: change it while it runs
+renice -n 19 -p PID :: change it while it runs
+ni :: the column with the niceness
 @see
 15, then 19. As a normal user you can only go up. Lower values need root.
 
@@ -617,7 +678,7 @@ Today, servers mostly use **cgroups** for this. They can set hard limits for a w
 @lab
 @setup mk $W/jobs
 @task Leave something running
-Start a tmux session called `watcher` that runs `~/work/jobs/count.sh`. Write that script: once a second it adds the time to `~/work/jobs/ticks.txt`, forever. Leave it running.
+Start a tmux session called `watcher` that runs `~/work/jobs/count.sh`. Write that script: once a second it adds the time to `~/work/jobs/ticks.txt`, forever. (`date +%T` prints the time. You know the endless loop from the last lesson.) Leave it running.
 @hint while :; do date +%T >> ~/work/jobs/ticks.txt; sleep 1; done
 @hint tmux new-session -d -s watcher 'bash ~/work/jobs/count.sh'
 @check
@@ -629,11 +690,11 @@ tmux new-session -d -s watcher 'bash ~/work/jobs/count.sh'; sleep 1.2
 @task Calm it down
 A program called `cruncher` is running with normal priority, and bothers everyone. Give it the niceness 19, without stopping it.
 @setup [ -e $W/jobs/.ready ] || { cp /bin/sleep /usr/local/bin/cruncher; setsid /usr/local/bin/cruncher 1000000 >/dev/null 2>&1 </dev/null & sleep 0.3; touch $W/jobs/.ready; }
-@hint It belongs to root, so you need sudo.
+@hint Find its number with pgrep cruncher. It belongs to root, so you need sudo for renice.
 @check
 p=$(pgrep -x cruncher | head -1); [ -n "$p" ] || no "cruncher isn't running any more. Remove ~/work/jobs/.ready and press Set up."
 [ "$(ps -o ni= -p $p | tr -d ' ')" = 19 ] || no "Its niceness is $(ps -o ni= -p $p | tr -d ' ')."
-@solve sudo renice -n 19 -p $(pgrep -x cruncher) >/dev/null
+@solve sudo renice -n 19 -p $(pgrep cruncher) >/dev/null
 
 @quiz
 @q You start a four-hour copy over SSH, and must close your laptop. What should you have done first?
@@ -673,9 +734,6 @@ p=$(pgrep -x cruncher | head -1); [ -n "$p" ] || no "cruncher isn't running any 
 - `&`, Ctrl+Z, `bg`, `fg`, `jobs`.
 - Long work on a server: tmux first. Permanent work: a service.
 - `nice -n 19` for heavy jobs. It costs nothing when the machine is quiet.
-@books
-tmux: getting started :: https://github.com/tmux/tmux/wiki/Getting-Started :: Required reading :: By its own makers. Read up to "Panes".
-MIT Missing Semester: command-line environment :: https://missing.csail.mit.edu/2020/command-line/ :: Recommended :: The exercises on job control and tmux.
 
 @lesson syscalls :: Watching system calls with strace :: 50
 @goals
@@ -703,6 +761,8 @@ Filter for files. This answers "where does it read its settings from?"
 @run strace -f -e trace=%file bash -lc true 2>&1 | grep -v ENOENT | grep -o '"/[^"]*"' | grep -e profile -e bashrc | sort -u
 -f :: also follow the children
 -e trace=%file :: only calls that have to do with files
+bash -lc true :: the program to watch: a login shell that does nothing
+grep -o '"/[^"]*"' :: only the parts in quotes that start with /, so the paths
 @see
 The startup files from module 6, such as `/etc/profile`. You don't have to believe the manual. You can watch it.
 @ask A program says only "Error: could not start". How does strace help?
@@ -717,6 +777,15 @@ The startup files from module 6, such as `/etc/profile`. You don't have to belie
 -c :: count calls and time
 @see
 A table of calls. `errors` shows how many failed. A few failures are normal: programs try several places.
+
+@step Find the call that failed
+Here are two failures, seen from the inside. Look at the end of each line.
+@run strace cat /nope 2>&1 | grep 'openat.*nope'; strace cat /etc/shadow 2>&1 | grep 'openat.*shadow'
+2>&1 :: strace writes to stream 2, so send that into the pipe too
+grep 'openat.*nope' :: only the call that tries to open this file
+= -1 :: this call failed. The reason is behind it
+@see
+`= -1 ENOENT (No such file or directory)`: it isn't there. Then `= -1 EACCES (Permission denied)`: it's there, and you may not read it.
 
 @watch 2beOYY4S0B8 :: Kernel mode and user mode :: Ben Dicken :: 3:42-17:25
 What really happens at the border between a program and the kernel, with strace on screen.
@@ -794,7 +863,7 @@ chmod 755 /usr/local/bin/shopctl /usr/local/bin/pricer
 [ -e /var/lib/pricer ] || { mkdir -p /var/lib/pricer; echo 1 > /var/lib/pricer/rates.db; chmod 600 /var/lib/pricer/rates.db; }
 @task What's missing?
 `shopctl` stops with a message that says nothing. Find out with strace which file it needs (don't read its code). Create that file, with any contents, so that `shopctl` starts.
-@hint strace shopctl 2>&1 | tail -20
+@hint strace shopctl 2>&1 | grep ENOENT | tail -5, or read the last 20 lines with tail -20.
 @hint It's a file under /etc/shopctl, and the folder doesn't exist either.
 @check o="$(st shopctl 2>&1)"; [ "$o" = "shopctl 2.4 ready" ] || no "shopctl says: $o"
 @solve sudo mkdir -p /etc/shopctl; echo x | sudo tee /etc/shopctl/license.key >/dev/null
@@ -844,9 +913,6 @@ o="$(st pricer 2>&1)"; [ "$o" = "prices loaded" ] || no "pricer says: $o"
 - Programs ask, the kernel decides. That request is a system call.
 - `strace -f cmd`, then look for `= -1` near the end.
 - ENOENT: not there. EACCES: not allowed. ECONNREFUSED: nobody listening.
-@books
-strace(1) :: https://man7.org/linux/man-pages/man1/strace.1.html :: Required reading :: The description and the options -e, -f, -p, -c and -T.
-Three Easy Pieces, chapter 6: limited direct execution :: https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-mechanisms.pdf :: For the curious :: How the processor and the kernel work together at the border.
 
 @solo A process in trouble
 A service called `ledgerd` runs under the user `ledger`, and has stopped answering. Without stopping it: write in `~/work/solo/ledger.txt` three lines: its PID, the full path of the file it has open for writing, and the value of `LEDGER_ENV` in its environment. Then stop it cleanly: it must write `closed` to its own file.

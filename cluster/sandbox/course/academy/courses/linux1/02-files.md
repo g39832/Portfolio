@@ -50,9 +50,26 @@ du -sh :: how much space does this take, in total, for humans
 `/proc` looks like a folder with files. In fact the kernel makes up its contents at the moment you look.
 @run cat /proc/uptime && ls -ld /proc/1
 /proc/uptime :: how many seconds the machine has been on
-/proc/1 :: a folder about the process with number 1
+ls -ld :: `-l` shows the details, and `-d` shows the folder itself and not what's in it
+/proc/1 :: a folder about the process with number 1. A process is a running program
 @see
 A number of seconds, and a folder. Run it again, and the number has grown. No disk was involved.
+
+@step Who put this file here?
+Nearly every file outside your home folder came with a package. `dpkg` knows which one.
+@run dpkg -S /usr/bin/nano; dpkg -L nano | head -5
+dpkg -S FILE :: which package does this file belong to? S is for search
+dpkg -L PACKAGE :: the other way round: which files came with this package? L is for list
+@see
+`nano: /usr/bin/nano`. The package's name is in front of the colon. Then the first files and folders of that package.
+
+@step Write several lines at once
+Some labs want a file with several lines. `printf` starts a new line wherever you write `\n`.
+@run printf 'red\ngreen\nblue\n' > ~/colors.txt; cat ~/colors.txt
+printf '...' :: print this text. Put it in single quotes
+\n :: here a new line begins
+@see
+Three lines. You can also use `echo` once per line, with `>` for the first and `>>` for the others.
 
 @watch HbgzrKJvDRw :: Linux file system structure explained :: DorianDotSlash
 A tour of every folder at the top, with what each one is for. Five million people learned it here.
@@ -115,6 +132,7 @@ You get five things. For each, write the folder where it belongs by the standard
 5. the pages of a website this server offers
 @hint Use the table in the reading. The answers are top-level folders like /home, except you may go one level deeper for number 3.
 @hint Number 5 is /srv.
+@hint Write them with printf '/etc\n...\n' > ~/work/tree/places.txt, with the other folders in place of the dots.
 @check
 f $W/tree/places.txt
 mapfile -t a < <(sed 's:/*[[:space:]]*$::' $W/tree/places.txt)
@@ -126,10 +144,10 @@ mapfile -t a < <(sed 's:/*[[:space:]]*$::' $W/tree/places.txt)
 @solve printf '/etc\n/var/log\n/usr\n/tmp\n/srv\n' > ~/work/tree/places.txt
 @task Ask the package system
 Which package does the file `/usr/bin/top` belong to? Save the package's name in `~/work/tree/package.txt`.
-@hint dpkg has an option that searches for the owner of a file.
+@hint You did this in Start, with nano.
 @hint dpkg -S /usr/bin/top. The name is the part before the colon.
 @check is $W/tree/package.txt procps
-@solve dpkg -S /usr/bin/top | cut -d: -f1 > ~/work/tree/package.txt
+@solve dpkg -S /usr/bin/top; echo procps > ~/work/tree/package.txt
 
 @quiz
 @q A server's disk is full. Which folder is the most likely cause?
@@ -170,9 +188,6 @@ Which package does the file `/usr/bin/top` belong to? Save the package's name in
 - One tree, starting at `/`. Disks hang on folders.
 - Settings in `/etc`, growing data in `/var`, programs in `/usr`, people in `/home`.
 - `dpkg -L` lists a package's files, `dpkg -S` finds a file's package.
-@books
-The Linux Command Line, chapter 3 :: https://linuxcommand.org/tlcl.php :: Required reading :: Exploring the system, with a guided tour of the folders.
-Filesystem Hierarchy Standard 3.0 :: https://refspecs.linuxfoundation.org/FHS_3.0/fhs/index.html :: Reference :: The official text. Look up one folder you're curious about.
 
 @lesson paths :: Paths and moving around :: 40
 @goals
@@ -222,6 +237,15 @@ cd :: with nothing after it: go to your home folder
 cd - :: go back to the previous folder
 @see
 `/home/student`, then `/etc`, because the last command took you back there.
+
+@step Let the server clean up a path
+`realpath` works out where a path really leads, and prints the full, clean version.
+@run cd /srv/class/logs && realpath ../text/./poem.txt && tail -1 ../text/poem.txt
+realpath :: turn any path into a clean absolute one
+. :: this folder. It changes nothing, so `text/./poem.txt` is the same as `text/poem.txt`
+tail -1 :: only the last line of the file
+@see
+`/srv/class/text/poem.txt`, without dots. Then the poem's last line.
 
 @watch Z56Jmr9Z34Q :: The Missing Semester, lecture 1 (2020): navigation :: MIT :: 10:16-17:04
 The lecturer moves around the tree live, and shows how the shell finds programs.
@@ -325,9 +349,6 @@ is $W/paths/clean.txt /srv/class/reports/2024/q3.txt; is $W/paths/total.txt "$(s
 - Starts with `/`: absolute. Anything else: from where you are.
 - `..` is up, `~` is home, `cd -` is back.
 - In scripts and scheduled jobs, use absolute paths.
-@books
-The Linux Command Line, chapter 2 :: https://linuxcommand.org/tlcl.php :: Required reading :: Navigation.
-MIT Missing Semester: the shell :: https://missing.csail.mit.edu/2020/course-shell/ :: Recommended :: The part "Navigating in the shell".
 
 @lesson look :: Looking at files :: 45
 @goals
@@ -387,6 +408,22 @@ file :: say what kind of file this is, by looking at its contents
 @see
 A program (ELF), a text file, and a "photo" that is really just text. The name said .jpg, and the contents say otherwise.
 
+@step Lines from the middle
+`head` gives the start and `tail` the end. Join them with `|`, and you get a piece from the middle.
+@run head -n 12 /srv/class/logs/app.log | tail -n 3
+head -n 12 :: the first 12 lines
+| tail -n 3 :: of those 12, only the last 3: lines 10, 11 and 12
+@see
+Three lines, from the middle of the file's beginning.
+
+@step Read a compressed file
+Manual pages are stored compressed, to save space. `cat` would show garbage. `zcat` unpacks while it reads.
+@run file /usr/share/man/man1/ls.1.gz; zcat < /usr/share/man/man1/ls.1.gz | head -5
+zcat :: like cat, for files that were compressed with gzip
+< :: the opposite of >. It gives the file's contents to the command
+@see
+`gzip compressed data`, then the first lines of the page behind `man ls`. Without the `<`, zcat insists on a name that ends in `.gz`. With it, it only gets the contents and doesn't see the name.
+
 @watch Z56Jmr9Z34Q :: The Missing Semester, lecture 1 (2020): flags and permissions of files :: MIT :: 17:04-22:14
 Reading the long list from left to right, with the reasons behind it.
 - What do the first ten characters of a line stand for?
@@ -441,13 +478,14 @@ mk $W/look
 own $W/look
 @task The hidden note
 There's a hidden file in `~/work/look`. Find it, read it, and save the hidden word in `~/work/look/word.txt`.
-@hint ls -a shows names that start with a dot.
+@hint ls -a ~/work/look shows names that start with a dot. Then read it with cat, with the dot in the name.
 @check is $W/look/word.txt lighthouse
 @solve echo lighthouse > ~/work/look/word.txt
 @task The mystery file
 What is `~/work/look/mystery` really? Save the **first two words** that `file` says about it in `~/work/look/kind.txt`. Then find a way to read its text, and save the poem in `~/work/look/poem.txt`.
 @hint file ~/work/look/mystery
-@hint It's compressed. zcat is like cat, for compressed files.
+@hint It's compressed, like the manual page in Start.
+@hint zcat < ~/work/look/mystery > ~/work/look/poem.txt
 @check
 is $W/look/kind.txt "gzip compressed"; is $W/look/poem.txt "$(cat /srv/class/text/poem.txt)"
 @solve cd ~/work/look; echo "gzip compressed" > kind.txt; zcat < mystery > poem.txt
@@ -496,9 +534,6 @@ Save lines 100 to 105 of `/srv/class/logs/app.log` (6 lines) in `~/work/look/mid
 - `ls -la` for the list, `stat` for all facts, `file` for what it really is.
 - `less` for long files, `tail -F` for live logs.
 - ctime is the change of the facts, not the creation time.
-@books
-The Linux Command Line, chapter 3 :: https://linuxcommand.org/tlcl.php :: Required reading :: The part on file types and less.
-inode(7): the facts Linux keeps about a file :: https://man7.org/linux/man-pages/man7/inode.7.html :: Reference :: Read the section about timestamps.
 
 @lesson make :: Making, copying, moving and removing :: 45
 @goals
@@ -547,6 +582,21 @@ ls -d drawer :: show the folder itself: is this the right one?
 rm -r :: remove a folder and everything in it
 @see
 Only `big-fork` and `fork` are left.
+
+@step Several files, one folder
+Give `mv` as many names as you like. The last word is the folder they go into.
+@run cd ~/work/kitchen && mkdir -p table && touch plate-1 plate-2 cup && mv plate-1 plate-2 cup table/ && ls table
+mv A B C table/ :: move A, B and C into the folder table
+@see
+`cup`, `plate-1` and `plate-2`, all in `table`.
+
+@step Copy a whole folder
+A folder needs `-r`, or `cp` refuses. The copies get today's date. With `-a`, they keep the original dates and permissions.
+@run cd ~/work/kitchen && cp -r /srv/class/text new-dates && cp -a /srv/class/text old-dates && ls -l new-dates old-dates
+cp -r :: copy a folder with everything in it
+cp -a :: the same, and keep all facts: dates, permissions, links (archive)
+@see
+The same two files twice. In `new-dates` the time is now. In `old-dates` it's the time of the originals.
 
 @watch Z56Jmr9Z34Q :: The Missing Semester, lecture 1 (2020): working with files :: MIT :: 22:14-26:58
 mv, cp, rm and mkdir in five minutes, with the common mistakes.
@@ -605,7 +655,7 @@ cd $W/make/desk || no "The desk folder is gone. Press Set up again."
 @solve cd ~/work/make/desk; mkdir -p letters bills photos; mv letter-* letters/; mv bill-* bills/; mv photo?.txt photos/
 @task An exact copy
 Copy the folder `/srv/class/reports` to `~/work/make/reports`, so that the files keep their **original dates**.
-@hint Plain -r gives the copies today's time. Which option keeps the facts?
+@hint Plain -r gives the copies today's time. You saw the other option in Start.
 @hint cp -a /srv/class/reports ~/work/make/
 @check
 f $W/make/reports/2025/q2.txt
@@ -651,9 +701,6 @@ f $W/make/reports/2025/q2.txt
 - `cp -a` keeps the facts. `mv` also renames. `rm -r` removes a folder for good.
 - Overwriting and removing never ask. Look first with `ls`.
 - When unsure, rename it to `.old` and remove it next week.
-@books
-The Linux Command Line, chapter 4 :: https://linuxcommand.org/tlcl.php :: Required reading :: Manipulating files and directories. Do the "Let's build a playground" part.
-GNU coreutils manual :: https://www.gnu.org/software/coreutils/manual/coreutils.html :: Reference :: The sections on cp, mv and rm.
 
 @lesson globs :: Many files at once :: 45
 @goals
@@ -758,7 +805,7 @@ cd $W/globs/inbox
 @solve cd ~/work/globs/inbox; mkdir -p first; mv app-0?.log first/
 @task Build with braces
 Make this under `~/work/globs/shop`: the folders `dev`, `test` and `prod`, and in each of them the folders `config`, `data` and `logs`. Use one `mkdir`.
-@hint Two pairs of braces in one word give every combination.
+@hint Two pairs of braces in one word give every combination: {a,b}/{1,2} makes a/1, a/2, b/1 and b/2.
 @hint mkdir -p ~/work/globs/shop/{dev,test,prod}/{config,data,logs}
 @check
 [ "$(cd $W/globs/shop 2>/dev/null && find . -mindepth 2 -type d | wc -l)" = 9 ] || no "I expect 9 folders at the second level."
@@ -803,9 +850,6 @@ for a in dev test prod; do for b in config data logs; do [ -d $W/globs/shop/$a/$
 - `*` anything, `?` one character, `[...]` one from a set, `{...}` writes words out.
 - The shell fills in names before the command runs. `echo` shows you the result.
 - Quote a pattern when the command, not the shell, should get it.
-@books
-The Linux Command Line, chapters 4 and 7 :: https://linuxcommand.org/tlcl.php :: Required reading :: Wildcards, and "Seeing the world as the shell sees it".
-Bash manual: pattern matching :: https://www.gnu.org/software/bash/manual/bash.html#Pattern-Matching :: Reference :: The exact rules.
 
 @solo Sort the delivery
 `~/work/solo/delivery` holds files from three machines. Make a folder for each machine (`web`, `db`, `cache`) inside `delivery`, and move each machine's `.log` files into it. Everything that isn't a `.log` file must be gone at the end, except the three folders. Hidden files count too.
@@ -816,7 +860,7 @@ touch web-{1..4}.log db-{1..3}.log cache-{1..2}.log web-1.tmp db-9.bak "old note
 cd $W/solo/delivery || no "delivery is gone"
 [ "$(ls web | wc -l)/$(ls db | wc -l)/$(ls cache | wc -l)" = 4/3/2 ] || no "The logs aren't all in their folders."
 [ "$(ls -A | sort | xargs)" = "cache db web" ] || no "Something is still lying around."
-@solve cd ~/work/solo/delivery; mkdir web db cache; for m in web db cache; do mv $m-*.log $m/; done; rm -f *.tmp *.bak "old notes.txt" .leftover
+@solve cd ~/work/solo/delivery; mkdir web db cache; mv web-*.log web/; mv db-*.log db/; mv cache-*.log cache/; rm *.tmp *.bak "old notes.txt" .leftover
 
 @exam
 @q A program writes temporary files that must be gone after a restart, and facts such as its process number. Which folder is made for that?

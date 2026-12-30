@@ -45,7 +45,7 @@ Two errors: no file `my`, no file `notes.txt`. Then, with quotes, `hello`.
 @step Put a command inside a command
 `$( )` runs a command and puts its output in your line.
 @run echo "Today is $(date +%A), and /etc has $(ls /etc | wc -l) entries."
-$(date +%A) :: the output of date: the day of the week
+$(date +%A) :: the output of date: the day of the week. `date +%F` gives a date like 2026-12-29
 @see
 A full sentence, with the day and a number filled in. `$( )` works inside double quotes, and not inside single quotes.
 
@@ -56,6 +56,19 @@ set -x :: print commands after all replacements
 set +x :: stop doing that
 @see
 A line with `+` in front: `echo /home/student /home/student 'my notes.txt' 1 2 3`. That's what `echo` really got. When a command surprises you, this shows why.
+
+@step A quote inside quotes
+Single quotes end at the next single quote. So how do you write `It's`? Leave the quotes for a moment, or use a here document.
+@run
+echo 'It'\''s 5 o'\''clock'
+cat <<'END'
+It's $5, isn't it?
+END
+---
+'\'' :: end the quotes, add one real quote (`\'`), and start new quotes
+<<'END' :: the lines up to END, with nothing changed in them
+@see
+`It's 5 o'clock`, then the second line exactly as written. The here document is easier to read.
 
 @watch VIUoHnFwEH4 :: Bash quoting is really not that difficult :: anthonywritescode
 Eight clear minutes by an engineer who writes developer tools for a living.
@@ -114,13 +127,13 @@ mk $W/quoting
 @task Awkward names
 In `~/work/quoting` there's a file `report final (2).txt` and a file called `-draft`. Rename the first to `report.txt`, and the second to `draft.txt`.
 @hint Quotes solve the first one.
-@hint A name that starts with a dash looks like an option. ./-draft doesn't.
+@hint A name that starts with a dash looks like an option. Put -- in front of it, as in module 1, or write ./-draft.
 @check is $W/quoting/report.txt one; is $W/quoting/draft.txt two; [ ! -e "$W/quoting/-draft" ] || no "-draft is still there."
 @solve cd ~/work/quoting; mv "report final (2).txt" report.txt; mv ./-draft draft.txt
 @task Exactly this text
 Write this one line, exactly, into `~/work/quoting/price.txt`: `It's $5 & "up" *`
 @hint The $ must not be filled in, and there's a single quote in it.
-@hint A here document with <<'END' touches nothing. Or: 'It'\''s $5 & "up" *'
+@hint cat > ~/work/quoting/price.txt <<'END', then the line, then a line with only END. Or: 'It'\''s $5 & "up" *'
 @check f $W/quoting/price.txt; [ "$(cat $W/quoting/price.txt)" = "It's \$5 & \"up\" *" ] || no "The line isn't exactly the same yet."
 @solve echo 'It'\''s $5 & "up" *' > ~/work/quoting/price.txt
 
@@ -163,9 +176,6 @@ Write this one line, exactly, into `~/work/quoting/price.txt`: `It's $5 & "up" *
 - Single quotes: nothing is touched. Double quotes: variables only.
 - Always write `"$variable"` with double quotes.
 - `set -x` shows what a command really receives.
-@books
-The Linux Command Line, chapter 7 :: https://linuxcommand.org/tlcl.php :: Required reading :: Seeing the world as the shell sees it.
-Bash Guide: quotes and arguments :: https://mywiki.wooledge.org/BashGuide :: Recommended :: The best guide to correct bash, by people who answer questions all day.
 
 @lesson env :: Variables, the environment and PATH :: 45
 @goals
@@ -212,10 +222,21 @@ The list of folders, then all the versions of `ls`. The first one wins.
 @step Add a folder
 Put your own folder in front of the list. This only counts for this shell. The next lesson makes it stay.
 @run mkdir -p ~/bin && printf '#!/bin/bash\necho "my own command"\n' > ~/bin/hey && chmod +x ~/bin/hey && PATH="$HOME/bin:$PATH" && hey
+printf ... > ~/bin/hey :: write two lines into a file: a small program, a **script**
+#!/bin/bash :: always the first line of such a script. It says that bash should run it
 chmod +x :: allow it to be run as a program
 PATH="$HOME/bin:$PATH" :: my folder first, then everything that was there
 @see
 `my own command`. You made a command.
+
+@step Look at another program's settings
+The kernel shows the environment of each running program in `/proc/PID/environ`. The items are separated by null bytes, so turn those into new lines.
+@run LEVEL=debug sleep 30 & sleep 1; pgrep sleep; tr '\0' '\n' < /proc/$!/environ | grep LEVEL; kill $!
+pgrep NAME :: the numbers of all running programs with this name
+/proc/$!/environ :: the environment of the program you just started
+tr '\0' '\n' :: turn each null byte into a new line
+@see
+One or more numbers, then `LEVEL=debug`. If the program belongs to root, start with `sudo cat /proc/PID/environ`, and pipe that into `tr`.
 
 @watch hk0RwVC6uts :: What is $PATH? :: Learn Linux TV :: 2:53-21:40
 Shows a world without PATH first, so you see what problem it solves.
@@ -292,15 +313,15 @@ chmod 755 /usr/local/bin/greeter
 pgrep -f envkeeper >/dev/null || { cp /bin/sleep /usr/local/bin/envkeeper; env -i PATH=/usr/bin DB_HOST=10.0.7.31 MODE=night setsid /usr/local/bin/envkeeper 1000000 >/dev/null 2>&1 </dev/null & sleep 0.3; }
 @task Settings from outside
 The program `greeter` reads `GREET_NAME` and `GREET_PORT` from its environment. Run it with the name `Ada` and the port `8080`, and save its output in `~/work/env/greet.txt`.
-@hint You can put both settings in front of the command.
+@hint You can put both settings in front of the command, with a space between them, as you did with TZ.
 @check is $W/env/greet.txt "Hello, Ada, from port 8080"
 @solve GREET_NAME=Ada GREET_PORT=8080 greeter > ~/work/env/greet.txt
 @task Read a running program's settings
 A program called `envkeeper` is running as root. Which database does it use? Find `DB_HOST` in its environment, and save the address in `~/work/env/db.txt`.
-@hint /proc/PID/environ has null bytes between the items. tr can turn them into line breaks.
+@hint You did this in Start with sleep. First get the number with pgrep envkeeper.
 @hint sudo cat /proc/$(pgrep envkeeper)/environ | tr '\0' '\n'
 @check is $W/env/db.txt 10.0.7.31
-@solve sudo cat /proc/$(pgrep -x envkeeper)/environ | tr '\0' '\n' | sed -n 's/^DB_HOST=//p' > ~/work/env/db.txt
+@solve sudo cat /proc/$(pgrep envkeeper)/environ | tr '\0' '\n' | sed -n 's/^DB_HOST=//p' > ~/work/env/db.txt
 
 @quiz
 @q You set `LEVEL=debug` and start a program, but it doesn't see it. What did you forget?
@@ -340,9 +361,6 @@ A program called `envkeeper` is running as root. Which database does it use? Fin
 - `export` passes a variable on to programs. They get a copy.
 - `NAME=value command` sets it for one command.
 - PATH is searched from left to right. `type -a` shows what's found.
-@books
-The Linux Command Line, chapter 11 :: https://linuxcommand.org/tlcl.php :: Required reading :: The environment.
-Bash manual: parameter expansion :: https://www.gnu.org/software/bash/manual/bash.html#Shell-Parameter-Expansion :: Reference :: All the ${...} forms.
 
 @lesson startup :: Making the shell your own :: 40
 @goals
@@ -360,8 +378,14 @@ dotfiles :: your settings files, whose names start with a dot
 
 @step An alias for now
 Make a short word for a long command. It lasts until you close this shell.
-@run alias ll='ls -lah --group-directories-first'; alias; ll ~
-alias name='command' :: from now on, this word stands for that command
+@run
+alias ll='ls -lah --group-directories-first'
+alias
+ll ~
+---
+alias name='command' :: from the next line on, this word stands for that command
+alias :: with nothing behind it: list all your aliases
+--group-directories-first :: folders first, then files
 @see
 The list of aliases, and your home folder in the new layout.
 
@@ -393,6 +417,22 @@ When something odd happens, start a shell without any of your settings. If the p
 @flags fails
 @see
 The sentence, then `ll: not found`. That shell knows nothing about your changes.
+
+@step Keep a function
+A function goes into `.bashrc` just like an alias. Then start a new shell to test it.
+@run grep -q "^hi()" ~/.bashrc || echo 'hi() { echo "hi $1"; }' >> ~/.bashrc; bash -ic 'hi Ada'
+echo '...' >> ~/.bashrc :: add the function. Single quotes, so that $1 stays as it is
+bash -ic '...' :: a new interactive shell, which reads .bashrc, runs this
+@see
+`hi Ada`
+
+@step A setting for every login
+`.profile` is read when you log in. That's the place for environment variables.
+@run grep -q WORKPLACE ~/.profile || echo 'export WORKPLACE=campus' >> ~/.profile; bash -lc 'echo $WORKPLACE'
+export NAME=value :: set it, and pass it on to all programs you start
+bash -lc '...' :: a new login shell, which reads .profile, runs this
+@see
+`campus`
 
 @watch ccBGsPedE9Q :: The Missing Semester, lecture 2: customising the shell :: MIT :: 41:24-60:28
 Aliases, startup files, and how to keep your settings in one place.
@@ -441,6 +481,18 @@ A mistake in `.bashrc` can close every new shell at once. Ways back in:
 - `ssh host -t bash --norc`
 - edit the file from a shell that's still open. That's why you keep the old one open while you test a new one.
 
+## Add a folder to PATH only once
+If you write `PATH="$HOME/tools:$PATH"` into `.bashrc`, each `source ~/.bashrc` adds the folder again. These lines only add it if it's not there yet. Use them **in place of** the simple line, not as well:
+
+```
+case ":$PATH:" in
+  *":$HOME/tools:"*) ;;
+  *) PATH="$HOME/tools:$PATH" ;;
+esac
+```
+
+`case` compares a text with patterns, from top to bottom. The first pattern says "the folder is in there somewhere, with colons around it", and then nothing is done. The second pattern, `*`, fits everything else, and then the folder is added. `;;` ends each choice, and `esac` ends the whole thing. (It's `case`, backwards.)
+
 @lab
 @setup mk $W/startup
 @task A command that stays
@@ -453,7 +505,7 @@ Make a function `count` that prints the number of entries in the folder you give
 @solve echo 'count() { ls "$1" | wc -l; }' >> ~/.bashrc
 @task Settings for every login
 Set the environment variable `EDITOR` to `vim` and `CAMPUS` to `linux1` for every login shell, in `~/.profile`.
-@hint They must be exported.
+@hint Two lines, each with export, added to the end of ~/.profile with >>.
 @check
 [ "$(st 'env -i HOME=$HOME PATH=$PATH bash -lc "env" 2>/dev/null' | grep -xc -e EDITOR=vim -e CAMPUS=linux1)" = 2 ] || no "A new login shell doesn't pass on both variables yet."
 @solve printf 'export EDITOR=vim\nexport CAMPUS=linux1\n' >> ~/.profile
@@ -497,9 +549,6 @@ Set the environment variable `EDITOR` to `vim` and `CAMPUS` to `linux1` for ever
 - `.bashrc` for new terminals, `.profile` for logins, nothing for scripts.
 - `source` runs a file in this shell.
 - Test in a second shell, and keep the first one open.
-@books
-MIT Missing Semester: command-line environment :: https://missing.csail.mit.edu/2020/command-line/ :: Required reading :: The parts on aliases and dotfiles, with exercises.
-Bash manual: startup files :: https://www.gnu.org/software/bash/manual/bash.html#Bash-Startup-Files :: Reference :: The exact rules.
 
 @lesson exitcodes :: Exit codes and joining commands :: 40
 @goals
@@ -550,6 +599,42 @@ A || B :: B only runs if A failed
 @see
 `no errors in the poem`. grep found nothing, which counts as a failure, so the second part ran.
 
+@step If this, then that
+`if` runs a command and looks at its exit code. `[ ... ]` is another way to write `test`.
+@run if [ -s /etc/hostname ]; then echo "there's something in it"; else echo "missing or empty"; fi
+[ -s FILE ] :: is there such a file, with something in it? Keep the spaces inside the brackets
+then ... else ... fi :: what to do for yes, what to do for no, and the end (if, backwards)
+@see
+`there's something in it`. Other questions: `-f` is it a normal file, `-d` is it a folder, `-n "$x"` is this text not empty.
+
+@step Put it in a script
+A script is a file with commands. This one takes the name of a folder, and ends with a code that others can use.
+@run
+cat > ~/work/codes/isfolder.sh <<'X'
+#!/bin/bash
+if [ -d "$1" ]; then echo "yes"; else echo "no folder: $1" >&2; exit 1; fi
+X
+chmod +x ~/work/codes/isfolder.sh
+~/work/codes/isfolder.sh /etc; echo "code: $?"; ~/work/codes/isfolder.sh /nope; echo "code: $?"
+---
+"$1" :: the first word you write after the script's name
+>&2 :: send this message to stream 2, the one for errors
+exit 1 :: end the script here, with the code 1
+chmod +x :: allow it to be run as a program
+@flags fails
+@see
+`yes` and `code: 0`, then the message and `code: 1`. If a script reaches its end without `exit`, its code is that of its last command.
+
+@step Choose by the name
+`case` compares a word with patterns, and runs the first one that fits.
+@run f="photo.jpg"; case "$f" in *.jpg|*.png) echo "a picture";; *.txt) echo "a text";; *) echo "something else";; esac
+*.jpg|*.png) :: if it fits one of these patterns
+;; :: the end of this choice
+*) :: everything else. It comes last
+esac :: the end of case
+@see
+`a picture`. Press the Up arrow, change the name to `notes.txt`, and run it again.
+
 @watch 6N4RNPRx0xs :: Exit codes :: Learn Linux TV :: 0:54-20:55
 What the numbers mean, and how a script decides with them.
 - What's the exit code of a script, if you don't set one?
@@ -598,6 +683,23 @@ Each program may use its own numbers between 1 and 125. grep uses 1 for "nothing
 
 `set -e` makes a script stop at the first failure. You'll learn its limits in module 11.
 
+## Words given to a script
+| Write | It is |
+| --- | --- |
+| `$1`, `$2` | the first word, the second word |
+| `$#` | how many words there are |
+| `"$*"` | all of them, joined into one text |
+| `"${2:-5}"` | the second word, or `5` if there's none |
+
+Use them in a test like this. `-gt` means greater than, and `-eq` equal:
+
+```
+[ $# -gt 0 ] || { echo "usage: say WORDS" >&2; exit 1; }
+echo "you said: $*"
+```
+
+The first line reads: there's more than 0 words, **or else** print how it's used, and end with 1. The braces keep the two commands together. Always put a space after `{` and a `;` before `}`.
+
 @lab
 @setup
 mk $W/codes
@@ -617,7 +719,7 @@ Run `healthcheck`, and save its **exit code** in `~/work/codes/health.txt`.
 @solve healthcheck >/dev/null; echo $? > ~/work/codes/health.txt
 @task A script that tells the truth
 Write a script `~/work/codes/check.sh` that takes a file name. If the file exists **and** isn't empty, it prints `ok` and ends with 0. If not, it prints `missing or empty` to the **error** stream and ends with 1. Make it executable.
-@hint test -s says whether a file exists and isn't empty.
+@hint It's the script from Start, with [ -s "$1" ] in place of [ -d "$1" ].
 @hint #!/bin/bash, then: if [ -s "$1" ]; then echo ok; else echo "missing or empty" >&2; exit 1; fi
 @check
 f $W/codes/check.sh; [ -x $W/codes/check.sh ] || no "It isn't executable. chmod +x"
@@ -670,9 +772,6 @@ chmod +x ~/work/codes/check.sh
 - 0 is success. `&&` goes on after success, `||` after failure.
 - 127 not found, 137 killed (memory), 143 asked to stop.
 - A script reports its last command, unless you say `exit`.
-@books
-The Linux Command Line, chapter 27 :: https://linuxcommand.org/tlcl.php :: Required reading :: The first part: exit status and test.
-Bash manual: exit status :: https://www.gnu.org/software/bash/manual/bash.html#Exit-Status :: Reference :: One page.
 
 @solo A small command of your own
 Make a command `newest` that prints the **name** (without folder) of the most recently changed normal file in the folder you give it. Folders and hidden files don't count. It must be a script in `~/bin`, work from any folder in a new terminal by typing only `newest FOLDER`, handle spaces in names, and end with code 1 if there's no file.

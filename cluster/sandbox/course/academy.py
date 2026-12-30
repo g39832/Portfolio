@@ -1,7 +1,7 @@
 """The degree program: programs -> years -> courses -> modules -> lessons -> activities.
 
   course/academy/programs/*.yaml          a program: years, and the courses in each (open or planned)
-  course/academy/courses/<id>/course.yaml the syllabus: objectives, grading, books
+  course/academy/courses/<id>/course.yaml the syllabus: objectives, grading
   course/academy/courses/<id>/NN-*.md     one file per module, with its lessons (format: lessonfile.py)
   course/academy/courses/<id>/assignments.md  homework, lab reports, exams and the final project
   /work/.course/academy.db                what you've done (SQLite): parts, tasks, attempts, reports
@@ -94,7 +94,7 @@ def load():
                     problems.append(f"{where}: repeated lesson id")
                 seen.add(l["id"])
                 l["module"] = m["id"]
-                for k in ("title", "minutes", "goals", "big", "like", "words", "steps", "remember", "watch", "read", "lab", "quiz", "books"):
+                for k in ("title", "minutes", "goals", "big", "like", "words", "steps", "remember", "watch", "read", "lab", "quiz"):
                     if not l.get(k):
                         problems.append(f"{where}: needs {k}")
                 if len(l.get("steps") or []) > MAX_STEPS:
@@ -215,7 +215,7 @@ def public_course(cid):
 
 def public_lesson(cid, lid):
     m, l = LESSON[(cid, lid)]
-    out = {k: l[k] for k in ("id", "title", "minutes", "goals", "big", "like", "words", "remember", "watch", "pages", "books", "module")}
+    out = {k: l[k] for k in ("id", "title", "minutes", "goals", "big", "like", "words", "remember", "watch", "pages", "module")}
     out["needs"] = l.get("needs", "")
     out["steps"] = [s | ({"ask": s["ask"]} if s.get("ask") else {}) for s in l["steps"]]
     out["lab"] = {"about": l["lab"].get("about", ""), "tasks": [_pub_t(t) for t in l["lab"]["tasks"]]}

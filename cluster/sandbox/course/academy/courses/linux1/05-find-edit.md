@@ -57,6 +57,31 @@ xargs -0 :: split only at null bytes
 @see
 Both text files, correctly. Without `-print0` and `-0`, `new list.txt` would become two names.
 
+@step Look, then remove
+`-delete` removes what was found. So run it with `-print` first, and read the list. It's the same habit as `ls` before `rm`.
+@run cd ~/work/find/party && touch "old one.tmp" b.tmp && find . -type f -name '*.tmp' -print; echo ---; find . -type f -name '*.tmp' -delete; ls
+-print :: only show the paths
+-delete :: remove them. It must come last, after all tests
+@see
+The two `.tmp` files, then the folder without them. Another useful test is `-empty`: files with nothing in them.
+
+@step Newer than another file, with a word in it
+What has changed since a certain moment, and which of those files mention something?
+@run cd ~/work/find/party && touch start && sleep 1 && echo "port 80" > web.conf && echo "nothing" > notes.conf && find . -type f -newer start; echo ---; find . -type f -newer start -exec grep -l port {} +
+-newer start :: changed later than the file start
+grep -l port {} + :: of the files found, print the names of those that have the word port in them
+@see
+Two files, then only `./web.conf`.
+
+@step Choose what's printed
+`-printf` prints the facts you ask for. Then you can sort them.
+@run find /srv/class/logs -maxdepth 1 -type f -printf '%s %f\n' | sort -rn
+-maxdepth 1 :: only this folder, and none below it
+%s %f :: the size in bytes, and the name without its folder. `%p` is the full path, and `%T@` the time of the last change as a number (larger is newer)
+\n :: a new line after each file
+@see
+The three logs with their sizes, the largest first.
+
 @watch skTiK_6DdqU :: The find command :: Learn Linux TV :: 2:30-24:58
 Tests, and then actions, including fixing permissions on a whole tree.
 - What's the danger of -delete in the wrong place?
@@ -108,6 +133,15 @@ So in scripts always: quotes around `"$file"`, and `-print0` with `-0`, or `-exe
 ## locate
 `locate name` answers at once, because it looks in a database that's built every night. So it doesn't know today's files, and may list files that are gone. It isn't installed on most servers. Use it on your own computer.
 
+## Pack what find found
+`tar` can take a list of names from a pipe. That's how you pack only certain files, wherever they are:
+
+```
+find photos -name '*.jpg' -print0 | tar -czf pictures.tar.gz --null -T -
+```
+
+`-T -` means: read the names from the pipe. `--null` says that each name ends with a null byte, to match `-print0`, so names with spaces are safe.
+
 @lab
 @setup
 mk $W/find
@@ -129,7 +163,7 @@ f $W/find/store/tmp-notes.txt $W/find/store/a/b/small.dat $W/find/store/a/big.da
 @task Who changed it?
 A setting under `/etc` was changed by hand a moment ago, and the shop stopped working. Find the file (it's newer than `/etc/hostname`, and it has the word `campus-shop` in it). Save its path in `~/work/find/changed.txt`.
 @setup [ -e /etc/default/shopd ] || { sleep 1; printf '# campus-shop\nPORT=80800\n' > /etc/default/shopd; }
-@hint -newer compares with another file. Some folders in /etc need sudo.
+@hint It's the same question as in Start, with /etc/hostname to compare with. Some folders in /etc need sudo.
 @hint sudo find /etc -type f -newer /etc/hostname -exec grep -l campus-shop {} +
 @check is $W/find/changed.txt /etc/default/shopd
 @solve sudo find /etc -type f -newer /etc/hostname -exec grep -l campus-shop {} + > ~/work/find/changed.txt
@@ -172,9 +206,6 @@ A setting under `/etc` was changed by hand a moment ago, and the shop stopped wo
 - `find PLACE TESTS ACTION`, from left to right.
 - First `-print`, then `-delete`.
 - Odd names: `-exec ... {} +`, or `-print0 | xargs -0`.
-@books
-The Linux Command Line, chapter 17 :: https://linuxcommand.org/tlcl.php :: Required reading :: Searching for files. It has a playground to practise in.
-GNU find manual :: https://www.gnu.org/software/findutils/manual/html_mono/find.html :: Reference :: Read "Security considerations" once, for the reasons behind -print0.
 
 @lesson vim :: Editing with nano and Vim :: 50
 @goals
@@ -192,7 +223,8 @@ buffer :: the copy of the file in memory. It isn't on disk until you save
 @step nano, in one minute
 Open a new file, type two lines, then press **Ctrl+O**, Enter to save, and **Ctrl+X** to leave.
 @run mkdir -p ~/work/vim && nano ~/work/vim/first.txt
-Ctrl+O :: save (write out)
+nano FILE :: open this file in nano, a simple text editor
+Ctrl+O :: save (write out). Hold Ctrl and press O
 Ctrl+X :: leave
 Ctrl+W :: search
 Ctrl+K :: cut a line. Ctrl+U puts it back
@@ -203,6 +235,7 @@ An empty editor with help at the bottom. `^O` on the screen means Ctrl+O.
 @step Vim: in and out
 Do this first, so you're never stuck. Open a file, then type `:q!` and Enter.
 @run cp /srv/class/text/unix.txt ~/work/vim/ && vim ~/work/vim/unix.txt
+vim FILE :: open this file in Vim, the editor you'll find on every server
 :q! :: quit, and throw changes away
 Esc :: go back to normal mode. When in doubt, press it twice
 @flags screen
@@ -231,6 +264,34 @@ vimtutor :: opens a practice text that explains itself
 @flags screen
 @see
 A text that says *Welcome to the VIM Tutor*. Leave with `:q!` whenever you like.
+
+@step Vim: words
+First make a small file to practise on. Open it, and stay in normal mode. Move with the arrow keys. Put the cursor on `blue`, type `cw`, type `green`, press **Esc**. Then put it between the quotes, type `ci"`, type a new title, and press **Esc**. Save with `:wq`.
+@run printf 'color = blue\ntitle = "old title"\nDELETE ME\nME TOO\nlast = 1\n' > ~/work/vim/practice.txt; vim ~/work/vim/practice.txt
+cw :: change this word, from the cursor to its end
+ci" :: change everything inside the quotes
+u :: undo. Press it in normal mode, as often as you need
+@flags screen
+@see
+Line 1 says `green`, and line 2 has your title. Look with `cat ~/work/vim/practice.txt`.
+
+@step Vim: whole lines
+Open it again. Go to `DELETE ME` and type `2dd`. Two lines are gone. Go to the last line, type `yy` and then `p`, and there are two of them. Save with `:wq`.
+@run vim ~/work/vim/practice.txt
+dd :: delete this line. 2dd deletes two
+yy :: copy this line
+p :: put it below the cursor
+@flags screen
+@see
+Four lines: `color`, `title`, and `last = 1` twice.
+
+@step Edit a file that belongs to root
+`sudoedit` gives you a copy to edit, and puts it back as root when you've saved it.
+@run echo "a note" | sudo tee /etc/campus-note > /dev/null; sudoedit /etc/campus-note
+sudoedit FILE :: edit a system file safely
+@flags screen
+@see
+nano opens. Add a line, press **Ctrl+O** and Enter to save, and **Ctrl+X** to leave. Then `cat /etc/campus-note` shows your line.
 
 @watch ggSyF1SVFr4 :: Vim basics in 8 minutes :: tutoriaLinux
 Everything you need to survive.
@@ -306,7 +367,7 @@ X
 own $W/vim; }
 @task Repair a file in Vim
 Open `~/work/vim/shop.conf` in Vim. Correct the typo `prot` to `port`, change the text inside the quotes to `campus shop`, delete the two lines in capitals, and copy the `workers` line so that it's there twice. Change the second one to `threads = 4`. Save.
-@hint cw on prot. ci" inside the quotes. 2dd on the first capital line. yy and p on the last.
+@hint These are the same moves as in Start: cw on prot, ci" inside the quotes, 2dd on the first capital line, yy and p on the last.
 @hint :wq saves and leaves.
 @check is $W/vim/shop.conf '# shop port = 8080 name = "campus shop" workers = 2 threads = 4'
 @solve cd ~/work/vim; vim -es -u NONE -c '%s/^prot/port/' -c '%s/old shop/campus shop/' -c '4,5d' -c '$t$' -c '$s/.*/threads = 4/' -c 'wq' shop.conf
@@ -356,9 +417,6 @@ With `sudoedit`, add the line `10.0.1.50 printer` to the end of `/etc/hosts`. (`
 - nano: Ctrl+O saves, Ctrl+X leaves.
 - Vim: `i` insert, Esc back, `:wq` save and quit, `:q!` get me out.
 - `sudoedit` for system files, and copy them first.
-@books
-The Linux Command Line, chapter 12 :: https://linuxcommand.org/tlcl.php :: Required reading :: A gentle introduction to vi.
-MIT Missing Semester: editors :: https://missing.csail.mit.edu/2020/editors/ :: Recommended :: Notes and exercises for the lecture.
 
 @solo Collect and clean
 In `~/work/solo/tree` there are many files. Make `~/work/solo/errors.txt` with the paths (starting with `tree/`, sorted) of all `.log` files that contain the word `FATAL`. Then remove all **empty** files in the tree. Some names have spaces.

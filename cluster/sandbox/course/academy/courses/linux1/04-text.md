@@ -52,6 +52,27 @@ The screen stays quiet until `cat` shows you the complaint from the file.
 @see
 The error and the result, in one file.
 
+@step Write where only root may
+Some files belong to root. `sudo echo ... > file` doesn't help, because **your** shell opens the file. `tee` is a program that writes a file itself, so it can run with sudo.
+@run echo "made by me" | sudo tee /etc/campus-note; cat /etc/campus-note
+| sudo tee FILE :: write what comes through the pipe into this file, as root, and also show it
+@see
+`made by me` twice: once from `tee`, once from the file. `tee -a` adds to the end, like `>>`.
+
+@step Write a longer text
+A **here document** gives a command several lines of text. It ends at the word you choose.
+@run
+cat > ~/work/streams/letter.txt <<'END'
+Dear reader,
+it costs $5.
+END
+cat ~/work/streams/letter.txt
+---
+<<'END' :: read the following lines, up to a line that only has END in it
+'END' in quotes :: leave the text exactly as it is, also the $
+@see
+Two lines, exactly as written. This is how you'll make small files and scripts from now on.
+
 @watch zMKacHGuIHI :: Data streams: stdin, stdout and stderr :: Learn Linux TV :: 1:17-17:12
 All three streams, one at a time, with clear examples.
 - What do 1 and 2 mean in front of `>`?
@@ -176,9 +197,6 @@ Put the line `Welcome to campus` into `/etc/motd`. Your user may not write there
 - 0 in, 1 results, 2 errors.
 - `> file 2>&1` in that order. `>>` adds.
 - The shell opens the files, before the program and before sudo.
-@books
-The Linux Command Line, chapter 6 :: https://linuxcommand.org/tlcl.php :: Required reading :: Redirection.
-Bash manual: redirections :: https://www.gnu.org/software/bash/manual/bash.html#Redirections :: Reference :: The exact rules, including the order.
 
 @lesson pipes :: Pipes: joining programs :: 45
 @goals
@@ -225,11 +243,36 @@ Three times `y`. When `head` left, the kernel stopped `yes`, because nobody was 
 
 @step A hidden failure
 The exit code of a pipeline is that of its **last** part.
-@run cat /nope 2>/dev/null | wc -l; echo "exit code: $?"
+@run cat /nope 2>/dev/null | wc -l; echo "exit code: $?"; bash -c 'set -o pipefail; cat /nope 2>/dev/null | wc -l; echo "exit code: $?"'
 cat /nope :: fails, there's no such file
 wc -l :: works fine, on nothing
+set -o pipefail :: count a failure in any part, not only in the last
+bash -c '...' :: run this line in a new shell, so your own shell isn't changed
 @see
-`0` and `exit code: 0`. The first part failed, and nothing told you. In scripts, `set -o pipefail` fixes this.
+`0` and `exit code: 0`: the first part failed, and nothing told you. Then the same with `pipefail`, and now it's `exit code: 1`.
+
+@step How many different ones?
+`uniq` keeps one line of each group of equal neighbours. So sort first, and then count what's left.
+@run cut -d' ' -f3 /srv/class/logs/app.log | sort | uniq | wc -l
+sort | uniq :: every value once. `sort -u` does both in one
+wc -l :: how many lines are left
+@see
+`4`: DEBUG, ERROR, INFO and WARN.
+
+@step What's missing on the other side?
+`comm` compares two sorted lists. It prints three columns: only in the first, only in the second, in both. You switch off the columns you don't want.
+@run cd ~/work && printf 'ada\nken\nlinus\n' > here.txt && printf 'ada\nlinus\nrob\n' > list.txt && comm here.txt list.txt; echo ---; comm -23 here.txt list.txt
+comm A B :: compare two lists. Both must be sorted
+-23 :: leave out columns 2 and 3. What stays is only in A
+@see
+First all three columns. Then only `ken`, who is in the first list and not in the second.
+
+@step Compare without making files
+`<( )` runs a command, and lets another command read its output as if it were a file.
+@run comm -23 <(ls /srv/class/text) <(echo poem.txt)
+<(ls ...) :: the output of ls, in place of a file name
+@see
+`unix.txt`, the file that's in the folder and not in the "list".
 
 @watch bKzonnwoR2I :: Unix pipeline :: Brian Kernighan (Computerphile)
 Kernighan was there when pipes were added. Five minutes on why they changed everything.
@@ -294,11 +337,11 @@ In `/srv/class/logs/access.log`, the first word of each line is a visitor's addr
 @hint Take column 1, sort it, keep each line once, count.
 @hint cut -d' ' -f1 FILE | sort | uniq | wc -l
 @check is $W/pipes/visitors.txt "$(cut -d' ' -f1 /srv/class/logs/access.log | sort -u | wc -l)"
-@solve cut -d' ' -f1 /srv/class/logs/access.log | sort -u | wc -l > ~/work/pipes/visitors.txt
+@solve cut -d' ' -f1 /srv/class/logs/access.log | sort | uniq | wc -l > ~/work/pipes/visitors.txt
 @task Compare on the fly
 Which file names exist in `/srv/class/photos` but not in the list `~/work/pipes/expected.txt`? Save them in `~/work/pipes/extra.txt`, one per line, sorted.
 @setup [ -e $W/pipes/expected.txt ] || { ls /srv/class/photos | grep -v -e 0004 -e 0011 | shuf --random-source=/srv/class/text/unix.txt > $W/pipes/expected.txt; own $W/pipes; }
-@hint comm compares two sorted lists. Its options -1 -2 -3 leave columns out. Read man comm.
+@hint comm -23, as in Start. The first list comes from ls. The second is the file, and it must be sorted first.
 @hint comm -23 <(ls /srv/class/photos) <(sort expected.txt)
 @check is $W/pipes/extra.txt "IMG_0004.jpg IMG_0011.jpg"
 @solve comm -23 <(ls /srv/class/photos) <(sort ~/work/pipes/expected.txt) > ~/work/pipes/extra.txt
@@ -342,9 +385,6 @@ Which file names exist in `/srv/class/photos` but not in the list `~/work/pipes/
 - Build pipelines one part at a time, and look at each stage.
 - All parts run together. Only results go through, errors don't.
 - The last part decides the exit code, unless `set -o pipefail`.
-@books
-The Linux Command Line, chapter 6 :: https://linuxcommand.org/tlcl.php :: Required reading :: The part on pipelines and filters.
-MIT Missing Semester: data wrangling :: https://missing.csail.mit.edu/2020/data-wrangling/ :: Recommended :: Read the first half now, and the rest after the lesson on awk.
 
 @lesson grep :: Searching text with grep :: 45
 @goals
@@ -395,6 +435,23 @@ File name, line number and line, for each match. This finds "where is this set?"
 - -n
 - -v
 = -l lists the files with a match, and nothing else.
+
+@step Exactly this word
+In a pattern, a dot means "any character". And `web1` is also found in `web10`. Two options make grep strict.
+@run printf 'web.1\nweb-1\nweb.10\n' > ~/work/names.txt; grep 'web.1' ~/work/names.txt; echo ---; grep -F -w 'web.1' ~/work/names.txt
+-F :: take the pattern as plain text. A dot is only a dot
+-w :: whole words only, so web.1 doesn't fit web.10
+@see
+First all three lines. Then only `web.1`. You can join the options: `grep -Fw`.
+
+@step Only the first one, or only the names
+Sometimes you don't want all matches.
+@run grep -m 1 ERROR /srv/class/logs/app.log; grep -rl ERROR /srv/class
+-m 1 :: stop after the first match. It works together with -B and -A
+-r :: through all files and folders
+-l :: print only the names of the files, not the lines
+@see
+The first error of the log. Then the path of each file that has the word in it.
 
 @watch VGgTmxXp7xQ :: The grep command: search files for patterns :: Corey Schafer
 The best single video about grep. It ends with patterns, which are the next lesson.
@@ -465,7 +522,7 @@ f $W/grep/visitor.txt; diff -q <(awk '$1=="198.51.100.3"' /srv/class/logs/access
 @solve grep -Fw 198.51.100.3 /srv/class/logs/access.log > ~/work/grep/visitor.txt
 @task Before the crash
 In `/srv/class/logs/app.log`, find the **first** line with `database refused connection`. Save that line and the 5 lines before it (6 lines) in `~/work/grep/before.txt`.
-@hint -m 1 stops after the first match.
+@hint -m 1 stops after the first match, and -B gives you lines before it.
 @hint grep -m1 -B5 "database refused connection" FILE
 @check is $W/grep/before.txt "$(grep -m1 -B5 'database refused connection' /srv/class/logs/app.log)"
 @solve grep -m1 -B5 "database refused connection" /srv/class/logs/app.log > ~/work/grep/before.txt
@@ -508,9 +565,6 @@ In `/srv/class/logs/app.log`, find the **first** line with `database refused con
 - `-i` case, `-v` turn around, `-r` folders, `-n` line numbers, `-C 3` context.
 - Dots are wild. Use `-F` for plain text and `-w` for whole words.
 - Exit code: 0 found, 1 not found.
-@books
-The Linux Command Line, chapter 19 :: https://linuxcommand.org/tlcl.php :: Required reading :: Regular expressions, the first half: grep.
-GNU grep manual :: https://www.gnu.org/software/grep/manual/grep.html :: Reference :: Chapter 2 lists every option.
 
 @lesson regex :: Regular expressions :: 55
 @goals
@@ -563,6 +617,22 @@ A repeat takes as much as it can. See the difference.
 [^<]* :: any characters except <, as many as possible
 @see
 The first takes everything from the first `<b>` to the **last** `</b>`. The second stops in time, and gives two matches.
+
+@step At least so many
+`{5,}` with a comma and nothing after it means: five or more. `\b` is the edge of a word.
+@run echo '12 1234 123456' | grep -oE '[0-9]{4,}'; echo ---; echo '12 1234 123456' | grep -oE '\b[0-9]{4}\b'
+{4,} :: four or more
+\b[0-9]{4}\b :: exactly four: right before and right after them, the word ends
+@see
+`1234` and `123456`, then only `1234`. Without the edges, a part of the longer number would fit too.
+
+@step One sign from a set
+Square brackets hold any set you like. Here it's `#` or `;`, the two signs that start a comment in this file.
+@run grep -E '^[#;]' /srv/class/config/app.conf; echo ---; grep -E '^(port|host) ' /srv/class/config/app.conf
+^[#;] :: at the start of the line, one of these two signs
+^(port|host) :: at the start, one of these two words
+@see
+The three comments, then two settings. The brackets `( | )` can hold any patterns, also `$` for "nothing more on this line".
 
 @watch 528Jc3q86F8 :: Regular expressions :: Computerphile
 Where they come from: a piece of mathematics from the 1950s that turned out to be useful.
@@ -647,7 +717,7 @@ f $W/regex/slow.txt; diff -q <(awk -F'[( ]' '$(NF-1)>=1000' /srv/class/logs/app.
 @solve grep -E '\([0-9]{4,} ms\)$' /srv/class/logs/app.log > ~/work/regex/slow.txt
 @task Settings only
 Save `/srv/class/config/app.conf` without empty lines and without comments in `~/work/regex/clean.conf`. In this file, both `#` and `;` start a comment.
-@hint One class can hold both signs.
+@hint You want everything except comments and empty lines, so you need -v. The comments you found in Start.
 @hint grep -Ev '^([#;]|$)'
 @check is $W/regex/clean.conf "$(grep -Ev '^([#;]|$)' /srv/class/config/app.conf)"
 @solve grep -Ev '^([#;]|$)' /srv/class/config/app.conf > ~/work/regex/clean.conf
@@ -691,9 +761,6 @@ Save `/srv/class/config/app.conf` without empty lines and without comments in `~
 - `^` start, `$` end, `[...]` one of, `+` one or more, `?` maybe, `( | )` choice.
 - Always `-E`, always single quotes.
 - Test what it should match **and** what it shouldn't.
-@books
-The Linux Command Line, chapter 19 :: https://linuxcommand.org/tlcl.php :: Required reading :: Regular expressions, the rest of the chapter.
-regex101 :: https://regex101.com/ :: Tool :: Paste a pattern and some text, and it explains every part. Only paste text that isn't secret.
 
 @lesson tables :: Sorting, counting and cutting :: 45
 @goals
@@ -745,6 +812,30 @@ The five busiest visitors. Change the first part, and you have the top five of a
 - You need another tool
 = Pick, sort, count, sort, cut off. The rest stays the same.
 
+@step Skip the header
+A table often has a first line with names. `tail -n +2` starts at line 2.
+@run cd /srv/class/data && head -2 staff.csv; echo ---; tail -n +2 staff.csv | head -1
+tail -n +2 :: with a plus: everything from line 2 on
+@see
+The header and the first person, then only the first person.
+
+@step Sort by one column
+Say what separates the columns (`-t`) and which column counts (`-k`).
+@run cd /srv/class/data && tail -n +2 staff.csv | sort -t, -k3,3 -k5,5n | head -4
+-t, :: the columns are separated by commas
+-k3,3 :: first by column 3, and only that one: the department
+-k5,5n :: if that's equal, by column 5, as a number. An r after it turns the order around: -k5,5nr
+@see
+Four people from the department `data`, the lowest salary first.
+
+@step Take out a character
+Files from Windows have an invisible `\r` at the end of each line. `cat -A` makes it visible, and `tr -d` removes it.
+@run printf 'one\r\ntwo\r\n' > ~/work/dos.txt; cat -A ~/work/dos.txt; tr -d '\r' < ~/work/dos.txt | cat -A
+cat -A :: show invisible characters. $ marks the end of a line, ^M is \r
+tr -d '\r' :: delete each \r. tr has no file argument, so give it the file with <
+@see
+`one^M$` and `two^M$`, then `one$` and `two$`.
+
 @watch sz_dsktIjt4 :: The Missing Semester, lecture 4: sort, uniq and columns :: MIT :: 28:33-36:50
 From a messy log to a top ten.
 - What does `sort -nk1,1` say, sign by sign?
@@ -791,7 +882,7 @@ mk $W/tables
 [ -e $W/tables/win.txt ] || { printf 'alpha\r\nbeta\r\ngamma\r\n' > $W/tables/win.txt; own $W/tables; }
 @task Who earns the most?
 `/srv/class/data/staff.csv` has the columns id, name, department, city, salary and start. Save the **names** of the five people with the highest salary in `~/work/tables/top5.txt`, highest first. If two salaries are equal, the smaller id comes first.
-@hint Leave out the header with tail -n +2.
+@hint Leave out the header, sort by column 5, take the first five, then cut out the name.
 @hint sort -t, -k5,5nr -k1,1n sorts by salary, then id.
 @check
 f $W/tables/top5.txt; is $W/tables/top5.txt "$(tail -n +2 /srv/class/data/staff.csv | sort -t, -k5,5nr -k1,1n | head -5 | cut -d, -f2)"
@@ -848,9 +939,6 @@ Save `~/work/tables/win.txt` without its `\r` characters in `~/work/tables/unix.
 - Pick, `sort | uniq -c | sort -rn | head`. That's a top ten of anything.
 - `sort -n` for numbers, `-h` for sizes, `-t` and `-k5,5` for a column.
 - `uniq` only sees neighbours. `cut` counts every space.
-@books
-The Linux Command Line, chapter 20 :: https://linuxcommand.org/tlcl.php :: Required reading :: Text processing, up to and including join.
-GNU coreutils: sort :: https://www.gnu.org/software/coreutils/manual/coreutils.html#sort-invocation :: Reference :: Everything about keys.
 
 @lesson sed :: Changing text with sed :: 45
 @goals
@@ -903,6 +991,23 @@ Paths are full of `/`. Then use another sign between the parts.
 s|old|new| :: the same order, with | between the parts
 @see
 `root /srv/shop;`. Any sign will do, as long as it's not in your text.
+
+@step A sign that may be there
+With `-E` you can use the patterns from the last lessons. `#?` means: a `#`, or none.
+@run sed -E 's/^#?Port .*/Port 2222/; s/^#?MaxAuthTries .*/MaxAuthTries 3/' /srv/class/config/sshd_sample
+-E :: the modern way of writing patterns
+^#?Port .* :: the whole line for Port, whether it's a comment or not
+; :: the next order
+@see
+`Port 2222` and `MaxAuthTries 3` without the `#` in front. The other lines are as they were.
+
+@step Keep a part, and move it
+What a pair of brackets matched, you can use again: `\1` is the first pair, `\2` the second.
+@run echo "2026-10-14" | sed -E 's/(.*)-(.*)-(.*)/\3.\2.\1/'
+(.*)-(.*)-(.*) :: three parts with dashes between them
+\3.\2.\1 :: the third, the second, the first, with dots between them
+@see
+`14.10.2026`
 
 @watch nXLnx8ncZyE :: The sed command :: Learn Linux TV :: 1:23-15:25
 Replacing, other separators, and changing files, all on one screen.
@@ -968,7 +1073,7 @@ mk $W/sed
 [ -e $W/sed/names.txt ] || { printf 'Thompson, Ken\nRitchie, Dennis\nPerlman, Radia\n' > $W/sed/names.txt; own $W/sed; }
 @task Harden a settings file
 In `~/work/sed/sshd.conf`, change three things **with sed**: the port to 2222, `PermitRootLogin` to `no`, and `PasswordAuthentication` to `no`. The line for the port is a comment now, and must become active. The file keeps its 5 lines.
-@hint -E and #? handle a comment sign that may or may not be there.
+@hint It's the same as in Start. First without -i, look at the result, and then with -i.
 @hint sed -i -E 's/^#?Port .*/Port 2222/; s/^PermitRootLogin .*/PermitRootLogin no/; ...' sshd.conf
 @check
 f $W/sed/sshd.conf; g(){ grep -qx "$1" $W/sed/sshd.conf || no "I can't find the exact line: $1"; }
@@ -1020,9 +1125,6 @@ Turn each line of `~/work/sed/names.txt` from `Thompson, Ken` into `Ken Thompson
 - `s/old/new/g` replaces. `/pattern/d` deletes. `-n '5p'` prints.
 - Look first, then `-i.bak`, then `diff`.
 - Changes should be repeatable: running twice gives the same file.
-@books
-The Linux Command Line, chapter 20 :: https://linuxcommand.org/tlcl.php :: Required reading :: The part on sed.
-GNU sed manual :: https://www.gnu.org/software/sed/manual/sed.html :: Reference :: Chapter 3 is about the s command, and chapter 4 about addresses.
 
 @lesson awk :: Working with columns in awk :: 55
 @goals
@@ -1075,6 +1177,23 @@ Each department with its number of people and its average salary. That would tak
 - Lines with an even number in them
 - The first two lines
 = NR is the line number. A condition without braces means: print the line.
+
+@step Two conditions, and a number with a sign
+Column 4 is text such as `97%`. `+0` turns it into the number 97. `&&` means that both must be true.
+@run awk '$3 == "up" && $4+0 < 20 {print $1, $4}' /srv/class/data/servers.txt
+$4+0 :: use the number at the start of column 4
+&& :: and. `||` would be or
+@see
+The servers that are up and less than 20% full.
+
+@step Round a number
+`printf` in awk lets you say how a number looks.
+@run awk '{s += $10} END {printf "%.1f KB on average\n", s / NR / 1024}' /srv/class/logs/access.log
+NR in END :: how many lines there were in all
+%.1f :: a number goes here, with one digit after the dot
+\n :: a new line. printf doesn't add one by itself
+@see
+Something like `25.1 KB on average`.
 
 @watch 9YOZmI-zWok :: Learning awk is essential for Linux users :: DistroTube
 Columns, conditions and small programs, at an easy pace.
@@ -1154,7 +1273,7 @@ In `/srv/class/logs/access.log`, column 1 is the visitor and column 10 the numbe
 @task Nearly full
 From `/srv/class/data/servers.txt`, save the names of all servers that are `up` **and** more than 70% full in `~/work/awk/full.txt`, in the order of the file.
 @hint Column 3 is the state, and column 4 something like 97%.
-@hint $4+0 makes a number of it.
+@hint $4+0 makes a number of it, as in Start.
 @check is $W/awk/full.txt "$(awk '$3=="up" && $4+0>70 {print $1}' /srv/class/data/servers.txt)"
 @solve awk '$3=="up" && $4+0>70 {print $1}' /srv/class/data/servers.txt > ~/work/awk/full.txt
 @task Error rate
@@ -1202,9 +1321,6 @@ What percentage of the requests in `/srv/class/logs/access.log` failed on the se
 - `awk 'condition {action}'`. `$1` first, `$NF` last, `NR` line number.
 - Arrays group: `n[$1]++`, then print them in `END`.
 - Pass shell values with `-v`. Above ten lines, use Python.
-@books
-MIT Missing Semester: data wrangling :: https://missing.csail.mit.edu/2020/data-wrangling/ :: Required reading :: The part on awk, and exercises 2 and 3.
-The GNU awk user's guide :: https://www.gnu.org/software/gawk/manual/gawk.html :: Reference :: Chapters 1 and 4 are a course of their own.
 
 @solo One question, your own tools
 `~/work/solo/shop.log` has lines such as `2026-10-14 12:03 order=118 user=sam total=42.50 status=paid`. The fields can be in a different order on each line. Save the **sum of `total` for all orders with status=paid** in `~/work/solo/sum.txt`, with two decimals.

@@ -50,14 +50,8 @@ schedule:
   - [Weeks 11 and 12, services]
   - [Week 13, scripting network]
   - [Week 14, project final]
-books:
-  - {title: The Linux Command Line, by: William Shotts, url: "https://linuxcommand.org/tlcl.php", kind: Main book, note: Free. The friendliest full book on the shell. Lessons name the chapters to read.}
-  - {title: "Operating Systems: Three Easy Pieces", by: Remzi and Andrea Arpaci-Dusseau, url: "https://pages.cs.wisc.edu/~remzi/OSTEP/", kind: Theory, note: Free. The book many universities use for operating systems. You read selected chapters on processes and files.}
-  - {title: The Debian Administrator's Handbook, by: Raphaël Hertzog and Roland Mas, url: "https://debian-handbook.info/browse/stable/", kind: Reference, note: Free. For packages, services and daily care of a server.}
-  - {title: The man pages, by: The people who wrote the tools, url: "https://man7.org/linux/man-pages/", kind: Reference, note: Also on your own machine. Learning to read these is part of the course.}
-  - {title: "How Linux Works, 3rd edition", by: Brian Ward, url: "https://nostarch.com/howlinuxworks3", kind: Optional, note: Not free. The best next book if you want more on what's under the hood.}
 compare:
-  - {title: "MIT: The Missing Semester of Your CS Education", url: "https://missing.csail.mit.edu/2026/", note: "The shell, tools and scripting. We use several of its lectures."}
-  - {title: "UC Berkeley: Linux System Administration DeCal", url: "https://decal.ocf.berkeley.edu/syllabus/", note: "Packages, services, processes, networking and security, taught with labs on a real server."}
-  - {title: "CUNY City Tech: CST 2415", url: "https://www.citytech.cuny.edu/computer-systems/docs/courses/CST2415.pdf", note: "A college course on Linux administration with a similar order of topics."}
-  - {title: "LPI: the LPIC-1 exam objectives", url: "https://www.lpi.org/our-certifications/exam-101-objectives/", note: "A list from the industry of what a junior administrator should know. We used it to look for gaps."}
+  - {title: "MIT: The Missing Semester of Your CS Education"}
+  - {title: "UC Berkeley: Linux System Administration DeCal"}
+  - {title: "CUNY City Tech: CST 2415"}
+  - {title: "LPI: the LPIC-1 exam objectives"}

@@ -104,8 +104,8 @@
         <h2>How it's graded</h2><div class="tbl"><table><thead><tr><th>Work</th><th>Share</th><th></th></tr></thead><tbody>${co.grading.map((x) => `<tr><td><b>${e(x.title)}</b></td><td>${x.weight}%</td><td class="muted">${e(x.note || "")}</td></tr>`).join("")}</tbody></table></div>
         <ul class="alist">${co.rules.map((r) => `<li>${e(r)}</li>`).join("")}</ul>
         <h2>Plan</h2><p>${e(co.schedule_note)}</p><div class="tbl"><table><tbody>${co.schedule.map(([w, ids]) => `<tr><td class="muted anow">${e(w)}</td><td>${ids.split(" ").map((i) => mod(i) ? e(mod(i).title) : i === "project" ? "Final project" : e((co.exams.find((x) => x.id === i) || {}).title || i)).join(", ")}</td></tr>`).join("")}</tbody></table></div>
-        <h2>Books and references</h2>${links(co.books.map((b) => ({ ...b, title: `${b.title}`, by: b.by })))}
-        <h2>What this course is based on</h2><p>We compared the topics with these, to be sure that nothing important is missing. None of them has anything to do with this site.</p>${links(co.compare)}`;
+        <h2>What you need besides this page</h2><p>Nothing. There are no books to buy and no pages to read somewhere else. Only the videos come from outside, and they play right in the lesson.</p>
+        <h2>What this course is based on</h2><p>We compared the topics with these courses, to be sure that nothing important is missing. You don't have to look at them.</p><ul class="alist">${co.compare.map((x) => `<li>${e(x.title)}</li>`).join("")}</ul>`;
     } else if (tab === "modules") {
       body = co.modules.map((m, i) => { const ms = st.modules[m.id], here = nx && m.title === nx.module;
         return `<details class="amod" ${here ? "open" : ""}><summary><span class="mono muted">${i + 1}</span><b>${e(m.title)}</b><span class="muted">${ms.lessons}/${ms.of}${ms.test ? " · test passed" : ""}${ms.mastered ? " · mastered" : ""}</span></summary>
@@ -130,7 +130,6 @@
     }
     view().innerHTML = head + body;
   };
-  const links = (xs) => `<ul class="alinks">${xs.map((x) => `<li><a href="${e(x.url)}" target="_blank" rel="noopener">${e(x.title)}</a>${x.by ? ` <span class="muted">${e(x.by)}</span>` : ""}${x.kind ? ` <span class="muted">· ${e(x.kind)}</span>` : ""}<br><small>${t(x.note || "")}</small></li>`).join("")}</ul>`;
 
   // ---------- a lesson: five parts, one at a time ----------
   const lesson = async (c, id, part) => {
@@ -195,7 +194,6 @@
   const partRead = (x, to) => {
     const n = x.l.pages.length, i = Math.max(0, Math.min(n - 1, x.page || 0)), p = x.l.pages[i], last = i === n - 1;
     x.box.innerHTML = `<article class="aread"><p class="walk-label">Page ${i + 1} of ${n}</p><h2>${t(p.title)}</h2><div class="prose">${md(p.body)}</div></article>
-      ${last ? `<h2>Required reading</h2><p class="muted">Read the part that's named, not the whole book.</p>${links(x.l.books.map((b) => ({ ...b, kind: b.kind })))}` : ""}
       <div class="row adone">${i ? '<button type="button" class="btn ghost" data-pg="-1">Back</button>' : ""}${!last ? `<button type="button" class="btn" data-pg="1">Next: ${t(x.l.pages[i + 1].title)}</button>` : x.have.includes("read") ? goNext(x) : '<button type="button" class="btn" data-mark>I\'ve read it, go on to Do</button>'}</div>`;
     if (to) $(".aread", x.box).scrollIntoView({ block: "start" });
     on("[data-pg]", "click", (b) => { x.page = i + +b.dataset.pg; partRead(x, true); }, x.box); markPart(x);
@@ -226,7 +224,12 @@
     if (tasks.every(isDone)) done();
   };
   const partDo = (x) => {
-    x.box.innerHTML = `<div class="prose">${md(x.l.lab.about)}</div><div data-tasks></div><div class="adone" hidden><p><b>The lab is done.</b> Your server says so, not only you.</p>${goNext(x)}</div>
+    const seen = new Set(), known = x.l.steps.flatMap((s) => s.run ? s.parts || [] : []).filter(([a]) => !seen.has(a) && seen.add(a));
+    const fresh = x.have.includes("start") ? x.l.steps.length - (x.st.steps[x.id] || 0) : x.l.steps.length;
+    x.box.innerHTML = `${fresh > 0 ? `<p class="anote">Everything this lab needs is shown in Start, and ${x.have.includes("start") ? `${plural(fresh, "step")} there ${fresh === 1 ? "is" : "are"} new to you` : "you haven't finished it yet"}. <a href="#/a/${x.c}/${x.id}/start">Go to Start first</a></p>` : ""}
+      <div class="prose">${md(x.l.lab.about)}</div>
+      <details class="drawer"><summary>What you learned in this lesson</summary><dl class="parts">${known.map(([a, b]) => `<div><dt><code>${e(a)}</code></dt><dd>${t(b)}</dd></div>`).join("")}</dl><p class="fine"><a href="#/a/${x.c}/${x.id}/start">See the steps again</a></p></details>
+      <div data-tasks></div><div class="adone" hidden><p><b>The lab is done.</b> Your server says so, not only you.</p>${goNext(x)}</div>
       ${x.have.includes("do") ? "" : `<p class="muted fine">No terminal at hand? <a href="#/a/${x.c}/${x.id}/prove">Do the quiz now</a>, and come back for the lab later.</p>`}`;
     taskBox(x.c, `l:${x.id}`, x.l.lab.tasks, x.st, $("[data-tasks]", x.box), () => { $(".adone", x.box).hidden = false; });
   };

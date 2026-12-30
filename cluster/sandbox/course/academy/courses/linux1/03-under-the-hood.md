@@ -48,12 +48,40 @@ du -h :: the space it takes on the disk
 
 @step Remove a file that's in use
 Start a program that holds a file open, then remove the file. Is it gone?
-@run cd ~/work/inodes && echo "still here" > held && (sleep 20 < held & sleep 1; rm held; ls held; cat /proc/$!/fd/0)
-sleep 20 < held :: a program that holds the file open
+@run cd ~/work/inodes; echo "still here" > held; sleep 20 < held & sleep 1; rm held; ls held; cat /proc/$!/fd/0
+sleep 20 :: a program that does nothing for 20 seconds
+< held :: it gets this file as its input, so it holds it open
+& :: run it in the background, so you can go on typing
 rm held :: remove the name
+$! :: the number of the program you just put in the background. Each running program has one, its PID
 /proc/$!/fd/0 :: what that program still has open
+@flags fails
 @see
-`ls` says there's no such file. But the text `still here` is printed anyway. The name is gone and the file isn't, because a program is still using it.
+A line such as `[1] 812`: the program's number. `ls` says there's no such file. But the text `still here` is printed anyway. The name is gone and the file isn't, because a program is still using it.
+
+@step Find removed files that are still open
+`lsof` lists open files. To see those of all programs, you need the administrator's rights: put `sudo` in front.
+@run cd ~/work/inodes; echo x > gone; sleep 30 < gone & sleep 1; rm gone; sudo lsof +L1 | grep -e PID -e gone
+sudo :: run this one command as root, the administrator
+lsof +L1 :: open files with fewer than 1 name, so removed ones
+grep -e A -e B :: lines with A or with B
+@see
+The heading, then a line for `sleep`: the program's name, its PID, and at the end the file with `(deleted)` behind it.
+
+@step All names of one file
+Which other names lead to the same inode? `find` walks through a folder and tests every file.
+@run find /usr/bin -samefile /usr/bin/unzip
+find /usr/bin :: go through this folder and everything below it
+-samefile FILE :: only print names that have the same inode as FILE
+@see
+Two names: `unzip` and `zipinfo`. It's one program with two names, and it's stored only once.
+
+@step A size without contents
+`truncate` sets the size of a file. No data is written, so it takes no space.
+@run cd ~/work/inodes && truncate -s 5M empty && ls -lh empty && du -h empty
+truncate -s 5M :: make the file exactly 5 MB, whatever is in it
+@see
+`5.0M` for the size, and `0` for the space on the disk.
 
 @watch ScDv02ff8oc :: What is an inode? :: You Suck at Programming :: 1:26-13:53
 Two engineers build up the idea step by step, with drawings.
@@ -110,7 +138,7 @@ f $W/inodes/twin.txt; n="$(tr -d '[:space:]' < $W/inodes/twin.txt)"
 @solve find /usr/bin -samefile /usr/bin/perl ! -name perl -printf '%f\n' | head -1 > ~/work/inodes/twin.txt
 @task A big file that uses nothing
 Make a file `~/work/inodes/hole` with a size of exactly 100 MB (104857600 bytes) that uses almost no disk.
-@hint The reading names a command that sets a file's size.
+@hint You used the command in the last step of Start, with 5M.
 @hint truncate -s 100M ~/work/inodes/hole
 @check
 f $W/inodes/hole
@@ -118,14 +146,14 @@ f $W/inodes/hole
 [ "$(stat -c %b $W/inodes/hole)" -lt 100 ] || no "It really uses the disk. It should be a file with a hole."
 @solve truncate -s 100M ~/work/inodes/hole
 @task Find the ghost
-A program on this server holds a removed file open. Find it with `sudo lsof +L1`, and save the program's process number (PID) in `~/work/inodes/ghost.txt`. Don't stop the program.
+A program on this server holds a removed file open. Find it as in Start, and save the program's number (PID) in `~/work/inodes/ghost.txt`. Don't stop the program.
 @setup
 if ! pgrep -f ghost-writer >/dev/null; then
   cp /bin/sleep /usr/local/bin/ghost-writer; echo x > /var/tmp/ghost.log
   setsid bash -c 'exec 7>>/var/tmp/ghost.log; exec /usr/local/bin/ghost-writer 1000000' >/dev/null 2>&1 < /dev/null &
   sleep 0.5; rm -f /var/tmp/ghost.log
 fi
-@hint The columns are the command's name, then its PID. Look for the file ghost.log (deleted).
+@hint sudo lsof +L1. The columns are the command's name, then its PID. Look for the file ghost.log (deleted).
 @check is $W/inodes/ghost.txt "$(pgrep -f ghost-writer | head -1)"
 @solve sudo lsof +L1 | awk '/ghost.log/{print $2; exit}' > ~/work/inodes/ghost.txt
 
@@ -167,9 +195,6 @@ fi
 - Name in the folder, facts in the inode, contents in blocks.
 - Data is freed when there are no names **and** no program has it open.
 - "Disk full" can mean out of blocks (`df -h`) or out of inodes (`df -i`).
-@books
-Operating Systems: Three Easy Pieces, chapter 39 :: https://pages.cs.wisc.edu/~remzi/OSTEP/file-intro.pdf :: Required reading :: Files and directories, sections 39.1 to 39.9.
-Three Easy Pieces, chapter 40 :: https://pages.cs.wisc.edu/~remzi/OSTEP/file-implementation.pdf :: For the curious :: How a simple filesystem is built.
 
 @lesson links :: Hard links and symbolic links :: 45
 @goals
@@ -219,6 +244,15 @@ The link is made without complaint. Reading it says *No such file or directory*,
 - The file is empty
 - You need sudo
 = Check with ls -l, and see where the arrow points.
+
+@step Follow links, and find broken ones
+`readlink` says where a link leads. `find` can list all links that lead nowhere.
+@run cd ~/work/links && readlink -f logs; find . -xtype l
+readlink -f :: follow the link, and all links behind it, to the final place
+find . :: go through this folder and everything below
+-xtype l :: only links whose target is missing
+@see
+`/srv/class/logs`, then `./lost`, the link you broke on purpose.
 
 @watch zfSa-PEU3h4 :: Symbolic links :: Learn Linux TV :: 3:37-19:23
 Inodes, both kinds of link, and what each does when a file is removed.
@@ -300,7 +334,7 @@ f $W/links/safe.txt; [ ! -L $W/links/safe.txt ] || no "That's a symlink. It woul
 @solve ln ~/work/links/solid.txt ~/work/links/safe.txt
 @task Find the broken one
 One link in `~/work/links/app` leads nowhere. Save its name (only the name) in `~/work/links/broken.txt`, and don't fix it.
-@hint find has a test for broken links: find DIR -xtype l
+@hint find ~/work/links/app with the test from the last step of Start.
 @check is $W/links/broken.txt broken; [ -L $W/links/app/broken ] || no "The broken link should still be there."
 @solve find ~/work/links/app -xtype l -printf '%f\n' > ~/work/links/broken.txt
 
@@ -343,9 +377,6 @@ One link in `~/work/links/app` leads nowhere. Save its name (only the name) in `
 - Hard link: same inode, second name. Symlink: a note with a path.
 - A relative target counts from where the **link** is.
 - `ln -sfn new current` switches versions. `readlink -f` shows where it leads.
-@books
-The Linux Command Line, chapter 4 :: https://linuxcommand.org/tlcl.php :: Required reading :: The part "ln: create links".
-LPI 101, objective 104.6 :: https://learning.lpi.org/en/learning-materials/101-500/ :: Recommended :: Create and change hard and symbolic links, with exercises.
 
 @lesson devices :: Everything is a file :: 45
 @goals
@@ -374,6 +405,7 @@ Five lines with five different first letters. The two missing kinds are `b` (a d
 @step The bin, and endless nothing
 Three devices exist only as software, and you'll use them all the time.
 @run echo "nobody reads this" > /dev/null; head -c 8 /dev/zero | xxd; head -c 8 /dev/urandom | xxd
+head -c 8 :: the first 8 bytes (without -c it would count lines)
 /dev/null :: takes everything, keeps nothing
 /dev/zero :: gives zero bytes, forever
 /dev/urandom :: gives random bytes, forever
@@ -387,6 +419,7 @@ Every process has a folder in `/proc`. This one is about your own shell.
 $$ :: the number of your shell
 fd :: everything it has open right now
 cmdline :: how it was started
+tr '\0' ' ' :: replace each null byte by a space, so you can read it
 @see
 Numbers 0, 1 and 2, all pointing to your terminal. Those three get their own lesson in the next module.
 @ask A program's number 1 points to /var/log/app.log. What does that tell you?
@@ -402,6 +435,23 @@ Kernel settings are files as well. This one says how keen the kernel is to use s
 sysctl :: the same setting, with a tidier command
 @see
 The same number twice. The dots in the name are the slashes of the path.
+
+@step Look into another program
+To look at a program, you need its number. `pgrep -f` finds it by a word from its command line.
+@run tail -f /srv/class/logs/app.log > /dev/null & sleep 1; pgrep -f logs/app.log; ls -l /proc/$!/fd; kill $!
+tail -f ... & :: a program that keeps running in the background
+pgrep -f WORD :: the numbers (PIDs) of programs whose command has this word in it
+/proc/PID/fd :: what it has open. Here $! stands for the number
+kill :: end the program
+@see
+A number, then the list of open files. One line ends in `-> /srv/class/logs/app.log`: that's the file it reads. For a program of another user, put `sudo` in front of `ls`.
+
+@step An exact number of bytes
+`head -c` also makes files of any size. `K` means 1024 bytes, and `M` means 1024 times 1024.
+@run mkdir -p ~/work/devices && cd ~/work/devices && head -c 2K /dev/zero > zeros.bin && ls -l zeros.bin
+head -c 2K :: exactly 2048 bytes
+@see
+A size of `2048`.
 
 @watch dDwXnB6XeiA :: "Everything is a file" in Unix :: Stevie Jay
 The idea and its history in eleven minutes.
@@ -470,7 +520,7 @@ A program called `campus-chatter` is running, and nobody wrote down where it kee
 @solve p=$(pgrep -f campus-chatter | head -1); sudo readlink /proc/$p/fd/5 > ~/work/devices/file.txt
 @task Exactly 1 MB of random
 Make a file `~/work/devices/random.bin` with exactly 1048576 random bytes.
-@hint head -c takes a number of bytes, and also 1M.
+@hint You made a file with 2K zeros in Start. Now it's 1M, from the device that gives random bytes.
 @hint head -c 1M /dev/urandom > ~/work/devices/random.bin
 @check
 f $W/devices/random.bin
@@ -516,9 +566,6 @@ f $W/devices/random.bin
 - First letter: `-` file, `d` folder, `l` link, `c` and `b` devices, `s` socket, `p` pipe.
 - `/proc/PID/` answers almost any question about a running program.
 - What's active now and what's saved for the next start are two different things.
-@books
-proc(5) :: https://man7.org/linux/man-pages/man5/proc.5.html :: Required reading :: Read the first page, then look up /proc/pid/fd and /proc/pid/environ.
-LPI 101, topic 104 :: https://learning.lpi.org/en/learning-materials/101-500/ :: Recommended :: Devices and the filesystem standard.
 
 @lesson archives :: Packing, compressing and checking :: 45
 @goals
@@ -572,6 +619,29 @@ tee :: show it, and also save it in a file
 @see
 64 characters and the file's name, then `reports.tar.gz: OK`.
 
+@step Leave something out
+`--exclude` skips a name. It goes in front of the folder you pack.
+@run cd ~/work/archives && tar -czf site.tar.gz -C /srv/class --exclude=css site && tar -tzf site.tar.gz
+--exclude=css :: leave out everything called css, with its contents
+@see
+`site/` and `site/index.html`. The folder `css` isn't in it.
+
+@step Compare two folders
+Did everything arrive? `diff -r` compares two folders file by file.
+@run cd ~/work/archives && diff -r /srv/class/reports out/reports; echo "exit code: $?"
+diff -r A B :: show every difference between A and B
+@see
+Nothing, and `exit code: 0`. No output means no difference.
+
+@step What a damaged file looks like
+Make a checksum, then change the file, then check it.
+@run cd ~/work/archives; echo "pay 10" > bill; sha256sum bill > bill.sha256; echo "pay 90" > bill; sha256sum -c bill.sha256
+sha256sum bill > bill.sha256 :: save the checksum of the good file
+sha256sum -c :: work it out again and compare
+@flags fails
+@see
+`bill: FAILED`, and a warning. One changed character is enough.
+
 @watch 2iwumBcfd58 :: Archiving folders with tar and gzip :: Learn Linux TV :: 2:22-25:30
 Makes, lists and unpacks archives, with every letter explained.
 - What's the difference between a .tar and a .tar.gz?
@@ -623,6 +693,18 @@ Avoid MD5 and SHA-1 for anything to do with security. People have made two diffe
 ## A backup isn't done until you've restored it
 An archive you've never unpacked is a hope, not a backup. The smallest honest test: unpack it in another folder and compare with `diff -r original copy`. No output means they're the same.
 
+## A single file
+`tar` packs a folder. For one single file, `gzip` is enough:
+
+| Command | Does |
+| --- | --- |
+| `gzip notes.txt` | makes `notes.txt.gz`, and removes the original |
+| `gzip -k notes.txt` | the same, but keeps the original |
+| `gzip -d notes.txt.gz` | unpacks it again (`-dk` keeps the packed one too) |
+| `gzip -t notes.txt.gz` | only tests whether it's intact. No output means it is |
+
+If the archive isn't compressed (`.tar`), leave out the `z`: `tar -xf pack.tar`.
+
 @lab
 @setup
 mk $W/archives
@@ -638,7 +720,7 @@ grep -qx 'box/keep/coin' <<<"$l" || no "box/keep/coin should be inside, with exa
 @solve cd ~/work/archives && tar -czf box.tar.gz --exclude=cache box
 @task Which part is damaged?
 Three parts of a parcel arrived: `parcel-1`, `parcel-2` and `parcel-3`, with the sender's list `parcel.sha256`. One part changed on the way. Save its name in `~/work/archives/damaged.txt`.
-@hint sha256sum has an option to check a list.
+@hint cd ~/work/archives, then check the list with sha256sum -c.
 @check is $W/archives/damaged.txt parcel-2
 @solve cd ~/work/archives; sha256sum -c parcel.sha256 2>/dev/null | awk -F: '/FAILED/{print $1}' > damaged.txt
 @task Test the restore
@@ -687,9 +769,6 @@ f $W/archives/restore/box/keep/coin $W/archives/diff.txt
 - `tar -czf` packs, `-tzf` lists, `-xzf` unpacks. `f` comes last.
 - List before you unpack, and unpack into a folder of its own.
 - Checksums find accidents, signatures find attackers.
-@books
-The Linux Command Line, chapter 18 :: https://linuxcommand.org/tlcl.php :: Required reading :: Archiving and backup.
-GNU tar manual :: https://www.gnu.org/software/tar/manual/tar.html :: Reference :: Look up --exclude and --strip-components.
 
 @solo Release and rescue
 In `~/work/solo/web` there's an archive `v3.tar.gz`. Unpack it so that you get the folder `releases/v3` (create what's needed), switch the symlink `current` to it with a relative path, and give the file `releases/v3/config` a second name `config.keep` in `web`, as a hard link.
