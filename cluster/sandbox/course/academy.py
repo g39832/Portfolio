@@ -432,7 +432,7 @@ def module_state(d, cid):
     for m in COURSES[cid]["modules"]:
         ls = [parts.get(l["id"], set()) for l in m["lessons"]]
         t = tests.get(m["id"])
-        out[m["id"]] = {"lessons": sum(set(PARTS) <= p for p in ls), "of": len(ls),
+        out[m["id"]] = {"lessons": sum(not _left(p) for p in ls), "of": len(ls),
                         "studied": all({"watch", "read", "prove"} <= p for p in ls), "practiced": all("do" in p for p in ls),
                         "test": t, "mastered": masters.get(m["id"]), "mastery_from": t + MASTERY_WAIT if t else None}
     return out
@@ -460,31 +460,56 @@ def course_state(cid):
             "modules": module_state(d, cid), "grades": grades(d, cid), "next": _next(d, cid, parts), "now": int(time.time())}
 
 
+def _left(have, place=None):
+    """The parts still to do, in order. A video you've gone past is skipped, not in the way: it waits in the catch-up list."""
+    past = any(p in have for p in PARTS[2:]) or place in PARTS[2:]
+    return [p for p in PARTS if p not in have and not (p == "watch" and past)]
+
+
+def _last_lesson(d, cid, parts, place):
+    """The lesson you worked on last. Looking around in another lesson, or catching up on a video, doesn't move it."""
+    last = d.execute("select lesson, at from part where course=? and part<>'watch' order by at desc, rowid desc limit 1", (cid,)).fetchone()
+    if place and (cid, place["lesson"]) in LESSON and (not last or place["at"] >= last["at"]):
+        lid = place["lesson"]
+        begun = parts.get(lid) or d.execute("select 1 from step where course=? and lesson=?", (cid, lid)).fetchone()
+        if begun and _left(parts.get(lid, []), place["part"]):
+            return lid
+    return last["lesson"] if last and (cid, last["lesson"]) in LESSON else None
+
+
 def _next(d, cid, parts):
-    """The one thing to do next: lessons in order, with the test, homework, report and exam in their places."""
+    """The one thing to do next: on from the lesson you worked on last, with the test, homework, report and exam in
+    their places. What you left out before that comes back at the end, before the final project."""
     c = COURSES[cid]
     best, refs = {}, {r["ref"] for r in d.execute("select ref from task where course=?", (cid,))}
     for r in _attempts(d, cid):
         if r["submitted"] and r["score"] is not None:
             best[(r["kind"], r["ref"])] = max(best.get((r["kind"], r["ref"]), 0), r["score"])
     handed = {r["ref"] for r in d.execute("select ref from report where course=? and handed is not null", (cid,))}
+    place = d.execute("select * from place where course=?", (cid,)).fetchone()
+    here, todo, at = _last_lesson(d, cid, parts, place), [], 0
     for m in c["modules"]:
         for l in m["lessons"]:
-            have = parts.get(l["id"], [])
-            left = [p for p in PARTS if p not in have]
+            if l["id"] == here:
+                at = len(todo)
+            have, spot = parts.get(l["id"], []), place["part"] if place and place["lesson"] == l["id"] else None
+            left = _left(have, spot)
             if left:
-                return {"kind": "lesson", "ref": l["id"], "part": left[0], "title": l["title"], "module": m["title"], "started": bool(have)}
+                todo.append({"kind": "lesson", "ref": l["id"], "part": spot if spot in left else left[0], "title": l["title"],
+                             "module": m["title"], "started": bool(have) or l["id"] == here})
         if best.get(("test", m["id"]), 0) < TEST_PASS:
-            return {"kind": "test", "ref": m["id"], "title": f"Module test: {m['title']}", "module": m["title"]}
+            todo.append({"kind": "test", "ref": m["id"], "title": f"Module test: {m['title']}", "module": m["title"]})
         for h in c["homework"]:
             if h["after"] == m["id"] and any(f"h:{h['id']}#{t['id']}" not in refs for t in h["tasks"]):
-                return {"kind": "homework", "ref": h["id"], "title": f"Homework: {h['title']}", "module": m["title"]}
+                todo.append({"kind": "homework", "ref": h["id"], "title": f"Homework: {h['title']}", "module": m["title"]})
         for r in c["reports"]:
             if r["after"] == m["id"] and r["id"] not in handed:
-                return {"kind": "report", "ref": r["id"], "title": f"Lab report: {r['title']}", "module": m["title"]}
+                todo.append({"kind": "report", "ref": r["id"], "title": f"Lab report: {r['title']}", "module": m["title"]})
         for e in c["exams"][:-1]:
             if e["after"] == m["id"] and best.get(("exam", e["id"]), 0) < e["pass"]:
-                return {"kind": "exam", "ref": e["id"], "title": e["title"], "module": m["title"]}
+                todo.append({"kind": "exam", "ref": e["id"], "title": e["title"], "module": m["title"]})
+    if todo:
+        return todo[at] if at < len(todo) else todo[0]
     if any(f"p#{t['id']}" not in refs for t in c["project"]["tasks"]):
         return {"kind": "project", "ref": "", "title": f"Final project: {c['project']['title']}", "module": "The end of the course"}
     e = c["exams"][-1]
@@ -505,7 +530,7 @@ def summary():
             place = d.execute("select at from place where course=?", (cid,)).fetchone()
             n = sum(len(m["lessons"]) for m in c["modules"])
             out[cid] = {"title": c["title"], "code": c["code"], "credits": c["credits"], "lessons": n,
-                        "done": sum(set(PARTS) <= set(p) for p in parts.values()), "started": bool(parts), "last": place["at"] if place else None,
+                        "done": sum(not _left(p) for p in parts.values()), "started": bool(parts), "last": place["at"] if place else None,
                         "parts": sum(len(p) for p in parts.values()), "now": g["now"], "letter_now": g["letter_now"], "passed": g["passed"], "letter": g["letter"],
                         "tested_out": g["tested_out"], "next": _next(d, cid, parts),
                         "modules": [{"id": m["id"], "title": m["title"]} | ms[m["id"]] for m in c["modules"]]}
@@ -563,6 +588,10 @@ def act_part(b):
     if part not in ("watch", "read"):
         raise KeyError(part)
     with Store() as d:
+        if b.get("undo"):                    # "I haven't watched it yet"
+            if part == "watch":
+                d.execute("delete from part where course=? and lesson=? and part='watch'", (cid, lid))
+            return {"ok": True, "new": False}
         new = _mark_part(d, cid, lid, part)
     if new:
         _log("academy", f"{cid}/{lid}/{part}", XP["part"])

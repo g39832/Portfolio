@@ -285,7 +285,7 @@ def coming(d, cid):
         parts.setdefault(r["lesson"], set()).add(r["part"])
     left, out = 0, []
     for m in c["modules"]:
-        left += sum(not set(A.PARTS) <= parts.get(l["id"], set()) for l in m["lessons"])
+        left += sum(bool(A._left(parts.get(l["id"], ()))) for l in m["lessons"])
         if best.get(("test", m["id"]), 0) < A.TEST_PASS:
             out.append({"kind": "test", "ref": m["id"], "title": f"Module test: {m['title']}", "left": left})
         for h in c["homework"]:
