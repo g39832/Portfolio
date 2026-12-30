@@ -141,6 +141,9 @@ NANO = {"printf", "["}                                                   # the s
 # The solution takes a shortcut that the lesson replaces with "read it, and type the answer".
 SHORTCUT = {"git/commits": {"git --porcelain"}, "git/branches": {"grep -E"}, "net/subnets": {"kubectl --field-selector", "py .ip_address(", "py .ip_network(", "py .strip("}, "net/nat": {"docker -S"},
             "docker/run": {"docker --filter", "docker stop"}, "docker/networks": {"tee"}, "containers/inside": {"basename"}, "security/secrets": {"basename"}, "k8s/pods": {"kubectl --wait"}, "k8s/debug": {"break"},
+            # incidents: the solution writes files with <<, or patches; a person uses nano and kubectl edit
+            "bash/quote-bug": {"<<"}, "bash/health-lies": {"<<"}, "python/py-silent-copy": {"<<", "py .replace("}, "python/py-stuck-client": {"<<"}, "git/release-merge": {"git --grep"}, "k8s/pod-stuck": {"kubectl --type"},
+            "k8s/no-endpoints": {"kubectl --type"}, "backups/restore-tuesday": {"restic --json", "restic --tag"}, "capstone/bad-rollout": {"kubectl --wait"}, "docker/notes-vanish": {"look"}, "ci/ship-it": {"tags"},
             "cloud/build": {"tofu --auto-approve", "tofu --input"}, "iac/why": {"tofu --auto-approve", "tofu --input"}}
 LONGOPT = {"tofu", "openssl", "sqlite3", "yq", "java", "find"}       # options with one dash and a whole word
 
@@ -154,7 +157,7 @@ def files_of(cmd):
 
 def topics(only):
     import server
-    SUB.update(TSUB); have, seen, bad, links = set(), "", [], []
+    SUB.update(TSUB); have, seen, bad, links, snap = set(), "", [], [], {}
     fix = lambda cmd: re.sub(r"\b(%s)((?:\s+[^|;&\n]*)?)" % "|".join(LONGOPT), lambda m: m[1] + re.sub(r"(?<=\s)-(?=[a-z][\w-]+)", "--", m[2]), cmd)
     def need(where, cmd, lab, extra=(), more=""):
         cmd = fix(cmd); looks = seen + "\n" + more; body = "\n".join(t for _, t in files_of(cmd))
@@ -184,8 +187,16 @@ def topics(only):
                 need(f"{l['key']} task / {t['title']}", c, t["lab"])
                 spans = " ; ".join(x for x in re.findall(r"`([^`\n]+)`", t["text"]) if " " in x and re.match(r"[a-z./]+ ", x))
                 if spans: need(f"{l['key']} task text / {t['title']}", spans, "")
+            snap[l["key"]] = (set(have), seen)
             for k in ("deep", "sources"):
                 if re.search(r"\]\(https?://", str(l.get(k) or "")) or k == "sources" and l.get(k): links.append(l["key"])
+    # the incidents: a topic's lessons, the lessons it says to do first, and its own "What you need" box
+    for c in server.CHALLENGES:
+        have, seen = set().union(*(snap[k][0] for k in c.get("first", []))), "\n".join(snap[k][1] for k in c.get("first", []))
+        text = f"{c['learn']}\n{c['plain']}\n{c['story']}"; have |= taught_by(fix(text)); seen += "\n" + text
+        need(f"{c['module']}/{c['id']} incident", c.get("solve") or "", c["lab"])
+        spans = " ; ".join(x for h in c["hints"] for x in [h] if re.match(r"[a-z./]+ ", x) and re.search(r" -|/", x))
+        if spans: need(f"{c['module']}/{c['id']} hints", re.sub(r"\s{2,}\(.*", "", spans), "")
     print(f"topics: {len(bad)} places ask for something that wasn't taught yet"); [print(" -", b) for b in bad]
     links = sorted(set(links))
     if links: print(f"topics: {len(links)} lessons still send people to other sites: {' '.join(links[:8])}")

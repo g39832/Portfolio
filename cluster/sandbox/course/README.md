@@ -200,6 +200,8 @@ incidents and boss level. Everything is open, so any topic can be picked at any 
 must clean up an earlier attempt first. `check` exits 0 when it's fixed. The clock starts when setup
 finishes, each hint adds 60 s, and beating `par` (minutes) gets gold (twice par: silver). Giving up shows
 the `fix` write-up; fixing it after that counts, with half XP and no time. `solve` is only for testing.
+`plain` says in plain words what's wrong, `first` lists the lessons to do first, and `learn` ("What you need")
+shows every command and idea on **another** example, before the clock starts. `test-taught.py --topics` checks it.
 Don't `pkill -f <name>` in a setup: the setup's own command line contains the name, so it kills
 itself. Stop old servers by port (`fuser -k 8097/tcp`). Folders under /work carry a setgid bit, so compare
 the last three digits of `stat -c %a`.

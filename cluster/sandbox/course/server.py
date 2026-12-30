@@ -222,7 +222,7 @@ LABS = {"linux", "bash", "python", "sql", "git", "k8s", "net", "containers", "do
 CH_XP = {1: 30, 2: 50, 3: 80}       # first solve, by level
 GOLD_BONUS = 20                     # first time under par
 HINT_PENALTY = 60                   # seconds added to your time per hint you open
-CH_PUBLIC = ("id", "module", "title", "level", "boss", "par", "lab", "alert", "story", "hints")
+CH_PUBLIC = ("id", "module", "title", "level", "boss", "par", "lab", "alert", "story", "first", "plain", "learn", "hints")
 
 
 def load_challenges():
@@ -240,9 +240,12 @@ def load_challenges():
             problems.append(f"{where}: no course module {c.get('module')!r}")
         if c.get("lab") not in LABS:
             problems.append(f"{where}: unknown lab {c.get('lab')!r}")
-        for k in ("title", "story", "setup", "check", "fix"):
+        for k in ("title", "story", "plain", "learn", "setup", "check", "fix"):
             if not c.get(k):
                 problems.append(f"{where}: needs {k}")
+        for k in c.get("first", []):
+            if k not in LESSONS:
+                problems.append(f"{where}: no lesson {k!r}")
         c["level"] = int(c.get("level", 1))
         c["par"] = int(c.get("par", 10))
         c["boss"] = bool(c.get("boss"))

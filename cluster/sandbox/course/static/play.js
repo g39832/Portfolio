@@ -17,6 +17,7 @@
   const modIndex = (id) => C().modules.findIndex((m) => m.id === id);
   const lessonsOf = (m) => m.lessons.map((l) => ({ l, key: `${m.id}/${l.id}` }));
   const done = (key) => !!(S().progress.lessons[key] || {}).done;
+  const lessonName = (k) => { const m = mod(k.split("/")[0]), l = lessonsOf(m).find((x) => x.key === k); return `${m.title}: ${l ? l.l.title : k}`; };
   const challengesOf = (mid) => (C().challenges || []).filter((c) => c.module === mid);
   const boss = (mid) => (S().stats.bosses || {})[mid] || {};
   const medalOf = (id) => (S().stats.medals || {})[id] || null;
@@ -223,7 +224,12 @@
         <div class="clock ${running ? "on" : ""}" aria-live="off"><span id="clock">${running ? mmss(Date.now() / 1000 - s.started + (C().hint_penalty * hintsOpen)) : "0:00"}</span>
           <small>${running ? `par ${c.par}:00${hintsOpen ? ` · includes +${mmss(C().hint_penalty * hintsOpen)} for hints` : ""}` : "the clock starts when you press Start"}</small></div>
         ${result || ""}
+        ${c.plain ? `<div class="prose section"><p><b>In plain words:</b> ${D.inline(c.plain.trim())}</p></div>` : ""}
         <article class="prose section">${D.md(c.story)}</article>
+        ${c.learn ? `<details class="section drawer" id="chlearn" ${running ? "" : "open"}><summary>What you need</summary>
+          ${running ? "" : `<p class="anote">Take your time with this. The clock only starts when you press Start, and you can open this again while it runs.</p>`}
+          ${(c.first || []).length ? `<p class="muted">It's all explained slowly in ${c.first.length === 1 ? "this lesson" : "these lessons"}:</p><ul class="ready">${c.first.map((k) => `<li><a href="#/l/${k}">${done(k) ? "✓ " : ""}${D.esc(lessonName(k))}</a></li>`).join("")}</ul>` : ""}
+          <div class="prose">${D.md(c.learn)}</div></details>` : ""}
         <div class="row section" id="chbtns">
           ${running ? `<button type="button" class="btn ok-btn" id="chcheck">Check my fix</button>
             ${c.hints.length ? `<button type="button" class="btn ghost" id="chhint" ${hintsOpen >= c.hints.length ? "disabled" : ""}>Hint ${Math.min(hintsOpen + 1, c.hints.length)}/${c.hints.length} (+${C().hint_penalty}s)</button>` : ""}

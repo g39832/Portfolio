@@ -28,6 +28,16 @@ challenges:
     - `srv/lib` is the app's data: don't touch it.
     - `srv/www` is the website: keep it.
     - The app is still writing to `srv/log/app/debug.log`, so that file must still exist.
+  first: [linux/disk]
+  plain: |
+    A server's disk is nearly full. When it's completely full, programs can't save anything and start to break. You find what takes the space, and clean up what's safe to lose.
+  learn: |
+    - **Which folder is big?** `du -sh music/*` shows the size of everything in a folder called music. `| sort -h` puts the biggest at the bottom
+    - **Which file is big?** `du -ah music | sort -h | tail` shows files too, and only the last ten lines
+    - **Old logs.** A program writes what it does in a **log**, for example `radio.log`. Once in a while that file is put away as `radio.log.1`, then `radio.log.2`, and a new one starts. The ones with a number are old, and nobody writes in them anymore
+    - **A cache** is a pile of copies that a program keeps so it's faster. It makes new ones when they're gone
+    - **Delete:** `rm radio.log.1` for one file, `rm radio.log.*` for all the numbered ones, `rm -rf covers/*` for everything in a folder. There's no way back, so look with `ls` first
+    - **Empty a file, but keep it:** `truncate -s 0 radio.log` makes it 0 bytes big. Use that for a file that a program still writes in
   setup: |
     set -e; : "${HOME:?}"
     D="$HOME/incidents/disk-hog"; rm -rf "$D"; mkdir -p "$D"/srv/log/app "$D"/srv/lib/app "$D"/srv/cache/thumbs "$D"/srv/www
@@ -51,8 +61,8 @@ challenges:
 
     Why empty `debug.log` instead of deleting it? A running program keeps an open handle on the file.
     If you `rm` it, the name is gone, but the space **isn't freed until the program closes it**.
-    That's the classic "I deleted 30 GB and df still says full". `lsof +L1` shows deleted files
-    that are still open. Long-term fix: logrotate, or log to stdout and let the platform keep them.
+    That's the classic "I deleted 30 GB and the disk still says full". Next time, let a tool put old logs
+    away by itself (`logrotate` does that on most servers), so it never gets this far.
   solve: |
     cd ~/incidents/disk-hog/srv && : > log/app/debug.log && rm -f log/app/debug.log.* && rm -rf cache/thumbs/*
 
@@ -74,6 +84,16 @@ challenges:
 
     It doesn't. Find every problem and fix it. The config holds a password, so **only you** may read
     `app.env` (no group or other access at all). `chmod 777` is not a fix.
+  first: [linux/users, linux/permbits, linux/perms]
+  plain: |
+    A new version (a **release**) of the app was put on the server, and the tool said it went fine. But the app doesn't start. There's more than one thing wrong, so fix one, try again, and read the next message.
+  learn: |
+    - **A signpost** (symlink) is a name that points somewhere else. `ls -l` shows where it points, behind the `->`. Many servers have one called `current` that points to the version in use
+    - **Move a signpost:** `ln -sfn albums/2027 newest` lets `newest` point to `albums/2027`. `-s` makes a signpost, `-f` replaces the old one, `-n` says: change the signpost itself, don't go into the folder behind it
+    - **Who may do what:** `ls -la` shows the letters. `r` is read, `w` is write, `x` is run it. On a **folder**, `x` means you may go in. No letters at all (`---------`)? Then nobody gets in, not even you
+    - **Change it with a number:** read is 4, write is 2, x is 1. Add them up, for you, your group and everybody else. `chmod 700 attic` = only you, and you can do everything. `chmod 755 play.sh` = everybody can run it, only you can change it. `chmod 600 diary.txt` = only you can read and change it
+    - **Never 777.** That gives everybody everything
+    - A script can read another file to get its settings, with a `.` in front. When it says `Permission denied`, look at which file or folder it names
   setup: |
     set -e; : "${HOME:?}"
     D="$HOME/incidents/perm-maze"; chmod -R u+rwx "$D" 2>/dev/null || true; rm -rf "$D"
@@ -100,9 +120,8 @@ challenges:
     - "A folder needs x to go into it. A script needs x to run it. ln -sfn moves a symlink."
   fix: |
     Four layers, each a classic:
-    1. **The symlink** `current` still pointed at the old release v2. Many deploy tools (Capistrano,
-       Ansible's deploy_helper) work exactly like this: switching releases = moving one symlink,
-       so a rollback is also one `ln -sfn`.
+    1. **The symlink** `current` still pointed at the old release v2. Many companies do it exactly like this: a new version = moving one symlink,
+       so going back to the old one is also one `ln -sfn`.
     2. **No execute bit** on `run.sh`: `chmod u+x` (or 755).
     3. **The config folder was 000**. A folder needs `x` to be entered and `r` to be listed.
     4. **The secret file** was 644 (anyone could read it). Secrets should be 600, owned by the app user.
@@ -128,6 +147,31 @@ challenges:
     - every file is copied, even with spaces in the names (try it: `./backup.sh data out`),
     - it works when the folders themselves have spaces in their names,
     - it **exits non-zero** with an error when the source folder doesn't exist.
+  first: [bash/vars, bash/ifs, bash/loops, bash/safe]
+  plain: |
+    Every night a script copies files to a safe place, and it says OK. When somebody needed them, two of the three weren't there. The script has a bug, and it hides its own errors.
+  learn: |
+    - **See what really runs:** `bash -x greet.sh Sam` prints every command before it runs it, with a `+` in front
+    - **Spaces cut a name in two.** With `f="summer trip.jpg"`, the command `ls $f` looks for `summer` and `trip.jpg`. With quotes, `ls "$f"`, it stays one name. So put quotes around every `$...`
+    - **Walk through a folder:** let the shell make the list, not `ls`:
+
+    ```
+    for photo in "$ALBUM"/*; do
+      echo "found $photo"
+    done
+    ```
+
+      The `*` stays outside the quotes, otherwise it isn't filled in
+    - **Is there a folder?** `[ -d "$ALBUM" ]` is true if it's there. `||` means "if not, then":
+
+    ```
+    [ -d "$ALBUM" ] || { echo "no album $ALBUM" >&2; exit 1; }
+    ```
+
+      `>&2` sends the message to the error channel, and `exit 1` stops with a number that means "it failed"
+    - **Hidden errors:** `2>/dev/null` throws error messages away. Take it out and you see what goes wrong
+    - `$1` and `$2` are the first and second word somebody typed behind the script's name
+    - `set -euo pipefail` at the top stops the script at the first thing that fails
   setup: |
     set -e; : "${HOME:?}"
     D="$HOME/incidents/quote-bug"; rm -rf "$D"; mkdir -p "$D/data"; cd "$D"
@@ -192,6 +236,30 @@ challenges:
     ends the last line with a newline).
 
     Needs: one `name: up` or `name: DOWN` line per service, and exit 1 if any are down.
+  first: [bash/vars, bash/ifs, bash/loops, bash/safe]
+  plain: |
+    A script looks every minute if everything is still running. If something is down, it has to **exit 1**, and then somebody gets a message. The database (db) was down for two hours, and the script said nothing.
+  learn: |
+    - **Did it fail?** Run it, and then `echo "exit code: $?"`. 0 means "all fine"
+    - **Break it on purpose** to test it: `echo 'not up' > status/db`. Put it back with `echo up > status/db`
+    - **A loop behind a pipe forgets.** Everything behind a `|` runs in a copy of the shell. What you change in there is gone afterwards:
+
+    ```
+    n=0
+    cat guests.txt | while read name; do n=1; done
+    echo $n          # still 0
+    ```
+
+      Give the loop the file at the end, and it runs in the script itself:
+
+    ```
+    while read name; do n=1; done < guests.txt
+    echo $n          # 1
+    ```
+
+    - **The last line gets lost.** `read` takes one line at a time. If the last line of a file doesn't end with an Enter, `read` does fill the box, but says "that was the end", and the loop stops too early. This also does that last line: `while read -r name || [ -n "$name" ]; do`. `[ -n "$name" ]` means: there's something in the box. `-r` leaves odd characters alone
+    - **`grep -q word FILE`** says yes if the word is **somewhere** in there. So `grep -q in` is also happy with `not in`. Compare the whole text instead: `[ "$(cat doors/front)" = open ]`
+    - `cd "$(dirname "$0")"` at the top goes to the folder that the script is in. Leave it there
   setup: |
     set -e; : "${HOME:?}"
     D="$HOME/incidents/health-lies"; rm -rf "$D"; mkdir -p "$D/status"; cd "$D"
@@ -265,6 +333,26 @@ challenges:
     - when all is well it still copies every file and exits 0.
 
     Try both: `python3 copy_reports.py reports out` and `python3 copy_reports.py nope out`.
+  first: [python/files, python/errors]
+  plain: |
+    A program copies reports every night. For nine nights it copied nothing, and still said it went well. Your job is to let it be honest.
+  learn: |
+    - **Try and except.** Python tries the first part. If an error comes, it jumps to the second part:
+
+    ```
+    try:
+        open("cake.txt")
+    except OSError as e:
+        print(f"no cake: {e}", file=sys.stderr)
+        sys.exit(1)
+    ```
+
+    - `except:` with nothing behind it catches **every** error, and `pass` means "do nothing". Together they hide everything
+    - `OSError` is the family of errors about files and folders, like "it isn't there". `as e` puts the message in a box called `e`
+    - `file=sys.stderr` prints on the error channel, and `sys.exit(1)` stops with exit code 1. Both need `import sys` at the top
+    - Without any `try`, Python prints the error and stops with exit code 1 by itself. That's fine too
+    - `os.listdir(folder)` gives the names in a folder, and `shutil.copy(from, to)` copies a file. You don't have to change those
+    - Look at the exit code with `echo $?`, right after the program
   setup: |
     set -e; : "${HOME:?}"
     D="$HOME/incidents/py-silent-copy"; rm -rf "$D"; mkdir -p "$D/reports"; cd "$D"
@@ -336,6 +424,31 @@ challenges:
 
     The lab's practice API has all three: run `python3 ~/api/fakeapi.py &`, then try
     `http://localhost:8195/slow`, `/nope` and `/flaky`.
+  first: [python/errors, python/api]
+  plain: |
+    A small program asks another server something, every five minutes. That server doesn't answer, so the program waits for ever, and five minutes later the next one starts. Now there are 140 of them, and the memory is full.
+  learn: |
+    - **Don't wait for ever:** `urllib.request.urlopen(url, timeout=5)` gives up after 5 seconds. Every call over a network needs that
+    - **Don't try for ever.** `while True:` has no end. `for attempt in range(3):` goes around three times, with 0, 1 and 2 in `attempt`. `break` jumps out of a loop
+    - **Not every error deserves another try.** An answer with a number in the 400s means "your question is wrong", so asking again is useless. In the 500s means "I have a problem", and then a new try can help
+    - **Tell them apart.** `HTTPError` has the number in `e.code`. It belongs to the bigger family `OSError`, so put it **first**:
+
+    ```
+    try:
+        ...
+    except urllib.error.HTTPError as e:
+        if e.code == 403:
+            sys.exit("not allowed")
+        print("failed:", e.code)
+    except OSError as e:
+        print("failed:", e)
+    ```
+
+      It needs `import urllib.error` at the top
+    - `sys.exit("some text")` prints the text on the error channel and stops with exit code 1. `sys.exit(0)` stops, and says all is well
+    - `time.sleep(2)` waits 2 seconds
+    - **The practice server:** a command with `&` at the end runs in the background. `fuser -k 8195/tcp` stops what's running on door 8195
+    - `time python3 fetch.py URL` also tells you how long it took
   setup: |
     set -e; : "${HOME:?}"
     D="$HOME/incidents/py-stuck-client"; rm -rf "$D"; mkdir -p "$D"; cd "$D"
@@ -397,8 +510,7 @@ challenges:
     3. **Retrying a 404.** A 4xx means the request is wrong, and asking again won't change that. Only
        retry 5xx and network errors, waiting a little longer each time.
 
-    examples/getjson.py in the lab does all three. On a real server, also start the job with
-    `flock -n /tmp/fetch.lock` so two copies never run at once.
+    examples/getjson.py in the lab does all three. On a real server you'd also make sure that two copies never run at once.
   solve: |
     cat > ~/incidents/py-stuck-client/fetch.py <<'S'
     import sys
@@ -442,6 +554,26 @@ challenges:
     `pods{phase="Running"} 3` (one line for each phase) and `pod_restarts_total 10`.
 
     Run it with `python3 exporter.py &` (port 8199, or `$PORT`) and stop it with `fuser -k 8199/tcp`.
+  first: [python/data, python/json, python/service, python/cluster, observe/prom]
+  plain: |
+    An **exporter** is a small web server that shows numbers, so Prometheus can collect them. This one counts pods. It breaks when one of the pods is waiting, and that's exactly when you want to look at it.
+  learn: |
+    - **Start and stop it:** `python3 exporter.py &` runs it in the background, `curl localhost:8199/metrics` asks for the page, and `fuser -k 8199/tcp` stops it. After every change: stop it and start it again
+    - **Read a traceback from the bottom.** `KeyError: 'phone'` means: I looked for the label `phone`, and it isn't there
+    - **A label that's sometimes missing:** `person["phone"]` breaks when there's no phone. `person.get("phone", "none")` gives you `none` then. Expecting a list? Use an empty one: `person.get("cars", [])`. A loop over an empty list does nothing
+    - **What runs when.** Lines outside any function run once, when the program starts. Lines inside a function run every time somebody calls it:
+
+    ```
+    with open("menu.json") as f:
+        MENU = json.load(f)         # read once, and never again
+
+    def show():
+        with open("menu.json") as f:
+            menu = json.load(f)     # read again for every visitor
+    ```
+
+    - **Who may call?** `("127.0.0.1", 9000)` only answers to this computer itself. `("", 9000)` answers to everybody. `hostname -i` prints this computer's own address, so you can try it with `curl $(hostname -i):8199/healthz`
+    - `pods{phase="Running"} 3` is one number with a label, the way Prometheus writes it
   setup: |
     set -e; : "${HOME:?}"
     D="$HOME/incidents/py-pod-exporter"; rm -rf "$D"; mkdir -p "$D"; cd "$D"
@@ -543,6 +675,25 @@ challenges:
 
     Services without a September incident are missing, and nobody noticed for weeks. Fix the query. Try it
     with `db < incidents/sql-missing-rows/report.sql`.
+  first: [sql/select, sql/group, sql/joins]
+  plain: |
+    Every week a report lists the services, and how often each one had a problem (an **incident**). Two of the seven services aren't in the list at all, because they had no problems. They should be there, with a 0.
+  learn: |
+    - **JOIN** puts two tables together, and only keeps rows that have a match on both sides. **LEFT JOIN** keeps every row of the first table, and leaves the second side empty (`NULL`) if there's no match
+    - **WHERE comes after that.** An empty spot is never bigger or smaller than something, so a `WHERE` about the second table throws the empty rows out again. Put that rule in the `ON`, and it's used while matching:
+
+    ```
+    SELECT o.name, COUNT(p.id) AS pets
+    FROM owners o
+    LEFT JOIN pets p ON p.owner_id = o.id
+      AND p.born >= '2025-01-01'
+    GROUP BY o.id;
+    ```
+
+    - **Count the right thing.** `COUNT(*)` counts rows, so an owner without pets still counts as 1. `COUNT(p.id)` only counts the ones that are filled in, so you get 0
+    - `o` and `p` are short names for the tables
+    - **A date range:** from the first day, up to but **not** including the day after the last one
+    - Change the file with `nano ~/incidents/sql-missing-rows/report.sql`. `db < FILE` runs the question that's in a file, on the practice database
   setup: |
     set -e; : "${HOME:?}"
     D="$HOME/incidents/sql-missing-rows"; rm -rf "$D"; mkdir -p "$D"; cd "$D"
@@ -602,6 +753,21 @@ challenges:
 
     Fix the **query**, so it uses the index that's there. The answer must stay the same. The database is
     `traffic.db`, in the same folder.
+  first: [sql/select, sql/index]
+  plain: |
+    A page with numbers about one day gets slower every week. Somebody added an **index**, a sorted list that should make it fast. The database doesn't use it, and you find out why.
+  learn: |
+    - **Ask how it will do it:** put `EXPLAIN QUERY PLAN` in front of a question. `SCAN` means: read everything. `SEARCH ... USING INDEX` means: look it up in the sorted list
+
+    ```
+    sqlite3 books.db "EXPLAIN QUERY PLAN SELECT * FROM books WHERE upper(title) = 'DUNE'"
+    ```
+
+    - **Why it scans.** The list is sorted by `title`. The question is about `upper(title)`, the title in capitals. That's something else, so the list is no use. It's the same for every function around a column
+    - **Leave the column alone.** Write the question so that the bare column is compared with something: `WHERE title = 'Dune'`
+    - `date(at)` cuts the time off a moment like `2026-09-15 14:03:00`. Instead of cutting, say between which two moments it is. All of March is `at >= '2026-03-01' AND at < '2026-04-01'`. The end isn't included, so you don't miss the last second and don't count the next day
+    - `MAX(ms)` is the highest value. Leave that part like it is
+    - **Try your file:** `sqlite3 traffic.db < daily.sql`, in the folder of the incident. Run it before you change anything, and write down the answer
   setup: |
     set -e; : "${HOME:?}"
     D="$HOME/incidents/sql-slow-search"; rm -rf "$D"; mkdir -p "$D"; cd "$D"
@@ -661,6 +827,21 @@ challenges:
        doing real work and must survive.
     2. Make sure it can't happen again: for the database `shop`, sessions that sit idle inside a transaction
        must be ended after at most 5 minutes.
+  first: [sql/change, sql/postgres, sql/ops]
+  plain: |
+    A shop's database has stopped letting people change orders. There's no error: every change just waits. Somebody else holds the rows, and won't let go.
+  learn: |
+    - **A transaction** is a group of changes that belong together. It starts with `BEGIN`, and ends with `COMMIT` (keep it) or `ROLLBACK` (forget it). Until then, the rows you changed are **locked**: others have to wait
+    - **A session** is one open connection to the database. Every session has a number, the **pid**
+    - **Who's connected?** Postgres keeps a table of that, called `pg_stat_activity`. The columns you want are `pid`, `application_name` (which program), `state` and `query` (the last thing it asked). `datname` is the name of the database:
+
+    ```
+    docker exec shop-pg psql -U postgres -d shop -c "SELECT pid, application_name, state, query FROM pg_stat_activity WHERE datname = 'shop'"
+    ```
+
+    - **Read the state.** `active` = it's working right now. `idle` = connected, and doing nothing. `idle in transaction` = it said BEGIN, and then went quiet. That's the kind that blocks everybody
+    - **End one session:** `SELECT pg_terminate_backend(1234)`, with its pid. The others don't notice
+    - **A setting for one database:** `ALTER DATABASE library SET statement_timeout = '30s'` says that a question in `library` may take 30 seconds at most. It's for every new session from then on. The setting you need here is called `idle_in_transaction_session_timeout`: how long a session may sit there in the middle of a transaction. Minutes are `min`
   setup: |
     set -e
     docker rm -f shop-pg >/dev/null 2>&1 || true
@@ -712,6 +893,16 @@ challenges:
     - Keep the health check change in `app.py`, committed.
     - Keep your local `.env` file: the app needs it.
     - Make sure `.env` can't be committed again (and commit that rule).
+  first: [git/basics, git/commits, git/undo]
+  plain: |
+    Someone saved a password-like key in Git by accident. Here it's a key for payments. It isn't on GitHub yet, so you can still take it out of the save as if it never happened.
+  learn: |
+    - **What's in the last save?** `git show --stat HEAD` lists the files. `HEAD` is the save you're on
+    - **Out of Git, but still on your disk:** `git rm --cached diary.txt`. Without `--cached` the file itself is gone too
+    - **Never again:** put the name in a file called `.gitignore`, with `echo diary.txt >> .gitignore`. Git doesn't look at it anymore. The `.gitignore` itself has to be saved in Git: `git add .gitignore`
+    - **Do the last save over again:** `git commit --amend --no-edit` replaces it with a new one that has your changes in it. `--no-edit` keeps the message. Only do that with a save you haven't pushed
+    - **Is it really gone?** `git log -p` shows every save with all its changes, and `git log -p | grep sk_live` looks for the key in there. No answer is good
+    - A normal new commit isn't enough. Then the key is still in the one before it
   setup: |
     set -e; : "${HOME:?}"
     D="$HOME/incidents/leaked-secret"; rm -rf "$D"; mkdir -p "$D/shop"; cd "$D/shop"
@@ -734,9 +925,9 @@ challenges:
     without deleting your copy.
 
     In real life, **rotate the key anyway**. Once a secret has been typed into a commit, treat it as
-    leaked. If it *had* been pushed, you'd need `git filter-repo` plus a force push, and GitHub
-    may already have scanned it. Prevent it next time with a `.gitignore` from day one and a
-    pre-commit hook like gitleaks.
+    leaked. **Rotate** means: make a new one, and switch the old one off. If it *had*
+    been pushed, somebody could have copied it already, and then a new key is the only real fix.
+    Next time, make the `.gitignore` before your first commit.
   solve: |
     cd ~/incidents/leaked-secret/shop && git rm -q --cached .env && echo .env > .gitignore && git add .gitignore && git commit -q --amend -m "Add health check"
 
@@ -756,6 +947,24 @@ challenges:
        and **replicas 3** (from main).
     2. Undo the "debug login" commit (it prints passwords), without removing it from history.
     3. Push `main` to origin.
+  first: [git/remotes, git/branches, git/undo]
+  plain: |
+    A new version has to go out today. The branch with the new work clashes with main, and somebody left a line in main that prints people's passwords. Others already use main, so you can't erase anything from its history.
+  learn: |
+    - **Bring a branch in:** `git merge feature/kitchen` brings that branch into the one you're on. `git branch` shows which one that is
+    - **A conflict** means that both sides changed the same lines. Git puts both versions in the file:
+
+    ```
+    <<<<<<< HEAD
+    color: red
+    =======
+    color: blue
+    >>>>>>> feature/kitchen
+    ```
+
+      Open it in nano. Write the lines the way they should be, and delete the three marker lines. Then `git add FILE` and `git commit --no-edit`
+    - **Undo one save:** `git log --oneline` shows the number in front of each save. `git revert --no-edit a1b2c3d` makes a **new** save that does the opposite. The old one stays in the list, so nobody gets in trouble
+    - **Send it:** `git push origin main`. `origin` is the name of the shared copy. Is it `rejected`? Then your history doesn't fit theirs anymore. Don't force it, start the incident again
   setup: |
     set -e; : "${HOME:?}"
     D="$HOME/incidents/release-merge"; rm -rf "$D"; mkdir -p "$D"; cd "$D"
@@ -815,6 +1024,21 @@ challenges:
 
     It says `bad address`. Fix it so the **name** works (not an IP address: IPs change every time a
     container restarts), without deleting either container.
+  first: [docker/networks, net/dns]
+  plain: |
+    One container wants to talk to another one by its name, `inc-api`. It gets `bad address`, and that means: I don't know anyone with that name.
+  learn: |
+    - **Which networks is it on?**
+
+    ```
+    docker inspect radio --format '{{json .NetworkSettings.Networks}}'
+    ```
+
+      `docker inspect` knows everything about a container. The part between `{{ }}` picks out one thing, and `json` prints it as JSON
+    - **The default network has no names.** When you don't choose a network, Docker puts a container on one called `bridge`. There they can only find each other by address
+    - **A network of your own does.** `docker network create kitchen` makes one. Containers on the same one find each other by name
+    - **Add a container that's already running:** `docker network connect kitchen radio`. It doesn't have to stop. Both containers have to be on it
+    - `docker exec inc-app ...` runs a command inside inc-app. `wget -qO- ADDRESS` fetches a page and prints it
   setup: |
     docker rm -f inc-app inc-api >/dev/null 2>&1; docker network rm inc-net >/dev/null 2>&1
     docker run -d --name inc-api busybox:1.37 sh -c 'mkdir -p /www && echo pong > /www/index.html && exec httpd -f -p 8080 -h /www' >/dev/null &&
@@ -833,7 +1057,7 @@ challenges:
     for container names. Any network *you* create gets Docker's built-in DNS server (127.0.0.11),
     so containers find each other by name. That's why Compose always makes a network per project.
 
-    Kubernetes does the same job with CoreDNS: a Service named `api` is reachable as `api`,
+    Kubernetes has a phone book like that too: a Service named `api` is reachable as `api`,
     `api.playground` or `api.playground.svc.cluster.local`.
   solve: |
     docker network create inc-net >/dev/null && docker network connect inc-net inc-app && docker network connect inc-net inc-api
@@ -857,6 +1081,22 @@ challenges:
 
     Neither works. Something is wrong at more than one layer. Fix `run.sh`, run it again, and
     curl until both answer. Don't change the files in `site/`.
+  first: [docker/run, docker/data, net/tcpudp]
+  plain: |
+    A web server runs in a container, but nobody gets an answer. A visitor passes three places: the door on your computer, the program in the container, and the files it shows. Check them in that order.
+  learn: |
+    - **How it's started.** `run.sh` has one long command. Here's one like it for another server:
+
+    ```
+    docker run -d --name books -p 9000:3000 -v "$PWD/pages:/web:ro" busybox:1.37 httpd -f -p 3000 -h /web
+    ```
+
+    - `-p 9000:3000` (behind `docker run`): door 9000 on your computer goes to door 3000 **in the container**. The program has to listen on that second one
+    - `-v "$PWD/pages:/web:ro"`: the folder `pages`, from the folder you're in, shows up as `/web` in the container. `ro` = read only. If `pages` doesn't exist, Docker makes an empty one and says nothing
+    - `httpd -f -p 3000 -h /web`: a tiny web server. Here `-p` is the door it listens on, and `-h` is the folder it shows. `-f` = stay running
+    - **Where it listens matters.** `-p 127.0.0.1:3000` only answers to somebody **in the same container**. Only `-p 3000` answers to everybody
+    - **Look at each place:** `docker port books` shows the doors on your computer. `docker exec books netstat -ltn` shows what's listening in the container (`0.0.0.0` or `:::` is everybody). `docker exec books ls /web` shows the files it has
+    - After a change in `run.sh`: run it again with `./run.sh`
   setup: |
     set -e; : "${HOME:?}"
     docker rm -f inc-edge >/dev/null 2>&1 || true
@@ -902,6 +1142,29 @@ challenges:
     The compose project in `~/incidents/crashloop` runs a worker called `inc-worker`. It keeps
     restarting. Find out why (the logs will tell you) and fix the compose file so the worker
     stays up and gets the right database URL from `worker.env`.
+  first: [docker/lifecycle, docker/config, docker/data]
+  plain: |
+    A container starts, crashes, starts again, crashes again. `Restarting (1)` means: it stopped with exit code 1, so something was wrong. A program usually says what, just before it dies.
+  learn: |
+    - **Read what it said:** `docker logs NAME`. And `docker ps -a` shows the state
+    - **Settings come from outside.** Many programs read their settings from **environment variables**, like `COLOR=blue`. In a compose file there are three ways:
+
+    ```
+    services:
+      lamp:
+        image: lamp:1
+        environment:
+          - COLOR=blue
+          - SIZE
+        env_file: lamp.env
+    ```
+
+    - `- COLOR=blue`: a name with a value
+    - `- SIZE`: only a name. That means: take it from the terminal I'm typing in. If it isn't there, it's empty
+    - `env_file: lamp.env`: read a file with lines like `COLOR=blue`
+    - A database URL like `postgres://user@db:5432/shop` says where the database is, and who you are. `db` is the computer, 5432 the door, `shop` the database
+    - **After a change:** `docker compose up -d`, in the folder with the compose file. It replaces what changed
+    - The spaces in front of a line matter: `env_file:` is at the same height as `image:`
   setup: |
     set -e; : "${HOME:?}"
     D="$HOME/incidents/crashloop"
@@ -933,8 +1196,8 @@ challenges:
 
     In Compose, `environment: [DB_URL]` (a name with no value) means "pass this variable through
     from the shell that runs compose", and that shell didn't have it. `env_file: worker.env` loads
-    the file instead. In Kubernetes the same idea is `envFrom` with a ConfigMap or Secret, and a
-    crashing container shows up as `CrashLoopBackOff`.
+    the file instead. In Kubernetes, a container that keeps crashing like this is called
+    `CrashLoopBackOff`.
   solve: |
     cd ~/incidents/crashloop && python3 - <<'P'
     import re
@@ -961,6 +1224,28 @@ challenges:
     1. write a note into `/data` in the running container,
     2. `docker compose down` and `up -d --wait` (a normal redeploy, volumes kept),
     3. read the note back through `localhost:8095`, and expect the container to be **healthy**.
+  first: [docker/data, docker/lifecycle, containers/crash]
+  plain: |
+    An app keeps people's notes. Every time a new version is put on, the notes are gone. There are two more mistakes in the same file: you can't reach it, and Docker thinks it's sick.
+  learn: |
+    - **What stays, and what goes.** A new version means a new container, and everything inside the old one is thrown away. Only what's in a **volume** stays. In `- photos:/album`, the volume `photos` is put at `/album`. If the program writes in another folder, nothing gets saved
+    - **Doors** are `"OUTSIDE:INSIDE"`. The second number has to be the door where the program listens
+    - **A healthcheck** is a command that Docker runs in the container now and then. Does it fail a few times? Then the container is called `unhealthy`:
+
+    ```
+        healthcheck:
+          test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000/"]
+    ```
+
+    - the command has to **exist in that container**. A small image often has no `curl`, but it does have `wget`. `--spider` means: only look if the page is there, don't save it
+    - **What does the healthcheck say?**
+
+    ```
+    docker inspect inc-notes --format '{{json .State.Health}}'
+    ```
+
+    - `docker exec inc-notes ls /data` shows what's in a folder in the container
+    - **Try it like the check does:** `docker compose down`, then `docker compose up -d --wait` (wait until it's healthy), and look if your note is still there. Never add `-v` to `down`: that throws the volume away
   setup: |
     set -e; : "${HOME:?}"
     D="$HOME/incidents/notes-vanish"
@@ -1028,6 +1313,21 @@ challenges:
     ```
     hello from the app, version 1.4.2
     ```
+  first: [containers/dockerfile, containers/crash]
+  plain: |
+    The robot that builds the image has been failing for two days. `COPY failed: not found` means: I should copy a file into the image, but I can't see it. Once it builds, there's a second mistake that stops it from starting.
+  learn: |
+    - **What the builder gets to see.** `docker build .` first hands over the folder you're in. The file `.dockerignore` says what to leave out, one name on each line. `cat .dockerignore` shows it (the name starts with a dot, so only `ls -a` lists it)
+    - `*` in there means: leave out everything. A line with a `!` in front puts something back in. This one only lets two things through:
+
+    ```
+    *
+    !photos
+    !index.html
+    ```
+
+    - **The start command** in a Dockerfile is a list, with every word in its own quotes: `CMD ["python", "game.py"]`. With `CMD ["python game.py"]` Docker looks for one program that's called `python game.py`, with the space in its name, and that doesn't exist
+    - Build and try: `docker build -t inc-build .`, then `docker run --rm inc-build`
   setup: |
     set -e; : "${HOME:?}"
     D="$HOME/incidents/build-broken"; rm -rf "$D"; mkdir -p "$D/app"; cd "$D"
@@ -1051,7 +1351,7 @@ challenges:
     1. **`.dockerignore`** said "ignore everything except README.md", so `app/` was never sent to
        the builder. Ignoring everything and adding back what you need is a good pattern; it just
        has to add back the right things (`!app`).
-    2. **`CMD ["sh run.sh"]`** in exec form means "run a program literally named `sh run.sh`".
+    2. **`CMD ["sh run.sh"]`** means "run a program literally named `sh run.sh`".
        Each argument must be its own string: `["sh", "run.sh"]`.
 
     When a build fails in CI, reproduce it locally with the same command first. Most of the time
@@ -1081,6 +1381,23 @@ challenges:
     ```
     $ docker build --secret id=token,src=token.txt -t inc-secret .
     ```
+  first: [containers/inside, containers/dockerfile, security/secrets]
+  plain: |
+    To build this image, you need a **token**, a kind of password. It was copied in, used, and deleted. A scanner still found it, because an image remembers every step.
+  learn: |
+    - **Layers.** Every `COPY` and `RUN` puts a new layer on top of the last one. `RUN rm secret.txt` only covers the file up. The layer below still has it. `docker history inc-secret` shows the layers
+    - **Lend it for one step.** Docker can show a secret to one `RUN`, and it's never saved in a layer:
+
+    ```
+    RUN --mount=type=secret,id=wifi sh connect.sh /run/secrets/wifi
+    ```
+
+    - `--mount=type=secret,id=wifi`: lend me the secret called `wifi`, only for this line
+    - it's then a file: `/run/secrets/wifi`
+    - when you build, you say where it comes from: `docker build --secret id=wifi,src=wifi.txt -t home .`
+    - so don't `COPY` the secret itself anymore. The other files still have to come in
+    - **Not as root:** `RUN adduser -D sam` makes a user on Alpine Linux (`-D` = without a password), and `USER sam` says: from here on, be that user. Put it after the steps that need root
+    - Who is it now? `docker run --rm --entrypoint id inc-secret`. `--entrypoint id` runs the command `id` instead of the normal one
   setup: |
     set -e; : "${HOME:?}"
     D="$HOME/incidents/secret-layer"; rm -rf "$D"; mkdir -p "$D"; cd "$D"
@@ -1123,13 +1440,13 @@ challenges:
     the image can unpack it (`docker save` + `tar`, which is exactly what the check did).
 
     Fixes:
-    - **BuildKit secrets**: `RUN --mount=type=secret,id=token sh fetch-deps.sh /run/secrets/token`.
+    - **Lend the secret to one step**: `RUN --mount=type=secret,id=token sh fetch-deps.sh /run/secrets/token`.
       The secret is mounted for that one command and never written to a layer. (A multi-stage
       build that only copies the result into a clean final stage also works.)
     - **Non-root**: create a user and switch with `USER`. If something breaks out of the app, it
-      lands as a nobody, not as root.
+      is a nobody, not root.
 
-    Scan your images in CI (Trivy, Grype) and rotate any token that ever made it into a layer.
+    Did a token ever end up in a layer? Then make a new token, and switch the old one off.
   solve: |
     cd ~/incidents/secret-layer && cat > Dockerfile <<'D'
     FROM alpine:3.22
@@ -1153,6 +1470,23 @@ challenges:
     The deployment `inc-api` in the playground namespace never becomes Ready. It gets its mode
     from the ConfigMap `inc-api-config`. Find what's wrong (there's more than one thing) and fix
     the ConfigMap or the Deployment so `inc-api` is **1/1 Available**.
+  first: [k8s/pods, k8s/services, k8s/debug]
+  plain: |
+    `ReplicasMismatch` means: there should be 1 copy of this app running, and there are 0. The pod exists, but it never gets ready. Behind the first problem there's a second one.
+  learn: |
+    - **Three questions, always in this order:** what's its state (`kubectl get pods`)? What happened to it (`kubectl describe pod NAME`, look under Events at the bottom)? What did the app say itself (`kubectl logs NAME`)?
+    - `-l app=bakery` picks pods by their sticker, so you don't need the full name
+    - **Settings from a ConfigMap.** The pod asks for one setting by its name. Look at both sides:
+
+    ```
+    kubectl get configmap bakery-config -o yaml
+    kubectl get deployment bakery -o yaml | grep -A5 configMapKeyRef
+    ```
+
+      `key:` is the name that the pod is looking for. Capitals count: `Color` and `color` are two different names
+    - **Change it:** `kubectl edit configmap bakery-config` opens it in an editor. In this terminal that can be `vim`: press `i` to type, then `Esc`, then `:wq` and Enter to save. Do you like nano better? `KUBE_EDITOR=nano kubectl edit configmap bakery-config`
+    - **An app only reads these when it starts.** After a change: `kubectl rollout restart deployment/bakery`
+    - `kubectl get deploy` should say `1/1` in the end
   setup: |
     kubectl delete deploy,cm,svc -l incident=pod-stuck --ignore-not-found --wait=true >/dev/null 2>&1
     kubectl apply -f - >/dev/null <<'Y'
@@ -1217,6 +1551,16 @@ challenges:
 
     It doesn't. Fix it so **both** replicas are Ready and the Service sends traffic to them.
     Keep a readiness probe (just make it right), and don't change what the app serves.
+  first: [k8s/services, k8s/rollouts, k8s/debug]
+  plain: |
+    A Service is the steady address in front of an app. This one answers `503`: I'm here, but there's nobody behind me. Its **endpoints** are the pods it can send people to, and that list is empty.
+  learn: |
+    - **Who's behind it?** `kubectl get endpointslices -l kubernetes.io/service-name=bakery`. Empty means: no pods that fit **and** are ready
+    - **It finds pods by their sticker.** `kubectl get svc bakery -o yaml` shows the `selector` (the sticker it looks for) and the `targetPort` (the door it knocks on). `kubectl get pods --show-labels` shows what's really on the pods. One wrong letter, and it finds nobody
+    - **Ready or not.** A **readinessProbe** asks the app for a page every few seconds. No good answer? Then the pod is running, but gets no visitors. `kubectl describe pod -l app=NAME` shows which page it asks for, and what came back. `404` = that page doesn't exist
+    - **What does the app have?** `kubectl exec deploy/bakery -- ls /www` lists the files in that folder in the container
+    - **Fix it:** `KUBE_EDITOR=nano kubectl edit svc bakery` and `KUBE_EDITOR=nano kubectl edit deploy bakery`. Save, and it's changed right away
+    - The long command in the story asks the cluster to call the Service for you: `kubectl get --raw` fetches an address from the cluster itself
   setup: |
     kubectl delete deploy,svc -l incident=no-endpoints --ignore-not-found --wait=true >/dev/null 2>&1
     kubectl apply -f - >/dev/null <<'Y'
@@ -1285,6 +1629,22 @@ challenges:
     ```
     /api/example billing
     ```
+  first: [observe/signals, observe/loki, ci/yaml]
+  plain: |
+    From 14:00 on, a lot of visitors got an error. **5xx** are all the error numbers that start with a 5: the server has a problem. The log has a line for every visit. You find out which page it is, and which service behind it (the **upstream**) causes it.
+  learn: |
+    - **Look at one line first:** `head -1 app.log | jq .` prints it nicely. Every line is a small piece of JSON
+    - **Pick out a field:** `jq -r .city people.log`. `-r` leaves the quotes out
+    - **Only some lines:** `select` lets through what's true:
+
+    ```
+    jq -r 'select(.age >= 65) | .city' people.log | sort | uniq -c | sort -n
+    ```
+
+      It reads: only people of 65 or older, take their city, and count each city. `sort | uniq -c` counts the same lines, `sort -n` puts the most at the bottom
+    - **Two fields at once:** `"\(.city) \(.street)"`. Between `\(` and `)` goes a field
+    - A few errors all day long are normal. You're looking for the one that sticks out
+    - Write the answer with `echo "PAGE SERVICE" > answer.txt`, in the folder of the incident
   setup: |
     set -e; : "${HOME:?}"
     D="$HOME/incidents/log-hunt"; rm -rf "$D"; mkdir -p "$D"; cd "$D"
@@ -1319,7 +1679,7 @@ challenges:
     The few 500s and 503s scattered through the hour are background noise. The spike is 502s on
     `/api/checkout`, all taking ~3 s: the **payments** upstream timing out, so the gateway gave up.
 
-    This is what Loki and LogQL do at scale (`sum by (path) (rate({app="shop"} | json | status >= 500 [5m]))`),
+    Loki asks the same kind of question over all your logs (`sum by (path) (rate({app="shop"} | json | status >= 500 [5m]))`),
     and why you log the upstream and the duration with every request.
   solve: |
     echo "/api/checkout payments" > ~/incidents/log-hunt/answer.txt
@@ -1343,6 +1703,33 @@ challenges:
     **99.5%** of requests succeed over the 30 days. Write `answer.txt` with two lines:
     1. the percent of the error budget used, rounded to a whole number (just the number, e.g. `42`),
     2. the date that burned the most budget (e.g. `2026-11-02`).
+  first: [observe/promql, observe/alerts, sre/slo]
+  plain: |
+    The shop was broken all weekend, and nobody got a message (a **page**). The rule that should have warned them has three mistakes. After that you work out how bad it was.
+  learn: |
+    - **How to read a rule:**
+
+    ```
+    - alert: FreezerTooWarm
+      expr: freezer_degrees > -10
+      for: 10m
+      labels:
+        severity: warning
+    ```
+
+    - `expr` is the question. The alarm goes off when it's **true**. Read it out loud: "warn me when it's warmer than -10"
+    - `for: 10m` = only when it stays like that for 10 minutes. Prometheus writes time as a number with one letter: `30s`, `10m`, `2h`
+    - `severity` is a label. Another program, Alertmanager, looks at it to decide who gets the message. The README in the folder says which word wakes somebody up
+    - `status=~"5.."` in the question means: every status that starts with a 5. Errors divided by everything is the part that failed, and 0.05 is 5%. You don't have to change that part
+    - **The sum.** An **SLO** is a promise, for example "99% works". The other 1% is your **error budget**: that many may go wrong. With 2000 visits, that's 2000 x 0.01 = 20. If 5 went wrong, you've used 5 / 20 x 100 = 25%
+    - **Add up a column:** column 2 is the visits, column 3 the errors. `NR>1` skips the first line with the names:
+
+    ```
+    awk -F, 'NR>1 { v += $2; e += $3 } END { print v, e }' visits.csv
+    ```
+
+    - **The worst day:** `sort -t, -k3 -n FILE | tail -1` puts the lines in order of column 3 and shows the last one. `-t,` = the columns are split by commas
+    - Round your percentage to a whole number. Write `answer.txt` with nano: the number on line 1, the date on line 2
   setup: |
     set -e; : "${HOME:?}"
     D="$HOME/incidents/slo-burn"; rm -rf "$D"; mkdir -p "$D"; cd "$D"
@@ -1401,12 +1788,12 @@ challenges:
     The rule had three bugs, and each one alone stops a page:
     - `< 0.05` fires when things are **fine** and stays silent when they're broken. Should be `> 0.05`.
     - `for: 5 minutes` isn't a Prometheus duration (`5m`): Prometheus would refuse the whole rule
-      file, so **no** alerts in it would load. Run `promtool check rules` in CI.
+      file, so **no** alerts in it would load. One small mistake switches off everything.
     - `severity: page` matched no route: Alertmanager only paged on `critical`.
 
     The SLO math: 99.5% leaves an error budget of 0.5% of requests. One bad day (a 3% error rate)
-    burned most of the month's budget. That's the point of **burn-rate** alerts: page when the
-    budget is going fast, not on every blip.
+    burned most of the month's budget. So let an alarm look at how **fast** the
+    budget is going, and not at every small hiccup.
   solve: |
     cd ~/incidents/slo-burn && sed -i 's/) < 0.05/) > 0.05/; s/for: 5 minutes/for: 5m/; s/severity: page/severity: critical/' alerts.yaml && python3 - <<'P'
     import csv
@@ -1430,6 +1817,23 @@ challenges:
 
     Fix it so `actionlint` passes, the Python version really is 3.10, and the steps still
     check out the code, set up Python and run the tests.
+  first: [ci/yaml, ci/actions]
+  plain: |
+    Every push goes red: GitHub's robot can't finish the tests. A **pipeline** is the list of things the robot does after every push. There are three mistakes in the file, and one of them is dangerous.
+  learn: |
+    - **Let a tool look first:** `actionlint .github/workflows/test.yml`. It prints the line number and what's wrong. Prints nothing? Then it's happy. It doesn't find all three
+    - **A runner** is the computer at GitHub that does the job. `runs-on:` says which kind, for example `windows-latest` or `ubuntu-latest`. A name that doesn't exist waits for ever
+    - **Numbers in YAML.** `version: 1.20` is a number, so it turns into 1.2. `version: "1.20"` with quotes is text, and stays the way it is
+    - **Text from strangers.** `${{ github.event.issue.title }}` is filled in **before** the command runs. A stranger picks that title, and can put a command in it. Hand it over in a box, and then it's only text:
+
+    ```
+          - name: Say thanks
+            env:
+              TITLE: ${{ github.event.issue.title }}
+            run: echo "Thanks for $TITLE"
+    ```
+
+    - A **pull request** is somebody's question to bring their change into your repo. It has a title too
   setup: |
     set -e; : "${HOME:?}"
     D="$HOME/incidents/red-pipeline"; rm -rf "$D"; mkdir -p "$D/.github/workflows"; cd "$D"
@@ -1506,6 +1910,46 @@ challenges:
     - tags the image with the **commit SHA** as well as `latest`,
     - has the **permissions** it needs to push packages (and reads the repo contents),
     - passes `actionlint`.
+  first: [ci/actions, ci/pipeline, projects/pipeline]
+  plain: |
+    The robot that makes a new version did two things wrong. It didn't wait for the tests, so it sent out something broken. And it only made a version for normal PCs, while a Pi has another kind of CPU (**arm64**). That's what `no matching manifest` means: there's no version for me in here.
+  learn: |
+    - **When does it run?** Only for one branch:
+
+    ```
+    on:
+      push:
+        branches: [release]
+    ```
+
+    - **Wait for each other.** Jobs start at the same time, unless you say who waits. With `needs: wash` in the job `dry`, it only starts when `wash` is green:
+
+    ```
+    jobs:
+      dry:
+        needs: wash
+        runs-on: ubuntu-latest
+    ```
+
+    - **For more kinds of CPU:** `platforms: linux/amd64,linux/386` in the step that builds, with a comma and no space. The robot is a normal PC (amd64). To build for another kind it needs **QEMU**, which pretends to be one. That's one more step, above the one with buildx: `- uses: docker/setup-qemu-action@v3`
+    - **More than one tag** (name of a version) goes under each other:
+
+    ```
+              tags: |
+                ghcr.io/me/radio:stable
+                ghcr.io/me/radio:${{ github.run_number }}
+    ```
+
+      `|` means: the lines below belong together. `github.run_number` counts the runs. The number of the **commit** is `github.sha`
+    - **What may the robot do?** You say it at the top of the file, at the same height as `on:`. `contents` is your code, and `packages` is the place where images are kept. Each one can be `read` or `write`:
+
+    ```
+    permissions:
+      contents: read
+      issues: write
+    ```
+
+    - `actionlint .github/workflows/release.yml` checks it. The lesson "Project 3" has a whole example under Toolbox
   setup: |
     set -e; : "${HOME:?}"
     D="$HOME/incidents/ship-it"; rm -rf "$D"; mkdir -p "$D/.github/workflows"; cd "$D"
@@ -1624,6 +2068,27 @@ challenges:
     - `out/site/app.conf` ends up with mode **0644**,
     - `out/site/access.conf` has the line `allow app` **exactly once**, however many times it runs,
     - a second run reports **changed=0** (idempotent).
+  first: [iac/why, iac/ansible]
+  plain: |
+    Ansible sets up servers from a list. It should be **idempotent**: run it ten times, and the result is the same as after one time. This one does nothing at all (`0 hosts matched`), and when it does run, it adds the same line every time.
+  learn: |
+    - **Which computers?** The inventory has names of groups between `[ ]`. `hosts:` in the playbook has to be exactly that name. No match? Then Ansible skips everything, and doesn't even call it an error
+    - **Rights in quotes.** Without quotes, YAML thinks `755` is an ordinary number, and Ansible turns it into something strange. Always write `mode: "0755"`. `stat -c %a FILE` shows what a file really has
+    - **Don't add, but describe.** `shell: echo ... >> FILE` adds a line on every run. This says "that line should be in there", and only adds it when it's missing:
+
+    ```
+        - name: The cat may come in
+          ansible.builtin.lineinfile:
+            path: "{{ root }}/house/rules.txt"
+            line: cat is welcome
+            create: true
+            mode: "0644"
+    ```
+
+    - `path` is the file, `line` is the line, and `create: true` makes the file if it isn't there
+    - `{{ root }}` is a box with a folder in it, set at the top of the playbook. In YAML, text that starts with `{{` needs quotes around it
+    - **Look at the last line** of a run: `ok=3 changed=0`. Run it twice. The second time, `changed` should be 0
+    - Was it wrong the first time? `rm -r out` in the folder of the incident clears the old result
   setup: |
     set -e; : "${HOME:?}"
     D="$HOME/incidents/not-idempotent"; rm -rf "$D"; mkdir -p "$D"; cd "$D"
@@ -1665,7 +2130,8 @@ challenges:
   fix: |
     1. **`hosts: webserver`** vs the inventory group **`webservers`**: Ansible just skips with
        "no hosts matched" and exits 0. Watch the PLAY RECAP: no hosts listed means nothing ran.
-    2. **`mode: 644`** unquoted is the *decimal* 644, which is octal 1204 (sticky bit, owner write-only).
+    2. **`mode: 644`** unquoted is an ordinary number to YAML. Rights are written in another way of counting
+       (octal), and in that one it turns into 1204: you may write, but not even read.
        Always quote modes: `"0644"`.
     3. **`shell: echo >>`** appends again on every run. Idempotent modules (`lineinfile`, `copy`,
        `template`) describe the end state, so the second run has nothing to do: `changed=0`.
@@ -1700,6 +2166,29 @@ challenges:
 
     Done means: `tofu plan` says **No changes**, the files in `out/` match the list above, and the
     state only holds those three sites.
+  first: [iac/tofu, iac/hcl]
+  plain: |
+    The files on this server are made by OpenTofu, from a list in the code. At night somebody changed a few of them by hand. Now the code and the real thing don't match, and that's called **drift**. For each one there's a decision: keep it, or put it back.
+  learn: |
+    - **Go to the right folder first:** `cd ~/incidents/tofu-drift/infra`
+    - **What's different?** `tofu plan` shows what it wants to do to make everything match the code. `+` is make, `-` is remove, `~` is change, and `-/+` is remove and make again
+    - **The list in the code** is a map, a name with a value on each line:
+
+    ```
+    variable "pets" {
+      type = map(number)
+      default = {
+        rex  = 3
+        tom  = 7
+      }
+    }
+    ```
+
+      Tofu makes one file for each line. Take a line away, and that file goes. Add one, and there's a new file. Change the number, and the file changes
+    - **Put back what somebody did by hand:** you don't have to do anything in the code. `tofu apply` makes it the way the code says
+    - **Keep what somebody did by hand:** put it in the code. Otherwise the next `apply` undoes it
+    - `tofu apply` shows the plan again, and asks. Type `yes`. After that, `tofu plan` should say `No changes`
+    - `tofu state list` shows everything Tofu takes care of. Don't change the files in `out/` yourself
   setup: |
     set -e; : "${HOME:?}"
     D="$HOME/incidents/tofu-drift"; rm -rf "$D"; mkdir -p "$D/infra"; cd "$D/infra"
@@ -1776,6 +2265,22 @@ challenges:
     Fix all three: the key **600**, `.ssh` **700**, `.env` **600**. `deploy.sh` must read
     `DB_PASSWORD` from the environment, print the same line as now, and **fail** (non-zero exit)
     if `DB_PASSWORD` isn't set.
+  first: [linux/permbits, security/secrets, security/keys, bash/vars]
+  plain: |
+    An **audit** is when somebody checks if you do things safely. They found three things in the folder that's used to put new versions online: a key that everybody can read, a password in a script, and a file with passwords that's open to everybody.
+  learn: |
+    - **Look:** `ls -la deploy deploy/.ssh`. Names with a dot in front only show with `-a`
+    - **Close it off:** `chmod 600 diary.txt` = only you can read and change it. A folder also needs `x`, or you can't go in yourself: `chmod 700 attic`
+    - **Take a setting from outside.** A program gets settings from its **environment**. A script reads them like any other box: `echo "$COLOR"`. Try it by putting it in front: `COLOR=blue ./paint.sh`
+    - **Stop when it's missing:**
+
+    ```
+    : "${COLOR:?COLOR is not set}"
+    ```
+
+      The `:` in front is a command that does nothing. `${COLOR:?text}` means: use COLOR, and if it's empty, print the text and stop with an error. So with this line at the top, the script never goes on without it
+    - `${#COLOR}` is how many characters are in the box. Leave that part like it is
+    - The password itself has to be gone from the script. Test both: with `DB_PASSWORD=abc ./deploy.sh`, or `bash deploy.sh` if it says `Permission denied`, and without
   setup: |
     set -e; : "${HOME:?}"
     D="$HOME/incidents/key-perms"; rm -rf "$D"; mkdir -p "$D/deploy/.ssh"; cd "$D/deploy"
@@ -1835,6 +2340,45 @@ challenges:
     and the container has: `runAsNonRoot: true`, `allowPrivilegeEscalation: false`, all
     capabilities dropped (`drop: [ALL]`), `readOnlyRootFilesystem: true`, not privileged, and a
     memory **limit**.
+  first: [security/least, k8s/manifests, k8s/debug, k8s/storage]
+  plain: |
+    Kubernetes refuses to start this app, because it asks for too much power. `PodSecurity` is the guard at the door, and `violates` means it broke a rule. You give the app only what it needs. That's called **hardening**.
+  learn: |
+    - **Where's the reason?** A Deployment makes a **ReplicaSet**, and that one makes the pods. If there's no pod at all, ask the ReplicaSet: `kubectl describe rs -l app=bakery`, under Events
+    - **Change it in a file:** get it with `kubectl get deploy bakery -o yaml > app.yaml`, change it with nano, and hand it back with `kubectl apply -f app.yaml`. Or straight away with `KUBE_EDITOR=nano kubectl edit deploy bakery`
+    - **All the safety settings,** on another app:
+
+    ```
+        spec:
+          containers:
+            - name: oven
+              image: bakery:1
+              securityContext:
+                runAsNonRoot: true
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                limits:
+                  memory: 64Mi
+              volumeMounts:
+                - name: scratch
+                  mountPath: /var/tmp
+          volumes:
+            - name: scratch
+              emptyDir: {}
+    ```
+
+    - `privileged: true` = "I may do everything on this computer". That line has to go
+    - `runAsNonRoot: true` = refuse to start as root
+    - `allowPrivilegeEscalation: false` = it can't get more power later
+    - `capabilities` are small pieces of root's power. `drop: [ALL]` hands them all in
+    - `readOnlyRootFilesystem: true` = it can't change its own files. So it needs one place where it can write
+    - `emptyDir` is an empty folder for that, and it's gone when the pod is gone. `volumeMounts` says where the app sees it
+    - `limits: memory` = it may never use more than this
+    - **The image matters too.** Normal nginx starts as root, on door 80. There's another one that doesn't: `nginxinc/nginx-unprivileged:1.29-alpine`. It listens on door 8080, and writes its temporary files in `/tmp`
+    - `kubectl get --raw ...` in the story lets the cluster call the Service for you
   setup: |
     kubectl delete deploy,svc -l incident=harden-pod --ignore-not-found --wait=true >/dev/null 2>&1
     kubectl apply -f - >/dev/null <<'Y'
@@ -1877,7 +2421,7 @@ challenges:
     - "Plain nginx runs as root on port 80. The image nginxinc/nginx-unprivileged:1.29-alpine runs as user 101 on port 8080."
     - "With readOnlyRootFilesystem, nginx still needs somewhere to write: mount an emptyDir at /tmp."
   fix: |
-    The playground namespace enforces the **baseline** Pod Security Standard, so `privileged: true`
+    The playground has a guard at the door (**Pod Security**), so `privileged: true`
     was refused before a pod even existed. The ReplicaSet's events say so. (`describe deploy` doesn't.)
 
     Hardening, layer by layer:
@@ -1888,7 +2432,7 @@ challenges:
       the app an `emptyDir` for the few places it must write (`/tmp`).
     - **Limits**: one pod can't eat the node's memory.
 
-    The **restricted** standard requires most of this, and Kyverno / Trivy can check it in CI.
+    The strictest setting of that guard asks for nearly all of this.
   solve: |
     kubectl apply -f - >/dev/null <<'Y'
     apiVersion: apps/v1
@@ -1930,6 +2474,21 @@ challenges:
 
     Put **Tuesday's** `config.yaml` back at `app/config.yaml`. The repo password is in `.pass`
     next to it (`export RESTIC_PASSWORD_FILE=.pass`).
+  first: [backups/restic]
+  plain: |
+    The shop's settings file is gone. There are three backups, from Monday, Tuesday and Wednesday. In Wednesday's the file was already broken, so you want Tuesday's.
+  learn: |
+    - **Tell restic the password, once:** `cd ~/incidents/restore-tuesday`, and then `export RESTIC_PASSWORD_FILE=.pass`. It's for this terminal only
+    - **Which backups are there?** `restic -r repo snapshots`. The first column is the ID, and Tags says which day it was
+    - **What's in it?** `restic -r repo ls 1a2b3c4d`, with the ID. You see the full path of every file
+    - **Get one file out:** `dump` prints a file from a backup. With `>` you save it where you want it:
+
+    ```
+    restic -r repo dump 1a2b3c4d /home/sam/photos/cat.txt > cat.txt
+    ```
+
+      The path has to be exactly the one that `ls` showed
+    - Look at what you got with `cat`, before you say it's done
   setup: |
     set -e; : "${HOME:?}"
     D="$HOME/incidents/restore-tuesday"; rm -rf "$D"; mkdir -p "$D/app"; cd "$D"
@@ -1977,6 +2536,23 @@ challenges:
     - the snapshot really contains `data/files/*` and the database, and a restored copy of the database has all **7** notes,
     - it **exits non-zero** when restic fails (the check runs it with a wrong password),
     - it keeps **7 daily and 4 weekly** snapshots (`--keep-daily 7 --keep-weekly 4`) instead of only the last one.
+  first: [bash/safe, backups/restic, backups/verify]
+  plain: |
+    Every night the backup says "done". Somebody tried to get something back, and the backup was empty, for three weeks already. The script hides its errors and leaves everything out.
+  learn: |
+    - **What's in the last backup?** `cd` to the folder, `export RESTIC_PASSWORD_FILE=.pass`, and then `restic -r repo ls latest`
+    - **Leaving things out:** `restic backup --exclude '*.tmp' photos` skips files that end in `.tmp`. A `*` by itself fits every name
+    - **Hidden errors:** `> /dev/null 2>&1` throws away what a command says, and its errors too. Take that out
+    - **Stop when something fails:** `set -euo pipefail` near the top. Without it, the script goes on to the last line, says "done" and exits with 0
+    - **How many to keep?** `forget` throws old backups away:
+
+    ```
+    restic -r repo forget --keep-hourly 12 --keep-monthly 6 --prune
+    ```
+
+      This one keeps one for each of the last 12 hours, and one for each of the last 6 months. There's `--keep-daily` and `--keep-weekly` too. With only `--keep-last 1`, one bad backup pushes out the last good one
+    - **A database that's in use** can change halfway through the copy. `sqlite3 data/app.db ".backup data/app.db.bak"` makes a clean copy first. That's extra, and a good habit
+    - Then run `./backup.sh` yourself, and look at `ls latest` again
   setup: |
     set -e; : "${HOME:?}"
     D="$HOME/incidents/backup-lies"; rm -rf "$D"; mkdir -p "$D/data/files"; cd "$D"
@@ -2051,6 +2627,15 @@ challenges:
     ```
 
     Get **v2** serving on 8097. (Look at `app.log`.)
+  first: [linux/signals, net/tcpudp]
+  plain: |
+    Version 2 of the app was started, and it said it went fine. But visitors still see version 1. Only one program at a time can use a door (**port**), and somebody is already sitting there.
+  learn: |
+    - **Read the log:** `cat app.log`, in the folder of the incident. `Address already in use` means: that door is taken
+    - **Who has it?** `ss -ltnp | grep 9000` shows who listens on door 9000, with `pid=` and a number. `-l` = who's listening, `-t` = TCP, `-n` = numbers, `-p` = which program
+    - **Another way:** `ps aux | grep 9000` lists all running programs, and keeps the lines with 9000. The second column is the number. One of the lines is your own `grep`
+    - **Stop it:** `kill 1234`, with that number. Then start the new one with `./start.sh`
+    - A script that says "started" only tried it. Always look for yourself, with `curl`
   setup: |
     set -e; : "${HOME:?}"
     fuser -k 8097/tcp >/dev/null 2>&1 || true; sleep 0.5    # an old attempt's servers (by port: pkill would match this script)
@@ -2100,6 +2685,41 @@ challenges:
     2. **Write the postmortem** in `postmortem.md`, blameless, with these `##` sections:
        `Summary`, `Impact`, `Timeline` (at least 3 lines), `Root cause`, and `Action items`
        (at least 2 list items).
+  first: [linux/permbits, linux/signals, python/json, sre/incidents]
+  plain: |
+    The shop is down, and you're the one who has to fix it. `SEV-2` says how bad it is: serious, but not the worst (that's 1). There's more than one problem. After that you write down what happened, so it doesn't happen again.
+  learn: |
+    - **One error at a time.** `./ctl.sh start`, then `tail crash.log`. Fix what the last line says, stop it, start it again, and read again. `./ctl.sh status` says if it's running
+    - **JSON that's not right:** `python3 -m json.tool settings.json` prints the file, or tells you on which line the mistake is. JSON is strict: **no comma behind the last one**:
+
+    ```
+    {
+      "color": "red",
+      "size": 4
+    }
+    ```
+
+    - **May it write there?** `ls -ld photos` shows the rights of a folder itself. Do you see no `w`? `chmod u+w photos` gives it to you, and to nobody else
+    - **The right door.** `curl localhost:8098/health` asks on door 8098. The program says in `crash.log` on which door it's listening. That comes from its settings
+    - **The report** is a file with these headings, each with a few lines under it. This one is about something else:
+
+    ```
+    ## Summary
+    The coffee machine was off for an hour.
+    ## Impact
+    Twelve people had no coffee.
+    ## Timeline
+    - 08:00 the machine stopped
+    - 08:40 we found the plug
+    - 09:00 coffee again
+    ## Root cause
+    The plug is behind a door that hits it.
+    ## Action items
+    - Move the plug
+    - Hang up a sign until then
+    ```
+
+    - **Blameless** = write what went wrong, and not who did it. **Action items** = what you'll do so it can't happen again
   setup: |
     set -e; : "${HOME:?}"
     fuser -k 8089/tcp 8098/tcp >/dev/null 2>&1 || true
@@ -2204,6 +2824,37 @@ challenges:
 
     Make that print `pong` **without** deleting or loosening `inc-lockdown`: add a policy that lets
     `inc-front` (and only it) reach `inc-api` on port 8080. The pod `inc-stranger` must stay blocked.
+  first: [net/firewalls, k8s/services, k8s/manifests]
+  plain: |
+    Somebody closed all doors between the apps, for safety. Now the front of the shop can't reach its own api anymore, and waits until it gives up (a **timeout**). You open one door, for one app.
+  learn: |
+    - **A NetworkPolicy** is a firewall inside the cluster. As soon as one policy is about a pod, everything to that pod is closed, except what some policy allows
+    - **Policies only add up.** There's no policy that says "no". So you leave the strict one alone, and put a second one next to it that lets one thing through:
+
+    ```
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      name: cook-to-fridge
+    spec:
+      podSelector:
+        matchLabels: {app: fridge}
+      policyTypes: [Ingress]
+      ingress:
+        - from:
+            - podSelector:
+                matchLabels: {app: cook}
+          ports:
+            - port: 3000
+    ```
+
+    - the first `podSelector` = who is this about? The pod that's being **visited**
+    - `Ingress` = what comes in
+    - `from` = who may come in, by their sticker
+    - `ports` = through which door
+    - Write yours with nano, and hand it over with `kubectl apply -f FILE`
+    - **Which stickers are there?** `kubectl get pods --show-labels`. And `kubectl get netpol` lists the policies, `kubectl describe netpol NAME` explains one
+    - **Test both sides.** The command in the story should print `pong`. The same one with `deploy/inc-stranger` should give up after 3 seconds. `-T 3` = wait 3 seconds at most
   setup: |
     kubectl delete deploy,svc,netpol -l incident=netpol-block --ignore-not-found --wait=true >/dev/null 2>&1
     kubectl apply -f - >/dev/null <<'Y'
@@ -2277,7 +2928,7 @@ challenges:
     - "Your new policy selects the api pods (podSelector app: inc-api) and allows ingress from pods with app: inc-front on port 8080."
     - "Write it as YAML in a file and kubectl apply -f it. Test both: inc-front (works) and inc-stranger (blocked)."
   fix: |
-    NetworkPolicies are **additive allow-lists**. Once any policy selects a pod for Ingress, only
+    NetworkPolicies **only add up**. Once any policy is about a pod, only
     traffic that *some* policy allows gets in. So you don't edit the deny-all; you add a narrow allow:
 
     ```
@@ -2287,8 +2938,8 @@ challenges:
         ports: [{port: 8080}]
     ```
 
-    "Default deny, then allow exactly what's needed" is the zero-trust pattern for clusters.
-    Remember that DNS (to CoreDNS) needs allowing too if you also lock down **Egress**.
+    Close everything, then open exactly what's needed: that's how careful companies do it. If you also
+    close what goes **out** (`Egress`), don't forget to let the apps ask for names (DNS), or nothing works.
   solve: |
     kubectl apply -f - >/dev/null <<'Y'
     apiVersion: networking.k8s.io/v1
@@ -2321,6 +2972,33 @@ challenges:
        `kubernetes.io/change-cause` with a message that mentions **rollback**.
     2. **Fix the PVC** `inc-web-data` so the next release can use it: it must use the cluster's
        real storage class, **local-path** (and still ask for 100Mi).
+  first: [k8s/rollouts, k8s/storage, k8s/debug]
+  plain: |
+    At night somebody put a new version online, and it got stuck: `ImagePullBackOff` means that Kubernetes can't find that image. A **rollout** is changing to a new version, step by step. You go back to the old one first, and then fix the storage.
+  learn: |
+    - **How is it going?** `kubectl rollout status deploy/bakery` (Ctrl+C to stop watching) and `kubectl get pods -l app=bakery`
+    - **Which versions were there?** `kubectl rollout history deploy/bakery`
+    - **Go back:** `kubectl rollout undo deploy/bakery`. Kubernetes remembers the one before
+    - **Leave a note.** An **annotation** is a note on a thing in the cluster. The history shows the one that's called `kubernetes.io/change-cause`:
+
+    ```
+    kubectl annotate deploy bakery --overwrite kubernetes.io/change-cause='new oven settings'
+    ```
+
+      `--overwrite` = there's a note already, replace it
+    - **The storage.** A **PVC** is a claim: "I'd like this much disk". `storageClassName` says which kind. A kind that doesn't exist? Then it waits for ever (`Pending`). `kubectl get storageclass` lists the kinds you have
+    - **You can't change the kind** of a claim that's already there. Save it, change it, delete the old one, and hand in the new one:
+
+    ```
+    kubectl get pvc bread -o yaml > bread.yaml
+    nano bread.yaml
+    kubectl delete pvc bread
+    kubectl apply -f bread.yaml
+    ```
+
+      In nano, change the `storageClassName`. Take out the whole part from `status:` to the end, and the lines with `uid:`, `resourceVersion:` and `creationTimestamp:`. Kubernetes fills those in itself
+    - **This one is empty, so deleting is fine.** With a claim that's in use, your data would be gone
+    - With `local-path`, a claim stays `Pending` until a pod uses it. That's normal
   setup: |
     kubectl delete deploy,svc,pvc -l incident=bad-rollout --ignore-not-found --wait=true >/dev/null 2>&1
     kubectl apply -f - >/dev/null <<'Y'
@@ -2378,7 +3056,7 @@ challenges:
     defaults: new pods never became Ready, so most old ones were kept serving.
 
     **The PVC**: most of a PVC's spec is immutable, so the fix is delete and recreate. With
-    `local-path` it stays Pending until a pod uses it (`WaitForFirstConsumer`), which is normal.
+    `local-path` it stays Pending until a pod uses it, which is normal.
 
     Then the follow-ups: pin image tags that exist (CI should push before deploy), use Argo CD so a
     rollback is a `git revert`, and record the change cause so the history makes sense at 2am.
