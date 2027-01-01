@@ -4,6 +4,7 @@
   course/academy/courses/<id>/course.yaml the syllabus: objectives, grading
   course/academy/courses/<id>/NN-*.md     one file per module, with its lessons (format: lessonfile.py)
   course/academy/courses/<id>/assignments.md  homework, lab reports, exams and the final project
+  course/academy/courses/<id>/bosses.md   optional: boss challenges, each at the end of a few modules (an act)
   /work/.course/academy.db                what you've done (SQLite): parts, tasks, attempts, reports
 
 A course knows nothing about programs, so two programs can share one. Nothing here reads or changes
@@ -27,7 +28,8 @@ MAX_STEPS = 8
 QUIZ_PASS, TEST_PASS = 0.8, 0.8
 MASTERY_WAIT = 7 * 86400          # mastery is checked a week after the module test, so it's memory and not luck
 GRACE = 120                       # seconds after time's up that a submission still counts
-XP = {"part": 5, "lab": 15, "homework": 40, "report": 30, "test": 50, "mastery": 75, "exam": 150, "project": 200}
+# Looking pays a little, showing that you can do it pays the most.
+XP = {"part": 5, "quiz": 20, "lab": 15, "homework": 40, "report": 30, "test": 50, "mastery": 75, "exam": 150, "project": 200, "boss": 200}
 LETTERS = [(93, "A"), (90, "A-"), (87, "B+"), (83, "B"), (80, "B-"), (77, "C+"), (73, "C"), (70, "C-"), (60, "D"), (0, "F")]
 
 
@@ -82,6 +84,12 @@ def load():
         except (OSError, lessonfile.FormatError) as e:
             problems.append(f"{cid}: {e}")
             continue                                  # a course without its assignments can't be graded, so leave it out
+        c["bosses"], bp = [], os.path.join(os.path.dirname(d), "bosses.md")
+        if os.path.exists(bp):
+            try:
+                c["bosses"] = lessonfile.parse(open(bp, encoding="utf-8").read(), "bosses.md")["bosses"]
+            except lessonfile.FormatError as e:
+                problems.append(f"{cid}: {e}")
         for path in sorted(glob.glob(os.path.join(os.path.dirname(d), "[0-9]*.md"))):
             try:
                 m = lessonfile.parse(open(path, encoding="utf-8").read(), os.path.basename(path))["module"]
@@ -145,6 +153,21 @@ def load():
             for i, t in enumerate(e["practical"]["tasks"]):
                 t["id"] = str(i)
                 _prep_task(f"{cid} exam {e['id']} goal {i + 1}", t, problems)
+        start = 0
+        for b in c["bosses"]:                         # a boss closes an act: the modules since the boss before it
+            if b["after"] not in mods[start:]:
+                problems.append(f"{cid} boss {b['id']}: after must be a module later than the boss before it")
+                b["modules"] = []
+            else:
+                end = mods.index(b["after"]) + 1
+                b["modules"], start = mods[start:end], end
+            for i, t in enumerate(b["tasks"]):
+                t["id"] = str(i)
+                _prep_task(f"{cid} boss {b['id']} goal {i + 1}", t, problems)
+                if not t.get("why"):
+                    problems.append(f"{cid} boss {b['id']} goal {i + 1}: needs why")
+        if len({b["id"] for b in c["bosses"]}) != len(c["bosses"]):
+            problems.append(f"{cid}: repeated boss id")
         for i, t in enumerate((c.get("project") or {}).get("tasks") or []):
             t["id"] = str(i)
             _prep_task(f"{cid} project goal {i + 1}", t, problems)
@@ -199,7 +222,7 @@ def public_programs():
 
 def public_course(cid):
     c = COURSES[cid]
-    out = {k: v for k, v in c.items() if k not in ("modules", "homework", "reports", "exams", "project")}
+    out = {k: v for k, v in c.items() if k not in ("modules", "homework", "reports", "exams", "project", "bosses")}
     out["modules"] = [{k: m.get(k) for k in ("id", "title", "about", "goals")} |
                       {"lessons": [{"id": l["id"], "title": l["title"], "minutes": l["minutes"], "goals": l["goals"],
                                     "watch": [{"title": v["title"], "by": v["by"]} for v in l["watch"]], "tasks": len(l["lab"]["tasks"])}
@@ -208,6 +231,7 @@ def public_course(cid):
     out["reports"] = [{k: r.get(k) for k in ("id", "title", "after", "about", "sections", "rubric", "words")} for r in c["reports"]]
     out["exams"] = [{k: e.get(k) for k in ("id", "title", "after", "about", "minutes", "questions", "pass", "modules")} |
                     {"goals": len(e["practical"]["tasks"])} for e in c["exams"]]
+    out["bosses"] = [{k: b[k] for k in ("id", "title", "after", "about", "minutes", "act", "modules")} | {"goals": [t["title"] for t in b["tasks"]]} for b in c["bosses"]]
     pr = c["project"]
     out["project"] = {k: pr.get(k) for k in ("title", "about", "brief", "writeup")} | {"tasks": [_pub_t(t, False) for t in pr["tasks"]]}
     return out
@@ -647,7 +671,7 @@ def act_quiz(b):
         if score >= QUIZ_PASS:
             new = _mark_part(d, cid, lid, "prove")
     if new:
-        _log("academy", f"{cid}/{lid}/prove", XP["part"])
+        _log("academy", f"{cid}/{lid}/prove", XP["quiz"])
     if MISSED:
         MISSED(cid, [q for q, a in zip(qs, answers) if not _mark(q, a)])
     if score < QUIZ_PASS:                 # say which are wrong, not what's right: look it up, then try again
@@ -663,6 +687,9 @@ def _spec(cid, kind, ref):
         e = _exam(cid, ref)
         return {"mods": e["modules"], "n": e["questions"], "minutes": e["minutes"], "tasks": e["practical"]["tasks"], "setup": e["practical"]["setup"],
                 "split": e.get("written", 0.6), "pass": e["pass"], "title": e["title"], "xp": XP["exam"]}
+    if kind == "boss":
+        b = next(b for b in c["bosses"] if b["id"] == ref)
+        return {"mods": [], "n": 0, "minutes": None, "tasks": b["tasks"], "setup": b["setup"], "split": 0, "pass": 1, "title": b["title"], "xp": XP["boss"]}
     MODULE[(cid, ref)]
     ids = [m["id"] for m in c["modules"]]
     if kind == "test":
@@ -692,6 +719,9 @@ def _pub_attempt(r):
         out["answers"] = ans
         out["results"] = [_reveal(pool[k], ans[i] if i < len(ans) else None) for i, k in enumerate(ks)]
         out["detail"] = json.loads(r["detail"] or "{}")
+        if r["kind"] == "boss":                  # the lesson in each goal, now that it can't spoil anything
+            for g, t in zip(out["goals"], sp["tasks"]):
+                g["why"] = _fill(t["why"], vars_)
     return out
 
 
@@ -741,18 +771,18 @@ def _row(d, aid):
 
 
 def act_goal(b):
-    """Check one goal of an exam. It says pass or not yet, and nothing else."""
+    """Check one goal. An exam says pass or not yet, and nothing else. A boss also says what it still sees wrong."""
     with Store() as d:
         r = _row(d, b["id"])
     if r["due"] and time.time() > r["due"] + GRACE:
         return {"ok": False, "late": True}
     t = next(t for t in _spec(r["course"], r["kind"], r["ref"])["tasks"] if t["id"] == str(b["goal"]))
-    code, _ = campus(t["check"], json.loads(r["vars"] or "{}"), timeout=t.get("timeout", 30))
+    code, said = campus(t["check"], json.loads(r["vars"] or "{}"), timeout=t.get("timeout", 30))
     with Store() as d:
         goals = json.loads(_row(d, b["id"])["goals"] or "{}")
         goals[t["id"]] = code == 0
         d.execute("update attempt set goals=? where id=?", (json.dumps(goals), r["id"]))
-    return {"ok": code == 0}
+    return {"ok": code == 0, "out": said.strip()[-400:] if code and r["kind"] == "boss" else ""}
 
 
 def act_submit(b):

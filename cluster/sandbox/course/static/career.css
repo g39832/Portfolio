@@ -1,0 +1,46 @@
+/* Level, missions, skills, bosses and quick missions (career.js). Uses the variables from app.css: same quiet look. */
+.kres { font-size: 18px; color: var(--ink-2); margin: 0 0 6px; max-width: 60ch; }
+.kmeta { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 0 0 14px; }
+.ahero .kmeta { margin: 0; }
+.kdone { padding: 16px 18px; margin: 0 0 16px; border: 1px solid rgba(62, 207, 142, .4); border-radius: 10px; } .kdone b { font-size: 19px; } .kdone p { margin: 4px 0 0; }
+h2 small { font-size: 14px; font-weight: 500; letter-spacing: 0; margin-left: 6px; }
+
+/* Home */
+.kst { display: flex; gap: 16px; align-items: center; padding: 14px 16px; margin: 14px 0 0; border: 1px solid var(--line-2); border-radius: 10px; color: var(--ink); text-decoration: none; }
+.kst:hover { background: rgba(255, 255, 255, .02); }
+.klv { flex: none; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 12px; background: var(--panel-2); box-shadow: 0 0 0 1px var(--line-2) inset; font: 650 24px/1 var(--sans); font-variant-numeric: tabular-nums; }
+.kst-b { flex: 1; min-width: 0; } .kst-t { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; } .kst .bar { margin: 8px 0 7px; } .kst small { font-size: 13.5px; }
+.ktoday { margin-bottom: 8px; } .kq { display: flex !important; align-items: center; gap: 14px !important; } .kq > span:last-child { display: grid; gap: 2px; min-width: 0; }
+.kbox { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border: 1px solid var(--line-2); border-radius: 7px; font-size: 14px; } .kbox.on { background: var(--ok); border-color: var(--ok); color: #04130b; }
+.kact { margin: 26px 0 8px; } .kact-t { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.ktrack { display: flex; align-items: center; gap: 4px; margin: 12px 0; } .ktrack i { flex: 1; height: 8px; border-radius: 3px; background: rgba(255, 255, 255, .08); overflow: hidden; } .ktrack u { display: block; height: 100%; background: var(--ok); }
+.ktrack em { flex: none; width: 13px; height: 13px; margin: 0 5px; transform: rotate(45deg); border: 1.5px solid var(--ink-3); border-radius: 3px; } .ktrack em.go { border-color: var(--accent); background: rgba(94, 139, 255, .3); } .ktrack em.on { background: var(--ok); border-color: var(--ok); }
+.kboss { display: flex; justify-content: space-between; align-items: center; gap: 14px; min-height: 48px; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.kboss > span:first-child { display: grid; } .kboss small { font-size: 13.5px; } .kboss b { font-weight: 570; } .kboss > span:last-child { font-size: 14px; flex: none; } .kboss.go > span:last-child { color: var(--accent-2); font-weight: 600; }
+.kbr b { color: var(--ink); } .kbr a { background: rgba(255, 255, 255, .02); }
+
+/* career */
+.khead { display: grid; grid-template-columns: auto 1fr auto; gap: 14px 26px; } .khead > div { display: grid; align-content: start; } .kwide { grid-column: 1 / -1; } .kwide p { margin: 8px 0 0; } .kwide .bar { margin: 0; }
+.kbig { font-size: clamp(20px, 5vw, 28px); font-weight: 650; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+@media (max-width: 480px) { .khead { grid-template-columns: auto 1fr; } .khead > div:nth-child(3) { grid-column: 1 / -1; } }
+.kladder { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 6px; margin: 14px 0; padding: 0; } .kladder li { display: grid; gap: 1px; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--line); color: var(--ink-3); } .kladder b { font-size: 14px; font-weight: 570; line-height: 1.3; } .kladder small { font-size: 12.5px; }
+.kladder li.on { color: var(--ink); border-color: var(--line-2); background: var(--panel-2); } .kladder li[aria-current] { border-color: var(--accent); }
+.kskill { border-top: 1px solid var(--line); padding: 4px 0; } .kskill summary { display: flex; justify-content: space-between; align-items: center; gap: 14px; min-height: 52px; cursor: pointer; list-style: none; } .kskill summary::-webkit-details-marker { display: none; }
+.kskill summary > span:first-child { display: grid; gap: 1px; } .kskill b { font-weight: 570; } .kskill small { font-size: 13.5px; } .kskill .bar { margin: 2px 0 8px; } .kskill summary:hover b { color: var(--accent-2); }
+.kpips { display: flex; gap: 4px; flex: none; } .kpips i { width: 14px; height: 8px; border-radius: 2px; background: rgba(255, 255, 255, .09); } .kpips i.on { background: var(--accent); }
+.arow > span:first-child { display: grid; gap: 2px; } .arow > span:last-child { flex: none; font-size: 14px; }
+
+/* quick missions */
+.klines { border: 1px solid var(--line-2); border-radius: 10px; overflow: hidden; background: #050506; } .klines button { display: flex; gap: 14px; width: 100%; min-height: 46px; align-items: center; padding: 6px 14px; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.klines button:first-child { border-top: 0; } .klines button:hover:not(:disabled) { background: rgba(94, 139, 255, .1); } .klines code { font: 15px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; } .klines span { font: 13px var(--mono); }
+.klines .right { box-shadow: inset 4px 0 var(--ok); background: rgba(62, 207, 142, .09); } .klines .wrong { box-shadow: inset 4px 0 var(--bad); background: rgba(255, 107, 129, .09); }
+.kwhy { margin: 14px 0 20px; } .qcard .drawer { margin-top: 18px; }
+
+/* the moment something is earned */
+#knote { position: fixed; z-index: 45; top: calc(var(--top) + env(safe-area-inset-top, 0px) + 10px); right: max(12px, env(safe-area-inset-right)); width: min(300px, calc(100vw - 24px)); padding: 12px 15px; border-radius: 11px; background: var(--panel-2); border: 1px solid var(--line-2); box-shadow: 0 14px 36px rgba(0, 0, 0, .55); opacity: 0; visibility: hidden; transform: translateY(-8px); transition: opacity .25s, transform .25s, visibility .25s; }
+#knote.on { opacity: 1; visibility: visible; transform: none; } #knote a { display: grid; gap: 1px; color: var(--ink); text-decoration: none; } #knote small { color: var(--ink-3); font-size: 13.5px; } #knote .bar { margin-top: 8px; } .kplus { display: flex; justify-content: space-between; align-items: baseline; }
+.kup { width: min(440px, calc(100vw - 32px)); padding: 30px 28px 26px; border: 1px solid var(--line-2); border-radius: 16px; background: var(--panel); color: var(--ink); box-shadow: 0 30px 80px rgba(0, 0, 0, .7); animation: kup .35s cubic-bezier(.2, .8, .2, 1); } .kup::backdrop { background: rgba(0, 0, 0, .65); }
+.kup .eyebrow { margin: 0; } .kup h2 { margin: 6px 0 16px; font-size: 40px; line-height: 1.1; letter-spacing: -.03em; } .kup .bar > i { animation: kfill .9s .2s cubic-bezier(.2, .8, .2, 1) backwards; } .kup .row { margin-top: 20px; }
+.kgot { list-style: none; margin: 16px 0 0; padding: 0; } .kgot li { display: flex; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); } .kgot span { flex: none; width: 96px; font-size: 14px; } .kgot b { font-weight: 570; }
+@keyframes kup { from { opacity: 0; transform: translateY(14px); } } @keyframes kfill { from { width: 0; } }
+@media (prefers-reduced-motion: reduce) { .kup, .kup .bar > i { animation: none; } }

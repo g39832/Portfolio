@@ -65,6 +65,8 @@ jobs:
           sys.exit(1 if server.PROBLEMS else 0)"
       - name: Nothing is asked before it's taught
         run: python ../test-taught.py && python ../test-taught.py --topics
+      - name: XP, levels, bosses and achievements work, and nothing pays twice
+        run: python ../test-game.py
 
   manifests:
     runs-on: ubuntu-latest

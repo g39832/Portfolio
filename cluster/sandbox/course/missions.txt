@@ -1,0 +1,197 @@
+# Every lesson as a mission:  lesson key | mission name | what you'll have done at the end
+# The lesson keeps its own title, text and id. server.py checks that every lesson has exactly one line here.
+
+# ---- Linux 1 (course/academy/courses/linux1) ----
+linux1/story | Meet the system that runs the internet | You know where Linux comes from, and you've saved your first facts about your own server.
+linux1/parts | Open the hood | You can point at the kernel, the tools and the distribution, and say what each one does.
+linux1/shell | Take the controls | You can read any command piece by piece, even one with awkward names in it.
+linux1/help | Never get stuck again | You can find the option or the command you need with nothing but the server itself.
+linux1/tree | Learn the map of every server | You can guess where a program keeps its settings, logs and data, and be right.
+linux1/paths | Get anywhere in one move | You can move around by short and full paths without getting lost.
+linux1/look | Find out what a file really is | You've found a hidden note and unmasked a file with a false name.
+linux1/make | Move things without losing them | You can copy, move and remove whole folders, in a way that doesn't need an undo.
+linux1/globs | Handle a hundred files with one line | You can pick out or create many files at once with a pattern.
+linux1/inodes | Catch a file that isn't there | You've found a file with no name that still takes up space.
+linux1/links | Switch a release in one second | You've moved a live folder from version 1 to version 2 with a link.
+linux1/devices | Interview a running program | You've read facts straight from the kernel, as if they were files.
+linux1/archives | Make a backup you can prove | You've packed a folder, found a damaged part and tested a restore.
+linux1/streams | Separate the answers from the errors | You can send results one way and complaints another.
+linux1/pipes | Build your first data machine | You've joined small tools into one that answers a real question.
+linux1/grep | Find the needle | You've pulled failed logins and the moments before a crash out of a log.
+linux1/regex | Describe exactly what you're after | You can write a pattern that matches what you mean, and nothing else.
+linux1/tables | Make a top 10 of anything | You can sort, count and cut a table into the answer you need.
+linux1/sed | Change a thousand lines at once | You've tightened a settings file without opening it.
+linux1/awk | Let the columns do the talking | You've worked out an error rate from a raw log.
+linux1/find | Search a whole server | You can find files by name, size or age, and act on them safely.
+linux1/vim | Edit anything, anywhere | You've repaired a file in Vim, on a server with nothing else installed.
+linux1/quoting | Tame the awkward names | You can predict what the shell does to a line before it runs.
+linux1/env | Change a program without touching it | You've set up a program from the outside, and read the settings of a running one.
+linux1/startup | Make the shell your own | You've added a command that's still there tomorrow.
+linux1/exitcodes | Find out if it really worked | You've written a script that tells the truth about success and failure.
+linux1/accounts | Welcome a new colleague | You've added a person, made a user for a program, and closed the account of someone who left.
+linux1/permissions | Give exactly enough access | You've repaired a folder that was open to everyone.
+linux1/ownership | Set up a folder a team can share | You've built a shared folder that stays shared.
+linux1/sudo | Hand out power in small pieces | You've given one person one right, and closed a dangerous rule.
+linux1/special | Solve "Permission denied" for good | You have a fixed order of checks that ends every permission problem.
+linux1/birth | Watch a process being born | You've tracked down the program that leaves zombies behind.
+linux1/watching | Find the program that's misbehaving | You can read a list of processes and point at the trouble.
+linux1/signals | Stop a program the right way | You've stopped a stubborn service cleanly, and written a script that tidies up.
+linux1/jobs | Keep work running after you leave | You've left a job running on a server and come back to it.
+linux1/syscalls | See what a program is really asking for | You've found a missing file by watching the program look for it.
+linux1/load | Is it busy, or is it waiting? | You can tell a working processor from a waiting one.
+linux1/memory | Solve the case of the vanished program | You've proved that a program was stopped because memory ran out.
+linux1/disk | Win back a full disk | You've found what fills a disk, and emptied a log that was still in use.
+linux1/mounting | Add a disk without breaking the start | You've written a line in fstab that's safe to restart with.
+linux1/packages | Install with confidence | You can install, hold and trace every program on a server.
+linux1/boot | Follow a server from power to prompt | You can say where a server that won't start is stuck.
+linux1/systemd | Run services like an operator | You've found out why a service won't start, and made a change that survives updates.
+linux1/units | Put your own program into service | You've turned a program into a real service with limits and its own user.
+linux1/logs | Find the first cause | You've found the one error that started all the others.
+linux1/schedule | Put the night shift on a timer | You've set up a backup that runs while you sleep.
+linux1/first | Write a tool you'd really use | You've turned commands into a script with arguments and a usage message.
+linux1/decisions | Teach a script to decide | You've written a script that sorts, repeats and knows when to give up.
+linux1/robust | Write a script you can trust at night | You've written a backup script that stops at trouble and cleans up.
+linux1/debug | Fix someone else's script | You've found four mistakes with a method instead of guessing.
+linux1/netview | See the network as your server does | You've found a hidden web server and explained who can reach it.
+linux1/ssh | Open a door only you can use | You log in with a key, and the server is harder to break into.
+linux1/transfer | Move a site without losing a file | You've published a folder and proved that the copy is complete.
+linux1/troubleshoot | Take a fault apart, layer by layer | You've fixed three faults in a row and written down how.
+
+# ---- Start here ----
+start/computer | Look inside the machine | You can name the four parts of a computer, and read your own.
+start/os | Meet the boss of the machine | You can say what an operating system does, and which one you're on.
+start/servers | Serve your first page | You've made a page that a server can hand out.
+start/terminal | Type your first commands | You can read a command and look up what it does.
+start/files | Keep your own notes on the server | You've made a file and a copy of it.
+start/network | Ask another computer a question | You've asked a real web server for a page and read the answer.
+# ---- DevOps ----
+devops/what | See the whole loop | You can draw how code goes from an idea to running, and back.
+devops/dora | Measure a team like a pro | You've worked out the four numbers that show how well a team ships.
+devops/release | Ship without anyone noticing | You've switched users to a new version, all at once and bit by bit.
+# ---- Linux & the shell ----
+linux/around | Find your way around a server | You can say where you are, what's there, and get to where you want to be.
+linux/reading | Read a log without drowning | You can look at the right part of a very large file.
+linux/grep | Search a log in one line | You've counted the server errors in a real log.
+linux/pipes | Join two tools into a better one | You've found the busiest visitor with a chain of small commands.
+linux/users | Find out who's who | You can tell people, programs and root apart.
+linux/permbits | Lock a private file | You've made a file only you can read, and a folder for a team.
+linux/perms | Make your first own command | You've written a file you can run like any other program.
+linux/signals | Start it, find it, stop it | You've run a job in the background and ended it politely.
+linux/services | Install it and keep it running | You can find out which package a program came from.
+linux/disk | Find what filled the disk | You've followed the trail to the biggest file.
+# ---- Bash ----
+bash/first | Automate your first task | You've put commands in a file and run them with one word.
+bash/vars | Give things a name | You can store a value and use it later.
+bash/ifs | Let the script decide | You've written a script that checks before it acts.
+bash/loops | Do it for every server | You've visited a whole list of servers with three lines.
+bash/safe | Make a script that stops in time | Your script stops at the first problem, and says so.
+bash/tools | Build a tool for other people | Your script takes input, explains itself and cleans up.
+# ---- Python ----
+python/first | Write your first Python program | You've described a server in code and fixed your first error.
+python/data | Find the services that are down | You've picked the broken ones out of a list with code.
+python/funcs | Write a piece you can reuse | You have a function that checks a port number for you.
+python/files | Turn a log into numbers | You've counted status codes and found the slowest request.
+python/errors | Fail loudly and clearly | Your program says what went wrong, and other programs notice.
+python/json | Read and change a config with code | You've raised a version number in a file without touching the rest.
+python/cli | Build a command with options | You have a disk check tool with its own help page.
+python/api | Check if a service is healthy | You've written a checker that asks, waits and tries again.
+python/project | Give a project its own box | You've set up a project that can't break the others.
+python/tests | Catch a bug before your users do | You've written a test that finds a real mistake.
+python/service | Build a service that reports on itself | Your program stays on and answers "are you okay?"
+python/cluster | Ask your cluster with code | You've made a report of the pods that keep restarting.
+# ---- Git ----
+git/basics | Make your first commit | You have a repository with a save point you can always go back to.
+git/commits | Keep a history worth reading | You save small steps, and leave the junk out.
+git/remotes | Share your work | You've pushed your commits and pulled in someone else's.
+git/branches | Work without breaking main | You've made a branch, merged it and solved a conflict.
+git/flow | Work the way teams do | You can take a change through a pull request.
+git/undo | Take back almost anything | You've undone a bad commit without losing a thing.
+# ---- Networking ----
+net/layers | Follow a message down the wire | You can name the envelopes around your data and what each one is for.
+net/dns | Turn a name into an address | You've looked up a name and seen where the answer came from.
+net/routes | Find the way out | You can show the path from your computer to the internet.
+net/tcpudp | Talk to a web server by hand | You've typed a web request yourself and got a page back.
+net/subnets | Divide up a network | You've split one network into four and know who belongs where.
+net/nat | Share one address with a whole house | You've turned on NAT and watched it swap the addresses.
+net/firewalls | Let in only who you want | You've written rules that let one visitor in and keep the rest out.
+net/ssh | Get a safe line to another computer | You've made a key pair and given your server a short name.
+net/vpc | Plan a private network in the cloud | You've drawn up a cloud network that fits with your home one.
+net/k8spath | Follow one click through the cluster | You can name every stop between a visitor and your page.
+net/http | Read what a website says back | You can read status codes and headers, and see who signed a certificate.
+# ---- Docker ----
+docker/why | See what a container really shares | You've compared a container with the computer it runs on.
+docker/run | Run your first web server in a container | A web server is running in a container, and you can read its logs and look inside.
+docker/lifecycle | Keep a container alive | You've set up a web server that gets back up by itself.
+docker/config | Set up a container from the outside | You've given a container a setting and a memory limit.
+docker/networks | Let containers find each other | Two containers talk to each other by name on a network you made.
+docker/data | Make data outlive its container | You've removed a container and kept everything it knew.
+# ---- Images ----
+containers/inside | Look behind the curtain | You've shown that a container is an ordinary process.
+containers/registry | Put your name on an image | You know what a tag, a digest and a registry are, and you've made a tag of your own.
+containers/dockerfile | Containerize an application | You've written a Dockerfile that's small, quick to build and doesn't run as root.
+containers/crash | Find out why it died | You can read an exit code and prove that memory ran out.
+containers/ship | Ship an image to your cluster | Something you built runs on your own cluster.
+# ---- SQL ----
+sql/select | Ask a database your first question | You've picked the rows you need out of a table.
+sql/group | Count everything in one go | You've found the busiest machines with one question.
+sql/joins | Connect the facts | You've put two tables together and found what runs where.
+sql/change | Change data and keep a way back | You've moved and removed rows inside a transaction.
+sql/design | Build a table that refuses bad data | Your table says no to a mistake before it gets in.
+sql/index | Make a slow question fast | You've seen a search go from reading everything to jumping straight there.
+sql/postgres | Run a real database server | Postgres is running, and an app has only the rights it needs.
+sql/code | Let a program ask, safely | Your code looks something up in a way nobody can abuse.
+sql/migrate | Change a table that's in use | You've written a runner that applies changes in order, once.
+sql/ops | Prove that the backup works | You've put a database back from its own backup.
+# ---- Kubernetes ----
+k8s/why | Meet your cluster | You know how many computers it has and why there's more than one.
+k8s/pods | Put your first app on the cluster | A pod of yours is running, and you know where it lives.
+k8s/manifests | Write down what should exist | You've described something in a file and the cluster made it.
+k8s/desired | Ask for three, and keep three | You've run a deployment and watched it repair itself.
+k8s/services | Give your app a steady address | Your app can be reached by name, however often its pods change.
+k8s/rollouts | Ship a new version with no downtime | You've released a version and taken it back while it stayed online.
+k8s/debug | Diagnose a broken pod | You have three questions that find the cause every time.
+k8s/nodes | Choose where things run | You've sent a pod to the computer you picked.
+k8s/storage | Give a pod a memory | Your data survived its pod being replaced.
+# ---- Cloud ----
+cloud/models | See what you're really renting | You can name the same service at three clouds and work out its downtime.
+cloud/iam | Write a policy that gives just enough | You've written an access policy with nothing extra in it.
+cloud/build | Read the bill before it arrives | You can say what a setup costs before you switch it on.
+# ---- Observability ----
+observe/signals | Read the signs of life | You've found the hungriest pod and counted your visitors.
+observe/prom | See where the numbers come from | You know what Prometheus is watching and what it reads.
+observe/promql | Ask your cluster for a number | You've asked how busy each computer is and got an answer.
+observe/loki | Search every log at once | You've found the 404s of your whole cluster with one search.
+observe/alerts | Write an alarm worth waking up for | You've written a health check that only speaks up when it matters.
+# ---- CI/CD ----
+ci/why | Put a robot at the door | You've built a check that stops bad code.
+ci/yaml | Master the format of everything | You can read and change YAML and JSON from the command line.
+ci/actions | Write your first pipeline | You've written a workflow and repaired a broken one.
+ci/tests | Stop a bug at the gate | Your test turns the pipeline red when the code is wrong.
+ci/pipeline | Follow one push all the way to live | You can build, test and package for more than one kind of computer.
+# ---- Infrastructure as code ----
+iac/why | Describe a server instead of clicking it | You've run the same setup twice, and the second time nothing changed.
+iac/ansible | Set up a server with one file | Your playbook does in seconds what you used to do by hand.
+iac/tofu | Create things from a plan | You've planned, applied and spotted a change somebody made by hand.
+iac/hcl | Describe ten things as easily as one | You've made a file per app with a single block.
+# ---- Security ----
+security/secrets | Find the leaked key | You've found a secret in a place where it should never have been.
+security/keys | Prove who you are | You've made a key, checked a download and locked your SSH folder.
+security/least | Take away what nobody needs | You've found out what runs as root and why that's a risk.
+# ---- Backups ----
+backups/restic | Bring a lost file back | You've restored a file and made a backup repository of your own.
+backups/verify | Back up a database that's in use | You've copied a live database and checked that the copy is sound.
+# ---- SRE ----
+sre/slo | Decide how good is good enough | You've measured a service against the promise you made for it.
+sre/runbooks | Help yourself at 2 in the morning | You've written a runbook someone else could follow.
+sre/incidents | Lead an incident from start to finish | You've written a postmortem that blames nobody and fixes something.
+# ---- Projects ----
+projects/container | Containerize your own application | Your program runs anywhere, in a small and safe image you made.
+projects/database | Give your application a memory | Your program remembers its answers, even after its database went down.
+projects/pipeline | Build your first CI/CD pipeline | GitHub tests and builds your program after every push, and says no to bad code.
+projects/cluster | Deploy your application | Your program runs on your own cluster, and you can take a bad version back.
+projects/watch | Get told before your users notice | You have a chart, and an alert that reached your phone.
+# ---- Capstone ----
+capstone/gitops | Let Git run the cluster | What's in your repository is what's running.
+capstone/metrics | Build your control room | You can see the health of your cluster on one screen.
+capstone/sealed | Put a secret in Git, safely | You've locked a password so only your cluster can open it.
+capstone/postmortem | Break it on purpose | You caused a failure, watched it and wrote down what you learned.

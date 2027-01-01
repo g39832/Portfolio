@@ -15,9 +15,10 @@ Checks and "on your cluster" panels only run commands written in the course file
 anything sent by the browser. They run as the terminal's own user with the lab's environment,
 so they can't do anything you couldn't do in that lab's terminal.
 """
-import glob, hashlib, json, os, random, shutil, subprocess, threading, time
+import glob, hashlib, json, os, random, shutil, subprocess, sys, threading, time
 import academy  # the degree program (course/academy.py)
 import quick  # short study on a phone, from the same courses (course/quick.py)
+import game  # XP, levels, missions, skills, achievements (course/game.py)
 import gym  # Docker gym drills (course/gym.py), page static/gym.html
 from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -30,7 +31,7 @@ WORK = os.environ.get("WORK", "/work")
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROGRESS = os.path.join(WORK, ".course", "progress.json")
 LOCK = threading.Lock()
-XP = {"task": 15, "question": 5, "lesson": 25, "module": 100, "video": 10, "milestone": 20}
+XP = {"task": 15, "question": 5, "lesson": 25, "module": 100, "video": 10, "milestone": 20, "gym": 3}
 REVIEW_GAPS = [0, 1, 3, 7]          # days until a missed question comes back, by box
 
 
@@ -572,9 +573,24 @@ def lp(p, key):
     return p["lessons"].setdefault(key, {"read": None, "quiz": None, "tasks": {}, "done": None})
 
 
+STARTED = False
+
+
+def start_ledger(p):
+    """XP lives in the database (game.py). The events below are only the log of what happened when."""
+    global STARTED
+    if not STARTED:
+        game.start(p)
+        STARTED = True
+
+
 def event(p, kind, ref, xp):
+    """Write it in the log, and pay the XP. -> what it paid: 0 if this thing was paid before."""
+    start_ledger(p)
+    xp = game.pay(kind, ref, xp)
     p["events"].append({"t": int(time.time()), "kind": kind, "ref": ref, "xp": xp})
     p["events"] = p["events"][-5000:]
+    return xp
 
 
 def lesson_done(p, key):
@@ -656,13 +672,6 @@ def today():
 
 
 def stats(p):
-    xp = sum(e.get("xp", 0) for e in p["events"])
-    level, need = 1, 100
-    rest = xp
-    while rest >= need:
-        rest -= need
-        level += 1
-        need = 100 + (level - 1) * 50
     days = {}
     for e in p["events"]:
         d = datetime.fromtimestamp(e["t"]).date().isoformat()
@@ -682,7 +691,7 @@ def stats(p):
     done_tasks = sum(len(s.get("tasks", {})) for s in p["lessons"].values())
     due = sum(1 for r in p["review"].values() if r["due"] <= time.time())
     f = p["feed"]
-    return {"xp": xp, "level": level, "level_xp": rest, "level_need": need, "streak": streak, "best_streak": best,
+    return {"streak": streak, "best_streak": best,
             "days": days, "lessons_done": sum(1 for k in LESSONS if (p["lessons"].get(k) or {}).get("done")),
             "lessons_total": len(LESSONS), "tasks_done": done_tasks, "tasks_total": total_tasks, "review_due": due,
             "feed_learned": sum(1 for c in FEED if c["id"] in f["learned"]), "feed_total": len(FEED),
@@ -725,10 +734,9 @@ def challenge_stats(p):
     ch = p.get("challenges", {})
     medals = {c["id"]: medal(c, ch.get(c["id"])) for c in CHALLENGES}
     beaten = sum(1 for m in COURSE if m["id"] in BOSS_TASK and boss_state(p, m["id"])["beaten"])
-    title, nxt = rank_of(beaten)
     return {"challenges_solved": sum(1 for v in medals.values() if v), "challenges_total": len(CHALLENGES),
             "golds": sum(1 for v in medals.values() if v == "gold"), "medals": medals,
-            "bosses_beaten": beaten, "bosses_total": len(BOSS_TASK), "rank": title, "next_rank": nxt,
+            "topic_bosses": beaten,                        # game.py adds the courses' bosses, and the rank
             "bosses": {m["id"]: boss_state(p, m["id"]) for m in COURSE},
             "resources_done": sum(1 for u in p.get("resources", {}) if u in RESOURCE_URLS), "resources_total": len(RESOURCE_URLS)}
 
@@ -771,7 +779,12 @@ def state():
             p["seen"] = now
             save_progress(p)
             write_reminder(p)
-        return {"progress": p, "unlocked": unlocked(p), "stats": stats(p)}
+        start_ledger(p)
+        st = stats(p)
+        g, changed = game.view(p, st)
+        if changed:
+            save_progress(p)
+        return {"progress": p, "unlocked": unlocked(p), "stats": st, "game": g}
 
 
 # ---------- the Feed: what's open, what comes next ----------
@@ -1214,12 +1227,14 @@ def act_reps_answer(body):
             p["events"].append(e)
             p["events"] = p["events"][-5000:]
         e["n"] += 1
-        e["xp"] += (REPS_XP["right"] if right else 0) + (REPS_XP["understood"] if newly else 0)
+        add = (REPS_XP["right"] if right else 0) + (REPS_XP["understood"] if newly else 0)
         e["understood"] = e.get("understood", 0) + (1 if newly else 0)
         goal_hit = e["n"] == r["goal"] and not e.get("goal")
         if goal_hit:
             e["goal"] = True
-            e["xp"] += REPS_XP["goal"]
+            add += REPS_XP["goal"]
+        start_ledger(p)
+        e["xp"] += game.pay("reps", e["ref"], add)        # a day's reps pay up to 60: after that it's for the practice
         save_progress(p)
         st = reps_stats(p)
     return {"right": right, "answer": it["answer"], "why": it["why"], "box": s["box"], "understood": newly,
@@ -1311,7 +1326,7 @@ def act_feed_answer(body):
                 gained = max(gained, 2)
         else:
             f["review"][cid] = {"box": 0, "due": now + FEED_GAPS[0]}
-        event(p, "card", cid, gained)
+        gained = event(p, "card", cid, gained)
         save_progress(p)
     return {"right": right, "answer": answer, "why": c.get("why", ""), "xp": gained}
 
@@ -1518,8 +1533,8 @@ def act_challenge_check(body):
                 if medal(c, s) == "gold" and before != "gold":
                     gained += GOLD_BONUS
             s["started"] = None
+            gained = event(p, "challenge", c["id"], gained)
             res.update(best=s.get("best"), xp=gained, first=first, helped=s.get("helped", False))
-            event(p, "challenge", c["id"], gained)
             check_boss(p, c["module"])
             save_progress(p)
         res.update(medal=medal(c, s), fix=c["fix"] if s.get("solved") else None)
@@ -1664,8 +1679,21 @@ def log_academy(kind, ref, xp):
         save_progress(p)
 
 
+def act_gym_check(body):
+    """A step of a hands-on lab. Done steps are kept here too, so a lab carries on on another device."""
+    r = gym.check(body, run_in_lab, lab_env)
+    if r["ok"]:
+        with LOCK:
+            p = load_progress()
+            r["xp"] = event(p, "gym", f"{gym.lab_of(body)}/{body['id']}", XP["gym"])
+            save_progress(p)
+    return r
+
+
 academy.LOG = log_academy
-ACTIONS = academy.ACTIONS | quick.ACTIONS | {"read": act_read, "walk": act_walk, "open": act_open, "check": act_check, "quiz": act_quiz,
+game.mount(sys.modules[__name__])
+PROBLEMS += game.PROBLEMS
+ACTIONS = academy.ACTIONS | quick.ACTIONS | game.ACTIONS | {"read": act_read, "walk": act_walk, "open": act_open, "check": act_check, "quiz": act_quiz,
            "review-answer": act_review_answer, "settings": act_settings, "reset-lesson": act_reset_lesson,
            "feed-seen": act_feed_seen, "feed-answer": act_feed_answer, "feed-like": act_feed_like,
            "feed-save": act_feed_save, "feed-folder": act_feed_folder, "feed-settings": act_feed_settings,
@@ -1675,7 +1703,7 @@ ACTIONS = academy.ACTIONS | quick.ACTIONS | {"read": act_read, "walk": act_walk,
            "boss-start": act_boss_start, "boss-submit": act_boss_submit, "resource": act_resource,
            "reps-answer": act_reps_answer, "reps-settings": act_reps_settings,
            "sprint": act_sprint, "sprint-settings": act_sprint_settings,
-           "gym-check": lambda b: gym.check(b, run_in_lab, lab_env), "gym-mark": lambda b: gym.mark(b, lab_env), "gym-reset": lambda b: gym.reset(b, run_in_lab)}
+           "gym-check": act_gym_check, "gym-mark": lambda b: gym.mark(b, lab_env), "gym-reset": lambda b: gym.reset(b, run_in_lab)}
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json"}
 
@@ -1704,7 +1732,7 @@ class Handler(BaseHTTPRequestHandler):
                                        "roadmap": ROADMAP, "challenges": public_challenges(), "resources": RESOURCES, "certs": CERTS,
                                        "ranks": RANKS, "hint_penalty": HINT_PENALTY, "ch_xp": CH_XP,
                                        "boss_pools": {m: len(boss_pool(m)) for m in BOSS_TASK},
-                                       "event": public_event(), "gyms": gym.summary()})
+                                       "event": public_event(), "gyms": gym.summary()} | game.public())
             if path == "/api/feed":
                 q = parse_qs(urlparse(self.path).query)
                 with LOCK:
@@ -1728,7 +1756,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, state())
             if path == "/api/gym":
                 lab = parse_qs(urlparse(self.path).query).get("lab", ["docker"])[0]
-                return self.send(200, gym.public(gym.lab_of({"lab": lab}), run_in_lab))
+                return self.send(200, gym.public(gym.lab_of({"lab": lab}), run_in_lab) | {"done": game.gym_done(lab)})
             if path.startswith("/api/live/"):
                 key, n = unquote(path[len("/api/live/"):]).rsplit("/", 1)
                 return self.send(200, live(key, int(n)))

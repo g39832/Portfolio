@@ -98,11 +98,11 @@
     const stage = (C().roadmap || []).findIndex((s) => s.modules.includes(mid));
     const ord = ordered(), oi = ord.indexOf(m), prev = ord[oi - 1], nxt = ord[oi + 1];
     const row = ({ l, key }) => { const p = S().progress.lessons[key], ok = done(key), here = next && next.key === key, begun = p && (p.walk || p.read), sq = [begun || ok, ok];
-      return `<li class="${here ? "here" : ""}"><a href="#/l/${key}"><span><b>${D.esc(l.title)}</b><small class="muted">${here ? `<strong>${d || begun ? "You're here" : "Start here"}</strong> · ` : ""}${l.quiz.length ? `About ${l.minutes || 10} min · ` : ""}${l.walk.length} small steps</small></span>
+      return `<li class="${here ? "here" : ""}"><a href="#/l/${key}"><span><b>${D.esc(l.title)}</b><small class="muted">${here ? `<strong>${d || begun ? "You're here" : "Start here"}</strong> · ` : ""}${D.esc(window.Career.name(key, ""))} · ${l.quiz.length ? `About ${l.minutes || 10} min · ` : ""}${l.walk.length} small steps</small></span>
         <span class="astat"><span class="${ok ? "ayes" : "muted"}">${ok ? "Done" : begun ? "Started" : "Not started"}</span><span class="adots" aria-hidden="true">${sq.map((x) => `<i class="${x ? "on" : ""}"></i>`).join("")}</span></span></a></li>`; };
     D.view.innerHTML = `<nav class="abar" aria-label="Where you are"><button type="button" class="btn ghost small" data-all>All lessons</button><div class="crumbs"><a href="#/courses">Courses</a><span>/</span><span>${D.esc(m.title)}</span></div></nav>
       <h1 class="page-title">${D.esc(m.title)}</h1><p class="sub">${D.esc(m.summary || "")}</p>
-      ${next ? `<a class="anext" href="#/l/${next.key}"><span><small>${d ? "Carry on" : "Next"}</small><b>${D.esc(next.l.title)}</b></span><span class="btn">${d ? "Carry on" : "Start"}</span></a>` : `<p class="anote ok">You've done every lesson here.</p>`}
+      ${next ? `<a class="anext" href="#/l/${next.key}"><span><small>${d ? "Next mission" : "First mission"} · ${D.esc(next.l.title)}</small><b>${D.esc(window.Career.name(next.key, next.l.title))}</b><span class="muted">${window.Career.xpWord(next.key)}</span></span><span class="btn">${d ? "Carry on" : "Start"}</span></a>` : `<p class="anote ok">You've done every lesson here.</p>`}
       <section class="hprog"><div><b>Lessons</b><span class="muted">${d} of ${all.length} done</span></div><div class="bar ok"><i style="width:${all.length ? Math.round((100 * d) / all.length) : 0}%"></i></div></section>
       <ul class="alessons" id="hub-learn">${all.map(row).join("")}</ul>
       ${m.intro ? `<details class="card intro"><summary>About this course</summary><div class="prose">${D.md(m.intro)}</div></details>` : ""}
@@ -146,7 +146,7 @@
         const r = await D.api("resource", { url: cb.dataset.res, on: cb.checked });
         cb.closest(".res").classList.toggle("on", cb.checked);
         await D.refresh();
-        D.toast(cb.checked ? (r.xp ? `Nice. +${r.xp} XP` : "Ticked") : "Unticked");
+        D.toast(cb.checked ? "Ticked" : "Unticked");
       } catch { cb.checked = !cb.checked; D.toast("Couldn't save that. Try again?"); }
     }));
   };
@@ -261,7 +261,7 @@
             <p class="muted" style="margin:0">${r.secs != null ? (r.secs <= c.par * 60 ? `Under par (${c.par}:00). ` : `Par is ${c.par}:00. `) : "No time recorded on a run where you looked at the answer. "}${r.new_best && r.secs != null ? "New personal best. " : r.best != null ? `Your best: ${mmss(r.best)}. ` : ""}${r.xp ? `+${r.xp} XP` : ""}</p></div>`;
           paint(banner);
           $("#chfix").innerHTML = `<section class="section card debrief"><h2 style="margin-top:0">What was going on</h2><div class="prose">${D.md(r.fix || "")}</div></section>`;
-          D.toast(r.xp ? `Incident resolved: +${r.xp} XP` : "Incident resolved");
+          D.toast("Incident resolved");
           if (S().stats.bosses[c.module] && S().stats.bosses[c.module].beaten && c.boss) D.toast(`Boss beaten: ${m.badge || m.title} ★`);
         } catch { paint(); $("#chres").innerHTML = '<span class="result bad">The check couldn\'t run. Try again.</span>'; }
       });
@@ -344,8 +344,8 @@
         await D.refresh();
         $("#bres").innerHTML = res.late ? `<span class="result bad">Time ran out. ${res.score}/${res.of}</span>`
           : res.passed ? `<span class="result ok">${res.score}/${res.of} in ${mmss(res.secs)}: you won the quiz!</span>` : `<span class="result bad">${res.score}/${res.of}. You needed ${res.need}. Read the notes and fight again.</span>`;
-        if (res.boss.beaten && res.first) D.toast("Boss beaten ★ +150 XP");
-        else if (res.first) D.toast("Quiz won: +50 XP. Now the incident!");
+        if (res.boss.beaten && res.first) D.toast("Boss beaten ★");
+        else if (res.first) D.toast("Quiz won. Now the incident!");
         const again = document.createElement("div"); again.className = "row section";
         again.innerHTML = `<a class="btn ghost" href="#/t/${mid}">Back to the topic</a><button class="btn" type="button" id="bagain">Fight again</button>`;
         box.appendChild(again); $("#bagain").addEventListener("click", () => bossPage(mid) || bossQuiz(mid));

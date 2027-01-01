@@ -177,6 +177,21 @@ Feed progress lives under `feed` in the same progress.json: `learned`, `seen`, `
 streaks, the activity map) and the Review queue. Delete it to start the course over. Missions already
 passed with `learn` in a terminal are counted the first time the course starts.
 
+## XP, missions, skills, bosses (`game.py`)
+
+- **The ledger.** XP lives in the table `xp` of `/work/.course/academy.db`, one row for each thing that pays. `server.event()` calls
+  `game.pay(kind, ref, xp)`, and that gives 0 when it was paid before. So nothing can be farmed, not with a reset and not by
+  unticking. Older XP was taken over on the first start. Every start also pays finished degree work that isn't paid yet.
+- **Level** is effort (XP). **Rank** is proof (bosses beaten: the topics' and the courses').
+- **Missions** (`missions.txt`): one line for each lesson, `key | name | what you have at the end`. A lesson without a line is a
+  content problem, and CI fails. The XP of a mission is worked out from what the lesson pays.
+- **Skills**: a topic belongs to one skill (`MOD_SKILL` in `game.py`). A skill is the share of all its XP that you've earned.
+- **Achievements**: `_achievements()` in `game.py`. They only look at real work. Add one line for a new one.
+- **Quick missions** (`drills.yaml`, format at the top of the file): 5 minutes, no terminal. Each explains first and asks after.
+- **Today** on Home: three optional things. Nothing is lost by skipping a day, and it should stay that way.
+- Pages: `static/career.js` (`#/career`, `#/bosses`, `#/drills`), and the level-up moment after each refresh.
+- Test: `python cluster/sandbox/test-game.py`. With `--copy DIR` it also checks a copy of real progress.
+
 ## Watch-alongs (`videos.yaml`)
 
 The videos from the DevOps plan, in order, on the Videos tab. Each entry has `links` (title, channel,

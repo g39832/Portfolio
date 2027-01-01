@@ -1,0 +1,634 @@
+# Quick missions: about 5 minutes, good on a phone, no terminal. One is picked for each day (#/drills has them all).
+#
+#   id, skill (see SKILLS in game.py), level (1 comes first), title, minutes
+#   story   what happened          learn   everything you need to answer. Nothing is asked that isn't explained here.
+#   steps   one of these each, always with q and why (shown when it's right) and maybe nudge (shown when it's wrong):
+#     lines + answer      tap the broken line; answer is its number, from 1
+#     choices + answer    answer is the index, from 0 (the page shuffles them)      code: text shown above the choices
+#     accept + show       type it: patterns that are right, and a good answer
+#     explain             say it in your own words (8 or more), then compare with these points
+drills:
+  - id: disk-case
+    skill: linux
+    title: The disk that's full for no reason
+    minutes: 5
+    story: A server says its disk is full. You add up all the files and get to less than half of it.
+    learn: |
+      - `df -h` shows how full each disk is. `du -sh FOLDER` adds up the files in a folder.
+      - A name in a folder points to the real data. When you remove a file, only the name goes at first.
+      - If a program still has that file open, the data stays on the disk until the program closes it.
+    steps:
+      - q: Which command shows that the disk is full?
+        choices: ["`df -h`", "`du -sh /home`", "`ls -l /`"]
+        answer: 0
+        why: "`df` asks the disk itself. `du` adds up the files it can find, and that's why the two can disagree."
+      - q: "`df` says 40 GB used. `du` finds 17 GB. What's the most likely reason?"
+        choices: [A removed file that a program still has open, The disk is broken, "`du` counts folders twice"]
+        answer: 0
+        why: The name is gone, so `du` can't see it. The data is still there, so `df` counts it.
+        nudge: Think about what happens to the data when only the name is removed.
+      - q: What frees the space?
+        choices: [Restart the program that has the file open, Remove more files, Empty the folder `/tmp`]
+        answer: 0
+        why: When the program closes the file, nothing points to the data any more and the system lets it go.
+      - q: Explain to a colleague why removing a big log file didn't help.
+        explain: [The program still had the file open, Removing took away the name and not the data, The space comes back when the program closes the file or restarts]
+        why: If your answer has these points, you understand something many people with years of work behind them don't.
+  - id: who-may
+    skill: linux
+    title: Who may read this?
+    minutes: 5
+    story: A colleague can't open a file. You look at it with `ls -l`.
+    learn: |
+      - `-rw-r-----  root  web  report.txt` has three groups of three letters: for the owner (`root`), for the group (`web`), and for everyone else.
+      - `r` is read, `w` is change, `x` is run. A dash means no.
+      - As numbers: r is 4, w is 2, x is 1. Add them up per group, so `rw-` is 6.
+    steps:
+      - q: "`-rw-r----- root web report.txt`. Who can change this file?"
+        choices: [Only root, Everyone in the group web, Everyone]
+        answer: 0
+        why: Only the first three letters have a `w`, and those are for the owner.
+      - q: Which number is `rw-r-----`?
+        accept: ["0?640"]
+        show: "640"
+        why: "`rw-` is 4+2 = 6, `r--` is 4, and `---` is 0."
+        nudge: Work out each group of three on its own. r is 4, w is 2, x is 1.
+      - q: Your colleague isn't in the group `web`. What's the best fix?
+        choices: [Add them to the group web, Give everyone every right, Make them the owner]
+        answer: 0
+        why: They get exactly what the group has, and nobody else gets anything new.
+  - id: log-pipeline
+    skill: linux
+    title: One wrong tool in the chain
+    minutes: 5
+    story: You want the three addresses that visit your website most. The command runs, and the answer is nonsense.
+    learn: |
+      - `|` hands the output of one command to the next.
+      - `cut -d' ' -f1` keeps the first word of each line.
+      - `uniq -c` counts lines that are the same, but only when they're **next to each other**. `sort` puts equal lines together.
+      - `sort -rn` sorts by number, the largest first. `head -3` keeps the first three lines.
+    steps:
+      - q: Tap the line that makes the counts wrong.
+        lines: |
+          cut -d' ' -f1 access.log |
+          uniq -c |
+          sort -rn |
+          head -3
+        answer: 2
+        why: Equal addresses aren't next to each other yet, so `uniq` counts many small groups.
+        nudge: Which command only works when something else came before it?
+      - q: What has to come just before `uniq -c`?
+        accept: ["\\|? ?sort ?\\|?"]
+        show: sort
+        why: "`sort | uniq -c | sort -rn | head` is a chain you'll use your whole career."
+      - q: And what does the second `sort`, with `-rn`, do?
+        choices: [It puts the largest count on top, It repairs the first sort, It removes the doubles]
+        answer: 0
+        why: The first sort groups, the second one ranks.
+  - id: dns-or-not
+    skill: net
+    title: Is it DNS?
+    minutes: 5
+    story: '"The website is down!" You have one minute and three commands.'
+    learn: |
+      - **DNS** turns a name like `shop.example` into an address like `203.0.113.10`.
+      - A connection goes in steps: first the name, then the address, then the **port** (443 for https), then the program answers.
+      - `Could not resolve host`: the name step failed. `Connection refused`: the computer was reached, but no program listens on that port. `timed out`: nothing came back at all.
+    steps:
+      - q: "`curl https://shop.example` says: *Could not resolve host*. Which step failed?"
+        choices: [Name to address, Reaching the port, The program's answer]
+        answer: 0
+        why: It never got an address, so nothing after that was even tried.
+      - q: Now it says *Connection refused*. What do you know for sure?
+        choices: [DNS works and the computer is reachable, DNS is broken, The internet is down]
+        answer: 0
+        why: Somebody has to be there to refuse you. So look at the program and its port, and leave the network alone.
+        nudge: Who sent you the refusal?
+      - q: And what does *timed out* point to most often?
+        choices: ["A firewall, or a computer that's off", A spelling mistake in the page, A wrong password]
+        answer: 0
+        why: Silence means that something swallowed your message. Firewalls usually do just that.
+      - q: Explain what DNS does to someone who has never heard of it.
+        explain: [It turns a name into an address, Computers find each other by address, Without it the name doesn't work even when the computer is fine]
+        why: Explaining it in plain words is a real interview question.
+  - id: same-network
+    skill: net
+    title: Neighbours or not?
+    minutes: 5
+    story: Two servers can't see each other. Before you look at cables, look at their addresses.
+    learn: |
+      - In `192.168.1.20/24` the `/24` says that the first three numbers are the neighbourhood. The last one is the house.
+      - Computers in the same neighbourhood talk directly. For everything else they send it to the **gateway** (the router).
+      - The gateway has to be in your own neighbourhood, or you can't reach it.
+    steps:
+      - q: Can `192.168.1.20/24` and `192.168.1.200/24` talk directly?
+        choices: ["Yes", "No"]
+        answer: 0
+        why: The first three numbers are the same.
+      - q: Tap the setting that can't be right.
+        lines: |
+          address: 192.168.5.20/24
+          gateway: 192.168.1.1
+          dns: 1.1.1.1
+        answer: 2
+        why: The server lives in 192.168.5, and its gateway in 192.168.1. It can't reach its own way out.
+        nudge: One of these has to be in the same neighbourhood as the address.
+      - q: What would still work on that server?
+        choices: [Talking to 192.168.5.30, Opening a website, Looking up a name at 1.1.1.1]
+        answer: 0
+        why: Neighbours don't need the gateway. All the rest does.
+  - id: wrong-branch
+    skill: git
+    title: Saved on the wrong branch
+    minutes: 5
+    story: You made a commit, and then you see that you're on `main`. You haven't pushed yet.
+    learn: |
+      - A **commit** is a save point. A **branch** is a name that points to one.
+      - `git switch -c NAME` makes a new branch at the place where you are now, and goes there.
+      - `git reset --hard HEAD~1` moves the branch you're on one commit back.
+      - Nothing that's in a commit is lost as long as some branch points to it.
+    steps:
+      - q: What do you do first, so the work can't get lost?
+        choices: ["Make a branch here: `git branch fix`", "`git reset --hard HEAD~1`", Delete the folder and start again]
+        answer: 0
+        why: Now a second name points to your commit. Whatever happens to main, your work is safe.
+        nudge: First give the commit a second name. Then move main.
+      - q: You're still on main. Which command takes main back by one commit?
+        accept: ["git reset --hard (HEAD~1|HEAD\\^|HEAD~|@~1?)"]
+        show: git reset --hard HEAD~1
+        why: main is clean again, and the branch `fix` still has the commit.
+      - q: Why would this be a bad idea after you've pushed main?
+        choices: [Others may already have that commit, Git doesn't allow a reset, The branch fix would disappear]
+        answer: 0
+        why: Once it's shared, you undo it with a new commit (`git revert`), and don't rewrite what others have.
+  - id: secret-commit
+    skill: git
+    title: A password in the last commit
+    minutes: 5
+    story: You pushed a file called `.env` with a real password in it. Ten minutes ago.
+    learn: |
+      - Git keeps the whole history. Removing a file in a new commit leaves it in all the old ones.
+      - Programs search public repositories for passwords all day. Minutes are enough.
+      - `.gitignore` is a list of files that Git should leave alone. It only works for files it doesn't follow yet.
+    steps:
+      - q: What's the very first thing to do?
+        choices: [Change the password where it's used, Remove the file in a new commit, Make the repository private]
+        answer: 0
+        why: Count it as stolen. After that, nothing in the history can hurt you any more.
+        nudge: Which step still helps when someone has already copied it?
+      - q: You delete `.env` and commit. Is the password gone from the repository?
+        choices: ["No, it's in the history", "Yes"]
+        answer: 0
+        why: Anyone can open the commit from before.
+      - q: Which line in `.gitignore` stops this from happening again?
+        accept: ["/?\\.env", "\\.env\\*", "\\*\\.env"]
+        show: .env
+        why: Git won't pick the file up any more when you add everything.
+  - id: script-rm
+    skill: code
+    title: The script that deletes too much
+    minutes: 5
+    story: A cleanup script has run every night for a year. Last night it emptied the wrong folder.
+    learn: |
+      - `$NAME` puts in what's stored under that name. If nothing is stored, it becomes **nothing at all**, without an error.
+      - `rm -rf "$DIR/old"` removes a folder with everything in it.
+      - `set -u` near the top makes a script stop when it uses a name that was never set. `set -e` makes it stop when a command fails.
+    steps:
+      - q: Tap the line with the mistake.
+        lines: |
+          #!/bin/bash
+          BACKUP_DIR=/srv/backup
+          cd "$BACKUP_DIR"
+          rm -rf "$BACKUPDIR/old"
+        answer: 4
+        why: "`BACKUPDIR` isn't `BACKUP_DIR`. It was never set, so the command became `rm -rf /old`."
+        nudge: Compare the names letter by letter.
+      - q: Which line near the top would have stopped the script before anything was removed?
+        choices: ["`set -u`", "`set -x`", "`exit 0`"]
+        answer: 0
+        why: 'It would have said "BACKUPDIR: unbound variable" and stopped.'
+      - q: Explain why "it worked for a year" doesn't prove that a script is safe.
+        explain: [It only ran with the same input and the same folders, The mistake shows when something changes, A safe script checks its values before it removes anything]
+        why: Good scripts expect the day that something's different.
+  - id: python-silent
+    skill: code
+    title: The check that's always happy
+    minutes: 5
+    story: A Python script checks a website every minute. The site was down for an hour, and the script said nothing.
+    learn: |
+      - `try:` runs something that may fail. `except:` says what to do when it does.
+      - `pass` means "do nothing".
+      - Other programs see whether yours failed by its **exit code**. 0 is good, anything else is bad. `sys.exit(1)` ends with 1.
+    steps:
+      - q: Tap the line that hides the problem.
+        lines: |
+          try:
+              answer = fetch("https://shop.example")
+          except Exception:
+              pass
+          print("check finished")
+        answer: 4
+        why: Every failure lands here, and then nothing happens.
+      - q: What should be there?
+        choices: [Print the error and `sys.exit(1)`, Nothing at all, '`print("ok")`']
+        answer: 0
+        why: A person can read the message, and the program that started it sees the exit code.
+      - q: Which exit code means "everything went well"?
+        accept: ["0", "zero"]
+        show: "0"
+        why: There's one way to succeed and many ways to fail, so 0 is success and the rest have a meaning each.
+  - id: docker-port
+    skill: docker
+    title: It runs, but nobody can open it
+    minutes: 5
+    story: A colleague started a website in a container. `docker ps` says that it's up. The browser says no.
+    learn: |
+      - A **container** is a program in its own little world, with its own network.
+      - `docker run -d -p 8080:80 nginx` starts one. `-d` is in the background. `-p OUTSIDE:INSIDE` connects a port of your computer to one in the container.
+      - The web server `nginx` listens on port 80 inside.
+      - Options go **before** the name of the image. What comes after it is handed to the program inside.
+    steps:
+      - q: "Which command is wrong?"
+        choices: ["`docker run -d nginx -p 8080:80`", "`docker run -d -p 8080:80 nginx`", "`docker run -p 8080:80 -d nginx`"]
+        answer: 0
+        why: After the image name, `-p` isn't for Docker any more. nginx gets it as a command, and the port stays closed.
+        nudge: Look at what comes after the name of the image.
+      - q: "A container was started with `-p 80:8080` and nginx. Why doesn't it answer?"
+        choices: [The two ports are the wrong way round, Port 80 doesn't exist, nginx needs two ports]
+        answer: 0
+        why: It sends visitors to port 8080 inside, and nobody listens there.
+      - q: Type the command that runs nginx in the background, and opens it on port 9000 of your computer.
+        accept: ["docker run (-d -p 9000:80|-p 9000:80 -d|-dp 9000:80)( --name [\\w-]+)? nginx(:\\w+)?", "docker run --name [\\w-]+ (-d -p 9000:80|-p 9000:80 -d) nginx"]
+        show: docker run -d -p 9000:80 nginx
+        why: Outside first, inside second, and the image last.
+        nudge: "The shape is: docker run -d -p OUTSIDE:INSIDE IMAGE"
+  - id: dockerfile-slow
+    skill: docker
+    title: Every build takes ten minutes
+    minutes: 5
+    story: A one-letter change in the code, and the build downloads everything again.
+    learn: |
+      - A **Dockerfile** is a recipe. Docker does it line by line, and remembers the result of each line.
+      - When a line, or a file it copies, has changed, Docker does that line again **and everything after it**.
+      - `COPY . .` copies all your files. `COPY requirements.txt .` copies only the list of what has to be installed.
+    steps:
+      - q: Tap the line that makes every change slow.
+        lines: |
+          FROM python:3.13-slim
+          WORKDIR /app
+          COPY . .
+          RUN pip install -r requirements.txt
+          CMD ["python", "app.py"]
+        answer: 3
+        why: Every change in the code changes this line, so the install after it runs again too.
+        nudge: Which line changes whenever any file changes?
+      - q: What's the fix?
+        choices: [Copy only requirements.txt and install first. Then copy the rest, Remove the install line, Build twice]
+        answer: 0
+        why: The install only runs again when the list changes. That's maybe once a month.
+      - q: Explain the rule for the order of lines in a Dockerfile.
+        explain: [Things that rarely change come first, Things that change often come last, Everything after a changed line is done again]
+        why: This one rule saves teams hours every week.
+  - id: crashloop-read
+    skill: k8s
+    level: 2
+    title: It keeps falling over
+    minutes: 6
+    story: You put an app on the cluster. It starts, stops, starts, stops.
+    learn: |
+      - A **pod** is one running copy of your app on a cluster.
+      - `CrashLoopBackOff` means that it starts and ends, and Kubernetes waits a bit longer before each new try.
+      - Three questions: `kubectl get pods` (how is it?), `kubectl describe pod NAME` (what happened?), `kubectl logs NAME --previous` (what did it say before it stopped?).
+      - Exit code 137 often means that it used more memory than it was allowed.
+    steps:
+      - q: You want to read the last words of the copy that crashed. What do you add to `kubectl logs web`?
+        accept: ["(kubectl logs web )?(--previous|-p)"]
+        show: --previous
+        why: Without it you read the new copy, and that hasn't said anything yet.
+      - q: '`describe` shows "Exit Code: 137, Reason: OOMKilled". What was it?'
+        choices: [It went over its memory limit, The image doesn't exist, The port is taken]
+        answer: 0
+        why: OOM stands for "out of memory". Give it more, or find out why it needs so much.
+      - q: And when the log says "DATABASE_URL is not set"?
+        choices: [A setting is missing in the file that describes the pod, The cluster is broken, It needs more memory]
+        answer: 0
+        why: The program starts fine, misses something and leaves. Kubernetes can't know that, so it keeps trying.
+  - id: service-empty
+    skill: k8s
+    level: 2
+    title: The address that leads nowhere
+    minutes: 5
+    story: The pods are running. The Service exists. The site still doesn't answer.
+    learn: |
+      - A **Service** gives pods one steady address. It finds its pods by **label**, a small tag such as `app: web`.
+      - The Service has a `selector`. Every pod with exactly that label belongs to it.
+      - `port` is the port of the Service. `targetPort` is the port your program uses inside the pod.
+    steps:
+      - q: The pods have the label `app=web`, and their program uses port 8080. Tap the line that's wrong.
+        lines: |
+          kind: Service
+          spec:
+            selector:
+              app: website
+            ports:
+              - port: 80
+                targetPort: 8080
+        answer: 4
+        why: No pod has the label `website`, so the Service has nobody to send visitors to.
+        nudge: Compare each value with what you know about the pods.
+      - q: Does Kubernetes give an error for this?
+        choices: ["No, a Service without pods is allowed", "Yes, right away"]
+        answer: 0
+        why: That's why it's so common. `kubectl get endpoints` shows an empty list, and that's your clue.
+      - q: Explain why a Service uses labels and not the addresses of the pods.
+        explain: [Pods come and go, A new pod gets a new address, The label stays the same so the Service always finds them]
+        why: It's the same idea as a phone number that follows you to a new house.
+  - id: yaml-space
+    skill: ci
+    title: Two spaces, one broken pipeline
+    minutes: 5
+    story: You push a small change. The pipeline doesn't even start.
+    learn: |
+      - Pipelines are written in **YAML**. What belongs to what is shown with spaces at the start of the line.
+      - Things on the same level have the same number of spaces. Tabs aren't allowed.
+      - In GitHub Actions, `jobs` holds jobs, a job has `runs-on` and `steps`, and each step starts with a dash.
+    steps:
+      - q: Tap the line that's on the wrong level.
+        lines: |
+          jobs:
+            test:
+              runs-on: ubuntu-latest
+            steps:
+              - run: pytest
+        answer: 4
+        why: "`steps` belongs to the job `test`, so it has to start below `runs-on`. Here it looks like a second job."
+        nudge: Which two lines should start at the same place?
+      - q: How many spaces should come before `steps:`?
+        accept: ["4", "four"]
+        show: "4"
+        why: The same as `runs-on`, because they're both parts of the same job.
+      - q: What's the quickest way to catch this before you push?
+        choices: [Let a checker such as `yamllint` or your editor look at the file, Push and see what happens, Count the spaces by hand]
+        answer: 0
+        why: A mistake costs a second on your own computer, and five minutes in the pipeline.
+  - id: green-but-broken
+    skill: ci
+    level: 2
+    title: Green, and still broken
+    minutes: 6
+    story: The pipeline is green. The website is broken. Both are true.
+    learn: |
+      - A pipeline looks at one thing: the exit code of each command. 0 is green, anything else is red.
+      - `a || b` runs `b` only when `a` fails. `|| true` turns every failure into a success.
+      - A job normally starts right away. `needs: test` makes it wait until the job `test` is green.
+    steps:
+      - q: Tap the line that lets broken code through.
+        lines: |
+          steps:
+            - run: pip install -r requirements.txt
+            - run: pytest || true
+            - run: docker build -t shop .
+        answer: 3
+        why: The tests can fail as much as they like. `true` always succeeds, so the step is green.
+      - q: Somebody removes `|| true`. The job `deploy` still ships broken code, at the same time as the tests. What's missing?
+        accept: ["(add )?needs:? ?(\\[? ?test ?\\]?)?"]
+        show: "needs: test"
+        why: Without it, both jobs start together and the deploy doesn't wait for an answer.
+        nudge: One word makes a job wait for another. It's in the explanation above.
+      - q: Explain why a pipeline that's always green is worse than having none.
+        explain: [People trust it and stop checking, It hides real failures, A check only has value if it can fail]
+        why: So try it out once. Break something on purpose, and see it turn red.
+  - id: cloud-bill
+    skill: cloud
+    title: The bill nobody expected
+    minutes: 5
+    story: A test for one afternoon. At the end of the month there's a bill of 190 dollars.
+    learn: |
+      - In the cloud you rent. You pay by the hour for what's **switched on**, whether you use it or not.
+      - A month has about 730 hours.
+      - Disks and fixed addresses cost money too, even when the server they belong to is off.
+    steps:
+      - q: A server costs 0.10 dollars an hour. What does it cost if you leave it on for a month? (whole dollars)
+        accept: ["\\$? ?73(\\.0+)?( ?dollars?| ?\\$)?"]
+        show: "73"
+        why: 0.10 times 730 hours. Small prices per hour are how it gets expensive.
+      - q: You switch the server off, but you don't remove it. What do you still pay for?
+        choices: [Its disk, Nothing, The full price]
+        answer: 0
+        why: Your data is still kept for you, and that costs money.
+      - q: What's the best protection against a surprise?
+        choices: [Set up an alert on the amount, Look at the bill every year, Only use large servers]
+        answer: 0
+        why: It takes two minutes, and you hear about it on day two instead of day thirty.
+  - id: iam-star
+    skill: cloud
+    level: 2
+    title: One star too many
+    minutes: 5
+    story: A backup program only has to put files in one storage folder. Its policy is four lines long.
+    learn: |
+      - A **policy** says what a program may do (`Action`) and with what (`Resource`).
+      - A star `*` means everything. `s3:*` is every action on storage. `Resource` `*` is everything the company owns.
+      - **Least privilege** means that it gets exactly what it needs, and no more.
+    steps:
+      - q: Tap the line that gives far too much.
+        lines: |
+          Effect: Allow
+          Action: s3:PutObject
+          Resource: "*"
+        answer: 3
+        why: It may only write, that part is fine. But it may write to every storage folder there is.
+      - q: What should be there?
+        choices: [Only the backup folder, Nothing, Two stars]
+        answer: 0
+        why: If someone steals this program's key, they can reach one folder and not the whole company.
+      - q: Explain least privilege with an example from a house.
+        explain: [Everyone gets only the keys they need, A cleaner doesn't need the key to the safe, If a key is stolen the damage stays small]
+        why: The idea is the same for people, programs and keys.
+  - id: twice-the-same
+    skill: iac
+    title: Run it twice
+    minutes: 5
+    story: A setup script worked perfectly on Monday. On Tuesday someone ran it again.
+    learn: |
+      - **Infrastructure as code** means that you write in a file how a server should be, and a tool makes it so.
+      - It should be **idempotent**. That means doing it twice has the same result as doing it once.
+      - `>>` adds a line to a file, every time. `mkdir -p` makes a folder, or does nothing if it's there.
+    steps:
+      - q: Tap the line that does damage the second time.
+        lines: |
+          mkdir -p /srv/app
+          cp app.conf /srv/app/app.conf
+          echo "10.0.0.5 db" >> /etc/hosts
+        answer: 3
+        why: Each run adds the same line again. After ten runs, it's there ten times.
+        nudge: Two of these end up the same, however often you run them.
+      - q: What's the word for "twice gives the same result as once"?
+        accept: ["(?i)idempoten(t|ce|cy)"]
+        show: idempotent
+        why: You'll hear it in every interview about Ansible or Terraform.
+      - q: You run a good playbook a second time, and nobody touched the server. What should it report?
+        choices: [Nothing changed, Everything changed, An error]
+        answer: 0
+        why: "`changed=0` is the best line it can print."
+  - id: drift
+    skill: iac
+    level: 2
+    title: Somebody fixed it by hand
+    minutes: 5
+    story: At night a colleague opened a port by hand to fix a problem. In the morning your tool wants to close it.
+    learn: |
+      - Tools like Terraform and OpenTofu compare three things. Your files, what they made last time, and what's really there.
+      - When the real thing isn't what the files say, that's called **drift**.
+      - `plan` only shows what would change. `apply` does it.
+    steps:
+      - q: Which command is safe to run to see what's going on?
+        accept: ["((tofu|terraform) )?plan"]
+        show: plan
+        why: It looks and tells, and changes nothing.
+      - q: The port really has to stay open. What's the right way?
+        choices: [Put it in the files and apply, Never run the tool again, Open it by hand after every apply]
+        answer: 0
+        why: Then the files tell the truth again, and everyone can see why it's open.
+      - q: What would happen with `apply`, if you changed nothing in the files?
+        choices: [The port is closed again, Nothing, The server is removed]
+        answer: 0
+        why: The files don't mention the port, so the tool puts everything back to how it's written.
+  - id: alarm-fatigue
+    skill: observe
+    title: Forty alarms a night
+    minutes: 5
+    story: The phone buzzes forty times a night. Last night the forty-first was real, and nobody looked.
+    learn: |
+      - An alarm should mean that **someone has to do something now**.
+      - Look at what users notice (is it slow, does it fail?) before you look at the machine (how busy is it?).
+      - Waiting a little, such as "for 5 minutes", keeps out the short peaks that go away by themselves.
+    steps:
+      - q: Which of these should wake someone up?
+        choices: [5% of visitors get an error for ten minutes, A processor was at 90% for a few seconds, A backup took two minutes longer]
+        answer: 0
+        why: People are hurt by it now, and it doesn't go away by itself.
+      - q: "The disk will be full in six days. What's the best way to tell someone?"
+        choices: [A message for the next working day, A call at night, Nothing]
+        answer: 0
+        why: It needs work, but not now. Save the phone for what can't wait.
+      - q: Explain why too many alarms are dangerous.
+        explain: [People get used to them and stop looking, The real one is lost between the others, Each alarm should ask for an action]
+        why: It has a name, alarm fatigue, and it has been part of some very large outages.
+  - id: nines
+    skill: observe
+    level: 2
+    title: How much is 99.9 percent?
+    minutes: 5
+    story: '"We promise 99.9 percent." It sounds like always. How much is it really?'
+    learn: |
+      - An **SLO** is a goal for how well a service works, such as "99.9% of the time".
+      - The rest is your **error budget**, the time it may be down. For 99.9% that's 0.1%.
+      - A month of 30 days has 43,200 minutes.
+    steps:
+      - q: How many minutes a month may it be down at 99.9%? (about, a whole number)
+        accept: ["4[23](\\.\\d+)?( ?min(utes)?)?"]
+        show: "43"
+        why: 0.1% of 43,200 is 43.2 minutes. That's one bad update.
+        nudge: 0.1 percent is a thousandth. Divide 43,200 by 1,000.
+      - q: And at 99.99%?
+        choices: [About 4 minutes, About 40 minutes, About 20 minutes]
+        answer: 0
+        why: Each extra nine makes it ten times smaller. Four minutes is less than it takes to wake up.
+      - q: The budget for this month is used up. What does a good team do?
+        choices: [Fix what makes it fail before it ships new things, Ship faster, Change the goal quietly]
+        answer: 0
+        why: That's what the budget is for. It settles the argument between "new" and "stable" with a number.
+  - id: key-perms
+    skill: security
+    title: The key that won't open
+    minutes: 5
+    story: You copied your SSH key to a new laptop. Now it says "UNPROTECTED PRIVATE KEY FILE!" and refuses.
+    learn: |
+      - An SSH key comes in two parts. The **private** one stays with you. The **public** one ends in `.pub` and may go to any server.
+      - SSH refuses a private key that other people on the computer can read.
+      - As a number, `600` means that the owner can read and change it, and nobody else can do anything.
+    steps:
+      - q: Which command fixes it?
+        accept: ["chmod (0?600|0?400|go=|go-rwx|u=rw,go=) ~/\\.ssh/id_ed25519"]
+        show: chmod 600 ~/.ssh/id_ed25519
+        why: Now only you can read it, and SSH is happy.
+        nudge: The file is ~/.ssh/id_ed25519. The command that changes rights is chmod.
+      - q: A colleague needs access for you on a server and asks for your key. What do you send?
+        choices: [The file that ends in .pub, The file without an ending, Both]
+        answer: 0
+        why: The public part is like a lock that only your key opens. Everyone may have the lock.
+      - q: Explain why SSH is right to refuse a key that others can read.
+        explain: [Whoever reads the private key can log in as you, Others on the same computer could copy it, Refusing makes you notice before it's abused]
+        why: An error message that protects you is a good error message.
+  - id: phish-token
+    skill: security
+    level: 2
+    title: A token in the log
+    minutes: 5
+    story: A pipeline prints everything it does. Somewhere in its log is a key that opens your registry.
+    learn: |
+      - A **token** is a password for programs.
+      - Logs are read, copied and kept by many people and tools. What's printed once stays.
+      - Pipelines have a place for secrets. From there they're handed over, and hidden in the log when they'd show up.
+    steps:
+      - q: Tap the line that leaks the token.
+        lines: |
+          set -e
+          docker login -u bot --password-stdin < token.txt
+          echo "using token $(cat token.txt)"
+          docker push registry.example/shop:1.4
+        answer: 3
+        why: It writes the token into the log, in plain sight.
+      - q: The line is gone now. Are you done?
+        choices: ["No, the token has to be replaced", "Yes"]
+        answer: 0
+        why: It's still in the old log. Only a new token makes the old one worthless.
+      - q: Why does line 2 read the token from a file, and not from the command itself?
+        choices: [Everyone on the machine can see the commands that run, It's faster, Docker can't read a token otherwise]
+        answer: 0
+        why: A list of processes shows every argument. What comes in through `<` isn't in it.
+  - id: backup-proof
+    skill: arch
+    title: The backup everyone trusted
+    minutes: 5
+    story: '"We have backups, every night, for two years." Nobody ever put one back.'
+    learn: |
+      - A backup is a copy for the day that something goes wrong. A **restore** is putting it back.
+      - The rule 3-2-1 says three copies, on two kinds of storage, and one in another place.
+      - **RPO** is how much work you can lose, and it follows from how often you copy. **RTO** is how long it takes until you're back.
+    steps:
+      - q: What's the only real proof that a backup works?
+        choices: [A restore that you've tried, A green light every night, A large file]
+        answer: 0
+        why: A green light says that the copy ran. Only a restore says that it's good.
+      - q: You copy once a day, at midnight. The disk breaks at 11 in the evening. How many hours of work are gone?
+        accept: ["(about |~)?2[34]( ?h(ours?)?)?"]
+        show: "23"
+        why: Everything since midnight. If that's too much, you have to copy more often.
+      - q: All three copies are in the same house, on two kinds of disk. What's missing?
+        choices: [One copy in another place, A fourth copy, Faster disks]
+        answer: 0
+        why: Fire, water and thieves don't count your copies.
+  - id: one-big-server
+    skill: arch
+    level: 2
+    title: Where does it break first?
+    minutes: 6
+    story: 'A shop runs on one server: the website, the database and the pictures. It has become busy, and the owner asks for advice.'
+    learn: |
+      - A **single point of failure** is a part that takes everything down when it breaks.
+      - Programs that **don't remember** anything between two requests can easily run twice. Databases remember, so two of them is harder.
+      - A **load balancer** stands in front and shares the visitors out.
+    steps:
+      - q: Which part is the easiest to run twice?
+        choices: [The website, The database, Both the same]
+        answer: 0
+        why: It keeps nothing for itself, so it doesn't matter which copy answers you.
+      - q: There are two web servers now, and still one database. What's the single point of failure?
+        accept: ["(?i)(the )?(data ?base|db)( server)?"]
+        show: the database
+        why: Two websites with no data can only say sorry twice.
+      - q: Explain to the owner, without technical words, why a second server helps.
+        explain: [If one stops the other carries on, Both share the work on a busy day, You can update one while the other keeps going]
+        why: Being able to say this to someone who pays for it is half of the job.

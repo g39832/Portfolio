@@ -69,6 +69,8 @@ for h in c["homework"]:
     if want(h["id"]): group(f"homework {h['id']}", h.get("setup", ""), h["tasks"])
 for e in c["exams"]:
     if want(e["id"]): group(f"exam {e['id']}", e["practical"]["setup"], e["practical"]["tasks"], {"SEED": a.seed})
+for b in c["bosses"]:
+    if want(b["id"]): group(f"boss {b['id']}", b["setup"], b["tasks"], {"SEED": a.seed})
 if want("project"): group("project", c["project"].get("setup", ""), c["project"]["tasks"])
 if not a.keep: subprocess.run(["docker", "rm", "-f", a.name], capture_output=True); subprocess.run(["docker", "volume", "rm", a.name + "-home"], capture_output=True)
 print(f"\n{n} tasks, {len(bad)} problems, {time.time() - t0:.0f}s"); [print(" -", b) for b in bad]

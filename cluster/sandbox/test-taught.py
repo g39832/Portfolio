@@ -217,6 +217,7 @@ def main():
     late = {}
     for h in c["homework"]: late.setdefault(h["after"], []).append((f"homework {h['id']}", h["tasks"]))
     for e in c["exams"]: late.setdefault(e["after"], []).append((f"exam {e['id']}", e["practical"]["tasks"]))
+    for b in c["bosses"]: late.setdefault(b["after"], []).append((f"boss {b['id']}", b["tasks"]))
     late.setdefault(c["modules"][-1]["id"], []).append(("project", c["project"]["tasks"]))
     for m in c["modules"]:
         mod = m["id"]

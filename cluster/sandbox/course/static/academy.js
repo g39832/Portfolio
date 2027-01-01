@@ -77,7 +77,7 @@
       <dl class="words card"><div><dt>Studied</dt><dd>You watched, read and passed the quizzes.</dd></div><div><dt>Practiced</dt><dd>You did every lab, and the server checked it.</dd></div>
         <div><dt>Mastered</dt><dd>A week or more after the module test, you proved it again with no hints.</dd></div><div><dt>Remembered</dt><dd>Quick study items you still knew after more than two weeks.</dd></div></dl>
       ${ids.map((c) => { const s = A.courses[c], m = qs[c].memory, now = Date.now() / 1000;
-        return `<h2>${e(s.code)} ${e(s.title)}</h2><p class="muted">${s.passed ? `Passed with ${s.letter}${s.tested_out ? ", by testing out" : ""} · ${s.credits} credits` : `Not passed yet · ${s.credits} credits`}${s.now == null ? "" : ` · grade so far ${Math.round(s.now)}% (${s.letter_now})`}</p>
+        return `<h2>${e(s.code)} ${e(s.title)}</h2><p class="muted">${s.passed ? `Passed with ${s.letter}${s.tested_out ? ", by testing out" : ""} · ${s.credits} credits` : `Not passed yet · ${s.credits} credits`}${s.now == null ? "" : ` · grade so far ${Math.round(s.now)}% (${s.letter_now})`}${(() => { const bs = D.state().game.bosses.filter((b) => b.course === c); return bs.length ? ` · <a href="#/bosses">${bs.filter((b) => b.beaten).length} of ${bs.length} bosses beaten</a>` : ""; })()}</p>
         <div class="tbl"><table class="arec"><thead><tr><th>Module</th><th>Studied</th><th>Practiced</th><th>Mastered</th><th>Remembered</th></tr></thead><tbody>
         ${s.modules.map((x) => `<tr><td><a href="#/course/${c}/modules">${e(x.title)}</a></td><td>${tick(x.studied)}</td><td>${tick(x.practiced)}</td>
           <td>${x.mastered ? `<b class="ayes">${day(x.mastered)}</b>` : x.mastery_from ? (x.mastery_from <= now ? `<a href="#/test/${c}/mastery/${x.id}">Take the check</a>` : `<span class="muted">Opens ${day(x.mastery_from)}</span>`) : '<span class="muted">Not yet</span>'}</td>
@@ -88,20 +88,21 @@
   // ---------- every lesson, and what's done ----------
   /* A video you've gone past is skipped, not in the way (the server's _left has the same rule). */
   const left = (p) => PARTS.filter(([k]) => !p.includes(k) && !(k === "watch" && ["read", "do", "prove"].some((z) => p.includes(z))));
+  const key_ = (c, id) => `${c}/${id}`;
   const partFor = (p) => (left(p)[0] || PARTS.find(([k]) => !p.includes(k)) || PARTS[0])[0];
   const lessonList = (c, co, st, all) => {
     const nx = st.next, lessons = co.modules.flatMap((m) => m.lessons), has = (l) => st.parts[l.id] || [];
     const skipped = lessons.filter((l) => has(l).length && !has(l).includes("watch") && !left(has(l)).some(([k]) => k === "watch"));
     const row = (l) => { const p = has(l), todo = left(p), here = nx && nx.kind === "lesson" && nx.ref === l.id, full = p.length === PARTS.length;
       const word = full ? "Done" : !todo.length ? "Done, video left" : p.length ? `Left: ${PARTS.filter(([k]) => !p.includes(k)).map(([, n]) => n).join(", ")}` : "Not started";
-      return `<li class="${here ? "here" : ""}"><a href="${here ? hrefOf(c, nx) : `#/a/${c}/${l.id}`}"><span><b>${e(l.title)}</b><small class="muted">${here ? "<strong>You're here</strong> · " : ""}${l.minutes} min · ${plural(l.watch.length, "video")} · ${plural(l.tasks, "lab task")}</small></span>
+      return `<li class="${here ? "here" : ""}"><a href="${here ? hrefOf(c, nx) : `#/a/${c}/${l.id}`}"><span><b>${e(l.title)}</b><small class="muted">${here ? "<strong>You're here</strong> · " : ""}<span data-find>${e(window.Career.name(key_(c, l.id), ""))}</span> · ${l.minutes} min · ${window.Career.xpWord(key_(c, l.id))}</small></span>
         <span class="astat"><span class="${todo.length ? "muted" : "ayes"}">${word}</span><span class="adots" aria-hidden="true">${PARTS.map(([k]) => `<i class="${p.includes(k) ? "on" : ""}"></i>`).join("")}</span></span></a></li>`; };
     return `${skipped.length ? `<details class="amod askip"><summary><b>Videos to catch up on</b><span class="muted">${skipped.length}</span></summary><p class="muted">You skipped these. They don't hold you back, so watch them whenever you like.</p>
         <ul class="alessons">${skipped.map((l) => `<li><a href="#/a/${c}/${l.id}/watch"><span><b>${e(l.title)}</b><small class="muted">${l.watch.map((v) => e(v.title)).join(" · ")}</small></span><span class="muted">Watch</span></a></li>`).join("")}</ul></details>` : ""}
       ${co.modules.map((m, i) => { const ms = st.modules[m.id], ok = m.lessons.filter((l) => has(l).length && !left(has(l)).length).length;
         return `<details class="amod" ${all || (nx && m.title === nx.module) ? "open" : ""}><summary><span class="mono muted">${i + 1}</span><b>${e(m.title)}</b><span class="${ok === ms.of ? "ayes" : "muted"}">${ok} of ${ms.of} done${ms.test ? " · test passed" : ""}${ms.mastered ? " · mastered" : ""}</span></summary>
           <p>${t(m.about || "")}</p><ul class="alessons">${m.lessons.map(row).join("")}
-          <li><a href="#/test/${c}/test/${m.id}"><span><b>Module test</b><small class="muted">10 questions, 80% to pass</small></span><span class="${ms.test ? "ayes" : "muted"}">${ms.test ? "Passed" : "Not taken"}</span></a></li></ul></details>`; }).join("")}`;
+          <li><a href="#/test/${c}/test/${m.id}"><span><b>Module test</b><small class="muted">10 questions, 80% to pass</small></span><span class="${ms.test ? "ayes" : "muted"}">${ms.test ? "Passed" : "Not taken"}</span></a></li>${window.Career.bossRow(c, m.id)}</ul></details>`; }).join("")}`;
   };
 
   /* The lesson finder: search, this course's lessons, and the topic lessons. The Lessons page shows it, and every
@@ -117,7 +118,7 @@
     const find = (q) => {
       q = q.trim().toLowerCase(); show(!!q); let hits = 0;
       groups.forEach((d, k) => { const name = $("summary b", d).textContent.toLowerCase().includes(q); let n = 0;
-        $$("li", d).forEach((li) => { const ok = !q || name || $("b", li).textContent.toLowerCase().includes(q); li.hidden = !ok; if (ok) n++; });
+        $$("li", d).forEach((li) => { const ok = !q || name || `${$("b", li).textContent} ${($("[data-find]", li) || { textContent: "" }).textContent}`.toLowerCase().includes(q); li.hidden = !ok; if (ok) n++; });
         d.hidden = !!q && (!n || d.classList.contains("askip")); d.open = q ? !d.hidden : was[k]; if (!d.hidden) hits += n; });
       $("[data-none]", box).hidden = !q || hits > 0;
     };
@@ -144,7 +145,7 @@
       <p><a href="#/course/${c}/work">Homework and exams</a> · <a href="#/course/${c}/grades">Grades</a> · <a href="#/program">The whole program</a></p>`;
     wireFinder(view(), pane);
   };
-  const nextCard = (c, nx) => nx ? `<a class="anext" href="${hrefOf(c, nx)}"><span><small>${nx.kind === "lesson" && nx.started ? "Carry on" : "Next"} · ${e(nx.module)}</small><b>${e(nx.title)}</b></span><span class="btn">${nx.kind === "lesson" ? (nx.started ? "Carry on" : "Start") : "Open"}</span></a>` : "";
+  const nextCard = (c, nx) => nx ? `<a class="anext" href="${hrefOf(c, nx)}"><span><small>${nx.kind === "lesson" ? `${nx.started ? "Carry on" : "Next mission"} · ${e(nx.title)}` : `Next · ${e(nx.module)}`}</small><b>${e(nx.kind === "lesson" ? window.Career.name(key_(c, nx.ref), nx.title) : nx.title)}</b>${nx.kind === "lesson" ? `<span class="muted">${window.Career.xpWord(key_(c, nx.ref))}</span>` : ""}</span><span class="btn">${nx.kind === "lesson" ? (nx.started ? "Carry on" : "Start") : "Open"}</span></a>` : "";
 
   // ---------- every course on one page: click one, and its lessons show ----------
   const coursesPage = async () => {
@@ -197,6 +198,7 @@
       const after = (id) => `after ${e(mod(id).title)}`;
       body = `<p>Nothing here has a date. Each one fits after the module that's named.</p>
         <h2>Homework</h2><ul class="alessons">${co.homework.map((h) => { const n = h.tasks.filter((x) => st.tasks[`h:${h.id}#${x.id}`]).length; return row(`#/hw/${c}/${h.id}`, h.title, `${after(h.after)} · about ${h.minutes} min`, `${n}/${h.tasks.length}`); }).join("")}</ul>
+        ${co.bosses.length ? `<h2>Boss challenges</h2><p class="muted">They don't change your grade. They're on your record, and they raise your rank.</p><ul class="alessons">${co.bosses.map((b) => window.Career.bossRow(c, b.after)).join("")}</ul>` : ""}
         <h2>Lab reports</h2><ul class="alessons">${co.reports.map((r) => row(`#/report/${c}/${r.id}`, r.title, `${after(r.after)} · at least ${r.words} words`, (st.reports[r.id] || {}).handed ? "Handed in" : (st.reports[r.id] || {}).text ? "Draft" : "")).join("")}</ul>
         <h2>Exams</h2><ul class="alessons">${co.exams.map((x) => { const b = best("exam", x.id); return row(`#/test/${c}/exam/${x.id}`, x.title, `${after(x.after)} · ${x.minutes} min · ${x.questions} questions and ${x.goals} goals`, b >= 0 ? `Best ${pct(b)}` : ""); }).join("")}</ul>
         <h2>Final project</h2><ul class="alessons">${row(`#/project/${c}`, co.project.title, "at the end of the course", `${co.project.tasks.filter((x) => st.tasks[`p#${x.id}`]).length}/${co.project.tasks.length}`)}</ul>`;
@@ -223,9 +225,9 @@
     const at = all.findIndex((z) => z.id === id), hop = (l2, word) => l2 ? `<a href="#/a/${c}/${l2.id}" title="${e(l2.title)}">${word}</a>` : `<span class="muted">${word}</span>`;
     view().innerHTML = `<nav class="abar only" aria-label="Lessons"><button type="button" class="btn ghost small" data-all>All lessons</button><span class="muted">Lesson ${at + 1} of ${all.length}</span><span class="ahop">${hop(all[at - 1], "Previous")}${hop(all[at + 1], "Next")}</span></nav>
       <p class="muted fine amodname">${e(m.title)}</p>
-      <h1 class="page-title alt">${e(l.title)}</h1>
+      ${window.Career.brief(key_(c, id), l.title, l.minutes, plural(l.lab.tasks.length, "lab task"))}
       <nav class="aparts" aria-label="Parts of this lesson">${PARTS.map(([k, n]) => `<a href="#/a/${c}/${id}/${k}" ${k === part ? 'aria-current="step"' : ""} class="${have.includes(k) ? "done" : ""}">${n}${have.includes(k) ? "<span> done</span>" : ""}</a>`).join("")}</nav>
-      <p class="muted fine aabout">Part ${i + 1} of 5: ${PART_ABOUT[part]}</p><div id="apart"></div>`;
+      <p class="muted fine aabout">Part ${i + 1} of 5: ${PART_ABOUT[part]} · ${part === "do" ? D.course().rates.lab * l.lab.tasks.length : D.course().rates[part === "prove" ? "quiz" : "part"]} XP</p><div id="apart"></div>`;
     const x = { c, id, l, st, co, m, have, box: $("#apart"), part, next: PARTS[i + 1] && PARTS[i + 1][0], after: all[all.findIndex((z) => z.id === id) + 1] };
     ({ start: partStart, watch: partWatch, read: partRead, do: partDo, prove: partProve })[part](x);
   };
@@ -317,9 +319,10 @@
   const partProve = (x) => {
     const nx = x.after, had = x.have.includes("prove");
     x.box.innerHTML = `${had ? `<p class="anote ok">You passed this quiz. You can take it again.</p>` : ""}<form id="aquiz"><p>${x.l.quiz.length} questions. 80% passes, and you can try as often as you like.</p>${x.l.quiz.map(qHtml).join("")}<div class="row"><button class="btn">Check my answers</button><span class="result" role="status"></span></div></form>
-      <div class="adone" ${had ? "" : "hidden"}><p class="walk-label">Remember</p><ul class="alist">${x.l.remember.map((r) => `<li>${t(r)}</li>`).join("")}</ul><div class="row" data-fin></div></div>`;
+      <div class="adone" ${had ? "" : "hidden"}><div data-complete></div><p class="walk-label">Remember</p><ul class="alist">${x.l.remember.map((r) => `<li>${t(r)}</li>`).join("")}</ul><div class="row" data-fin></div></div>`;
     const fin = async () => { const s = (await stateOf(x.c)), n = s.next, p = s.parts[x.id] || [], miss = left(p)[0], vid = !miss && !p.includes("watch");
-      $("[data-fin]", x.box).innerHTML = miss ? `<a class="btn" href="#/a/${x.c}/${x.id}/${miss[0]}">Still open here: ${miss[1]}</a>` : n ? `<a class="btn" href="${hrefOf(x.c, n)}">Next: ${e(n.title)}</a>` : `<a class="btn" href="#/course/${x.c}/grades">See your grades</a>`;
+      $("[data-complete]", x.box).innerHTML = miss ? "" : window.Career.complete(key_(x.c, x.id));
+      $("[data-fin]", x.box).innerHTML = miss ? `<a class="btn" href="#/a/${x.c}/${x.id}/${miss[0]}">Still open here: ${miss[1]}</a>` : n ? `<a class="btn" href="${hrefOf(x.c, n)}">${n.kind === "lesson" ? `Next mission: ${e(window.Career.name(key_(x.c, n.ref), n.title))}` : `Next: ${e(n.title)}`}</a>` : `<a class="btn" href="#/course/${x.c}/grades">See your grades</a>`;
       if (vid) $("[data-fin]", x.box).insertAdjacentHTML("beforeend", `<a class="btn ghost" href="#/a/${x.c}/${x.id}/watch">Watch the video you skipped</a>`);
       if (miss && nx) $("[data-fin]", x.box).insertAdjacentHTML("beforeend", `<a class="btn ghost" href="#/a/${x.c}/${nx.id}">Next lesson</a>`); };
     if (had) fin();
@@ -376,16 +379,16 @@
   // ---------- tests and exams ----------
   const testIntro = async (c, kind, ref) => {
     page("program");
-    const [co, st] = await Promise.all([course(c), stateOf(c)]), m = co.modules.find((z) => z.id === ref), x = co.exams.find((z) => z.id === ref);
-    if (kind === "exam" ? !x : !m || !["test", "mastery"].includes(kind)) return D.notFound();
-    const title = kind === "exam" ? x.title : `${kind === "test" ? "Module test" : "Mastery check"}: ${m.title}`, old = st.attempts.filter((a) => a.kind === kind && a.ref === ref && a.submitted);
+    const [co, st] = await Promise.all([course(c), stateOf(c)]), m = co.modules.find((z) => z.id === ref), x = co.exams.find((z) => z.id === ref), bo = kind === "boss" && co.bosses.find((z) => z.id === ref);
+    if (kind === "boss" ? !bo : kind === "exam" ? !x : !m || !["test", "mastery"].includes(kind)) return D.notFound();
+    const title = bo ? bo.title : kind === "exam" ? x.title : `${kind === "test" ? "Module test" : "Mastery check"}: ${m.title}`, old = st.attempts.filter((a) => a.kind === kind && a.ref === ref && a.submitted);
     const open = st.attempts.find((a) => a.kind === kind && a.ref === ref && !a.submitted && (!a.due || a.due + 120 > st.now)), ms = kind === "mastery" && st.modules[ref], wait = ms && (!ms.mastery_from || ms.mastery_from > st.now);
-    const facts = kind === "exam" ? [`${x.questions} questions, and ${x.goals} goals on your server`, `${x.minutes} minutes. The clock keeps running if you close the page`, `${Math.round(x.pass * 100)}% to pass. Questions count 60%, goals 40%`, "You can take it again, with other questions and values. Your best result counts"]
+    const facts = bo ? [`${plural(bo.goals.length, "goal")} on your server. Each is worth the same, and you need all of them`, "No hints and no steps. But a check tells you what it still sees wrong", `No time limit. It takes about ${bo.minutes} minutes`, `${D.course().rates.boss} XP, and it counts for your rank. Your grade stays as it is`, "Every try has new values, so you can do it again"] : kind === "exam" ? [`${x.questions} questions, and ${x.goals} goals on your server`, `${x.minutes} minutes. The clock keeps running if you close the page`, `${Math.round(x.pass * 100)}% to pass. Questions count 60%, goals 40%`, "You can take it again, with other questions and values. Your best result counts"]
       : kind === "test" ? ["7 questions on this module, and 3 on earlier ones", "No time limit", "80% to pass. Each try has new questions"] : ["6 questions, and one task on your server", "No hints", "You need 80%, and the task has to work"];
-    const about = kind === "exam" ? x.about : kind === "test" ? "A look back at the whole module, before you go on." : "You passed the test a while ago. This shows whether it stayed.";
-    view().innerHTML = `${crumbs([co.title, `#/course/${c}`], [kind === "exam" ? "Exams" : "Lessons", `#/course/${c}/${kind === "exam" ? "work" : "modules"}`], [title])}<h1 class="page-title alt">${e(title)}</h1><div class="prose">${md(about)}</div><ul class="alist">${facts.map((z) => `<li>${z}</li>`).join("")}</ul>
+    const about = bo ? bo.about : kind === "exam" ? x.about : kind === "test" ? "A look back at the whole module, before you go on." : "You passed the test a while ago. This shows whether it stayed.";
+    view().innerHTML = `${crumbs([co.title, `#/course/${c}`], [bo ? "Bosses" : kind === "exam" ? "Exams" : "Lessons", bo ? "#/bosses" : `#/course/${c}/${kind === "exam" ? "work" : "modules"}`], [title])}${bo ? `<p class="eyebrow">Boss of act ${co.bosses.indexOf(bo) + 1}: ${e(bo.act)}</p>` : ""}<h1 class="page-title alt">${e(title)}</h1><div class="prose">${md(about)}</div>${bo ? `<h2>The goals</h2><ol class="alist">${bo.goals.map((z) => `<li>${t(z)}</li>`).join("")}</ol><h2>How it works</h2>` : ""}<ul class="alist">${facts.map((z) => `<li>${z}</li>`).join("")}</ul>
       ${wait ? `<p class="anote">${ms.mastery_from ? `This opens on ${day(ms.mastery_from)}. The wait is the point: it shows what stayed.` : "Pass the module test first. This opens a week later."}</p>` : `<div class="row"><button type="button" class="btn" id="abegin">${open ? "Carry on" : old.length ? "Take it again" : "Begin"}</button><span class="result" role="status"></span></div>`}
-      ${kind === "exam" && !open ? '<p class="muted fine">The goals need a terminal, so take exams at a computer.</p>' : ""}
+      ${bo && !open ? '<p class="muted fine">You need a terminal for this, so do it at a computer.</p>' : ""}${kind === "exam" && !open ? '<p class="muted fine">The goals need a terminal, so take exams at a computer.</p>' : ""}
       ${old.length ? `<h2>Earlier tries</h2><ul class="alessons">${old.slice().reverse().map((a) => `<li><a href="#/attempt/${a.id}"><span><b>${pct(a.score)}</b><small class="muted">${day(a.submitted)}</small></span><span class="muted">Look at it</span></a></li>`).join("")}</ul>` : ""}`;
     const b = $("#abegin"); if (b) b.addEventListener("click", async () => { const out = $(".result"); b.disabled = true; out.textContent = kind === "test" ? "" : "Getting your server ready…"; try { const r = await D.api("academy-begin", { course: c, kind, ref }); if (r.error) { out.className = "result bad"; out.textContent = r.error; b.disabled = false; return; } location.hash = `#/attempt/${r.id}`; } catch (_) { b.disabled = false; out.textContent = ""; fail(); } });
   };
@@ -396,24 +399,25 @@
     if (a.submitted) {
       try { localStorage.removeItem(key); } catch (_) {}
       const d = a.detail || {}, ok = a.score >= a.pass;
-      view().innerHTML = `${crumbs([co.title, `#/course/${a.course}`], [a.title])}<h1 class="page-title alt">${pct(a.score)}. ${ok ? "Passed." : "Not this time."}</h1>
-        <p class="sub">${e(a.title)} · ${day(a.submitted)} · you need ${pct(a.pass)}${d.practical == null ? "" : ` · questions ${pct(d.written)}, goals ${pct(d.practical)}`}</p>
+      view().innerHTML = `${crumbs([co.title, `#/course/${a.course}`], [a.title])}<h1 class="page-title alt">${a.kind === "boss" ? (ok ? "Boss beaten." : `${a.goals.filter((g) => g.done).length} of ${a.goals.length} goals. Not this time.`) : `${pct(a.score)}. ${ok ? "Passed." : "Not this time."}`}</h1>
+        <p class="sub">${e(a.title)} · ${day(a.submitted)} · ${a.kind === "boss" ? `took ${mins(a.submitted - a.started)}` : `you need ${pct(a.pass)}`}${d.practical == null || a.kind === "boss" ? "" : ` · questions ${pct(d.written)}, goals ${pct(d.practical)}`}</p>
         ${d.late ? '<p class="anote">This was handed in after the time was up, so it counts as zero. You can take it again.</p>' : ""}
-        ${a.goals.length ? `<h2>Goals</h2><ul class="alessons">${a.goals.map((g) => `<li><span class="arow"><b>${t(g.title)}</b><span class="${g.done ? "ayes" : "muted"}">${g.done ? "Met" : "Not met"}</span></span></li>`).join("")}</ul>` : ""}
-        <h2>Questions</h2><p class="muted">The ones you missed will also come back in quick study.</p><div id="aform">${a.questions.map(qHtml).join("")}</div>
+        ${a.goals.length ? `<h2>Goals</h2><ul class="alessons">${a.goals.map((g) => `<li><span class="arow"><b>${t(g.title)}</b><span class="${g.done ? "ayes" : "muted"}">${g.done ? "Met" : "Not met"}</span></span>${g.why ? `<p class="muted">${t(g.why)}</p>` : ""}</li>`).join("")}</ul>` : ""}
+        ${a.questions.length ? '<h2>Questions</h2><p class="muted">The ones you missed will also come back in quick study.</p>' : ""}<div id="aform">${a.questions.map(qHtml).join("")}</div>
         <div class="row"><a class="btn" href="#/course/${a.course}">Back to the course</a><a class="btn ghost" href="#/test/${a.course}/${a.kind}/${a.ref}">Take it again</a></div>`;
       putAnswers($("#aform"), a.answers); showResults($("#aform"), a.results); locked($("#aform")); return;
     }
     view().innerHTML = `<div class="aclock"><b>${e(a.title)}</b>${a.due ? '<span id="aleft" role="timer"></span>' : ""}</div>
-      ${a.goals.length ? `<h2>Goals on your server</h2><p class="muted">Work in the terminal. A check only says met or not met.</p>${a.goals.map((g, i) => `<div class="card task ${g.done ? "done" : ""}" data-g="${g.id}"><h3><span class="st">${g.done ? "✓" : i + 1}</span>${t(g.title)}</h3><div class="prose">${md(g.text)}</div><div class="row"><button type="button" class="btn small ghost" data-goal>Check</button><span class="result" role="status"></span></div></div>`).join("")}<h2>Questions</h2>` : ""}
-      <form id="aform">${a.questions.map(qHtml).join("")}<div class="row"><button class="btn">Hand it in</button><span class="result" role="status"></span></div></form>`;
+      ${a.goals.length ? `<h2>Goals on your server</h2><p class="muted">Work in the terminal. ${a.kind === "boss" ? "You can do them in any order. A check tells you what it still sees wrong." : "A check only says met or not met."}</p>${a.goals.map((g, i) => `<div class="card task ${g.done ? "done" : ""}" data-g="${g.id}"><h3><span class="st">${g.done ? "✓" : i + 1}</span>${t(g.title)}</h3><div class="prose">${md(g.text)}</div><div class="row"><button type="button" class="btn small ghost" data-goal>Check</button><span class="result" role="status"></span></div></div>`).join("")}${a.questions.length ? "<h2>Questions</h2>" : ""}` : ""}
+      <form id="aform">${a.questions.map(qHtml).join("")}<div class="row"><button class="btn">${a.kind === "boss" ? "Finish" : "Hand it in"}</button><span class="result" role="status"></span></div></form>`;
     const f = $("#aform"); let sure = false, sent = false;
     try { putAnswers(f, JSON.parse(localStorage.getItem(key) || "[]")); } catch (_) {}
     f.addEventListener("input", () => { sure = false; try { localStorage.setItem(key, JSON.stringify(readAnswers(f))); } catch (_) {} });
-    on("[data-g]", "click", async (box, ev) => { const b = ev.target.closest("[data-goal]"); if (!b) return; const out = $(".result", box); b.disabled = true; out.textContent = "Looking…"; try { const r = await D.api("academy-goal", { id: a.id, goal: box.dataset.g }); out.className = "result " + (r.ok ? "ok" : "bad"); out.textContent = r.late ? "The time is up." : r.ok ? "Met." : "Not met."; box.classList.toggle("done", r.ok); } catch (_) { out.textContent = ""; fail(); } b.disabled = false; });
+    on("[data-g]", "click", async (box, ev) => { const b = ev.target.closest("[data-goal]"); if (!b) return; const out = $(".result", box); b.disabled = true; out.textContent = "Looking…"; try { const r = await D.api("academy-goal", { id: a.id, goal: box.dataset.g }); out.className = "result " + (r.ok ? "ok" : "bad"); out.textContent = r.late ? "The time is up." : r.ok ? "Met." : r.out || "Not met."; box.classList.toggle("done", r.ok); } catch (_) { out.textContent = ""; fail(); } b.disabled = false; });
     const send = async () => { if (sent) return; sent = true; const out = $(".result", f); out.className = "result"; out.textContent = a.goals.length ? "Looking at your server one last time…" : "";
       try { await D.api("academy-submit", { id: a.id, answers: readAnswers(f) }); clearInterval(clock); await D.refresh(); if (location.hash === `#/attempt/${id}`) { await attemptPage(id); window.scrollTo(0, 0); } } catch (_) { sent = false; fail(); } };
-    f.addEventListener("submit", (ev) => { ev.preventDefault(); const n = readAnswers(f).filter((z) => z == null).length, out = $(".result", f); if (n && !sure) { sure = true; out.className = "result bad"; out.textContent = `${plural(n, "question")} without an answer. Press again to hand it in anyway.`; return; } send(); });
+    f.addEventListener("submit", (ev) => { ev.preventDefault(); const n = readAnswers(f).filter((z) => z == null).length, out = $(".result", f), un = a.kind === "boss" ? $$("[data-g]:not(.done)").length : 0;
+      if (un && !sure) { sure = true; out.className = "result bad"; out.textContent = `${plural(un, "goal")} ${un === 1 ? "isn't" : "aren't"} met yet. Press again to stop here. Your next try starts from zero.`; return; } if (n && !sure) { sure = true; out.className = "result bad"; out.textContent = `${plural(n, "question")} without an answer. Press again to hand it in anyway.`; return; } send(); });
     if (a.due) { const tick = () => { const s = Math.round(a.due - (Date.now() / 1000 + skew)), el = $("#aleft"); if (!el) return clearInterval(clock); el.textContent = s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} left` : "Time's up"; el.classList.toggle("bad", s < 300); if (s <= 0) { clearInterval(clock); send(); } }; tick(); clock = setInterval(tick, 1000); }
   };
 
@@ -502,21 +506,21 @@
   const home = async (el) => {
     await load(); const c = current(), s = A.courses[c], [q, co, cs] = await Promise.all([D.api(`quick/${c}`), course(c), stateOf(c)]);
     if (!el.isConnected) return;
-    const st = D.state().stats, nx = s.next, phone = D.isPhone(), f = s.parts / (s.lessons * 5), n = nx && nx.kind === "lesson" ? co.modules.flatMap((m) => m.lessons).find((l) => l.id === nx.ref) : null;
-    const prog = `<section class="hprog"><div><a href="#/course/${c}"><b>${e(s.title)}</b></a><span class="muted">${s.done} of ${s.lessons} lessons · ${s.now == null ? "no grade yet" : `grade ${Math.round(s.now)}% (${s.letter_now})`} · ${plural(st.streak, "day")} in a row</span></div>${bar(f, true)}</section>`;
-    const next = nx ? `<a class="${phone ? "anext ghosty" : "ahero"}" href="${hrefOf(c, nx)}"><span><small>${nx.kind === "lesson" ? (nx.started ? "Carry on with" : "Next lesson") : "Next"} · ${e(nx.module)}</small><b>${e(nx.title)}</b>${n && !phone ? `<span class="muted">Part: ${PARTS.find((p) => p[0] === nx.part)[1]}, ${PART_ABOUT[nx.part]}. The whole lesson takes about ${n.minutes} minutes, and you can stop after any part.</span>` : ""}</span><span class="btn">${nx.started ? "Carry on" : "Start"}</span></a>` : `<p class="anote ok">You've finished everything that's written so far.</p>`;
-    const review = `<h2>Review</h2>${q.due ? `<a class="anext ghosty" href="#/quick/review"><span><b>${plural(q.due, "thing")} to bring back</b><span class="muted">Before you forget ${q.due === 1 ? "it" : "them"}.</span></span><span class="btn ghost">Review</span></a>` : `<p class="muted">Nothing is due. ${q.next_due ? `The next one comes back ${q.next_due - Date.now() / 1000 < 3600 ? "within the hour" : "on " + day(q.next_due)}.` : "Things you've learned come back here a day later, then after longer and longer."}</p>`}`;
-    const lessons = `<h2>All lessons</h2>${lessonList(c, co, cs)}`;
+    const st = D.state().stats, nx = s.next, n = nx && nx.kind === "lesson" ? co.modules.flatMap((m) => m.lessons).find((l) => l.id === nx.ref) : null;
+    const K = window.Career, isL = nx && nx.kind === "lesson", key = isL ? key_(c, nx.ref) : null, m = isL && K.mission(key);
+    const next = nx ? `<a class="ahero" href="${hrefOf(c, nx)}"><span><small>${isL ? `${nx.started ? "Carry on" : "Next mission"} · ${e(nx.title)}` : `Next · ${e(nx.module)}`}</small><b>${e(m ? m.name : nx.title)}</b>${m ? `<span class="muted">${e(m.result)}</span><small class="kmeta"><span>${n ? `About ${n.minutes} min in all` : ""}</span><span>${K.xpWord(key)}</span><span>Now: ${PARTS.find((p) => p[0] === nx.part)[1]}, ${PART_ABOUT[nx.part]}</span></small>` : ""}</span><span class="btn">${nx.started ? "Carry on" : "Start"}</span></a>` : `<p class="anote ok">You've finished everything that's written so far.</p>`;
+    const hands = isL ? `#/a/${c}/${nx.ref}/${(cs.parts[nx.ref] || []).includes("start") || nx.part === "do" ? "do" : "start"}` : hrefOf(c, nx);
+    const grade = `<p class="muted fine"><a href="#/course/${c}">${e(s.title)}</a>: ${s.done} of ${s.lessons} lessons · ${s.now == null ? "no grade yet" : `grade ${Math.round(s.now)}% (${s.letter_now})`}${st.streak > 1 ? ` · ${st.streak} days in a row` : ""}</p>`;
     const hello = st.lessons_done || s.parts ? "Welcome back." : "Let's start.";
-    const quick = `${suggest(q)}${q.due && q.suggest.mode !== "review" ? review : ""}`;
-    el.innerHTML = `<h1 class="page-title ${phone ? "alt" : ""}">${hello}</h1>${next}${prog}${lessons}
-      <div class="acols"><div><h2>Short on time?</h2>${quick}</div><div><h2>Tests and homework coming up</h2>${coming(c, q)}</div></div>
+    el.innerHTML = `<h1 class="page-title alt">${hello}</h1>${next}${K.status(key)}${K.todayList(q, hands)}${K.campaign(c, co, cs)}${grade}
+      <h2>All lessons</h2>${lessonList(c, co, cs)}
+      <h2>Tests and homework coming up</h2>${coming(c, q)}
       <p>Looking for something else? <a href="#/menu">See everything on this site</a></p>`;
   };
 
   const describe = (ev) => {
     if (ev.kind === "quick") return "Quick study";
-    const [c, a, b] = ev.ref.split("/"), s = A && A.courses[c], n = s ? s.title : "Course", w = { test: "Module test passed", mastery: "Mastered a module", exam: "Exam passed", report: "Lab report handed in" }[a];
+    const [c, a, b] = ev.ref.split("/"), s = A && A.courses[c], n = s ? s.title : "Course", w = { boss: "Boss beaten", test: "Module test passed", mastery: "Mastered a module", exam: "Exam passed", report: "Lab report handed in" }[a];
     if (w) return `${n}: ${w}`; if (a.includes("#")) return `${n}: ${a[0] === "h" ? "homework" : a[0] === "p" ? "project" : "lab"} task done`;
     return `${n}: ${(PARTS.find((p) => p[0] === b) || ["", "part"])[1]} done`;
   };

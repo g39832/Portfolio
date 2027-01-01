@@ -18,7 +18,7 @@
     if (!r.ok) throw new Error(path + " " + r.status);
     return r.json();
   };
-  const refresh = async () => { S = await api("state"); paintDue(); };
+  const refresh = async () => { const old = S; S = await api("state"); paintDue(); if (COURSE) window.Career.changed(old); };
   const lessonState = (key) => (S.progress.lessons[key] || { tasks: {} });
   const allLessons = () => COURSE.modules.flatMap((m, mi) => m.lessons.map((l, li) => ({ m, l, mi, li, key: `${m.id}/${l.id}` })));
   const find = (key) => allLessons().find((x) => x.key === key);
@@ -165,21 +165,21 @@
   /* Five sections in the top bar; each page belongs to one, and the section's pages sit in a row of
      small tabs under the bar (hidden on lessons and the full-screen Feed). */
   const SECTIONS = {
-    home: [],
+    home: [["home", "Home", "#/"], ["career", "Career", "#/career"], ["drills", "Quick missions", "#/drills"], ["bosses", "Bosses", "#/bosses"]],
     learn: [["courses", "All courses", "#/courses"], ["lessons", "Find a lesson", "#/lessons"], ["program", "Four-year plan", "#/program"], ["record", "Your record", "#/record"], ["videos", "Watch-alongs", "#/videos"]],
     practice: [["labs", "Hands-on labs", "#/labs"], ["challenges", "Break/fix incidents", "#/challenges"]],
     review: [["quick", "Quick study", "#/quick"], ["feed", "Feed", "#/feed"], ["reps", "Easy reps", "#/reps"], ["review", "Quiz review", "#/review"]],
     plan: [["menu", "Everything", "#/menu"], ["roadmap", "Roadmap", "#/roadmap"], ["certs", "Free certs", "#/certs"], ["event", "Event", "#/event"]],
   };
   /* Menu: every page on the site, on one screen, each with a line on what it's for. */
-  const ABOUT = { courses: "Pick a course and see its lessons", lessons: "Search every lesson in every course", program: "Which course comes when", record: "Grades, and what you've mastered", videos: "Videos with practice after them",
+  const ABOUT = { career: "Your level, rank, skills and achievements", drills: "Five minutes, something's wrong, no terminal", bosses: "Real problems without steps. They raise your rank", courses: "Pick a course and see its lessons", lessons: "Search every lesson in every course", program: "Which course comes when", record: "Grades, and what you've mastered", videos: "Videos with practice after them",
     labs: "Step by step in a real terminal", challenges: "Something's broken. Find it and fix it", quick: "Five minutes, good on a phone", feed: "Cards to scroll", reps: "One-tap questions", review: "Questions you missed in topic lessons",
     roadmap: "The order to learn things in", certs: "Free certificates worth having", event: "Quests over the winter break" };
   const menuPage = () => {
     setNav("menu"); lessonPage(false);
-    const groups = [["Learn", "learn"], ["Practice", "practice"], ["Quick study", "review"], ["Plan", "plan"]];
+    const groups = [["Your progress", "home"], ["Learn", "learn"], ["Practice", "practice"], ["Quick study", "review"], ["Plan", "plan"]];
     view.innerHTML = `<h1 class="page-title">Everything on this site</h1><p class="sub">Not sure where to go? <a href="#/">Home</a> always has your next lesson at the top.</p>
-      ${groups.map(([title, k]) => `<h2>${title}</h2><div class="tiles">${SECTIONS[k].filter((x) => x[0] !== "menu" && (x[0] !== "event" || COURSE.event)).map(([id, label, href]) =>
+      ${groups.map(([title, k]) => `<h2>${title}</h2><div class="tiles">${SECTIONS[k].filter((x) => x[0] !== "menu" && x[0] !== "home" && (x[0] !== "event" || COURSE.event)).map(([id, label, href]) =>
         `<a class="card tile" href="${href}"><b>${esc(id === "event" ? COURSE.event.title : label)}</b><small class="muted">${esc(ABOUT[id])}</small></a>`).join("")}</div>`).join("")}`;
   };
   const setNav = (name) => {
@@ -211,6 +211,7 @@
 
   const describe = (e) => {
     if (e.kind === "academy" || e.kind === "quick") return window.Academy.describe(e);
+    if (e.kind === "drill" || e.kind === "daily" || e.kind === "gym") return window.Career.describe(e);
     const [key, sub] = e.ref.split(/[#?]/), x = find(key);
     const name = x ? x.l.title : key;
     if (e.kind === "task") { const t = x && x.l.tasks[+sub]; return `Task done: ${t ? t.title : name}`; }
@@ -334,9 +335,8 @@
       <nav class="abar only" aria-label="Lessons"><button type="button" class="btn ghost small" data-all>All lessons</button><span class="muted">Lesson ${li + 1} of ${m.lessons.length}</span>
         <span class="ahop">${[[all[idx - 1], "Previous"], [nextL, "Next"]].map(([y, w]) => y ? `<a href="#/l/${y.key}" title="${esc(y.l.title)}">${w}</a>` : `<span class="muted">${w}</span>`).join("")}</span></nav>
       <p class="fine amodname"><a href="#/t/${m.id}">${esc(m.title)}</a></p>
-      <h1 class="page-title">${esc(l.title)}</h1>
-      <div class="row muted" style="font-size:14px">${hasQuiz ? `About ${l.minutes || 10} min · ` : ""}${l.walk.length} small steps${hasQuiz ? ` · ${l.quiz.length} questions` : ""}
-        <button type="button" class="btn ghost small open-term">Show terminal</button></div>
+      ${window.Career.brief(key, l.title, l.minutes || 10, `${l.walk.length} small steps${hasQuiz ? ` and ${l.quiz.length} questions` : ""}`)}
+      <div class="row"><button type="button" class="btn ghost small open-term">Show terminal</button></div>
       <div class="steps"><span class="${read ? "on" : ""}">${read ? "✓" : "1"} Steps</span>${hasQuiz ? `<span class="${quizPassed ? "on" : ""}">${quizPassed ? "✓" : "2"} Quiz</span>` : ""}<span class="${tasksDone === l.tasks.length ? "on" : ""}">${tasksDone === l.tasks.length ? "✓ " : ""}${hasQuiz ? "Extra" : "Tasks"} ${tasksDone}/${l.tasks.length}</span></div>
 
       <section class="card idea" aria-label="The idea">
@@ -506,9 +506,8 @@
     try {
       const r = post ? await post(tid) : await api("check", { lesson: key, task: tid });
       if (r.ok) {
-        res.innerHTML = '<span class="result ok">✓ Done' + (r.first ? " · +15 XP" : "") + "</span>";
+        res.innerHTML = '<span class="result ok">✓ Done</span>';
         card.classList.add("done"); card.querySelector(".st").textContent = "✓"; btn.textContent = "Check again"; btn.classList.add("ghost");
-        if (r.first) toast("Task passed: +15 XP");
       } else res.innerHTML = '<span class="result bad">Not yet. Look again, or take a hint.</span>';
       await refresh(); if (!post) { paintSteps(key); paintFinish(key); }
     } catch { res.innerHTML = '<span class="result bad">The check couldn\'t run. Try again in a moment.</span>'; }
@@ -528,9 +527,10 @@
     if (!isDone(key)) { box.innerHTML = ""; return; }
     const all = allLessons(), idx = all.findIndex((y) => y.key === key), nx = all[idx + 1];
     const modDone = !!(S.progress.modules_done || {})[all[idx].m.id];
-    box.innerHTML = `<div class="done-banner"><h2>${modDone && (!nx || nx.m.id !== all[idx].m.id) ? `Module done: ${esc(all[idx].m.badge || all[idx].m.title)} ★` : "Lesson complete ✓"}</h2>
-      <p class="muted" style="margin:0 0 12px">${nx ? `Next up: <b>${esc(nx.l.title)}</b>${nx.m.id !== all[idx].m.id ? ` (starts ${esc(nx.m.title)})` : ""}` : "That was the last lesson in the course."}</p>
-      ${nx ? `<a class="btn ok-btn" href="#/l/${nx.key}">Next lesson →</a>` : `<a class="btn" href="#/">Back home</a>`}</div>`;
+    box.innerHTML = `<div class="done-banner"><h2>${modDone && (!nx || nx.m.id !== all[idx].m.id) ? `Module done: ${esc(all[idx].m.badge || all[idx].m.title)} ★` : "Mission complete ✓"}</h2>
+      <p style="margin:0 0 6px">${esc((window.Career.mission(key) || { result: "" }).result)}</p>
+      <p class="muted" style="margin:0 0 12px">${nx ? `Next mission: <b>${esc(window.Career.name(nx.key, nx.l.title))}</b>, ${window.Career.xpWord(nx.key)}${nx.m.id !== all[idx].m.id ? ` (starts ${esc(nx.m.title)})` : ""}` : "That was the last lesson in the course."}</p>
+      ${nx ? `<a class="btn ok-btn" href="#/l/${nx.key}">Next mission →</a>` : `<a class="btn" href="#/">Back home</a>`}</div>`;
   };
 
   // ---------- review ----------
@@ -737,7 +737,7 @@
       try {
         await api("milestone", { id: cb.dataset.ms, on: cb.checked });
         await refresh();
-        toast(cb.checked ? "Project done · +20 XP" : "Unticked");
+        toast(cb.checked ? "Project done" : "Unticked");
       } catch (e) { cb.checked = !cb.checked; toast("Couldn't save that. Try again?"); }
       roadmapPage(keepOpen); window.scrollTo(0, y);
     }));
@@ -800,7 +800,7 @@
     view.querySelectorAll("[data-qterm]").forEach((b) => b.addEventListener("click", () => { setTerm(b.dataset.qterm); lessonPage(true); showTab("term"); }));
     view.querySelectorAll("[data-qtick]").forEach((cb) => cb.addEventListener("change", async () => {
       const id = cb.dataset.qtick, track = cb.closest("details").dataset.track;
-      try { const r = await api("sprint", { id, on: cb.checked }); await refresh(); toast(cb.checked ? `Quest done${r.xp ? ` · +${r.xp} XP` : ""}` : "Unticked"); }
+      try { const r = await api("sprint", { id, on: cb.checked }); await refresh(); toast(cb.checked ? "Quest done" : "Unticked"); }
       catch (e) { cb.checked = !cb.checked; toast("Couldn't save that. Try again?"); }
       redraw(track, id);
     }));
@@ -809,7 +809,7 @@
       b.disabled = true; b.textContent = "Checking…";
       try {
         const r = await api("sprint", { id });
-        if (r.ok) { await refresh(); toast(r.xp ? `Project passed · +${r.xp} XP` : "Still passing ✓"); redraw(track, id); return; }
+        if (r.ok) { await refresh(); toast(r.xp ? "Project passed" : "Still passing ✓"); redraw(track, id); return; }
         out.hidden = false; out.textContent = "Not yet. The check didn't pass" + (r.out ? ":\n" + r.out : ". Read the task again, and the hints.");
       } catch (e) { toast("Couldn't run the check. Try again?"); }
       b.disabled = false; b.textContent = "Check my work";
@@ -832,6 +832,7 @@
     window.Feed.closeSheet();
     try {
       if (!h) home();
+      else if (window.Career.is(h)) window.Career.route(h);
       else if (window.Academy.is(h)) await window.Academy.route(h);
       else if (h === "feed" || h.startsWith("feed/")) await window.Feed.feed(decodeURIComponent(h.slice(5)) || null);
       else if (h === "saved") window.Feed.saved();
@@ -871,9 +872,10 @@
       window.Play.mount({ api, refresh, toast, esc, inline, md, setNav, lessonPage, view, state: () => S, course: () => COURSE,
         setTerm, showTab, isPhone, notFound, labName: (lab) => LAB_NAMES[lab] || lab });
       window.Reps.mount({ api, refresh, toast, esc, inline, md, setNav, lessonPage, view, notFound, state: () => S, course: () => COURSE });
+      window.Career.mount({ api, refresh, toast, esc, inline, md, setNav, lessonPage, view, notFound, isPhone, describe, state: () => S, course: () => COURSE });
       window.Academy.mount({ api, refresh, toast, esc, inline, md, setNav, lessonPage, view, notFound, setTerm, showTab, isPhone, state: () => S, course: () => COURSE });
       if (COURSE.problems && COURSE.problems.length) console.warn("course problems:", COURSE.problems);
-      route();
+      route(); window.Career.changed(null);
     } catch (e) {
       view.innerHTML = `<div class="card"><p>Couldn't load the course. Is the server up? <a href="">Try again</a></p></div>`;
     }

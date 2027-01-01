@@ -71,7 +71,7 @@ def _secs(s):
 
 def parse(text, name="?"):
     """-> {"module": {...}} for a lesson file, plus homework/reports/exams/project from an assignments file."""
-    out = {"module": None, "homework": [], "reports": [], "exams": [], "project": None}
+    out = {"module": None, "homework": [], "reports": [], "exams": [], "project": None, "bosses": []}
     top = lesson = item = step = owner = None        # owner: whatever a following @setup/@check/@hint belongs to
     qlist = None
     for b in blocks(text, name):
@@ -163,6 +163,11 @@ def parse(text, name="?"):
                      "modules": args[6].split(), "about": body, "practical": {"setup": "", "tasks": []}}
                 out["exams"].append(e)
                 owner = item = e["practical"]
+            elif k == "boss":                        # bosses.md: id, title, the module it comes after, minutes, name of the act it ends
+                owner = item = {"id": args[0], "title": args[1], "after": args[2], "minutes": int(args[3]), "act": args[4], "about": body, "setup": "", "tasks": []}
+                out["bosses"].append(owner)
+            elif k == "why":                         # a boss goal: shown after you hand it in
+                owner["why"] = " ".join((head + " " + body).split())
             elif k == "project":
                 owner = item = out["project"] = {"title": head, "about": body, "brief": "", "writeup": "", "tasks": []}
             elif k in ("brief", "writeup"):

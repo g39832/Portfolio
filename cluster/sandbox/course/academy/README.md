@@ -31,6 +31,14 @@ pages), **Do** (a lab the server checks), **Prove** (a quiz). `linux1/04-text.md
 - Exams: questions (from `@exam` first), and goals on the server. `@setup` gets a random `SEED` and prints
   `SET NAME=value`. `{NAME}` in a goal's text and `$NAME` in its check are filled in from that.
 
+## Bosses (`bosses.md`)
+
+One at the end of each act: `@boss id :: title :: after module :: minutes :: act`, then the story, `@setup`, and goals like in a lab
+(`@task`, `@check`, `@solve`) plus `@why`, which shows after handing in. A check prints what it still sees wrong. All goals have to
+be met. A boss is optional, pays 200 XP, counts for the rank, shows on the record, and doesn't change the grade.
+Only use what was taught up to that module: `test-taught.py` checks it. Test one with `test-academy.py <id> --seed N`, and try
+several seeds, because the faults change with the seed.
+
 ## Quick study
 Words, pieces of commands, quiz questions, ideas and short videos come from the lessons by themselves. Questions
 missed in a quiz, test or exam come back too. Questions under `@exam` are never shown there.
