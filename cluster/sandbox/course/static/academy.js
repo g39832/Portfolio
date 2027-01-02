@@ -124,20 +124,22 @@
   const partFor = (p) => (left(p)[0] || PARTS.find(([k]) => !p.includes(k)) || PARTS[0])[0];
   const lessonList = (c, co, st, all) => {
     const nx = st.next, lessons = co.modules.flatMap((m) => m.lessons), has = (l) => st.parts[l.id] || [];
-    const skipped = lessons.filter((l) => has(l).length && !has(l).includes("watch") && !left(has(l)).some(([k]) => k === "watch"));
+    const skipped = lessons.filter((l) => !(co.path && co.path.known.includes(l.module || (co.modules.find((m) => m.lessons.includes(l)) || {}).id)) && has(l).length && !has(l).includes("watch") && !left(has(l)).some(([k]) => k === "watch"));
     const row = (l) => { const p = has(l), todo = left(p), here = nx && nx.kind === "lesson" && nx.ref === l.id, full = p.length === PARTS.length;
       const word = full ? "Done" : !todo.length ? "Done, video left" : p.length ? `Left: ${PARTS.filter(([k]) => !p.includes(k)).map(([, n]) => n).join(", ")}` : "Not started";
       return `<li class="${here ? "here" : ""}"><a href="${here ? hrefOf(c, nx) : `#/a/${c}/${l.id}`}"><span><b>${e(l.title)}</b><small class="muted">${here ? "<strong>You're here</strong> · " : ""}<span data-find>${e(window.Career.name(key_(c, l.id), ""))}</span> · ${l.base} min${l.watch.length ? " + videos" : ""} · ${window.Career.xpWord(key_(c, l.id))}</small></span>
         <span class="astat"><span class="${todo.length ? "muted" : "ayes"}">${word}</span><span class="adots" aria-hidden="true">${PARTS.map(([k]) => `<i class="${p.includes(k) ? "on" : ""}"></i>`).join("")}</span></span></a></li>`; };
-    const extra = (l) => !!(co.path && co.path.optional[l.id]), P = co.path, sdone = st.path && st.path.passed;
+    const extra = (l) => !!(co.path && co.path.optional[l.id]), P = co.path, knows = (m) => !!(P && P.known.includes(m.id)), sdone = st.path && st.path.passed;
     const shelf = (xs) => xs.length ? `<details class="aextra"><summary>${plural(xs.length, "optional extra")}</summary><ul class="alessons">${xs.join("")}</ul></details>` : "";
     return `${skipped.length ? `<details class="amod askip"><summary><b>Videos to catch up on</b><span class="muted">${skipped.length}</span></summary><p class="muted">You skipped these. They don't hold you back, so watch them whenever you like.</p>
         <ul class="alessons">${skipped.map((l) => `<li><a href="#/a/${c}/${l.id}/watch"><span><b>${e(l.title)}</b><small class="muted">${l.watch.map((v) => e(v.title)).join(" · ")}</small></span><span class="muted">Watch</span></a></li>`).join("")}</ul></details>` : ""}
-      ${co.modules.map((m, i) => { const ms = st.modules[m.id], core = m.lessons.filter((l) => !extra(l)), ok = ms.core;
+      ${co.modules.filter((m) => !knows(m)).map((m, i) => { const ms = st.modules[m.id], core = m.lessons.filter((l) => !extra(l)), ok = ms.core;
         const test = `<li><a href="#/test/${c}/test/${m.id}"><span><b>Module test</b><small class="muted">10 questions, 80% to pass</small></span><span class="${ms.test ? "ayes" : "muted"}">${ms.test ? "Passed" : "Not taken"}</span></a></li>`;
         const hws = P ? co.homework.filter((h) => h.after === m.id && P.homework.includes(h.id)).map((h) => { const n = h.tasks.filter((x) => st.tasks[`h:${h.id}#${x.id}`]).length; return `<li><a href="#/hw/${c}/${h.id}"><span><b>Homework: ${e(h.title)}</b><small class="muted">about ${h.minutes} min</small></span><span class="${n === h.tasks.length ? "ayes" : "muted"}">${n === h.tasks.length ? "Done" : `${n} of ${h.tasks.length}`}</span></a></li>`; }).join("") : "";
         return `<details class="amod" ${all || (nx && m.title === nx.module) ? "open" : ""}><summary><span class="mono muted">${i + 1}</span><b>${e(m.title)}</b><span class="${ok === ms.core_of ? "ayes" : "muted"}">${ok} of ${ms.core_of} done${ms.test ? " · test passed" : ""}${ms.mastered ? " · mastered" : ""}</span></summary>
-          <p>${t(m.about || "")}</p><ul class="alessons">${core.map(row).join("")}${P ? "" : test}${hws}${window.Career.bossRow(c, m.id)}</ul>${P ? shelf([...m.lessons.filter(extra).map(row), test]) : ""}</details>`; }).join("")}${P ? `<ul class="alessons"><li class="${nx && nx.kind === "stage" ? "here" : ""}"><a href="#/test/${c}/stage/${P.test.id}"><span><b>${e(P.test.title)}</b><small class="muted">${P.test.goals} goals · ${P.test.minutes} min · take it any time</small></span><span class="${sdone ? "ayes" : "muted"}">${sdone ? "Passed" : "Not passed yet"}</span></a></li></ul>` : ""}`;
+          <p>${t(m.about || "")}</p><ul class="alessons">${core.map(row).join("")}${P ? "" : test}${hws}${window.Career.bossRow(c, m.id)}</ul>${P ? shelf([...m.lessons.filter(extra).map(row), test]) : ""}</details>`; }).join("")}${P ? `<ul class="alessons"><li class="${nx && nx.kind === "stage" ? "here" : ""}"><a href="#/test/${c}/stage/${P.test.id}"><span><b>${e(P.test.title)}</b><small class="muted">${P.test.goals} goals · ${P.test.minutes} min · take it any time</small></span><span class="${sdone ? "ayes" : "muted"}">${sdone ? "Passed" : "Not passed yet"}</span></a></li></ul>` : ""}
+      ${P && P.known.length ? `<details class="amod aknown"><summary><b>Linux you know</b><span class="muted">${plural(co.modules.filter(knows).flatMap((m) => m.lessons).length, "lesson")}, not in your plan</span></summary><p class="muted">Nothing here comes up by itself. It's for when you want to look something up.</p>
+        ${co.modules.filter(knows).map((m) => `<div><h3>${e(m.title)}</h3><ul class="alessons">${m.lessons.map(row).join("")}</ul></div>`).join("")}</details>` : ""}`;
   };
 
   /* The lesson finder: search, this course's lessons, and the topic lessons. The Lessons page shows it, and every
@@ -186,7 +188,7 @@
   const coursesPage = async () => {
     page("courses"); await load();
     const card = (x) => `<a class="ccard" href="${x.href}"><b>${e(x.title)}</b><span class="muted">${e(x.about)}</span><span class="cfoot">${bar(x.of ? x.done / x.of : 0, true)}<small class="${x.done === x.of ? "ayes" : "muted"}">${x.done === x.of ? "Done" : x.begun || x.done ? `${x.done} of ${x.of} lessons done` : `${x.of} lessons`}</small></span></a>`;
-    const full = Object.entries(A.courses).map(([id, x]) => { const p = x.path; return { href: `#/course/${id}`, title: x.title, about: p ? "Stage 1 of the plan, with extra lessons and exams if you want them." : "", done: p ? p.lessons_done : x.done, of: p ? p.lessons : x.lessons, begun: x.started }; });
+    const full = Object.entries(A.courses).map(([id, x]) => { const p = x.path; return { href: `#/course/${id}`, title: x.title, about: p ? "Stage 1 of the plan. The Linux lessons are still there if you want to look something up." : "", done: p ? p.lessons_done : x.done, of: p ? p.lessons : x.lessons, begun: x.started }; });
     const short = window.Play.courseCards();
     view().innerHTML = `<h1 class="page-title">Courses</h1><p class="sub">Click a course to see all its lessons, what you've done and what's next. <a href="#/program">The plan</a> shows which ones you need.</p>
       <h2>In the plan now</h2><div class="cgrid">${full.map(card).join("")}</div>
@@ -206,7 +208,7 @@
       <nav class="atabs" aria-label="Course pages">${TABS.map(([k, n]) => `<a href="#/course/${c}/${k}" ${k === tab ? 'aria-current="page"' : ""}>${n}</a>`).join("")}</nav>`;
     let body = "";
     if (tab === "syllabus") {
-      body = `${P ? `<p class="anote">This page describes the full course: every lesson, two exams and a final project. Your plan needs less: ${st.path.lessons} of the lessons, two homeworks, the bosses and the stage test. The rest is there if you want it.</p>` : ""}<div class="prose">${md(co.about)}</div>
+      body = `${P ? `<p class="anote">This page describes the full course: every lesson, two exams and a final project. Your plan needs less: ${plural(st.path.lessons, "lesson")}, ${`${P.homework.length} homework`}, ${`${P.bosses.length} boss${P.bosses.length === 1 ? "" : "es"}`} and the stage test. The rest is there if you want it.</p>` : ""}<div class="prose">${md(co.about)}</div>
         <h2>What you'll be able to do</h2><ul class="alist">${co.objectives.map((o) => `<li>${t(o)}</li>`).join("")}</ul>
         <p><b>Before you start:</b> ${e(co.prerequisites)}</p>
         <h2>How each lesson works</h2><p>Every lesson has five parts on the same idea. You can stop after any of them, and carry on later.</p>
@@ -226,7 +228,7 @@
       body = `<p>Nothing here has a date. Each one fits after the module that's named.</p>
         ${P ? `<h2>In your plan</h2><ul class="alessons">${co.homework.filter(must).map(hw).join("")}${row(`#/test/${c}/stage/${P.test.id}`, P.test.title, `${P.test.goals} goals · ${P.test.minutes} min`, st.path.passed ? "Passed" : "")}</ul>` : ""}
         <h2>${P ? "Optional homework" : "Homework"}</h2><ul class="alessons">${co.homework.filter((h) => !must(h)).map(hw).join("")}</ul>
-        ${co.bosses.length ? `<h2>Boss challenges</h2><p class="muted">${P ? "They're in your plan. " : ""}They don't change your grade. They're on your record, and they raise your rank.</p><ul class="alessons">${co.bosses.map((b) => window.Career.bossRow(c, b.after)).join("")}</ul>` : ""}
+        ${co.bosses.length ? `<h2>Boss challenges</h2><p class="muted">${P ? "The ones in your plan. The others are on the <a href=\"#/bosses\">Bosses page</a>. " : ""}They don't change your grade. They're on your record, and they raise your rank.</p><ul class="alessons">${co.bosses.filter((b) => !P || P.bosses.includes(b.id)).map((b) => window.Career.bossRow(c, b.after)).join("")}</ul>` : ""}
         ${P ? '<p class="muted">Below is the rest of the full course. All of it is optional.</p>' : ""}<h2>Lab reports</h2><ul class="alessons">${co.reports.map((r) => row(`#/report/${c}/${r.id}`, r.title, `${after(r.after)} · at least ${r.words} words`, (st.reports[r.id] || {}).handed ? "Handed in" : (st.reports[r.id] || {}).text ? "Draft" : "")).join("")}</ul>
         <h2>Exams</h2><ul class="alessons">${co.exams.map((x) => { const b = best("exam", x.id); return row(`#/test/${c}/exam/${x.id}`, x.title, `${after(x.after)} · ${x.minutes} min · ${x.questions} questions and ${x.goals} goals`, b >= 0 ? `Best ${pct(b)}` : ""); }).join("")}</ul>
         <h2>Final project</h2><ul class="alessons">${row(`#/project/${c}`, co.project.title, "at the end of the course", `${co.project.tasks.filter((x) => st.tasks[`p#${x.id}`]).length}/${co.project.tasks.length}`)}</ul>`;
@@ -254,7 +256,7 @@
     const at = all.findIndex((z) => z.id === id), hop = (l2, word) => l2 ? `<a href="#/a/${c}/${l2.id}" title="${e(l2.title)}">${word}</a>` : `<span class="muted">${word}</span>`;
     view().innerHTML = `<nav class="abar only" aria-label="Lessons"><button type="button" class="btn ghost small" data-all>All lessons</button><span class="muted">${opt ? "Optional" : `Lesson ${at + 1} of ${all.length}`}</span><span class="ahop">${hop(all[at - 1], "Previous")}${hop(all[at + 1], "Next")}</span></nav>
       <p class="muted fine amodname">${e(m.title)}</p>
-      ${opt ? `<p class="anote">An extra, not part of your plan. ${e(opt)}</p>` : ""}
+      ${opt ? `<p class="anote">Not part of your plan. ${e(opt)}</p>` : ""}
       ${window.Career.brief(key_(c, id), l.title, l.base, `${plural(l.lab.tasks.length, "lab task")}${l.watch.length ? ", videos extra" : ""}`)}
       <nav class="aparts" aria-label="Parts of this lesson">${PARTS.map(([k, n]) => `<a href="#/a/${c}/${id}/${k}" ${k === part ? 'aria-current="step"' : ""} class="${have.includes(k) ? "done" : ""}">${n}${have.includes(k) ? "<span> done</span>" : ""}</a>`).join("")}</nav>
       <p class="muted fine aabout">Part ${i + 1} of 5: ${PART_ABOUT[part]} · ${part === "do" ? D.course().rates.lab * l.lab.tasks.length : D.course().rates[part === "prove" ? "quiz" : "part"]} XP</p><div id="apart"></div>`;

@@ -91,6 +91,12 @@ def load():
                 c["bosses"] = lessonfile.parse(open(bp, encoding="utf-8").read(), "bosses.md")["bosses"]
             except lessonfile.FormatError as e:
                 problems.append(f"{cid}: {e}")
+        c["stage_goals"], sp = [], os.path.join(os.path.dirname(d), "stage.md")
+        if os.path.exists(sp):                        # goals for the stage test only: not an exam of the full course, and no grade
+            try:
+                c["stage_goals"] = lessonfile.parse(open(sp, encoding="utf-8").read(), "stage.md")["exams"]
+            except lessonfile.FormatError as e:
+                problems.append(f"{cid}: {e}")
         for path in sorted(glob.glob(os.path.join(os.path.dirname(d), "[0-9]*.md"))):
             try:
                 m = lessonfile.parse(open(path, encoding="utf-8").read(), os.path.basename(path))["module"]
@@ -149,7 +155,7 @@ def load():
         for r in c.get("reports") or []:
             if r.get("after") not in mods or not r.get("rubric") or not r.get("sample"):
                 problems.append(f"{cid} report {r.get('id')}: needs after, rubric and sample")
-        for e in c.get("exams") or []:
+        for e in (c.get("exams") or []) + c["stage_goals"]:
             if any(m not in mods for m in e["modules"]) or not e.get("practical"):
                 problems.append(f"{cid} exam {e.get('id')}: unknown module, or no practical")
             for i, t in enumerate(e["practical"]["tasks"]):
@@ -191,16 +197,23 @@ def _load_path(c, folder, problems):
     if not os.path.exists(f):
         return
     p, cid = yaml.safe_load(open(f, encoding="utf-8")), c["id"]
+    for x in p.setdefault("known", []):               # whole modules the student is fine with: out of the way, and still open
+        m = next((m for m in c["modules"] if m["id"] == x), None)
+        if not m:
+            problems.append(f"{cid} path: no module {x}")
+            continue
+        p["optional"] = {l["id"]: p["known_why"] for l in m["lessons"]} | p["optional"]
     have = {"optional": {l["id"] for m in c["modules"] for l in m["lessons"]}, "homework": {h["id"] for h in c["homework"]}, "bosses": {b["id"] for b in c["bosses"]}}
     for k, ids in have.items():
         problems.extend(f"{cid} path: no {k} {x}" for x in p.get(k) or [] if x not in ids)
     t = p["test"]
-    e = next((e for e in c["exams"] if e["id"] == t["from"]), None)
+    e = next((e for e in c["exams"] + c["stage_goals"] if e["id"] == t["from"]), None)
     if not e or any(not 0 <= i < len(e["practical"]["tasks"]) for i in t["goals"]):
-        problems.append(f"{cid} path: the test takes its goals from an exam of this course")
+        problems.append(f"{cid} path: the test takes its goals from stage.md, or from an exam of this course")
         return
     p["core"] = have["optional"] - set(p["optional"])
     c["path"] = p
+    c.update({k: p[k] for k in ("title", "subtitle") if p.get(k)})
 
 
 def _base(l):
@@ -264,10 +277,10 @@ def public_programs():
 
 def public_course(cid):
     c = COURSES[cid]
-    out = {k: v for k, v in c.items() if k not in ("modules", "homework", "reports", "exams", "project", "bosses", "path")}
+    out = {k: v for k, v in c.items() if k not in ("modules", "homework", "reports", "exams", "project", "bosses", "path", "stage_goals")}
     if c["path"]:
         p, t = c["path"], c["path"]["test"]
-        out["path"] = {k: p[k] for k in ("stage", "optional", "homework", "bosses")} | {
+        out["path"] = {k: p[k] for k in ("stage", "optional", "known", "homework", "bosses")} | {
             "test": {k: t[k] for k in ("id", "title", "about", "minutes", "pass")} | {"goals": len(t["goals"])}}
     out["modules"] = [{k: m.get(k) for k in ("id", "title", "about", "goals")} |
                       {"lessons": [{"id": l["id"], "title": l["title"], "minutes": l["minutes"], "base": l["base"], "goals": l["goals"],
@@ -388,7 +401,7 @@ def _group(cid, ref):
 
 
 def _exam(cid, eid):
-    return next(e for e in COURSES[cid]["exams"] if e["id"] == eid)
+    return next(e for e in COURSES[cid]["exams"] + COURSES[cid]["stage_goals"] if e["id"] == eid)
 
 
 def _pool(cid, mids):
@@ -576,8 +589,8 @@ def _next_on_path(d, cid, parts):
     here, its = _last_lesson(d, cid, parts, place), path_items(d, cid, parts)
     if its[-1]["done"]:
         return None
-    # An optional lesson you're in the middle of may be finished first. It never comes up by itself.
-    if here and not _core(cid, here) and _left(parts.get(here, [])) and place and place["lesson"] == here:
+    # An optional lesson you're in the middle of may be finished first. It never comes up by itself, and one you know already doesn't either.
+    if here and not _core(cid, here) and LESSON[(cid, here)][0]["id"] not in COURSES[cid]["path"]["known"] and _left(parts.get(here, [])) and place and place["lesson"] == here:
         m, l = LESSON[(cid, here)]
         left = _left(parts.get(here, []), place["part"])
         return {"kind": "lesson", "ref": here, "part": place["part"] if place["part"] in left else left[0], "title": l["title"], "module": m["title"], "started": True}

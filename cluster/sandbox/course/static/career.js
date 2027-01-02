@@ -77,10 +77,10 @@
   const bossHref = (b) => `#/test/${b.course}/boss/${b.id}`;
   const bossWord = (b) => b.beaten ? "Beaten" : b.open ? "Started" : b.done >= b.of ? "Ready for you" : `${plural(b.of - b.done, "mission")} before it`;
   /* The course as a campaign: acts of a few modules, each with a boss at the end. */
-  const campaign = (c, co, cs) => { const bs = G().bosses.filter((b) => b.course === c); if (!bs.length) return "";
+  const campaign = (c, co, cs) => { const bs = G().bosses.filter((b) => b.course === c && b.plan); if (!bs.length) return "";
     const now = bs.find((b) => !b.beaten) || bs[bs.length - 1];
-    return `<section class="kact" aria-label="Your campaign"><div class="kact-t"><b>Act ${now.n} of ${bs.length}: ${e(now.act)}</b><span class="muted">${now.done} of ${now.of} missions</span></div>
-      <div class="ktrack" aria-hidden="true">${bs.map((b) => b.modules.map((m) => { const x = cs.modules[m]; return `<i title="${e((co.modules.find((z) => z.id === m) || {}).title)}"><u style="width:${Math.round(100 * x.lessons / x.of)}%"></u></i>`; }).join("") + `<em class="${b.beaten ? "on" : b.done >= b.of ? "go" : ""}"></em>`).join("")}</div>
+    return `<section class="kact" aria-label="Your campaign"><div class="kact-t"><b>${bs.length > 1 ? `Act ${bs.indexOf(now) + 1} of ${bs.length}: ` : ""}${e(now.act)}</b><span class="muted">${now.done} of ${now.of} missions</span></div>
+      <div class="ktrack" aria-hidden="true">${bs.map((b) => b.modules.map((m) => { const x = cs.modules[m]; return `<i title="${e((co.modules.find((z) => z.id === m) || {}).title)}"><u style="width:${Math.round(100 * x.core / x.core_of)}%"></u></i>`; }).join("") + `<em class="${b.beaten ? "on" : b.done >= b.of ? "go" : ""}"></em>`).join("")}</div>
       <a class="kboss ${now.done >= now.of && !now.beaten ? "go" : ""}" href="${bossHref(now)}"><span><small class="muted">Boss of this act</small><b>${e(now.title)}</b></span><span class="${now.beaten ? "ayes" : "muted"}">${bossWord(now)}</span></a></section>`; };
   const bossRow = (c, mid) => { const b = G().bosses.find((x) => x.course === c && x.modules[x.modules.length - 1] === mid); return b ? `<li class="kbr"><a href="${bossHref(b)}"><span><b>Boss: ${e(b.title)}</b><small class="muted">${plural(b.goals, "goal")} on your server · about ${b.minutes} min · ${b.xp} XP</small></span><span class="${b.beaten ? "ayes" : "muted"}">${bossWord(b)}</span></a></li>` : ""; };
 
@@ -113,10 +113,9 @@
   // ---------- #/bosses ----------
   const bosses = () => {
     page("bosses"); const g = G(), s = st(), topic = C().modules.filter((m) => (C().challenges || []).some((c) => c.boss && c.module === m.id));
-    const courses = [...new Set(g.bosses.map((b) => b.course))];
     D.view.innerHTML = `<h1 class="page-title">Bosses</h1><p class="sub">A real problem, a few goals, and no steps to follow. Each one puts together what you've learned in several lessons, and each one counts for your rank.</p>
       <p class="muted">${s.bosses_beaten} of ${s.bosses_total} beaten. ${rankLine()}. You can lose as often as you like.</p>
-      ${courses.map((c) => `<h2>${c === "linux1" ? "Linux 1" : e(c)}</h2><ul class="alessons">${g.bosses.filter((b) => b.course === c).map((b) => `<li class="${!b.beaten && b.done >= b.of ? "here" : ""}"><a href="${bossHref(b)}"><span><b>${e(b.title)}</b><small class="muted">Act ${b.n}: ${e(b.act)} · ${plural(b.goals, "goal")} · about ${b.minutes} min · ${b.xp} XP</small></span><span class="${b.beaten ? "ayes" : "muted"}">${bossWord(b)}</span></a></li>`).join("")}</ul>`).join("")}
+      ${[["In your plan", true], ["Linux, if you want a challenge", false]].map(([h, plan]) => [h, g.bosses.filter((b) => b.plan === plan)]).filter(([, bs]) => bs.length).map(([h, bs]) => `<h2>${h}</h2><ul class="alessons">${bs.map((b) => `<li class="${b.plan && !b.beaten && b.done >= b.of ? "here" : ""}"><a href="${bossHref(b)}"><span><b>${e(b.title)}</b><small class="muted">${e(b.act)} · ${plural(b.goals, "goal")} · about ${b.minutes} min · ${b.xp} XP</small></span><span class="${b.beaten ? "ayes" : "muted"}">${bossWord(b)}</span></a></li>`).join("")}</ul>`).join("")}
       <h2>Short courses</h2><p class="muted">A timed quiz, and something broken in the lab to repair.</p>
       <ul class="alessons">${topic.map((m) => { const b = s.bosses[m.id] || {}, d = m.lessons.filter((l) => (S().progress.lessons[`${m.id}/${l.id}`] || {}).done).length, bc = C().challenges.find((c) => c.boss && c.module === m.id);
         return `<li><a href="#/boss/${m.id}"><span><b>${e(m.title)}: ${e(bc.title)}</b><small class="muted">about ${bc.par + 8} min · ${200 + C().ch_xp[bc.level]} XP</small></span><span class="${b.beaten ? "ayes" : "muted"}">${b.beaten ? "Beaten" : b.quiz || b.task ? "Half done" : d === m.lessons.length ? "Ready for you" : `${plural(m.lessons.length - d, "mission")} before it`}</span></a></li>`; }).join("")}</ul>`;

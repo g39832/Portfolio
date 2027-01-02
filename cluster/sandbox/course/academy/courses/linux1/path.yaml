@@ -1,30 +1,27 @@
-# The part of this course that the 236-hour plan asks for (Stage 1). Everything else stays open, as an extra.
-# A lesson isn't named here: every lesson is in the path unless it's under `optional`, with the reason.
-# test-taught.py walks this path too: nothing in it may need something that only an optional lesson shows.
+# The part of this course that the plan asks for (Stage 1). Everything else stays open.
+# Since 2027-01-02 that's bash scripting and automation only: Grayson is fine with the Linux parts.
+# A lesson isn't named here: every lesson is in the path unless it's under `optional` (with the reason), or in a module under `known`.
+# test-taught.py walks this path too. It takes the `known` modules as known, and nothing may need an optional lesson.
 stage: linux
+title: Bash scripting and automation
+subtitle: Write scripts that do the work, and let the server run them
+known: [what, files, inside, users, processes, resources, services, network]
+known_why: Linux you said you're fine with. It's here if you want to look something up.
 optional:
-  inodes: How the disk keeps files. Good to know, and links work without it.
-  devices: What's behind /dev and /proc.
-  startup: Aliases and your own shell settings.
-  birth: How the kernel starts a process, and what a zombie is.
-  jobs: tmux, and giving a program less priority.
-  syscalls: Watching a program talk to the kernel with strace.
-  mounting: Adding a disk. In the cloud you'll meet it again.
-  boot: What happens between power and login.
-  debug: More ways to find a mistake in a script.
-  transfer: rsync and scp in depth.
-homework: [hw2, hw5]
-bosses: [handover, night, waiting, paged]
+  regex: Longer search patterns. The grep, sed and awk lessons show what scripts need.
+  vim: Another editor. nano is enough for everything here.
+homework: [hw3, hw6]
+bosses: [night]
 test:
   id: linux
-  title: "Stage 1 test: run a server alone"
+  title: "Stage 1 test: let scripts do it"
   about: |
-    Seven goals on your server, with new values each time. Some ask you to build something. Others give you something broken, and one sentence from an unhappy user. It's the kind of work you'd get in your first months.
+    Six goals on your server, with new values each time. You write scripts, repair one that lies about its result, and put the last one on a timer. It's the kind of chore you'd automate in your first months at work.
 
-    You may use the terminal, man pages and your own notes. When you've passed, explain two of your repairs out loud, as if someone had asked in an interview: what you saw, what you checked first, and why.
+    You may use the terminal, man pages and your own notes. Each script is tested with other files and folders than the ones you see, so don't write answers into it. When you've passed, explain two of your scripts out loud, line by line, as if someone had asked in an interview.
 
-    Already know Linux? Take it now. If you pass, the stage is done.
-  from: final                # the goals and the setup come from this exam
-  goals: [0, 2, 3, 4, 5, 6, 7]
-  minutes: 120
+    Already write scripts like this? Take it now. If you pass, the stage is done.
+  from: scripts              # the goals and the setup come from stage.md
+  goals: [0, 1, 2, 3, 4, 5]
+  minutes: 90
   pass: 80

@@ -141,7 +141,7 @@ ok("a restart still pays nothing", xp() == n1["xp"])
 
 # the plan: what the stage asks for, and the way through it
 plan = A.PROGRAMS[0]
-ok("the plan has 6 stages and 236 hours", (len(plan["stages"]), sum(sum(x["hours"].values()) for x in plan["stages"])) == (6, 236))
+ok("the plan has 6 stages and 220 hours", (len(plan["stages"]), sum(sum(x["hours"].values()) for x in plan["stages"])) == (6, 220))
 ok("every lesson is still there, in the plan or as an extra", sum(len(m["lessons"]) for m in A.COURSES[cid]["modules"]) == 54 and len(S.LESSONS) == 118)
 def parts_of(d):
     out = {}
@@ -167,10 +167,12 @@ def walk_path():
 with A.Store() as d: keep = {t: [tuple(r) for r in d.execute(f"select * from {t}")] for t in ("part", "task", "attempt", "place")}
 order = walk_path()
 ok("the way through never leads to an optional lesson", not [r for k, r in order if k == "lesson" and r in opt], len(order))
+ok("... and never to a module that's known", not [r for k, r in order if k == "lesson" and A.LESSON[(cid, r)][0]["id"] in A.COURSES[cid]["path"]["known"]])
+ok("quick study asks nothing from a known module", not {x["module"] for x in S.quick.ITEMS[cid].values()} & set(A.COURSES[cid]["path"]["known"]))
 ok("... never twice to the same thing", len(order) == len(set(order)))
 ok("... and ends with the stage test", order[-1] == ("stage", "linux"), order[-1])
 with A.Store() as d: done = A.path_state(d, cid, parts_of(d))
-ok("then the stage is done", done["passed"] and done["share"] == 1 and done["lessons_done"] == done["lessons"] == 44, done)
+ok("then the stage is done", done["passed"] and done["share"] == 1 and done["lessons_done"] == done["lessons"] == 16, done)
 with A.Store() as d:
     for t, rows in keep.items():
         d.execute(f"delete from {t}"); [d.execute(f"insert into {t} values({','.join('?' * len(r))})", r) for r in rows]
@@ -185,7 +187,8 @@ g, r = gain(stage, 0); ok("... once", g == 0)
 ok("... and it unlocks its achievement", ach("stage1")["at"]); misses.clear()
 
 # quizzes: open at any time, also right after a zero
-lid2 = next(l["id"] for m in A.COURSES[cid]["modules"] for l in m["lessons"] if l["id"] in opt)
+with A.Store() as d: proved = {r["lesson"] for r in d.execute("select lesson from part where course=? and part='prove'", (cid,))}
+lid2 = next(l["id"] for m in A.COURSES[cid]["modules"] for l in m["lessons"] if l["id"] in opt and l["id"] not in proved)
 qs = A.LESSON[(cid, lid2)][1]["quiz"]
 good = [q["show"] if "accept" in q else q["answer"] for q in qs]; wrong = [None] * len(qs)
 quiz = lambda a: A.act_quiz({"course": cid, "lesson": lid2, "answers": a})

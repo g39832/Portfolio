@@ -93,3 +93,4 @@ body:has(.abar.only) .subnav { display: none; }
 .qlisten { padding: 16px 0; border: solid var(--line-2); border-width: 1px 0; margin-bottom: 20px; } .qlisten b { display: block; font-size: 20px; margin-bottom: 12px; }
 @media (max-width: 480px) { .ahero { flex-direction: column; align-items: stretch; } .aparts a { font-size: 14px; } .acourse .mono { display: none; } .agr summary { flex-wrap: wrap; } }
 @media (min-width: 1000px) { body.with-term .abox .open-term { display: none; } }
+.aknown h3 { margin: 18px 0 4px; font-size: 15px; } .aknown > div:not(:has(li:not([hidden]))) { display: none; }

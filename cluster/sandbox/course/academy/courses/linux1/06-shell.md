@@ -535,13 +535,19 @@ function :: a small program inside the shell, with its own name
 dotfiles :: your settings files, whose names start with a dot
 
 @step An alias for now
-Make a short word for a long command. It lasts until you close this shell.
+Some commands you type twenty times a day, always with the same options. That's slow, and each time you can mistype it. So give the long command a short name of your own. Such a name is called an **alias**.
 
+The shell swaps the short word for the long command before it runs the line. So `ll ~` becomes `ls -lah --group-directories-first ~`.
+
+There are no spaces around the `=`. The quotes keep the long command together as one piece.
+
+This one only lasts until you close the shell. In the next step you make it stay.
 @run alias ll='ls -lah --group-directories-first'
-alias name='command' :: from the next line on, this word stands for that command
+alias ll='...' :: from the next line on, the word ll stands for the command between the quotes
+ls -lah :: list the files: with details (l), also the hidden ones (a), and with sizes that are easy to read (h)
 --group-directories-first :: folders first, then files
 @see
-Nothing. The shell remembers your word.
+Nothing. The shell remembers your word. If you get `command not found` or `not found`, look for a space next to the `=`.
 @then Use it
 Now use the new word, like any command.
 @run ll ~
@@ -612,12 +618,21 @@ pwd :: where am I?
 `/home/student/work/startup/new`. It made the folder and went inside.
 
 @step A clean shell
-When something odd happens, start a shell without any of your settings. If the problem is gone, it was in your own file.
-@run bash --norc -c 'echo "a shell without .bashrc"; type ll'
---norc :: don't read .bashrc
+One day your shell does something odd. A command gives strange output, or it isn't found. Is the server broken, or is it a line in your own `.bashrc`? There's a quick way to find out: start a shell that doesn't read your settings, and try the same thing there. If it's fine there, the cause is in your own file.
+
+Here you ask such a clean shell about `ll`. The command `type` says what a word stands for.
+@run bash --norc -c 'type ll'
+bash :: start a new shell
+--norc :: but don't read .bashrc ("no rc")
+-c '...' :: run the command between the quotes, and end
+type ll :: what does the word ll stand for?
 @flags fails
 @see
-The sentence, then `ll: not found`. That shell knows nothing about your changes.
+`ll: not found`. Your alias is in `.bashrc`, and this shell didn't read it. So this is how a server looks without your settings.
+
+**Try it yourself:** type only `type ll`, in your own shell. (It says that `ll` is an alias, and shows the long command.)
+
+Scripts are in the same position: they don't read `.bashrc` either. So don't use your aliases in a script. Write the real command.
 
 @step Keep a function
 A function goes into `.bashrc` just like an alias. `hi() { ... }` makes one called `hi`, and `$1` is the word you type behind it.
@@ -630,22 +645,31 @@ A new shell reads the file by itself. So start one, and let it run your function
 @run bash -ic 'hi Ada'
 bash -ic '...' :: a new interactive shell, which reads .bashrc, runs this
 @see
-`hi Ada`
+`hi Ada`. So the new shell found your function in `.bashrc`, and it put `Ada` in the place of `$1`.
+
+If you see `hi: command not found`, look at the last line of the file with `tail -1 ~/.bashrc`. Is a quote or a bracket missing?
 
 @step A setting for every login
-`.profile` is read when you log in. That's the place for environment variables.
+There's a second file, `.profile`. Bash reads it once, when you log in. It's the place for **environment variables**: settings with a name, which your shell passes on to every program it starts. You know them from the lesson before this one.
 
+Programs look for such settings. Many of them read `EDITOR`, for example, to find out which editor to open. Here you make one of your own, called `WORKPLACE`, to see that it works.
+
+Use `>>` with two arrows again, so that the line is added at the end.
 @run echo 'export WORKPLACE=campus' >> ~/.profile
-export NAME=value :: set it, and pass it on to all programs you start
->> ~/.profile :: write that line at the end of this file
+echo '...' :: print the line between the quotes
+export WORKPLACE=campus :: the line: set the variable, and pass it on to all programs
+>> ~/.profile :: write it at the end of this file
 @see
-Nothing, so it worked.
+Nothing, so it worked. Your shell of now doesn't know the variable yet, because it read the file before you changed it.
 @then Test it as a new login
-Don't log out for that. Start a shell that acts like a login.
+You don't have to log out for that. Start a shell that acts as if you'd just logged in, and let it print the variable. The single quotes matter: without them, your shell of now would fill in `$WORKPLACE`, and it doesn't have it.
 @run bash -lc 'echo $WORKPLACE'
-bash -lc '...' :: a new login shell, which reads .profile, runs this
+bash -lc :: a new shell that acts like a login (l), and runs one command (c)
+'echo $WORKPLACE' :: print what's in the variable
 @see
-`campus`
+`campus`. So from your next login on, it's set by itself.
+
+If the line is empty, look at the end of the file with `tail -3 ~/.profile`. Is your line there, and is the name spelled the same?
 
 @watch ccBGsPedE9Q :: The Missing Semester, lecture 2: customising the shell :: MIT :: 41:24-60:28
 Aliases, startup files, and how to keep your settings in one place.

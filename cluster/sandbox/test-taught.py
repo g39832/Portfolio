@@ -245,6 +245,11 @@ def main():
 def walk(a, c, path):
     """path: only what the plan asks for. Then an optional lesson teaches nothing, and optional work isn't checked."""
     have, bad, big = set(), [], []; last = ""
+    if path:                                         # modules the student knows already: all of it counts as shown
+        for m in [m for m in c["modules"] if m["id"] in path["known"]]:
+            for l in m["lessons"]:
+                have |= taught_by(l["read"])
+                for s in l["steps"]: have |= taught_by(s["say"]) | uses(s.get("run") or "") | taught_by(s.get("see", ""))
     made = {}                                        # programs that a setup puts on the server: the task names them
     def need(where, cmd, extra=(), lesson="", hand=False):
         extra = set(extra) | BYHAND if hand else set(extra)
@@ -285,7 +290,7 @@ def walk(a, c, path):
         for q in [] if path else m.get("exam") or []:
             if q.get("show"): need(f"{mod} exam pool / {q['q'][:50]}", q["show"], ASKED)
         for name, tasks in late.get(mod, []):
-            for t in tasks: need(f"{name} / {t['title']}", t["solve"], (), "", True)
+            for t in tasks: need(f"{name} / {t['title']}", t["solve"], set().union(*(uses(b) for b in code(t["text"])[0])), "", True)      # a block in the task itself shows it too
     print(f"{a.course}{' (the plan)' if path else ''}: {len(bad)} places ask for something that wasn't taught yet"); [print(" -", b) for b in bad]
     if not path: print(f"{a.course}: {len(big)} steps are too big"); [print(" -", b) for b in big]
     return bool(bad or big)

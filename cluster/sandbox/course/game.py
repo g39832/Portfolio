@@ -411,6 +411,7 @@ def course_bosses(d):
             rs = tries.get(b["id"], [])
             won = [r for r in rs if r["submitted"] and (r["score"] or 0) >= 1]
             out.append({"course": cid, "id": b["id"], "title": b["title"], "act": b["act"], "n": i + 1, "modules": b["modules"], "minutes": b["minutes"], "goals": len(b["tasks"]), "xp": A.XP["boss"],
+                        "plan": not c["path"] or b["id"] in c["path"]["bosses"],
                         "done": sum(ms[m]["core"] for m in b["modules"]), "of": sum(ms[m]["core_of"] for m in b["modules"]),
                         "beaten": won[0]["submitted"] if won else None, "open": next((r["id"] for r in rs if not r["submitted"]), None),
                         "best": max((r["score"] for r in rs if r["score"] is not None), default=None)})

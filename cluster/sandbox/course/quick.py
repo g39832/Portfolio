@@ -54,10 +54,11 @@ def load():
         pieces = [(m["id"], l["id"], s["run"], str(p[0]), str(p[1])) for m in c["modules"] for l in m["lessons"]
                   for s in l["steps"] if s.get("run") and "\n" not in s["run"] and len(s["run"]) < 70 for p in s.get("parts") or []]
         mods = [m["id"] for m in c["modules"]]
+        known = (c["path"] or {}).get("known", [])      # nothing is asked from what you said you know
         for x in (extra.get("scenarios") or []) + (extra.get("commands") or []):
             if x.get("module") not in mods:
                 A.PROBLEMS.append(f"{cid} quick.yaml: unknown module {x.get('module')} ({x.get('title') or x.get('ask')})")
-        for m in c["modules"]:
+        for m in [m for m in c["modules"] if m["id"] not in known]:
             base = {"module": m["id"], "topic": m["title"]}
             for l in m["lessons"]:
                 b = base | {"lesson": l["id"], "from": l["title"]}
@@ -185,7 +186,7 @@ def session(cid, mode, module=None):
 def daily(cid, parts, here):
     """One question per day, the same one all day."""
     pool = [i for i, it in ITEMS[cid].items() if it["kind"] in MODES["daily"][0]]
-    open_ = [i for i in pool if _ok_new(ITEMS[cid][i], parts, here)] or [i for i in pool if ITEMS[cid][i]["module"] == A.COURSES[cid]["modules"][0]["id"]]
+    open_ = [i for i in pool if _ok_new(ITEMS[cid][i], parts, here)] or [i for i in pool if ITEMS[cid][i]["module"] == ITEMS[cid][pool[0]]["module"]]
     return min(open_, key=lambda i: _h(date.today().isoformat() + i)) if open_ else None
 
 

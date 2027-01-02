@@ -16,14 +16,15 @@ Code: `../academy.py` (loading, progress, grades, tests), `../quick.py` (quick s
 Your record is `/work/.course/academy.db` (SQLite). It's separate from the topic lessons' `progress.json`.
 
 ## The plan (`programs/devops.yaml`)
-236 hours in six `stages`. Each has `hours` (learn, project, test), what you `can` do afterwards, and `topics`: short lessons
+220 hours in six `stages`. Each has `hours` (learn, project, test), what you `can` do afterwards, and `topics`: short lessons
 to look at until the stage is written. A stage with a `course` is written. `milestones` say after which stage something
 starts, `projects` is one app that grows, and `tracks` are optional. Loading reports hours that don't add up and names that don't
 exist. A stage counts when its test is passed. A saved GitHub link marks nothing as done. Why, and what's next: [PLAN.md](PLAN.md).
 
 ## The path through a course (`courses/<id>/path.yaml`)
 Which part of the course its stage asks for. Every lesson is in it unless it's under `optional`, with the reason. Also
-the homework, the bosses and the stage `test`, which takes goals from an exam. "Next", the counts, and what's coming up
+the homework, the bosses and the stage `test`, which takes goals from `stage.md` (or from an exam). Modules under `known` are what the
+student is fine with: folded away, never next, not in quick study, and the tests take them as known. "Next", the counts, and what's coming up
 follow the path. The rest stays open and keeps paying XP. `test-taught.py` walks the path without the optional lessons, and
 `test-academy.py stage` does the stage test on a server.
 

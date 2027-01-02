@@ -1,9 +1,10 @@
-@module scripting :: Bash scripting
-From one line you typed to a program others can rely on.
+@module scripting :: Bash scripting and automation
+From one line you typed to a program others can rely on, which runs by itself at night.
 @goals
 - Write scripts with arguments, tests, loops and functions
 - Make them fail loudly and early, and safe to run twice
 - Debug a script with a method, and check it with shellcheck
+- Let the server run it on a schedule, with cron and timers
 
 @lesson first :: Your first real script :: 45
 @goals
@@ -1193,30 +1194,70 @@ hypothesis :: a guess that you can test
 linter :: a program that reads your code and points out suspicious places
 
 @step Check the grammar
-Before you run a script, bash can check its grammar. Make one with a mistake in it. The `fi` at the end is missing.
-@run printf '#!/bin/bash\nif [ -f x ]; then\n  echo yes\n' > ~/work/half.sh
-printf '...' > ~/work/half.sh :: write a script with three lines
+Bash reads a script one piece at a time, while it runs. So with a typing mistake in line 40, the first 39 lines are done before bash notices it. Then half the work is done, and that's often worse than none.
+
+So check the grammar first, without running anything. For that you need a script with a mistake. In this one, the `if` is never closed: the `fi` at the end is missing.
+@run
+cat > ~/work/half.sh <<'X'
+#!/bin/bash
+if [ -f x ]; then
+  echo yes
+X
+---
+cat > ~/work/half.sh <<'X' :: write the lines up to the X into the file half.sh
+if [ -f x ]; then :: if there's a file called x
+echo yes :: then print yes. After this line there should be a fi
 @see
 Nothing. The script is written.
 @then Check it
-`-n` reads a script without running it.
-@run bash -n ~/work/half.sh; echo "code $?"
-bash -n :: only check the grammar
-echo "code $?" :: 0 would mean: no mistakes
-@see
-*unexpected end of file*, and a code that isn't 0. The line number points to where bash noticed it, and that's often below the real mistake.
+Now let bash read it, and only read it.
+@run bash -n ~/work/half.sh
+bash -n :: read the script and check its grammar, but don't run it
+~/work/half.sh :: this script
 @flags fails
+@see
+A message with *unexpected end of file*. Bash came to the end, and it was still waiting for the `fi`.
+
+Look at the line number. It's the place where bash **noticed** the mistake, and that's often below the place where you **made** it. So read upward from there, and ask: which `if`, `do` or quote did I never close?
+
+**Try it yourself:** add the missing line with `echo fi >> ~/work/half.sh`, and check again. (Now it says nothing. That means the grammar is fine. It doesn't mean that the script does what you want.)
 
 @step Let someone read it
-`shellcheck` knows hundreds of usual mistakes, and explains each.
-@run printf '#!/bin/bash\nfor f in $(ls *.txt); do\n  rm $f\ndone\ncd $1\nrm -rf old\n' > ~/work/risky.sh; shellcheck ~/work/risky.sh
-SC2045, SC2086, SC2164 :: numbers of the mistakes. Each has a page in the wiki
+A script can have perfect grammar, and still be dangerous. `bash -n` doesn't see that. But there's a program that does: `shellcheck`. It knows hundreds of mistakes that people often make, and it explains each one. Engineers run it on every script before they share it.
+
+First a script with a few of those mistakes. Read it, and guess what could go wrong.
+@run
+cat > ~/work/risky.sh <<'X'
+#!/bin/bash
+cd $1
+rm -rf old
+X
+---
+cat > ~/work/risky.sh <<'X' :: write the script. You don't run it!
+cd $1 :: go into the folder that's given
+rm -rf old :: and remove the folder "old" there
+@see
+Nothing. The script is written. Don't run this one.
+@then Ask for a second opinion
+`shellcheck` only reads the file. It doesn't run it, so this is safe.
+@run shellcheck ~/work/risky.sh
+shellcheck :: read a script, and point out the places that are likely to go wrong
+~/work/risky.sh :: this script
 @flags fails
 @see
-Several warnings: a loop over `ls`, missing quotes, and `cd ... || exit`. It's like having an experienced colleague look at it for free.
+Two warnings, both about the line `cd $1`. Each has a number, and under the line you see the exact place:
+
+- `SC2086`: there are no quotes around `$1`. A folder with a space in its name would fall apart into two words.
+- `SC2164`: nobody checks whether `cd` worked. If the folder doesn't exist, the script stays where it is, and removes `old` **there**.
+
+It also shows how to repair them: `cd "$1" || exit`. That means: go there, or else stop.
+
+**Try it yourself:** repair the line with `nano ~/work/risky.sh`, and run `shellcheck` again until it says nothing.
 
 @step Watch it run
-`-x` prints each command with its real values. `PS4` adds the line number.
+The grammar is fine, `shellcheck` says nothing, and the result is still wrong. Now you want to see what the script really does, line by line, with the real values.
+
+This script adds up three numbers. 5, 8 and 3 make 16. Someone wrote the 8 as `08`, as in a date.
 @run
 cat > ~/work/sum.sh <<'X'
 #!/bin/bash
@@ -1226,27 +1267,51 @@ for n in 5 08 3; do
 done
 echo "total: $total"
 X
-PS4='line $LINENO: ' bash -x ~/work/sum.sh
 ---
-bash -x :: print each command as it runs
-PS4 :: what to print in front of each
+cat > ~/work/sum.sh <<'X' :: write the script
+for n in 5 08 3; do :: go through the three numbers. Each time, n is the next one
+total=$((total + n)) :: add it to the total
+@see
+Nothing. The script is written.
+@then Run it with the lights on
+With `-x`, bash prints each command just before it runs it, with the values filled in.
+@run bash -x ~/work/sum.sh
+bash -x :: run the script, and print each command first
+~/work/sum.sh :: this script
 @flags fails
 @see
-It stops at `08`: *value too great for base*. A number with a 0 in front is read as octal, and 8 isn't an octal digit. Without `-x` you'd wonder for a long time.
-@ask Your script works on Monday to Friday and fails on the 8th and 9th of a month. What do you suspect now?
+The lines with a `+` in front are the commands. Follow them from the top: `total=0`, then `n=5`, then `total=5`. Then `n=08`, and there it breaks: *value too great for base*.
+
+And look at the last line: `total: 5`. Bash gave up on the loop, went on after it, and printed a wrong total as if all was well.
+
+That's a trap. For bash, a number with a 0 in front isn't a normal number. It's counted in eights (that's called **octal**), and in eights there's no digit 8. Without `-x`, you'd have looked at all three numbers. Now you know which one it is.
+@then Repair it
+Write `10#` in front of a number, and bash counts normally, in tens. Try it on its own first, before you change the script.
+@run echo $((10#08 + 1))
+$(( ... )) :: calculate this
+10#08 :: 08, counted in tens, so a normal 8
+@see
+`9`.
+
+**Try it yourself:** repair the line in `sum.sh`. It becomes `total=$((total + 10#$n))`. Then run it, and it prints `total: 16`.
+@ask Your script works from the 1st to the 7th, and fails on the 8th and 9th of a month. What do you suspect now?
 * A date with a leading zero in a calculation
 - cron
 - The weather
-= Write $((10#$day)) to force the normal counting: 10# means "in tens". Try it: echo $((10#08 + 1)) prints 9.
+= Write $((10#$day)) to force the normal counting.
 
 @step Write a test
-A test is a few lines that prove that something works, and keep proving it. At its heart is a comparison: what came out, and what should have come out?
+You've repaired a mistake. How do you know that it's gone, and that it stays gone when someone changes the script next month? You could try it by hand each time. But nobody does that for long.
+
+A **test** does it for you. It's a few lines that prove that something works, and keep proving it. At its heart is a comparison: what came out, and what should have come out?
+
+Here you test the command `basename`, which takes the folders off a path.
 @run [[ "$(basename /a/b.txt)" == "b.txt" ]] && echo ok
 "$(basename /a/b.txt)" :: what came out
 == "b.txt" :: is it the same as this?
 && echo ok :: if so, say ok
 @see
-`ok`.
+`ok`. If the two weren't the same, you'd see nothing at all. That's not very helpful, so the next part does it better.
 @then Put it into a function
 You'll want to do that many times. So make a function for it. It gets three things: a name, the result, and what you expected.
 @run
@@ -1323,7 +1388,7 @@ What beginners do instead is change something, run it, change something else, ru
 ## Tests
 For tools you'll keep, use a real test program such as **bats**. But ten lines like in the last step are far better than nothing. Test the normal case, the empty case, an odd name, and wrong use.
 
-`shellcheck` and your tests belong in your CI pipeline, so nobody can forget them. You'll build that in the third year.
+`shellcheck` and your tests belong in your CI pipeline, so nobody can forget them. You'll build that in Stage 4.
 
 ## Know when to stop using bash
 Bash is right for joining programs and moving files. If you need nested data, lots of calculation, or more than about 100 lines, use Python. It's no defeat to switch. It's judgement.
@@ -1435,6 +1500,285 @@ X
 - Reproduce, read, make it smaller, one guess at a time, then a test.
 - `bash -n`, `shellcheck`, `bash -x`.
 - More than 100 lines, or nested data: use Python.
+
+@lesson schedule :: Cron and timers :: 45
+@goals
+- Write a crontab line and a systemd timer
+- Avoid the five usual mistakes with scheduled jobs
+- Notice when a job stops running
+@big Cron runs a command at set times. systemd timers do the same, with logs, limits, and catching up after a power cut.
+@like An alarm clock. It rings at the right time. But it doesn't tell you if you slept through it.
+@words
+crontab :: the table of scheduled jobs of a user
+timer :: a unit that starts a service at certain times
+OnCalendar :: the line in a timer that says when
+overlap :: a job starts while the last one is still running
+
+@step Five stars
+Many jobs on a server must be done again and again, without anybody thinking of them: a backup each night, a report each Monday. The oldest tool for that is **cron**. It's a service that looks at a table once a minute, and runs what's due.
+
+Each user has such a table, the **crontab**. Each line in it is a job, with five fields for the time, and then the command:
+
+minute, hour, day of the month, month, day of the week
+
+A star means "every". So five stars are "every minute of every hour of every day". And `30 3 * * 1` is minute 30, hour 3, any day, any month, and weekday 1, so Monday at 3:30.
+
+First look at your table.
+@run crontab -l
+crontab -l :: print your table (list)
+@flags fails
+@see
+`no crontab for student`, because you don't have one yet.
+@then Add a job
+Normally you open your table with `crontab -e`, in an editor. You can also hand it a finished table through a pipe. Here it's a table with one line.
+@run echo '* * * * * date >> $HOME/work/cron-demo.txt' | crontab -
+echo '* * * * * date >> $HOME/work/cron-demo.txt' :: the new line: every minute, add the date to this file
+| crontab - :: take this as my whole table. The - means: read it from the pipe. (What was in it before is replaced)
+@see
+Nothing, so it worked.
+@then Look at the table
+Is the line in there?
+@run crontab -l
+crontab -l :: print your table
+@see
+Your table, with one line in it.
+
+Now wait for a minute, and then look with `cat ~/work/cron-demo.txt`. There's a date in it, and each minute there's one more. You did nothing. That's the point.
+
+When you've seen enough, open the table with `crontab -e`, and delete the line.
+
+@step Check a time before you use it
+It's easy to get a time wrong. Then the backup runs at three in the afternoon, when everybody is working. Or it never runs, and nobody notices.
+
+systemd can also start things at set times. It writes them in another way, which is easier to read: `Mon..Fri 03:30` is Monday to Friday, at half past three. And it has a command that tells you **when that would be**. So you can check it before you use it.
+@run systemd-analyze calendar "Mon..Fri 03:30" --iterations=3 | grep -e Normal -e Next -e Iter
+systemd-analyze calendar "Mon..Fri 03:30" :: explain this time
+--iterations=3 :: and show the next three times it comes
+grep -e Normal -e Next -e Iter :: only the lines that matter
+@see
+`Normalized form` is the same time, written out in full: `Mon..Fri *-*-* 03:30:00`. The three parts with stars are the year, the month and the day. Then come the next three dates.
+
+**Try it yourself:** ask about `"*-*-01 02:00"`. Can you say what it means before you press Enter? (It's the first day of each month, at two in the morning.)
+@ask What does the cron time `30 3 * * 1` mean?
+* Mondays at 3:30
+- The 3rd of January at 1:30
+- Each 30 minutes
+= Minute 30, hour 3, any day, any month, weekday 1.
+
+@step A timer has two files
+In systemd, a job that runs at set times is called a **timer**. It needs two files with the same name:
+
+- `stamp.service` says **what** is done. It's a **unit file**: a small settings file that describes one job for systemd. It lives in `/etc/systemd/system`, and it has parts with a name in square brackets. `[Unit]` holds a description, and `[Service]` says which program to run. `Type=oneshot` means that it does its work once and ends, and doesn't keep running.
+- `stamp.timer` says **when**. The line for that is `OnCalendar=`.
+
+First the **what**. This job only writes a line into the journal.
+@run printf '[Unit]\nDescription=Write a stamp\n[Service]\nType=oneshot\nExecStart=/usr/bin/logger -t stamp it-is-time\n' | sudo tee /etc/systemd/system/stamp.service
+printf '...' | sudo tee /etc/systemd/system/stamp.service :: write the first file: what to do
+ExecStart=/usr/bin/logger -t stamp it-is-time :: the job: write a line into the journal
+Type=oneshot :: do the work once, and end
+@see
+The lines you wrote.
+@then Run the job by hand
+This is something that cron can't do. You can try the job at any time, exactly as the timer would run it. So you don't have to wait until three in the morning to find out whether your backup works.
+@run sudo systemctl daemon-reload && sudo systemctl start stamp.service
+sudo systemctl daemon-reload :: read the new file
+sudo systemctl start stamp.service :: do the job once, now
+@see
+Nothing.
+@then Did it write something?
+Look in the journal.
+@run sudo journalctl -t stamp --no-pager | tail -3
+sudo journalctl -t stamp :: what did it write?
+--no-pager :: print it, and don't open it in a viewer
+tail -3 :: only the last three lines
+@see
+A line with `it-is-time`. So the job is fine.
+@then Now the when
+The second file is the timer. So that you don't have to wait, this one runs every 5 seconds. `*:*:0/5` is: any hour, any minute, and the seconds 0, 5, 10 and so on.
+@run printf '[Unit]\nDescription=Stamp every 5 seconds\n[Timer]\nOnCalendar=*:*:0/5\nAccuracySec=1s\n[Install]\nWantedBy=timers.target\n' | sudo tee /etc/systemd/system/stamp.timer
+printf '...' | sudo tee /etc/systemd/system/stamp.timer :: write the second file: when to do it
+OnCalendar=*:*:0/5 :: every 5 seconds
+AccuracySec=1s :: be exact. Without this line, systemd may be up to a minute late
+WantedBy=timers.target :: if it's enabled, start it together with all the other timers
+@see
+The lines you wrote.
+@then Start the timer
+You start the **timer**, and not the service. The timer starts the service.
+@run sudo systemctl daemon-reload && sudo systemctl start stamp.timer
+sudo systemctl start stamp.timer :: start the timer, and not the service
+@see
+Nothing. It's ticking now.
+@then Wait, and look
+This takes about 11 seconds.
+@run sleep 11; sudo journalctl -t stamp --no-pager -o short-iso | tail -3
+sleep 11 :: wait, so that it runs a few times
+-o short-iso :: with the exact time
+@flags wait=30
+@see
+Lines with `it-is-time`, 5 seconds apart. Nobody typed them.
+@then Switch it off
+Otherwise it goes on forever.
+@run sudo systemctl stop stamp.timer
+sudo systemctl stop stamp.timer :: switch it off again
+@see
+Nothing, so it worked.
+
+You used `start`, and that's only for now. After a restart of the server, the timer would be gone. For a real job you want both, now and after each restart: `sudo systemctl enable --now stamp.timer`. `enable` is for each restart, and `--now` starts it at once too.
+
+Two files are more to write than one line in a crontab. But you get a lot for it: a log, limits, its own user, and everything else that a service has.
+
+@step All timers at once
+What's planned on this server? When you take over a machine, that's something you want to know on the first day. Maybe there's a backup, and maybe there's a job that restarts something every Sunday, and everybody has forgotten why.
+
+systemd shows you all its timers in one table. You didn't make these. They came with the system.
+@run systemctl list-timers --all --no-pager | head -8
+systemctl list-timers :: the plan of all timers
+--all :: also those that are switched off right now
+--no-pager | head -8 :: print it, and only the first lines
+@see
+Read it from the left:
+
+- `NEXT` and `LEFT`: when it runs next, and how long until then
+- `LAST` and `PASSED`: when it ran last, and how long ago that was
+- `UNIT`: the timer, and `ACTIVATES`: the service that it starts
+
+You'll recognise one: `logrotate.timer`. That's what rotates the logs each night.
+
+But this table only has the timers. For the jobs in cron you also have to look at `crontab -l` for each user, and into the folder `/etc/cron.d`. In the lab you'll make both: a line for cron, and a backup with a timer.
+
+@watch 7cbP7fzn0D8 :: Scheduling tasks with cron :: Learn Linux TV :: 1:00-19:25
+The five stars, and good habits.
+- Why does he write full paths?
+@watch n6BuUgkZ5T0 :: Automate your tasks with systemd timers :: Learn Linux TV :: 2:30-33:01
+The same with timers, and what you gain.
+- What does Persistent=true do?
+
+@read
+## The five columns
+```
+┌ minute (0-59)
+│ ┌ hour (0-23)
+│ │ ┌ day of the month (1-31)
+│ │ │ ┌ month (1-12)
+│ │ │ │ ┌ day of the week (0-7, both 0 and 7 are Sunday)
+30 3 * * 1  /usr/local/bin/backup
+```
+
+`*/15` means every 15. `1-5` is a range, and `1,15` a list. `@daily` and `@reboot` are shortcuts. If both day columns are set, the job runs when **either** fits, which surprises people.
+
+Your own table: `crontab -e`. The system's: files in `/etc/cron.d/`, with an extra column for the user. Scripts in `/etc/cron.daily/` run once a day.
+
+## Five usual mistakes
+1. **PATH is short,** and `.bashrc` isn't read. Use full paths.
+2. **The folder is your home,** not where the script is. Use full paths.
+3. **`%` is special** in crontabs and means a new line. Write `\%`, or put the command in a script.
+4. **The output disappears,** or goes to a mailbox nobody reads. Send it to a log.
+5. **Two runs overlap.** The backup takes 70 minutes and starts each hour. Use a lock: `flock -n /run/backup.lock /usr/local/bin/backup`.
+
+Number 1 is the most common. You test a script by hand, and it works. Then cron runs it, and it says `command not found`. Your own shell has a long `PATH`, and cron has a short one. To test it the way cron would run it, start it with an almost empty environment: `env -i HOME=$HOME PATH=/usr/bin:/bin sh -c '/usr/local/bin/backup'`.
+
+And choose an odd minute. Everyone's jobs start at 0:00, and databases and web services feel it. `17 3 * * *` is kinder.
+
+## Cron or timer?
+| | cron | timer |
+| --- | --- | --- |
+| to set up | one line | two files |
+| logs | your problem | the journal |
+| missed while off | lost | `Persistent=true` catches up |
+| overlap | your problem | never two of the same service |
+| limits, own user | no | everything a service can do |
+| run it by hand | copy the line | `systemctl start` |
+
+Use cron for something small. Use timers for anything that matters.
+
+`Persistent=true` is a good friend. If the server was switched off at the planned time, the job runs as soon as it's back. cron would just leave it out.
+
+## The job that stopped
+A job that fails makes noise. A job that no longer **runs** is silent. The server was replaced, the timer was never enabled, and three months later you need the backup.
+
+The cure is to turn it around: the job reports each **success**, and something else raises an alarm if the report **doesn't come**. In its simplest form, the job writes the time into a file each time it has worked. And another job checks how old that file is.
+
+## Keep only the last few
+A backup each night fills the disk one day. So the job also removes old ones. If the date is in the name (`notes-2026-12-29.tar.gz`), sorting by name also sorts by time:
+
+```
+cd /var/backups/notes
+ls notes-*.tar.gz | sort -r | tail -n +8 | xargs -r rm --
+```
+
+Read it from left to right: list the backups, the newest first, skip seven of them (so start at number 8), and remove the rest. `xargs -r` does nothing if the list is empty. Try it with `echo rm` in place of `rm` first.
+
+@lab
+@setup
+mk $W/schedule; mkdir -p /srv/notes; [ -e /srv/notes/a.txt ] || { echo one > /srv/notes/a.txt; echo two > /srv/notes/b.txt; }
+cat > /usr/local/bin/count-visitors <<'X'
+#!/bin/bash
+echo "visitors: 42"
+X
+chmod 755 /usr/local/bin/count-visitors
+@task A line for cron
+Add a job to **your** crontab: on weekdays (Monday to Friday) at 6:45, run `/usr/local/bin/count-visitors`, and add its output **and** its errors to `/home/student/work/schedule/visitors.log`.
+@hint The five times are 45 6 * * 1-5. Open your table with crontab -e. Output and errors go to the file with >> FILE 2>&1.
+@check
+l="$(crontab -u student -l 2>/dev/null | grep count-visitors)"; [ -n "$l" ] || no "I can't find the job in your crontab."
+[[ "$l" =~ ^45[[:space:]]+0?6[[:space:]]+\*[[:space:]]+\*[[:space:]]+(1-5|[Mm]on-[Ff]ri)[[:space:]] ]] || no "The five times aren't right yet: $l"
+[[ "$l" =~ /usr/local/bin/count-visitors[[:space:]]*(\>\>[[:space:]]*(/home/student|~|\$HOME)/work/schedule/visitors.log[[:space:]]+2\>\&1) ]] || no "Output and errors should both be added to visitors.log."
+@solve (crontab -l 2>/dev/null; echo '45 6 * * 1-5 /usr/local/bin/count-visitors >> /home/student/work/schedule/visitors.log 2>&1') | crontab -
+@task A backup with a timer
+Make `notes-backup.service` and `notes-backup.timer`. The service packs `/srv/notes` into `/var/backups/notes.tar.gz` and ends. The timer runs it each day at 02:20, also catches up after a power cut, and is on now and at each boot. Run the service once by hand.
+@hint Start from stamp.service and stamp.timer in Start: two files in /etc/systemd/system, then daemon-reload.
+@hint Type=oneshot, and ExecStart=/usr/bin/tar -czf /var/backups/notes.tar.gz -C /srv notes
+@hint In the timer: OnCalendar=*-*-* 02:20:00 and Persistent=true
+@check
+systemctl cat notes-backup.timer >/dev/null 2>&1 && systemctl cat notes-backup.service >/dev/null 2>&1 || no "Both units should exist."
+[ "$(systemctl is-active notes-backup.timer)/$(systemctl is-enabled notes-backup.timer)" = active/enabled ] || no "The timer should be running and enabled."
+[ "$(systemctl show notes-backup.timer -p Persistent --value)" = yes ] || no "It wouldn't catch up after a power cut."
+systemctl show notes-backup.timer -p TimersCalendar --value | grep -q '02:20:00' || no "The time isn't 02:20."
+[ "$(systemctl show notes-backup.service -p Type --value)" = oneshot ] || no "The service should be of the type oneshot."
+tar -tzf /var/backups/notes.tar.gz 2>/dev/null | grep -q 'notes/a.txt' || no "There's no good backup yet. Start the service once."
+@solve
+printf '[Unit]\nDescription=Back up notes\n[Service]\nType=oneshot\nExecStart=/usr/bin/tar -czf /var/backups/notes.tar.gz -C /srv notes\n' | sudo tee /etc/systemd/system/notes-backup.service >/dev/null
+printf '[Unit]\nDescription=Back up notes each night\n[Timer]\nOnCalendar=*-*-* 02:20:00\nPersistent=true\n[Install]\nWantedBy=timers.target\n' | sudo tee /etc/systemd/system/notes-backup.timer >/dev/null
+sudo systemctl daemon-reload; sudo systemctl enable --now notes-backup.timer 2>/dev/null; sudo systemctl start notes-backup.service
+
+@quiz
+@q Type the five cron times for "each day at 4:15 in the morning".
+~ 15 0?4 \* \* \*
+! 15 4 * * *
+= The minute comes first.
+
+@q A job works by hand and fails from cron with "command not found". Why?
+* cron's PATH is short, and your .bashrc isn't read
+- cron is broken
+- The script has no comments
+- It needs a password
+= Full paths solve it.
+
+@q The mini PC was off at 02:20. Which one makes up for the missed job?
+* A timer with Persistent=true
+- cron
+- Both
+- Neither
+= cron simply waits for the next day. (anacron was made to fill that gap.)
+
+@q A backup sometimes takes longer than the time between two runs. What prevents trouble in cron?
+* flock with a lock file
+- nice
+- A second server
+- & at the end
+= The second run sees the lock and ends.
+
+@q How do you notice that a job no longer runs at all?
+* It reports each success, and something raises an alarm if the report is missing
+- It sends an error
+- You'd see it in top
+- You can't
+= Silence isn't success.
+
+@remember
+- Minute, hour, day, month, weekday.
+- Full paths, a log, a lock.
+- Raise an alarm when the success is **missing**.
 
 @solo A disk watcher
 Write `~/work/solo/diskwatch.sh LIMIT < table`. It reads lines like `/srv/data 91%` from standard input (path, a space, percent) and prints `WARN PATH PERCENT` for each at or above LIMIT, in the given order. It ends with 0 if there was none, with 1 if there was at least one, and with 2 (usage message to stream 2) if LIMIT is missing or isn't a whole number. Paths may have spaces. `shellcheck` must be satisfied.

@@ -1,22 +1,23 @@
-# The plan: 236 hours in 6 stages (approved 2027-01-01). academy/README.md, "The plan", explains every field.
+# The plan: 220 hours in 6 stages (236 when it was approved on 2027-01-01; the Linux part was cut on 2027-01-02). academy/README.md, "The plan", explains every field.
 # It's checked when it loads: the hours have to add up, and every topic and lesson it names has to exist.
 # A stage is written when the one before it is nearly done. `course` means it's written.
 id: devops
 title: The plan
-subtitle: From zero to a junior DevOps job, in 236 hours
+subtitle: From zero to a junior DevOps job, in 220 hours
 note: This is your own program of study, not an accredited degree. The hours are estimates. Stage 1 shows how well they fit you, and then the others are adjusted. Nothing gets rushed to hit a number.
-hours: 236
+hours: 220
 stages:
   - id: linux
-    title: Linux and Bash
-    about: Look after a server, and find out what's wrong with it.
-    hours: {learn: 29, project: 0, test: 3}
+    title: Bash scripting and automation
+    about: Write scripts that do the work, and let the server run them.
+    hours: {learn: 14, project: 0, test: 2}
     course: linux1
     can:
-      - Find out why a service is down, a disk is full, or access is denied
-      - Read logs, and pull the answer out of thousands of lines
-      - Write a small, safe script, and run it every night
-    topics: [linux, bash]
+      - Pull the answer out of a log with thousands of lines, with one command
+      - Write a script that checks its input, stops when something is wrong, and is safe to run twice
+      - Find the mistake in someone else's script
+      - Let a server run your script every night, and notice when it doesn't
+    topics: [bash]
   - id: code
     title: Git and Python
     about: Save your work like a team does, and write programs that do an engineer's chores.
@@ -62,13 +63,13 @@ stages:
     topics: [k8s, observe, backups, sre]
 milestones:
   - after: cicd
-    hours: 144
+    hours: 128
     title: Start applying
     about: Apply now, and keep studying. On your resume, AWS, Terraform and Kubernetes still go under "learning".
     roles: [Junior build and release, Cloud support, IT and systems operations]
     ready: [All four stage tests passed, Projects 1 and 2 on GitHub, "You can explain both projects out loud, and why you built them that way"]
   - after: run
-    hours: 236
+    hours: 220
     title: Junior DevOps
     about: This is the finish line. All that comes after it is a choice.
     roles: [Junior DevOps, Junior platform engineering]
@@ -101,11 +102,11 @@ projects:
     about: The app moves to your own Kubernetes cluster. You watch it, break it, and bring it back.
     make: [Manifests with limits and health checks, A dashboard and an alarm that reaches your phone, A backup that you've restored, A write-up of an outage you caused on purpose]
     lessons: [projects/cluster, projects/watch, capstone/postmortem]
-# After the finish line, or whenever you're curious. None of it is needed, and it doesn't count toward the 236 hours.
+# After the finish line, or whenever you're curious. None of it is needed, and it doesn't count toward the 220 hours.
 tracks:
   - {id: platform, title: Advanced Kubernetes and GitOps, about: "Argo CD, sealed secrets, Helm, policies and cluster upgrades.", lessons: [capstone/gitops, capstone/sealed]}
   - {id: sre, title: Site reliability, about: "Service levels, chaos experiments, deeper monitoring and on-call.", topics: [sre, observe], lessons: [capstone/metrics]}
   - {id: security, title: Security, about: "Threats, secrets, signed releases and hardening.", topics: [security]}
   - {id: cloud, title: More cloud, about: "Ansible, several environments and regions, and cost work.", topics: [cloud, iac]}
   - {id: python, title: Deeper Python and data, about: "Algorithms, concurrency, larger programs and database design.", topics: [python, sql]}
-  - {id: systems, title: Linux and distributed systems, about: "How the kernel works, and what changes when a system runs on many machines. The full Linux 1 course, with its exams and final project, is part of this.", course: linux1}
+  - {id: systems, title: Linux and distributed systems, about: "How the kernel works, and what changes when a system runs on many machines. The Linux lessons of Stage 1, with their exams and final project, are part of this.", course: linux1}

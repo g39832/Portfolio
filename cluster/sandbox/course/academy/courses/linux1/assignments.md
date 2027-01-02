@@ -121,7 +121,7 @@ A program called `resizer` runs as root. It keeps the processor busy, and writes
 @check is $W/hw4-nice.txt 15; is $W/hw4-file.txt /var/spool/resizer/queue-77; pgrep -f bin/resizer >/dev/null && no "It's still running."; grep -q bye /var/spool/resizer/queue-77 || no "It's gone, but it wasn't stopped cleanly."
 @solve p=$(pgrep -f bin/resizer | head -1); sudo renice -n 15 -p $p >/dev/null; ps -o ni= -p $p | tr -d ' ' > ~/work/hw4-nice.txt; sudo readlink /proc/$p/fd/8 > ~/work/hw4-file.txt; sudo kill $p; sleep 0.6
 
-@homework hw5 :: A service with a safety net :: services :: 120
+@homework hw5 :: A service with a safety net :: scripting :: 120
 Put a small note server into production, properly: its own user, limits, logs, a nightly backup and a check of the disk. This is the size of a normal task in your first months at work.
 @setup
 mkdir -p /opt/notes; cat > /opt/notes/notes.py <<'X'
@@ -170,12 +170,19 @@ printf '[Unit]\nDescription=Save the notes\n[Service]\nType=oneshot\nExecStart=/
 printf '[Unit]\nDescription=Save the notes each night\n[Timer]\nOnCalendar=*-*-* 03:40:00\nPersistent=true\n[Install]\nWantedBy=timers.target\n' | sudo tee /etc/systemd/system/notes-save.timer >/dev/null
 sudo systemctl daemon-reload; sudo systemctl enable --now notes-save.timer 2>/dev/null; sudo systemctl start notes-save.service
 
-@homework hw6 :: A tool for the whole team :: network :: 120
+@homework hw6 :: A tool for the whole team :: scripting :: 120
 Write a script that others will use on servers you've never seen. It has to be clear, safe and boring. Then use it over SSH.
 @setup
 mk $W/hw6; id remote1 >/dev/null 2>&1 || useradd -m -s /bin/bash remote1; [ -e $U/.ssh/id_ed25519 ] || { install -d -m 700 -o student -g student $U/.ssh; su student -c 'ssh-keygen -q -t ed25519 -N "" -f ~/.ssh/id_ed25519'; }
 @task healthcheck.sh
 Write `~/work/hw6/healthcheck.sh [-d PERCENT] [-s SERVICE]...`. It prints one line per check: `OK disk`, `WARN disk` (if `/` is fuller than PERCENT, default 90), and for each `-s`: `OK service NAME` or `FAIL service NAME`. It ends with 0 if all is OK, 1 if there's any WARN or FAIL, and 2 for an unknown option (with a usage message to stream 2). shellcheck has nothing to say.
+
+Two commands give you the facts. Try them first:
+```
+df --output=pcent /
+systemctl is-active --quiet cron; echo $?
+```
+The first prints how full `/` is, under a heading. The second prints nothing: its exit code is 0 if the service `cron` is running.
 @check
 S=$W/hw6/healthcheck.sh; f $S; shellcheck $S >/dev/null 2>&1 || no "shellcheck finds something."; r(){ o="$(st "bash ~/work/hw6/healthcheck.sh $1 2>/dev/null")"; c=$?; }
 r ""; [ "$o" = "OK disk" ] && [ $c = 0 ] || no "Without options I expect only OK disk, and code 0. I got: $o, code $c"
@@ -202,7 +209,12 @@ done
 exit "$code"
 X
 @task Without copying it
-Set up your key for the user `remote1` on this machine. Then run your script **there**, without saving it on the other side: `ssh remote1@localhost bash -s -- -s ssh < healthcheck.sh`. Save the output in `~/work/hw6/remote.txt`.
+This is how one script checks twenty servers: it stays on your machine, and ssh runs it on the others. Here the other server is the user `remote1` on this machine. The key isn't the point, so copy these two lines. They let your key in at `remote1`:
+```
+sudo install -d -m 700 -o remote1 -g remote1 /home/remote1/.ssh
+sudo install -m 600 -o remote1 -g remote1 ~/.ssh/id_ed25519.pub /home/remote1/.ssh/authorized_keys
+```
+Then run your script **there**, without saving it on the other side: `ssh remote1@localhost bash -s -- -s ssh < healthcheck.sh`. Save the output in `~/work/hw6/remote.txt`.
 @check
 st 'ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new remote1@localhost true' >/dev/null 2>&1 || no "The login as remote1 with your key doesn't work."; is $W/hw6/remote.txt "OK disk OK service ssh"; [ -z "$(find /home/remote1 -name '*healthcheck*')" ] || no "There's a copy of the script at remote1's."
 @solve
