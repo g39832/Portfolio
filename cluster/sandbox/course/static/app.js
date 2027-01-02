@@ -353,7 +353,7 @@
         <form id="quizform">${l.quiz.map((q, qi) => `<div class="card q" data-q="${qi}"><fieldset><legend>${qi + 1}. ${inline(q.q)}</legend>
           ${q.choices.map((c, ci) => [c, ci, Math.random()]).sort((a, b) => a[2] - b[2]).map(([c, ci]) => `<label class="choice"><input type="radio" name="q${qi}" value="${ci}"><span>${inline(c)}</span></label>`).join("")}
           </fieldset><div class="why" hidden></div></div>`).join("")}
-          <div class="row"><button class="btn" type="submit">Check answers</button><span class="result" id="quizres">${quizPassed ? `<span class="result ok">✓ Passed</span>` : ""}</span></div></form><div id="quizhold"></div></details>` : ""}
+          <div class="row"><button class="btn" type="submit">Check answers</button><button class="btn ghost" type="button" id="quizagain" hidden>Take it again</button><span class="result" id="quizres">${quizPassed ? `<span class="result ok">✓ Passed</span>` : ""}</span></div></form></details>` : ""}
       <div id="finish"></div>
 
       ${hasQuiz ? `<p class="muted optional-note">That's the whole lesson. Everything below is optional.</p>` : ""}
@@ -392,24 +392,12 @@
     view.querySelectorAll("[data-refresh]").forEach((b) => b.addEventListener("click", () => loadLive(+b.dataset.refresh)));
 
     const qf = $("#quizform");
-    /* After a failed try: back to the steps, a short wait, then a fresh quiz. The server keeps the same rule (quiz_hold). */
-    const holdQuiz = (h, now) => {
-      const el = $("#quizhold"), skew = now - Date.now() / 1000; qf.querySelectorAll("input, button").forEach((x) => { x.disabled = true; });
-      el.innerHTML = `<div class="card ahold"><b>Look again first</b><p>Go back to the steps, and find the answer to what you missed.</p><div class="row"><button type="button" class="btn small" data-look>Back to the steps</button><button type="button" class="btn small ghost" data-again hidden>Try the quiz again</button></div><p class="muted fine" data-when role="status"></p></div>`;
-      const show = () => { if (!el.isConnected) return clearInterval(t); const s = Math.ceil(h.until - (Date.now() / 1000 + skew)), ok = s <= 0 && h.reread; el.querySelector("[data-again]").hidden = !ok; if (ok) clearInterval(t);
-        el.querySelector("[data-when]").textContent = ok ? "" : `${h.reread ? "You've been back." : "The quiz opens when you've been back to the steps."}${s > 0 ? ` Next try in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}.` : ""}`; };
-      const t = setInterval(show, 1000); show();
-      el.querySelector("[data-look]").addEventListener("click", async () => { try { const z = await api("quiz-look", { lesson: key }); if (z.hold) h = z.hold; else h.reread = true; show(); const d = $("#walk details, #walk .card"); if (d && d.tagName === "DETAILS") d.open = true; $("#walk").scrollIntoView({ behavior: "smooth", block: "start" }); } catch (_) { toast("Couldn't reach the server. Try again?"); } });
-      el.querySelector("[data-again]").addEventListener("click", () => lesson(key).then(() => { const q = $("#quiz"); if (q) { q.open = true; q.scrollIntoView({ block: "start" }); } }));
-    };
-    if (qf && lessonState(key).quiz && lessonState(key).quiz.failed && !quizPassed) { const q = lessonState(key).quiz, until = q.failed + (q.fails > 1 ? 600 : 120), now = Date.now() / 1000; if ((q.reread || 0) < q.failed || now < until) holdQuiz({ until, reread: (q.reread || 0) >= q.failed, missed: q.missed || [] }, now); }
     if (qf) qf.addEventListener("submit", async (e) => {
       e.preventDefault();
       const answers = l.quiz.map((_, qi) => { const c = qf.querySelector(`input[name="q${qi}"]:checked`); return c ? +c.value : null; });
       if (answers.includes(null)) { toast("Answer every question first"); return; }
       if (!lessonState(key).read) await api("read", { lesson: key });
       const r = await api("quiz", { lesson: key, answers });
-      if (r.held) { holdQuiz(r.held, r.now); return; }
       r.results.forEach((res, qi) => {
         const box = qf.querySelector(`[data-q="${qi}"]`), why = box.querySelector(".why");
         box.querySelectorAll(".choice").forEach((c) => { const ci = +c.querySelector("input").value; c.classList.toggle("right", ci === res.answer); c.classList.toggle("wrong", ci === answers[qi] && !res.right); });
@@ -417,8 +405,12 @@
         why.innerHTML = res.right ? "<b>Right.</b> " + inline(res.why) : "<b>Not yet.</b> The answer is in the steps." + (res.why ? " " + inline(res.why) : "");
       });
       $("#quizres").innerHTML = r.passed ? `<span class="result ok">✓ ${r.score}/${r.of}: passed!</span>` : `<span class="result bad">${r.score} of ${r.of}.</span>`;
-      await refresh(); paintSteps(key); paintFinish(key); if (r.hold) holdQuiz(r.hold, r.now);
+      await refresh(); paintSteps(key); paintFinish(key); $("#quizagain").hidden = false;
       if (r.passed) toast("Quiz passed");
+    });
+    if (qf) $("#quizagain").addEventListener("click", () => {        // as often as you like, whatever the score was
+      qf.reset(); qf.querySelectorAll(".choice").forEach((c) => c.classList.remove("right", "wrong")); qf.querySelectorAll(".why").forEach((w) => { w.hidden = true; });
+      $("#quizres").innerHTML = ""; $("#quizagain").hidden = true; qf.scrollIntoView({ behavior: "smooth", block: "start" });
     });
     qf && qf.addEventListener("change", () => qf.querySelectorAll(".choice").forEach((c) => c.classList.remove("right", "wrong")));
 

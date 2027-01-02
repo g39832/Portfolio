@@ -1016,36 +1016,10 @@ def review_right(p, ref):
         r["due"] = time.time() + REVIEW_GAPS[r["box"]] * 86400 - 3600
 
 
-def quiz_hold(s, l):
-    """The same rule as in the courses (academy._hold): after a failed try, look at the steps again and give it a moment."""
-    q = s.get("quiz") or {}
-    if q.get("passed") or not q.get("failed"):
-        return None
-    out = {"until": q["failed"] + academy.RETRY_WAIT[min(q.get("fails", 1), len(academy.RETRY_WAIT)) - 1], "reread": q.get("reread", 0) >= q["failed"], "missed": q.get("missed", [])}
-    return None if out["reread"] and time.time() >= out["until"] else out
-
-
-def act_quiz_look(body):
-    """The learner opened the steps again after a failed quiz."""
-    key = body["lesson"]
-    _, l = LESSONS[key]
-    with LOCK:
-        p = load_progress()
-        s = lp(p, key)
-        if s.get("quiz"):
-            s["quiz"]["reread"] = int(time.time())
-            save_progress(p)
-        return {"hold": quiz_hold(s, l), "now": int(time.time())}
-
-
 def act_quiz(body):
     key, answers = body["lesson"], body["answers"]
     _, l = LESSONS[key]
     qs = l.get("quiz", [])
-    with LOCK:
-        held = quiz_hold(lp(load_progress(), key), l)
-    if held:
-        return {"held": held, "now": int(time.time())}
     results = []
     with LOCK:
         p = load_progress()
@@ -1070,13 +1044,11 @@ def act_quiz(body):
         s["quiz"] = {"best": max(score, prev.get("best", 0)), "of": len(qs), "tries": prev.get("tries", 0) + 1,
                      "right": sorted(seen), "passed": prev.get("passed") or (int(time.time()) if passed else None)}
         if not s["quiz"]["passed"]:
-            s["quiz"] |= {"failed": int(time.time()), "fails": prev.get("fails", 0) + 1, "reread": 0, "missed": [i for i, r in enumerate(results) if not r["right"]]}
             results = [r if r["right"] else {"right": False} for r in results]      # say which, not what: the steps have the answer
-        held = quiz_hold(s, l)
         event(p, "quiz", key, gained)
         settle(p, key)
         save_progress(p)
-    return {"results": results, "score": score, "of": len(qs), "passed": passed, "hold": held, "now": int(time.time())}
+    return {"results": results, "score": score, "of": len(qs), "passed": passed}
 
 
 def review_set(p, practice):
@@ -1727,7 +1699,7 @@ def act_gym_check(body):
 academy.LOG = log_academy
 game.mount(sys.modules[__name__])
 PROBLEMS += game.PROBLEMS
-ACTIONS = academy.ACTIONS | quick.ACTIONS | game.ACTIONS | {"read": act_read, "walk": act_walk, "open": act_open, "check": act_check, "quiz": act_quiz, "quiz-look": act_quiz_look,
+ACTIONS = academy.ACTIONS | quick.ACTIONS | game.ACTIONS | {"read": act_read, "walk": act_walk, "open": act_open, "check": act_check, "quiz": act_quiz,
            "review-answer": act_review_answer, "settings": act_settings, "reset-lesson": act_reset_lesson,
            "feed-seen": act_feed_seen, "feed-answer": act_feed_answer, "feed-like": act_feed_like,
            "feed-save": act_feed_save, "feed-folder": act_feed_folder, "feed-settings": act_feed_settings,

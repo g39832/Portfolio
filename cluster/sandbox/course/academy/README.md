@@ -28,8 +28,8 @@ follow the path. The rest stays open and keeps paying XP. `test-taught.py` walks
 `test-academy.py stage` does the stage test on a server.
 
 ## A failed quiz
-It says which questions were wrong, not the answers. It opens again after you've opened Start or Read and waited 2 minutes, or 10
-from the second failed try on (`RETRY_WAIT`). A quiz you've passed is always open. Topic lessons work the same way.
+It says which questions were wrong, not the answers. It can be taken again at once, as often as you like, whatever the
+score was: no waiting, no locks. Topic lessons work the same way.
 
 ## A lesson
 Five parts on the same idea: **Start** (small steps), **Watch** (lectures), **Read** (short

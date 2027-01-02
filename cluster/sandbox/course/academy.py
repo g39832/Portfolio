@@ -28,7 +28,6 @@ PARTS = ("start", "watch", "read", "do", "prove")
 MAX_STEPS = 8
 QUIZ_PASS, TEST_PASS = 0.8, 0.8
 MASTERY_WAIT = 7 * 86400          # mastery is checked a week after the module test, so it's memory and not luck
-RETRY_WAIT = (120, 600)           # seconds before a failed quiz opens again: after the first try, and after every later one
 GRACE = 120                       # seconds after time's up that a submission still counts
 # Looking pays a little, showing that you can do it pays the most.
 XP = {"part": 5, "quiz": 20, "lab": 15, "homework": 40, "report": 30, "test": 50, "mastery": 75, "exam": 150, "project": 200, "boss": 200}
@@ -305,7 +304,6 @@ create table if not exists attempt(id integer primary key, course text, kind tex
   submitted integer, questions text, vars text, answers text, goals text default '{}', score real, detail text);
 create index if not exists attempt_by on attempt(course, kind, ref);
 create table if not exists flag(course text, lesson text, yt text, at integer, primary key(course, yt));
-create table if not exists reread(course text, lesson text, at integer, primary key(course, lesson));
 create table if not exists repo(project text primary key, url text, at integer);
 create table if not exists report(course text, ref text, text text, marks text, at integer, handed integer, primary key(course, ref));
 """
@@ -532,8 +530,7 @@ def course_state(cid):
             "quiz": {l["id"]: max((r["score"] for r in atts if r["kind"] == "quiz" and r["ref"] == l["id"]), default=None)
                      for m in c["modules"] for l in m["lessons"]},
             "modules": module_state(d, cid), "grades": grades(d, cid), "next": _next(d, cid, parts), "now": int(time.time()),
-            "path": path_state(d, cid, parts) if c["path"] else None,
-            "hold": {lid: h for lid in {r["ref"] for r in atts if r["kind"] == "quiz"} if (cid, lid) in LESSON for h in [_hold(d, cid, lid)] if h}}
+            "path": path_state(d, cid, parts) if c["path"] else None}
 
 
 def _left(have, place=None):
@@ -692,8 +689,6 @@ def act_place(b):
     with Store() as d:
         d.execute("insert into place values(?,?,?,?) on conflict(course) do update set lesson=excluded.lesson, part=excluded.part, at=excluded.at",
                   (cid, lid, part, int(time.time())))
-        if part in ("start", "read"):            # opens a quiz again after a failed try
-            d.execute("insert or replace into reread values(?,?,?)", (cid, lid, int(time.time())))
     return {"ok": True}
 
 
@@ -767,29 +762,10 @@ def act_check(b):
     return {"ok": code == 0, "new": new, "part": part, "out": "" if code == 0 else out.strip()[-400:]}
 
 
-def _hold(d, cid, lid):
-    """After a failed quiz: look at the lesson again first, and give it a moment. Trying answers until one fits teaches
-    nothing. -> None when the quiz is open, or {until, reread, missed, tries}. A quiz you've passed is always open."""
-    if d.execute("select 1 from part where course=? and lesson=? and part='prove'", (cid, lid)).fetchone():
-        return None
-    rows = d.execute("select * from attempt where course=? and kind='quiz' and ref=? order by id desc", (cid, lid)).fetchall()
-    if not rows or rows[0]["score"] >= QUIZ_PASS:
-        return None
-    last, qs = rows[0], LESSON[(cid, lid)][1]["quiz"]
-    look = d.execute("select at from reread where course=? and lesson=?", (cid, lid)).fetchone()
-    given = json.loads(last["answers"] or "[]")
-    out = {"until": last["submitted"] + RETRY_WAIT[min(len(rows), len(RETRY_WAIT)) - 1], "reread": bool(look and look["at"] >= last["submitted"]),
-           "missed": [i for i, q in enumerate(qs) if not _mark(q, given[i] if i < len(given) else None)], "tries": len(rows)}
-    return None if out["reread"] and time.time() >= out["until"] else out
-
-
 def act_quiz(b):
+    """A quiz is always open: take it again at any time, whatever the last score was."""
     cid, lid = b["course"], b["lesson"]
     qs = LESSON[(cid, lid)][1]["quiz"]
-    with Store() as d:
-        held = _hold(d, cid, lid)
-    if held:
-        return {"held": held, "now": int(time.time())}
     answers = list(b["answers"])[:len(qs)] + [None] * (len(qs) - len(b["answers"]))
     res = [_reveal(q, a) for q, a in zip(qs, answers)]
     score, now, new = sum(r["right"] for r in res) / len(qs), int(time.time()), False
@@ -804,9 +780,7 @@ def act_quiz(b):
         MISSED(cid, [q for q, a in zip(qs, answers) if not _mark(q, a)])
     if score < QUIZ_PASS:                 # say which are wrong, not what's right: look it up, then try again
         res = [r if r["right"] else {"right": False} for r in res]
-    with Store() as d:
-        held = _hold(d, cid, lid)
-    return {"results": res, "score": score, "passed": score >= QUIZ_PASS, "hold": held, "now": int(time.time())}
+    return {"results": res, "score": score, "passed": score >= QUIZ_PASS}
 
 
 # ---- tests and exams: drawn questions, sometimes goals on the server, sometimes a clock ----

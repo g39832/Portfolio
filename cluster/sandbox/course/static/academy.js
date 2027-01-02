@@ -346,22 +346,9 @@
       ${x.have.includes("do") ? "" : `<p class="muted fine">No terminal at hand? <a href="#/a/${x.c}/${x.id}/prove">Do the quiz now</a>, and come back for the lab later.</p>`}`;
     taskBox(x.c, `l:${x.id}`, x.l.lab.tasks, x.st, $("[data-tasks]", x.box), () => { $(".adone", x.box).hidden = false; });
   };
-  /* After a failed try: what you missed, where to look, and when the quiz opens again (the server decides, see _hold). */
-  const quizHeld = (x, h, now) => {
-    const skew = now - Date.now() / 1000, left_ = () => Math.ceil(h.until - (Date.now() / 1000 + skew));
-    x.box.innerHTML = `<section class="card ahold"><h2>Look again first</h2><p>You missed ${h.missed.length === 1 ? "this one" : "these"}. Find the answer in the lesson, and say it in your own words before you come back.</p>
-      <ul class="alist">${h.missed.map((i) => `<li>${t(x.l.quiz[i].q)}</li>`).join("")}</ul>
-      <div class="row"><a class="btn" href="#/a/${x.c}/${x.id}/read">Read it again</a><a class="btn ghost" href="#/a/${x.c}/${x.id}/start">See the steps again</a></div><p class="muted fine" data-when role="status"></p></section>`;
-    const when = $("[data-when]", x.box), show = () => { if (!when.isConnected) return clearInterval(clock); const s = left_();
-      if (s <= 0 && h.reread) { clearInterval(clock); when.innerHTML = '<button type="button" class="btn small" data-retry>Try the quiz again</button>'; $("[data-retry]", when).addEventListener("click", () => { D.view.innerHTML = ""; lesson(x.c, x.id, "prove").catch(fail); }); return; }
-      when.textContent = `${h.reread ? "You've looked at the lesson again." : "The quiz opens again when you've been back to the lesson."}${s > 0 ? ` Next try in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}.` : ""}`; };
-    clearInterval(clock); show(); if (left_() > 0) clock = setInterval(show, 1000);
-  };
   const partProve = (x) => {
     const nx = x.after, had = x.have.includes("prove");
-    const held = x.st.hold[x.id];
-    if (held) return quizHeld(x, held, x.st.now);
-    x.box.innerHTML = `${had ? `<p class="anote ok">You passed this quiz. You can take it again.</p>` : ""}<form id="aquiz"><p>${x.l.quiz.length} questions. 80% passes. If you don't pass, you look at the lesson again before the next try.</p>${x.l.quiz.map((q, i) => qHtml(q, i, null, true)).join("")}<div class="row"><button class="btn">Check my answers</button><span class="result" role="status"></span></div></form>
+    x.box.innerHTML = `${had ? `<p class="anote ok">You passed this quiz. You can take it again.</p>` : ""}<form id="aquiz"><p>${x.l.quiz.length} questions. 80% passes. You can take it again as often as you like.</p>${x.l.quiz.map((q, i) => qHtml(q, i, null, true)).join("")}<div class="row"><button class="btn">Check my answers</button><button type="button" class="btn ghost" data-retry hidden>Take it again</button><span class="result" role="status"></span></div></form>
       <div class="adone" ${had ? "" : "hidden"}><div data-complete></div><p class="walk-label">Remember</p><ul class="alist">${x.l.remember.map((r) => `<li>${t(r)}</li>`).join("")}</ul><div class="row" data-fin></div></div>`;
     const fin = async () => { const s = (await stateOf(x.c)), n = s.next, p = s.parts[x.id] || [], miss = left(p)[0], vid = !miss && !p.includes("watch");
       $("[data-complete]", x.box).innerHTML = miss ? "" : window.Career.complete(key_(x.c, x.id));
@@ -369,13 +356,14 @@
       if (vid) $("[data-fin]", x.box).insertAdjacentHTML("beforeend", `<a class="btn ghost" href="#/a/${x.c}/${x.id}/watch">Watch the video you skipped</a>`);
       if (miss && nx) $("[data-fin]", x.box).insertAdjacentHTML("beforeend", `<a class="btn ghost" href="#/a/${x.c}/${nx.id}">Next lesson</a>`); };
     if (had) fin();
+    $("[data-retry]", x.box).addEventListener("click", () => { partProve(x); x.box.scrollIntoView({ behavior: "smooth", block: "start" }); });
     $("#aquiz").addEventListener("submit", async (ev) => {
       ev.preventDefault(); const f = ev.target, out = $(".result", f), a = readAnswers(f);
       if (a.some((z) => z == null)) { out.className = "result bad"; out.textContent = `${plural(a.filter((z) => z == null).length, "question")} without an answer.`; return; }
       try {
-        const r = await D.api("academy-quiz", { course: x.c, lesson: x.id, answers: a }); if (r.held) return quizHeld(x, r.held, r.now); showResults(f, r.results);
+        const r = await D.api("academy-quiz", { course: x.c, lesson: x.id, answers: a }); showResults(f, r.results);
         out.className = "result " + (r.passed ? "ok" : "bad"); out.textContent = `${pct(r.score)}. ${r.passed ? "Passed." : "You need 80%. They'll also come back in quick study."}`;
-        if (r.hold) { locked(f); $("button", f).hidden = true; const next = document.createElement("div"); f.after(next); quizHeld({ ...x, box: next }, r.hold, r.now); next.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+        $("[data-retry]", f).hidden = false; if (r.passed && !x.have.includes("prove")) x.have = [...x.have, "prove"];
         if (r.passed) { await D.refresh(); await fin(); $(".adone", x.box).hidden = false; $(".adone", x.box).scrollIntoView({ behavior: "smooth", block: "nearest" }); }
       } catch (_) { fail(); }
     });

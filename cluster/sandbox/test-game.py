@@ -184,32 +184,22 @@ g, r = gain(stage, 1); ok("one missed goal passes, and it pays", r["score"] >= r
 g, r = gain(stage, 0); ok("... once", g == 0)
 ok("... and it unlocks its achievement", ach("stage1")["at"]); misses.clear()
 
-# quizzes: a failed one sends you back to the lesson before the next try
+# quizzes: open at any time, also right after a zero
 lid2 = next(l["id"] for m in A.COURSES[cid]["modules"] for l in m["lessons"] if l["id"] in opt)
 qs = A.LESSON[(cid, lid2)][1]["quiz"]
 good = [q["show"] if "accept" in q else q["answer"] for q in qs]; wrong = [None] * len(qs)
 quiz = lambda a: A.act_quiz({"course": cid, "lesson": lid2, "answers": a})
-def back(sec):                                     # let time pass
-    with A.Store() as d: d.execute("update attempt set submitted=submitted-? where course=? and kind='quiz' and ref=?", (sec, cid, lid2))
 r = quiz(wrong)
 ok("a failed quiz doesn't show the answers", not r["passed"] and all(set(x) == {"right"} for x in r["results"]))
-ok("... and says what was missed", r["hold"]["missed"] == list(range(len(qs))))
-ok("trying again at once isn't possible", "held" in quiz(good))
-back(130); ok("waiting alone isn't enough", "held" in quiz(good))
-A.act_place({"course": cid, "lesson": lid2, "part": "prove"}); ok("looking at the quiz page isn't either", "held" in quiz(good))
-A.act_place({"course": cid, "lesson": lid2, "part": "read"}); r = quiz(wrong)
-ok("after reading it again, the quiz is open", "results" in r)
-back(130); A.act_place({"course": cid, "lesson": lid2, "part": "read"}); ok("the second time, the wait is longer", "held" in quiz(good))
-back(600); g, r = gain(quiz, good); ok("a passed quiz pays as before", r["passed"] and g == A.XP["quiz"], g)
+ok("... a zero can be tried again at once, as often as you like", r["score"] == 0 and all("results" in quiz(wrong) for _ in range(5)))
+ok("... and the course page still loads, with no quiz held back", "hold" not in A.course_state(cid))
+g, r = gain(quiz, good); ok("a passed quiz pays as before", r["passed"] and g == A.XP["quiz"], g)
 ok("a passed quiz can be taken again at any time", "results" in quiz(wrong) and "results" in quiz(good))
 key3 = [k for k, (m, l) in S.LESSONS.items() if l.get("quiz") and not (S.load_progress()["lessons"].get(k, {}).get("quiz") or {}).get("passed")][-1]
 qs = S.LESSONS[key3][1]["quiz"]; good = [q["answer"] for q in qs]
 tq = lambda a: S.act_quiz({"lesson": key3, "answers": a})
-def tback(sec):
-    p = S.load_progress(); p["lessons"][key3]["quiz"]["failed"] -= sec; S.save_progress(p)
-r = tq([-1] * len(qs)); ok("topic quizzes: no answers after a failed try, and it's held", all(set(x) == {"right"} for x in r["results"]) and r["hold"])
-tback(130); ok("... waiting isn't enough", "held" in tq(good))
-S.act_quiz_look({"lesson": key3}); r = tq(good); ok("... after looking at the steps it opens", r.get("passed"))
+r = tq([-1] * len(qs)); ok("topic quizzes: no answers after a failed try", r["score"] == 0 and all(set(x) == {"right"} for x in r["results"]))
+ok("... and open again at once, also after many zeros", all("results" in tq([-1] * len(qs)) for _ in range(5)) and tq(good).get("passed"))
 
 # project links
 pid = plan["projects"][0]["id"]
