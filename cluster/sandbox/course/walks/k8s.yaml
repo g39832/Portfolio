@@ -150,20 +150,32 @@ lessons:
       - [apply -f, make it like this file]
       see: '`unchanged`. It was already like that. You can do this as often as you like.'
     - title: Change the file
-      say: Change something in the file, and first look at what it would do.
-      run: 'sed -i ''s/color: blue/color: green/'' ~/yaml/walk-settings.yaml && kubectl diff -f ~/yaml/walk-settings.yaml; kubectl apply -f ~/yaml/walk-settings.yaml'
+      say: Change something in the file.
+      run: 'sed -i ''s/color: blue/color: green/'' ~/yaml/walk-settings.yaml'
       parts:
-      - [sed -i 's/blue/green/', change the word in the file]
-      - [diff, 'what would change?']
-      see: Blue out, green in.
-      ask:
-        q: You want to change something on the cluster. What do you do?
-        choices:
-        - Change the file and apply it again
-        - Restart the Pi
-        - Delete everything
-        answer: 0
-        why: The file is always right.
+      - ['sed -i ''s/blue/green/''', change the word in the file]
+      see: Nothing. Only the file changed, and not the cluster.
+      then:
+      - title: First look
+        say: Ask what would change.
+        run: kubectl diff -f ~/yaml/walk-settings.yaml
+        parts:
+        - [diff, 'what would change?']
+        see: Blue with a `-` in front, and green with a `+`. So blue goes out, and green comes in.
+      - title: Then do it
+        say: That's what you wanted.
+        run: kubectl apply -f ~/yaml/walk-settings.yaml
+        parts:
+        - [apply, make the cluster like the file]
+        see: '`configured`. That''s the word for "changed".'
+        ask:
+          q: You want to change something on the cluster. What do you do?
+          choices:
+          - Change the file and apply it again
+          - Restart the Pi
+          - Delete everything
+          answer: 0
+          why: The file is always right.
     - title: Stickers
       say: You can put stickers on things, and then search for them.
       run: kubectl label configmap walk-settings app=walkdemo && kubectl get configmaps -l app=walkdemo --show-labels
@@ -206,11 +218,20 @@ lessons:
       see: A Deployment, and a pod. The Deployment made the pod for you.
     - title: I want three
       say: 'Change your mind: from now on you want three.'
-      run: kubectl scale deployment walk-hello --replicas=3 && sleep 5 && kubectl get pods -l app=walk-hello -o wide
+      run: kubectl scale deployment walk-hello --replicas=3
       parts:
       - [scale --replicas=3, make it three copies]
-      see: Three pods.
-      check: '[ "$(kubectl -n playground get deploy walk-hello -o jsonpath={.spec.replicas})" = 3 ]'
+      see: '`scaled`.'
+      then:
+      - title: Count them
+        say: Give Kubernetes a few seconds.
+        run: sleep 5; kubectl get pods -l app=walk-hello -o wide
+        parts:
+        - [sleep 5;, wait 5 seconds]
+        - ['-l app=walk-hello', only the pods with this sticker]
+        - ['-o wide', 'also show which computer they''re on']
+        see: Three pods.
+        check: '[ "$(kubectl -n playground get deploy walk-hello -o jsonpath={.spec.replicas})" = 3 ]'
     - title: The same thing in a file
       say: On a real cluster you write a Deployment down in a file. Let kubectl show you what it looks like.
       run: kubectl create deployment walk-file --image=nginxinc/nginx-unprivileged:1.29-alpine --port=8080 --dry-run=client -o yaml
@@ -301,12 +322,26 @@ lessons:
       check: kubectl -n playground get configmap walk-config
     - title: Hand the settings to the app
       say: A ConfigMap on its own does nothing. Tell the Deployment to use it, and every setting becomes an environment variable inside the app.
-      run: kubectl set env deployment/walk-web --from=configmap/walk-config && kubectl rollout status deployment/walk-web --timeout=120s && kubectl exec deploy/walk-web -- env | grep -E 'GREETING|MODE'
+      run: kubectl set env deployment/walk-web --from=configmap/walk-config
       parts:
       - [kubectl set env, give this app environment variables]
-      - [--from=configmap/walk-config, all the settings from this ConfigMap]
-      - [kubectl exec deploy/walk-web -- env, run `env` inside one of the pods. It lists its settings]
-      see: '`GREETING=hello` and `MODE=practice`, seen from inside the app. Kubernetes made new pods, because an app reads its settings when it starts.'
+      - ['--from=configmap/walk-config', all the settings from this ConfigMap]
+      see: '`env updated`.'
+      then:
+      - title: Wait for the new pods
+        say: An app reads its settings when it starts. So Kubernetes makes new pods.
+        run: kubectl rollout status deployment/walk-web --timeout=120s
+        parts:
+        - [rollout status, wait until the new ones are ready]
+        - ['--timeout=120s', but not longer than 2 minutes]
+        see: '`successfully rolled out`.'
+      - title: Look from the inside
+        say: Did the settings arrive?
+        run: kubectl exec deploy/walk-web -- env | grep -E 'GREETING|MODE'
+        parts:
+        - [kubectl exec deploy/walk-web -- env, 'run `env` inside one of the pods. It lists its settings']
+        - ['grep -E ''GREETING|MODE''', only these two]
+        see: '`GREETING=hello` and `MODE=practice`, seen from inside the app.'
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: kubectl delete deployment,svc walk-web; kubectl delete configmap walk-config
@@ -340,20 +375,28 @@ lessons:
       - [rollout status, watch it happen]
       see: It swaps them one at a time.
     - title: A broken version
-      say: Now one that doesn't exist.
-      run: kubectl set image deployment/walk-roll nginx-unprivileged=nginxinc/nginx-unprivileged:9.99-typo && sleep 8 && kubectl get pods -l app=walk-roll
+      say: Now ask for a version that doesn't exist.
+      run: kubectl set image deployment/walk-roll nginx-unprivileged=nginxinc/nginx-unprivileged:9.99-typo
       parts:
       - [set image, use this image from now on]
-      - [':9.99...', a version that doesn't exist]
-      see: The new pod is stuck, and the **old ones are still running**. Your visitors don't notice a thing.
-      ask:
-        q: You ship a broken version. What do visitors see?
-        choices:
-        - Nothing, the old version stays up
-        - An error
-        - An empty page
-        answer: 0
-        why: The old ones only go when the new one is ready.
+      - [':9.99...', 'a version that doesn''t exist']
+      see: '`image updated`. Kubernetes doesn''t check whether it exists.'
+      then:
+      - title: What happens?
+        say: Wait a few seconds, and look at the pods.
+        run: sleep 8; kubectl get pods -l app=walk-roll
+        parts:
+        - [sleep 8;, wait 8 seconds]
+        - ['-l app=walk-roll', only the pods of this app]
+        see: The new pod is stuck, and the **old ones are still running**. Your visitors don't notice a thing.
+        ask:
+          q: You ship a broken version. What do visitors see?
+          choices:
+          - Nothing, the old version stays up
+          - An error
+          - An empty page
+          answer: 0
+          why: The old ones only go when the new one is ready.
     - title: Go back
       say: Nobody noticed, but you do want to fix it.
       run: kubectl rollout undo deployment/walk-roll && kubectl rollout status deployment/walk-roll
@@ -366,15 +409,26 @@ lessons:
 
         There's a second one, the **liveness probe**: "are you still alive?" No answer means it gets restarted.
     - title: Add a probe, and set limits
-      say: 'You can change one piece of a running Deployment without writing the whole file again. That''s a **patch**: a small file with only the part you want to change.'
-      run: cat ~/yaml/hello-probe.yaml; kubectl set resources deployment walk-roll --requests=memory=16Mi --limits=memory=64Mi && kubectl describe deployment walk-roll | grep -A5 -i limits
+      say: 'You can change one piece of a running Deployment without writing the whole file again. That''s a **patch**: a small file with only the part you want to change. Here''s one. Just read it.'
+      run: cat ~/yaml/hello-probe.yaml
       parts:
       - [readinessProbe, 'the question "are you ready?" In this file: ask for the page `/` on door 8080, every 5 seconds']
-      - [kubectl set resources, 'say how much this app needs, and how much it may use']
-      - [--requests=memory=16Mi, it needs this much. Kubernetes looks for a computer that has it. Mi is a megabyte]
-      - [--limits=memory=64Mi, it may never use more than this]
-      - [grep -A5 -i limits, 'show that part, and the 5 lines after it']
-      see: An app that goes over its memory **limit** is killed (`OOMKilled`) and started again. The file with the probe isn't used yet. You hand it over in the first task, with `kubectl patch deployment NAME --patch-file FILE`.
+      see: A short file. You hand it over in the first task, with `kubectl patch deployment NAME --patch-file FILE`.
+      then:
+      - title: Set limits
+        say: An app can take all the memory it wants, unless you say how much it may have.
+        run: kubectl set resources deployment walk-roll --requests=memory=16Mi --limits=memory=64Mi
+        parts:
+        - [kubectl set resources, 'say how much this app needs, and how much it may use']
+        - ['--requests=memory=16Mi', it needs this much. Kubernetes looks for a computer that has it. Mi is a megabyte]
+        - ['--limits=memory=64Mi', it may never use more than this]
+        see: '`resource requirements updated`.'
+      - title: Check it
+        say: Ask for the whole story, and only show the part about limits.
+        run: kubectl describe deployment walk-roll | grep -A5 -i limits
+        parts:
+        - [grep -A5 -i limits, 'show that part, and the 5 lines after it']
+        see: '`memory: 64Mi` under Limits, and `16Mi` under Requests. An app that goes over its **limit** is killed (`OOMKilled`) and started again.'
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: kubectl delete deployment walk-roll
@@ -399,14 +453,21 @@ lessons:
 
         ![The debugging loop: get, describe, logs, exec, fix.](img/debug-loop.svg)
     - title: Patient one
-      say: 'We make a pod that can''t work. The first question: how is it doing?'
-      run: kubectl run walk-broken --image=nginx:does-not-exist --restart=Never && sleep 6 && kubectl get pod walk-broken
+      say: Make a pod that can't work.
+      run: kubectl run walk-broken --image=nginx:does-not-exist --restart=Never
       parts:
-      - ['--image=nginx:does-not-exist', an image that doesn't exist]
-      - [get pod, 'how is it doing?']
-      - [--restart=Never, don't start it again when it stops]
-      see: '`ErrImagePull` or `ImagePullBackOff`.'
-      check: kubectl -n playground get pod walk-broken
+      - ['--image=nginx:does-not-exist', 'an image that doesn''t exist']
+      - ['--restart=Never', 'don''t start it again when it stops']
+      see: '`created`. It sounds fine, but it isn''t.'
+      then:
+      - title: How is it doing?
+        say: That's always the first question.
+        run: sleep 6; kubectl get pod walk-broken
+        parts:
+        - [sleep 6;, give it a few seconds]
+        - [get pod, 'how is it doing?']
+        see: '`ErrImagePull` or `ImagePullBackOff`.'
+        check: kubectl -n playground get pod walk-broken
     - title: What happened?
       say: The second question. The answer is at the bottom.
       run: kubectl describe pod walk-broken | tail -8
@@ -423,12 +484,20 @@ lessons:
         answer: 0
         why: It can't download it.
     - title: Patient two
-      say: Another one, with a different problem. This takes a few seconds.
-      run: 'kubectl run walk-crash --image=busybox:1.37 --restart=Always -- sh -c ''echo starting; echo "ERROR: cannot connect to database"; exit 1'' && sleep 15 && kubectl get pod walk-crash'
+      say: Another one, with a different problem.
+      run: 'kubectl run walk-crash --image=busybox:1.37 --restart=Always -- sh -c ''echo starting; echo "ERROR: cannot connect to database"; exit 1'''
       parts:
-      - [--restart=Always, start it again each time it stops]
-      - [sh -c '...', a small program that prints an error and stops]
-      see: '`CrashLoopBackOff` or `Error`, and the number under RESTARTS goes up.'
+      - ['--restart=Always', start it again each time it stops]
+      - ['sh -c ''...''', a small program that prints an error and stops]
+      see: '`created`.'
+      then:
+      - title: How is it doing?
+        say: This takes about 15 seconds, so it has time to fail more than once.
+        run: sleep 15; kubectl get pod walk-crash
+        parts:
+        - [sleep 15;, wait]
+        - [get pod, 'how is it doing?']
+        see: '`CrashLoopBackOff` or `Error`, and the number under RESTARTS goes up.'
     - title: What did it say?
       say: The third question. It did start, so it may have told us something.
       run: kubectl logs walk-crash
@@ -479,12 +548,26 @@ lessons:
         answer: 0
         why: Until there's room.
     - title: Tell it where to go
-      say: Sometimes you want one certain computer. Then you say so.
-      run: cat $SANDBOX/data/walk/pin.yaml && kubectl apply -f $SANDBOX/data/walk/pin.yaml && sleep 5 && kubectl get pod walk-pin -o wide
+      say: Sometimes you want one certain computer. Then you say so, in the file. Read it first.
+      run: cat $SANDBOX/data/walk/pin.yaml
       parts:
       - [nodeSelector, only on the computer with this name]
-      see: It's on `pi2`, like you asked.
-      check: kubectl -n playground get pod walk-pin
+      see: A small pod. Look for `nodeSelector`, and the name `pi2` under it.
+      then:
+      - title: Hand it over
+        say: Give the file to the cluster.
+        run: kubectl apply -f $SANDBOX/data/walk/pin.yaml
+        parts:
+        - [apply -f, 'make what''s in this file']
+        see: '`created`.'
+      - title: Where did it go?
+        say: Look at the column NODE.
+        run: sleep 5; kubectl get pod walk-pin -o wide
+        parts:
+        - [sleep 5;, wait a few seconds]
+        - ['-o wide', 'also show which computer it''s on']
+        see: It's on `pi2`, like you asked.
+        check: kubectl -n playground get pod walk-pin
     - title: Work on a computer
       say: |-
         Before you turn one off:
@@ -525,37 +608,79 @@ lessons:
       - [get pvc, show the claims]
       see: Your blog, your ledger, Grafana... Each has its own locker.
     - title: Ask for one
-      say: You write a small file that says how much you need.
-      run: cat $SANDBOX/data/walk/claim.yaml && kubectl apply -f $SANDBOX/data/walk/claim.yaml && kubectl get pvc walk-data
+      say: You write a small file that says how much you need. Read this one.
+      run: cat $SANDBOX/data/walk/claim.yaml
       parts:
       - ['kind: PersistentVolumeClaim', I want storage]
       - ['storage: 50Mi', this much]
       - ['accessModes: [ReadWriteOnce]', one computer at a time may use it]
-      see: '`Pending`. It waits until somebody uses it. On your cluster there''s a kind of storage called `local-path`: a folder on the disk of one computer. That''s the **storage class**. You can name it in the file: `storageClassName: local-path`.'
-      check: kubectl -n playground get pvc walk-data
+      see: 'A few lines. It says: I want 50 megabytes.'
+      then:
+      - title: Hand it in
+        say: Give the file to the cluster.
+        run: kubectl apply -f $SANDBOX/data/walk/claim.yaml
+        parts:
+        - [apply -f, 'make what''s in this file']
+        see: '`created`.'
+      - title: Did you get it?
+        say: Ask how it's doing. `pvc` is short for that long name.
+        run: kubectl get pvc walk-data
+        parts:
+        - [get pvc, show the claim]
+        see: '`Pending`. It waits until somebody uses it. On your cluster there''s a kind of storage called `local-path`: a folder on the disk of one computer. That''s the **storage class**. You can name it in the file: `storageClassName: local-path`.'
+        check: kubectl -n playground get pvc walk-data
     - title: Put something in it
-      say: Now a pod that uses it. The file says which locker, and where the pod can see it.
-      run: cat $SANDBOX/data/walk/writer.yaml && kubectl apply -f $SANDBOX/data/walk/writer.yaml && sleep 10 && kubectl get pvc walk-data
+      say: Now a pod that uses it. Read the file first.
+      run: cat $SANDBOX/data/walk/writer.yaml
       parts:
       - [claimName, which locker]
       - [mountPath /data, it shows up in this folder]
-      see: '`Bound`. The pod wrote a note and stopped.'
+      see: A pod that writes a note into `/data`.
+      then:
+      - title: Start it
+        say: Give the file to the cluster.
+        run: kubectl apply -f $SANDBOX/data/walk/writer.yaml
+        parts:
+        - [apply -f, 'make what''s in this file']
+        see: '`created`.'
+      - title: And the locker?
+        say: Somebody uses it now. Wait ten seconds, and look again.
+        run: sleep 10; kubectl get pvc walk-data
+        parts:
+        - [sleep 10;, wait]
+        - [get pvc, show the claim]
+        see: '`Bound`. The pod wrote a note and stopped.'
     - title: Somebody else opens it
-      say: '![Pod → PVC → StorageClass → PV.](img/pvc.svg)'
-      run: kubectl delete pod walk-writer && kubectl apply -f $SANDBOX/data/walk/reader.yaml && sleep 10 && kubectl logs walk-reader
+      say: |-
+        ![Pod → PVC → StorageClass → PV.](img/pvc.svg)
+      
+        Take the first pod away.
+      run: kubectl delete pod walk-writer
       parts:
       - [delete pod walk-writer, the first one goes away]
-      - [walk-reader, a new one that reads the note]
-      - [logs, 'what did it print?']
-      see: '`kept`. A different pod, the same note.'
-      ask:
-        q: The pod is gone. Is the data in the claim gone too?
-        choices:
-        - 'No'
-        - 'Yes'
-        - Half of it
-        answer: 0
-        why: That's what it's for.
+      see: '`deleted`.'
+      then:
+      - title: Start another one
+        say: This one only reads the note.
+        run: kubectl apply -f $SANDBOX/data/walk/reader.yaml
+        parts:
+        - [walk-reader, a new one that reads the note]
+        see: '`created`.'
+      - title: What did it find?
+        say: Wait ten seconds, and read what it printed.
+        run: sleep 10; kubectl logs walk-reader
+        parts:
+        - [sleep 10;, wait]
+        - [logs, 'what did it print?']
+        see: '`kept`. A different pod, the same note.'
+        ask:
+          q: The pod is gone. Is the data in the claim gone too?
+          choices:
+          - 'No'
+          - 'Yes'
+          - Half of it
+          answer: 0
+          why: That's what it's for.
     - title: One catch
       say: Your storage sits on the disk of **one** computer. If that one dies, so does the data. That's why you have backups.
     - title: Clean up

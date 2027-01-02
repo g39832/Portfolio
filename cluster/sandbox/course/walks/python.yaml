@@ -167,13 +167,26 @@ lessons:
     steps:
     - title: Make one
       say: You give a few lines a name. From then on you only have to use the name.
-      run: printf 'def double(n):\n    return n * 2\n\nprint(double(4))\nprint(double(21))\n' > walk_a.py; cat walk_a.py; python3 walk_a.py
+      run: printf 'def double(n):\n    return n * 2\n\nprint(double(4))\nprint(double(21))\n' > walk_a.py
       parts:
       - ['def double(n):', 'make a function called double. It takes one thing, n']
-      - [return n * 2, the answer]
+      - ['return n * 2', the answer]
       - [double(4), use it]
-      see: The code, then `8` and `42`. Written once, used twice.
-      check: test -f walk_a.py
+      see: Nothing. The program is in the file.
+      then:
+      - title: Read it
+        say: Look at the code before you run it.
+        run: cat walk_a.py
+        parts:
+        - [cat, show the file]
+        see: Two lines that make the function, and two lines that use it. What will they print?
+      - title: Run it
+        say: See if you were right.
+        run: python3 walk_a.py
+        parts:
+        - [python3 walk_a.py, run the program]
+        see: '`8` and `42`. Written once, used twice.'
+        check: test -f walk_a.py
     - title: Answers can be yes or no
       say: A function can also answer with `True` or `False`. A comparison gives you one of those by itself.
       run: |-
@@ -194,21 +207,39 @@ lessons:
       - [warn=80, 'if you don''t give this, it''s 80']
       see: A function that looks at how full a disk is and answers OK, WARNING or CRITICAL.
     - title: Borrow it
-      say: You can use a function from another file.
-      run: cd ~/examples && python3 -c 'from disk import disk_status; print(disk_status(85)); print(disk_status(85, warn=90))'; cd ~
+      say: You can use a function from another file. Go to the folder with that file first.
+      run: cd ~/examples
       parts:
-      - [from disk import disk_status, 'from the file disk.py, take disk_status']
-      - [disk_status(85), 'is 85% too full?']
-      - [warn=90, 'this time, only worry from 90']
-      see: '`WARNING`, then `OK`.'
-      ask:
-        q: What does `return` do?
-        choices:
-        - Hands back the answer
-        - Prints on the screen
-        - Starts over
-        answer: 0
-        why: Whoever called the function gets it.
+      - [cd ~/examples, the folder that has disk.py in it]
+      see: Nothing. You're there.
+      then:
+      - title: Borrow it
+        say: Take one function out of `disk.py`, and use it.
+        run: python3 -c 'from disk import disk_status; print(disk_status(85))'
+        parts:
+        - [from disk import disk_status, 'from the file disk.py, take disk_status']
+        - [disk_status(85), 'is 85% too full?']
+        see: '`WARNING`.'
+      - title: Be less strict
+        say: The function lets you choose when it should worry.
+        run: python3 -c 'from disk import disk_status; print(disk_status(85, warn=90))'
+        parts:
+        - [warn=90, 'this time, only worry from 90']
+        see: '`OK`.'
+      - title: Go home
+        say: The next steps start from your home folder.
+        run: cd ~
+        parts:
+        - [cd ~, go home]
+        see: Nothing.
+        ask:
+          q: What does `return` do?
+          choices:
+          - Hands back the answer
+          - Prints on the screen
+          - Starts over
+          answer: 0
+          why: Whoever called the function gets it.
     - title: That odd line at the bottom
       say: |-
         Many files end with `if __name__ == "__main__":`. It means "only do this when someone **runs** this file, not when they borrow from it". You'll see it everywhere, and that's all it is.
@@ -420,12 +451,25 @@ lessons:
         names = sorted(["web", "blog"])
         with open("walk.json", "w") as f:
             json.dump(names, f)
-        '; cat walk.json; echo; rm walk.json
+        '
       parts:
       - ['sorted([...])', 'a new list, in alphabetical order']
       - ['open("walk.json", "w")', 'open a file to **write** in it (w). It''s made if it isn''t there, and emptied if it is']
       - ['json.dump(names, f)', write this as JSON into that file]
-      see: '`["blog", "web"]`, sorted and with the quotes that JSON wants.'
+      see: Nothing. It's in the file.
+      then:
+      - title: Look at it
+        say: What does JSON look like in the file?
+        run: cat walk.json
+        parts:
+        - [cat, show the file]
+        see: '`["blog", "web"]`, sorted and with the quotes that JSON wants.'
+      - title: Clean up
+        say: You don't need it anymore.
+        run: rm walk.json
+        parts:
+        - [rm, remove the file]
+        see: Nothing.
     - title: What YAML looks like
       say: YAML says the same kind of things, but it's easier for people to read.
       run: cat data/app.yaml
@@ -603,12 +647,18 @@ lessons:
       see: A couple of failed tries, then the answer. It waits a bit longer each time, so it doesn't bother a server that's struggling.
     - title: Turn it off
       say: You started it, so you clean it up.
-      run: fuser -k 8195/tcp; sleep 0.5; curl -s -m 2 localhost:8195/health || echo "stopped"
+      run: fuser -k 8195/tcp
       parts:
       - [fuser -k 8195/tcp, stop whatever sits behind door 8195]
-      - ['|| echo "stopped"', 'if it doesn''t answer, say "stopped"']
-      - [curl -m 2, wait 2 seconds at most]
-      see: '`stopped`.'
+      see: A number, and maybe `Killed`.
+      then:
+      - title: Is it off?
+        say: Ask for the page again.
+        run: curl -s -m 2 localhost:8195/health || echo "stopped"
+        parts:
+        - [curl -m 2, wait 2 seconds at most]
+        - ['|| echo "stopped"', 'if it doesn''t answer, say "stopped"']
+        see: '`stopped`.'
     remember:
     - An API answers programs, usually in JSON.
     - Always set a `timeout`.
@@ -622,13 +672,26 @@ lessons:
     - [virtual environment (venv), a folder with its own Python and its own packages]
     steps:
     - title: Make the box
-      say: It takes a few seconds.
-      run: mkdir -p walk && python3 -m venv walk/.venv && ls walk/.venv/bin
+      say: First a folder for your project.
+      run: mkdir -p walk
       parts:
-      - [python3 -m venv, make a virtual environment]
-      - [walk/.venv, in this folder]
-      see: A `python` and a `pip`. They belong to this box only.
-      check: test -x walk/.venv/bin/pip
+      - [mkdir -p walk, make the folder walk]
+      see: Nothing.
+      then:
+      - title: Make the box
+        say: It takes a few seconds.
+        run: python3 -m venv walk/.venv
+        parts:
+        - [python3 -m venv, make a virtual environment]
+        - [walk/.venv, in this folder]
+        see: Nothing, so it worked.
+      - title: Look inside
+        say: What's in the box?
+        run: ls walk/.venv/bin
+        parts:
+        - [ls, list the programs in it]
+        see: A `python` and a `pip`. They belong to this box only.
+        check: test -x walk/.venv/bin/pip
     - title: Put something in it
       say: The box is empty. `pip` gets packages from the internet and puts them in.
       run: walk/.venv/bin/pip install -q tabulate && walk/.venv/bin/pip list
@@ -688,13 +751,25 @@ lessons:
       - [assert, stop if this isn't true]
       see: '`fine`, then an `AssertionError`, because 2 + 2 isn''t 5.'
     - title: Something to test
-      say: A function that looks at how full a disk is.
-      run: mkdir -p walk && cp examples/disk.py walk/ && grep -A6 'def disk_status' walk/disk.py
+      say: You need something to test. Make a folder for it.
+      run: mkdir -p walk
       parts:
-      - [cp, copy the program into your folder]
-      - [grep -A6, show this line and the 6 after it]
-      see: 90 and up is `CRITICAL`, 80 and up is `WARNING`, the rest is `OK`.
-      check: test -f walk/disk.py
+      - [mkdir -p walk, make the folder walk]
+      see: Nothing.
+      then:
+      - title: Copy the program
+        say: It has a function that looks at how full a disk is.
+        run: cp examples/disk.py walk/
+        parts:
+        - [cp, copy the program into your folder]
+        see: Nothing, so it worked.
+      - title: Read the function
+        say: Only the part you're going to test.
+        run: grep -A6 'def disk_status' walk/disk.py
+        parts:
+        - [grep -A6, show this line and the 6 after it]
+        see: 90 and up is `CRITICAL`, 80 and up is `WARNING`, the rest is `OK`.
+        check: test -f walk/disk.py
     - title: Two tests
       say: Now put what you're sure about in a file. Each test checks one thing.
       run: cp $SANDBOX/data/walk/test_disk.py walk/ && cat walk/test_disk.py
@@ -792,11 +867,18 @@ lessons:
         why: Robots ask it all day.
     - title: Stop it
       say: Done with it. Stop it.
-      run: fuser -k 8195/tcp 8196/tcp; sleep 0.5; curl -s -m 2 localhost:8195/healthz || echo "stopped"
+      run: fuser -k 8195/tcp 8196/tcp
       parts:
       - [fuser -k 8195/tcp 8196/tcp, stop whatever sits behind these two doors]
-      - ['|| echo "stopped"', 'if it doesn''t answer, say "stopped"']
-      see: '`stopped`.'
+      see: One or two numbers, and maybe `Killed`.
+      then:
+      - title: Is it off?
+        say: Ask it once more.
+        run: curl -s -m 2 localhost:8195/healthz || echo "stopped"
+        parts:
+        - [curl -m 2, wait 2 seconds at most]
+        - ['|| echo "stopped"', 'if it doesn''t answer, say "stopped"']
+        see: '`stopped`.'
     remember:
     - A service keeps running and answers questions.
     - '`/healthz` = are you okay? `/metrics` = your numbers.'

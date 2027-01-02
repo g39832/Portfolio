@@ -30,12 +30,24 @@ lessons:
       - [-a, 'show all, hidden files too']
       see: A line that starts with `d` is a folder ("directory"). A line that starts with `-` is a file. The name is at the end. With only `ls -a` you get the hidden files too, but without the details.
     - title: Go somewhere
-      say: Walk into the `practice` folder and look around.
-      run: cd practice && pwd && ls
+      say: Walk into the `practice` folder.
+      run: cd practice
       parts:
       - [cd practice, go into practice]
-      - ['&&', 'and then, if that worked']
-      see: '`pwd` now ends in `/practice`. You moved.'
+      see: Nothing, but the text in front of your cursor changed.
+      then:
+      - title: Where are you now?
+        say: Ask.
+        run: pwd
+        parts:
+        - [pwd, 'where am I?']
+        see: It ends in `/practice`. You moved.
+      - title: Look around
+        say: What's in here?
+        run: ls
+        parts:
+        - [ls, 'list what''s in this folder']
+        see: The files and folders in `practice`.
     - title: Go back
       say: 'Two shortcuts: `cd ..` goes up one folder, and `cd ~` goes home from anywhere.'
       run: cd ~ && pwd
@@ -60,13 +72,25 @@ lessons:
       see: The routes to a few settings files. Keep the quotes around `'*.conf'`, so `find` gets the star and not the shell.
     - title: A signpost to a file
       say: 'Some files are far away. A **symbolic link** is a signpost: a small file that only points to another one. Open the signpost, and you get the real file.'
-      run: ln -s ~/practice/etc/app/app.conf ~/walk-link && ls -l ~/walk-link && rm ~/walk-link
+      run: ln -s ~/practice/etc/app/app.conf ~/walk-link
       parts:
       - [ln -s, make a signpost]
-      - [~/practice/etc/app/app.conf, 'first: the real file']
-      - [~/walk-link, 'then: the name of the signpost']
-      - [rm ~/walk-link, delete the signpost. The real file stays]
-      see: A line that starts with `l` and ends in `walk-link -> .../app.conf`. The arrow shows where it points.
+      - ['~/practice/etc/app/app.conf', 'first: the real file']
+      - ['~/walk-link', 'then: the name of the signpost']
+      see: Nothing, so it worked.
+      then:
+      - title: Look at it
+        say: Where does it point?
+        run: ls -l ~/walk-link
+        parts:
+        - [ls -l, show the details]
+        see: A line that starts with `l` and ends in `walk-link -> .../app.conf`. The arrow shows where it points.
+      - title: Take it away
+        say: Removing the signpost doesn't touch the real file.
+        run: rm ~/walk-link
+        parts:
+        - [rm ~/walk-link, delete the signpost. The real file stays]
+        see: Nothing. Only the signpost is gone.
     remember:
     - '`pwd` where, `ls` what, `cd` go.'
     - '`cd ..` up, `cd ~` home.'
@@ -165,14 +189,25 @@ lessons:
         answer: 0
         why: Think of v for "vice versa".
     - title: Capitals or not
-      say: To Linux, `Error` and `error` are two different words. You can tell grep not to care.
-      run: printf 'Error one\nERROR two\nerror three\nfine\n' > walk-case.txt; grep -c error walk-case.txt; grep -ic error walk-case.txt
+      say: To Linux, `Error` and `error` are two different words. Make a small file to see it.
+      run: printf 'Error one\nERROR two\nerror three\nfine\n' > walk-case.txt
       parts:
-      - [printf '...' > walk-case.txt, make a small file to test on]
-      - [-i, ignore capitals]
-      - [;, 'when that''s done, do the next thing']
-      see: '`1`, and then `3`. With `-i` it also finds `Error` and `ERROR`.'
-      check: test -f walk-case.txt
+      - ['printf ''...'' > walk-case.txt', make a small file to test on]
+      see: Nothing. The file has four lines.
+      then:
+      - title: Count one way
+        say: How many lines have `error` in them?
+        run: grep -c error walk-case.txt
+        parts:
+        - [grep -c, count the lines that match]
+        see: '`1`. Only the one in small letters.'
+      - title: Don't care about capitals
+        say: Tell grep to ignore them.
+        run: grep -ic error walk-case.txt
+        parts:
+        - ['-i', ignore capitals]
+        see: '`3`. Now it also finds `Error` and `ERROR`.'
+        check: test -f walk-case.txt
     - title: Search a whole folder
       say: Which file has the word `server_name` in it?
       run: grep -rl server_name practice/etc
@@ -215,7 +250,7 @@ lessons:
       see: The same address many times in a row.
     - title: Count the repeats
       say: The same ones are next to each other now, so they're easy to count.
-      run: awk '{print $1}' practice/logs/access.log | sort | uniq -c | head -8
+      run: awk '{print $1}' practice/logs/access.log | sort | uniq -c
       parts:
       - [uniq -c, 'squash repeats into one line, with a count in front']
       see: Now each address shows once, with how many times it came by. Do you only want each one once, without the count? Then `sort -u` is enough (u for unique).
@@ -228,20 +263,34 @@ lessons:
         answer: 0
         why: Sorting puts the same lines side by side.
     - title: Biggest first
-      say: Nearly there. Put the biggest number at the top.
-      run: awk '{print $1}' practice/logs/access.log | sort | uniq -c | sort -rn | head -5
+      say: Nearly there. You have each address with its count. Put the biggest number at the top.
+      run: awk '{print $1}' practice/logs/access.log | sort | uniq -c | sort -rn
       parts:
+      - ['awk ... | sort | uniq -c', what you already had]
       - [sort -rn, 'sort by number, biggest first']
-      - [head -5, keep the top 5]
-      see: 'The five busiest visitors. Read the line from left to right: first word, sort, count, biggest first, top five. You just built that.'
+      see: |-
+        The same list, with the busiest visitor on top. Read the line from left to right: first word, sort, count, biggest first. You just built that.
+      
+        Is the list too long? Add `| head -5` at the end, and you only get the top five.
     - title: Save the answer
-      say: So far everything went to the screen. You can also put it in a file.
-      run: mkdir -p ~/walk && grep -c ' 404 ' practice/logs/access.log > ~/walk/404s.txt && cat ~/walk/404s.txt
+      say: 'So far everything went to the screen. First count something: how many 404s were there?'
+      run: grep -c ' 404 ' practice/logs/access.log
       parts:
-      - [mkdir -p ~/walk, make a folder for it]
-      - [grep -c ' 404 ', count the 404 lines]
-      - ['>', put it in a file instead of on the screen]
-      see: Your count, saved in a file.
+      - ['grep -c '' 404 ''', count the 404 lines]
+      see: A number.
+      then:
+      - title: A folder for it
+        say: Make a place to save it.
+        run: mkdir -p ~/walk
+        parts:
+        - [mkdir -p ~/walk, make a folder for it]
+        see: Nothing.
+      - title: Save it
+        say: The same command, with an arrow.
+        run: grep -c ' 404 ' practice/logs/access.log > ~/walk/404s.txt
+        parts:
+        - ['>', put it in a file instead of on the screen]
+        see: Nothing on the screen. Your count is in the file. (Look with `cat ~/walk/404s.txt`.)
     remember:
     - '`|` hands the output to the next command.'
     - Build long lines one piece at a time, and look after every piece.
@@ -340,12 +389,25 @@ lessons:
         answer: 0
         why: 4 for read plus 2 for write.
     - title: Make a copy to practise on
-      say: Never practise on the real one.
-      run: mkdir -p walk-perm && cp practice/secret.key walk-perm/key && ls -l walk-perm
+      say: Never practise on the real one. Make a folder for a copy.
+      run: mkdir -p walk-perm
       parts:
-      - [cp A B, copy A to B]
-      see: Your copy, still open for everyone to read. That's bad for a secret key.
-      check: test -f walk-perm/key
+      - [mkdir -p, make a folder]
+      see: Nothing.
+      then:
+      - title: Copy the key
+        say: First what, then where to.
+        run: cp practice/secret.key walk-perm/key
+        parts:
+        - [cp A B, copy A to B]
+        see: Nothing, so it worked.
+      - title: Who may read it?
+        say: Look at the letters in front.
+        run: ls -l walk-perm
+        parts:
+        - [ls -l, show the details]
+        see: Your copy, still open for everyone to read. That's bad for a secret key.
+        check: test -f walk-perm/key
     - title: Lock it
       say: 'Now make it private: only you may read it.'
       run: chmod 600 walk-perm/key && ls -l walk-perm/key
@@ -370,20 +432,45 @@ lessons:
     - [PATH, the list of folders where Linux looks for commands]
     steps:
     - title: Write a script
-      say: First you need a small script. This makes one with a single command in it.
-      run: mkdir -p ~/walk && printf '#!/bin/bash\necho "Hello from my script"\n' > ~/walk/hello.sh && cat ~/walk/hello.sh
+      say: First a folder for your script.
+      run: mkdir -p ~/walk
       parts:
       - [mkdir -p ~/walk, make a folder for it]
-      - [printf '...', print this text. `\n` means "new line"]
-      - ['> ~/walk/hello.sh', put it in a file]
-      see: Two lines. The first is the shebang, the second says hello.
-      check: test -f ~/walk/hello.sh
+      see: Nothing.
+      then:
+      - title: Write it
+        say: A small script with a single command in it.
+        run: printf '#!/bin/bash\necho "Hello from my script"\n' > ~/walk/hello.sh
+        parts:
+        - ['printf ''...''', 'print this text. `\n` means "new line"']
+        - ['> ~/walk/hello.sh', put it in a file]
+        see: Nothing. The script is in the file.
+      - title: Read it
+        say: What did you write?
+        run: cat ~/walk/hello.sh
+        parts:
+        - [cat, 'show what''s in the file']
+        see: Two lines. The first is the shebang, the second says hello.
+        check: test -f ~/walk/hello.sh
     - title: Try to run it
-      say: Just type its name. This will go wrong, and that's the point.
-      run: cd ~/walk && ./hello.sh; cd ~
+      say: Go to the folder with your script.
+      run: cd ~/walk
       parts:
-      - [./hello.sh, run the file called hello.sh that's right **here**]
-      see: '`Permission denied`. The file has no x yet, so it isn''t allowed to run.'
+      - [cd ~/walk, go there]
+      see: Nothing. You're in the folder now.
+      then:
+      - title: Try to run it
+        say: Just type its name. This will go wrong, and that's the point.
+        run: ./hello.sh
+        parts:
+        - ['./hello.sh', 'run the file called hello.sh that''s right **here**']
+        see: '`Permission denied`. The file has no x yet, so it isn''t allowed to run.'
+      - title: Go home
+        say: The next steps start from your home folder.
+        run: cd ~
+        parts:
+        - [cd ~, go home]
+        see: Nothing.
     - title: Give it the x
       say: It's missing the **x**, the right to run it. Add it.
       run: chmod +x ~/walk/hello.sh && ~/walk/hello.sh
@@ -433,10 +520,18 @@ lessons:
       see: Your `sleep`, with the word `Running`.
     - title: Ask it to stop
       say: '![A process''s life, and the signals that end it](img/process-signals.svg)'
-      run: kill %1; sleep 0.3; jobs
+      run: kill %1
       parts:
-      - [kill %1, 'stop job number 1, the polite way']
-      see: '`Terminated`. The name `kill` sounds rude, but this is the friendly version.'
+      - ['kill %1', 'stop job number 1, the polite way']
+      see: Nothing, or `Terminated`. The name `kill` sounds rude, but this is the friendly version.
+      then:
+      - title: Is it gone?
+        say: List your jobs.
+        run: sleep 1; jobs
+        parts:
+        - [sleep 1;, give it a second]
+        - [jobs, 'what''s still running in the background?']
+        see: Nothing, or a last line that says `Terminated`.
     - title: The hard way
       say: Some programs hang and don't listen. Then there's `kill -9`. It can't be ignored, but the program gets no time to save. A half-written file stays half-written.
       ask:

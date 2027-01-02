@@ -6,6 +6,25 @@ The full list of blocks, with an example, is in academy/README.md.
 """
 import re
 
+def number(steps):
+    """Small steps under one title stay together: part 1, 2, 3 of the same step. Each one is saved on its own."""
+    n = 0
+    for i, s in enumerate(steps):
+        if not s.pop("more", False):
+            n += 1
+            size = 1
+            while i + size < len(steps) and steps[i + size].get("more"):
+                size += 1
+            head, first = s.get("title"), i
+        s.update(group=n, bit=i - first + 1, bits=size)
+        if i > first:
+            s["of"] = head
+            s["title"] = s.get("title") or head
+    for s in steps:
+        s["groups"] = n
+    return steps
+
+
 PAIR = re.compile(r"\s+::\s+|\s+::$")
 
 
@@ -94,6 +113,9 @@ def parse(text, name="?"):
             elif k == "step":
                 step = {"title": head, "say": body}
                 lesson["steps"].append(step)
+            elif k == "then":                        # the next small part of the same step, with its own title
+                step = {"title": head, "say": body, "more": True}
+                lesson["steps"].append(step)
             elif k == "run":
                 if not head:                         # a command of several lines: the lines, then ---, then the parts
                     lines = b["body"]
@@ -178,4 +200,6 @@ def parse(text, name="?"):
             raise FormatError(str(e) if ":" in str(e) else f"{name}:{b['line']}: @{k}: {e}")
         except (IndexError, ValueError, TypeError, KeyError, AttributeError) as e:
             raise FormatError(f"{name}:{b['line']}: @{k} {head[:60]!r} doesn't fit here ({e.__class__.__name__}: {e})")
+    for l in (out["module"] or {}).get("lessons", []):
+        number(l["steps"])
     return out

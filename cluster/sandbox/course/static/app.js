@@ -291,7 +291,7 @@
       <details class="more"><summary>More: topic lessons, labs, free certs, badges and settings</summary>
       <h2>Shorter topic lessons</h2>
       <p class="muted">All of DevOps in small lessons. They're optional: a first look at a later stage, or something to look up.</p>
-      ${nx ? `<a class="card lesson-row" href="#/l/${nx.key}"><span class="st"></span><span><b>${esc(nx.l.title)}</b><br><small>${esc(nx.m.title)} · ${nx.l.walk.length} small steps</small></span><span class="muted">${lessonState(nx.key).read ? "Continue" : "Start"}</span></a>` : ""}
+      ${nx ? `<a class="card lesson-row" href="#/l/${nx.key}"><span class="st"></span><span><b>${esc(nx.l.title)}</b><br><small>${esc(nx.m.title)} · ${nx.l.walk.at(-1).groups} small steps</small></span><span class="muted">${lessonState(nx.key).read ? "Continue" : "Start"}</span></a>` : ""}
       <div class="tiles">
         ${gym ? (() => { const n = Math.min(gymDone(gym), gym.steps); return tile(`/gym/${gym.lab}`, gym.lab === "docker" ? "Docker gym: ship an app" : esc(gym.title) + " lab",
           `${esc(gym.blurb)} · ${n ? `${n}/${gym.steps} steps` : `${gym.steps} steps`}`); })() : ""}
@@ -356,7 +356,7 @@
       <nav class="abar only" aria-label="Lessons"><button type="button" class="btn ghost small" data-all>All lessons</button><span class="muted">Lesson ${li + 1} of ${m.lessons.length}</span>
         <span class="ahop">${[[all[idx - 1], "Previous"], [nextL, "Next"]].map(([y, w]) => y ? `<a href="#/l/${y.key}" title="${esc(y.l.title)}">${w}</a>` : `<span class="muted">${w}</span>`).join("")}</span></nav>
       <p class="fine amodname"><a href="#/t/${m.id}">${esc(m.title)}</a></p>
-      ${window.Career.brief(key, l.title, l.minutes || 10, `${l.walk.length} small steps${hasQuiz ? ` and ${l.quiz.length} questions` : ""}`)}
+      ${window.Career.brief(key, l.title, l.minutes || 10, `${l.walk.at(-1).groups} small steps${hasQuiz ? ` and ${l.quiz.length} questions` : ""}`)}
       <div class="row"><button type="button" class="btn ghost small open-term">Show terminal</button></div>
       <div class="steps"><span class="${read ? "on" : ""}">${read ? "✓" : "1"} Steps</span>${hasQuiz ? `<span class="${quizPassed ? "on" : ""}">${quizPassed ? "✓" : "2"} Quiz</span>` : ""}<span class="${tasksDone === l.tasks.length ? "on" : ""}">${tasksDone === l.tasks.length ? "✓ " : ""}${hasQuiz ? "Extra" : "Tasks"} ${tasksDone}/${l.tasks.length}</span></div>
 
@@ -444,6 +444,7 @@
   };
 
   // ---------- walk-through: one small step at a time, with breaks to run things in the terminal ----------
+  const stepNo = (st) => `Step ${st.group} of ${st.groups}${st.bits > 1 ? ` · part ${st.bit} of ${st.bits}${st.of ? `: ${inline(st.of)}` : ""}` : ""}`;
   const paintWalk = (key, scrollTo) => {
     const box = $("#walk"); if (!box) return;
     const { l } = find(key), steps = l.walk, pos = Math.min(lessonState(key).walk || 0, steps.length);
@@ -459,12 +460,12 @@
         ${(st.parts || []).length ? `<dl class="parts">${st.parts.map(([c, d]) => `<div><dt><code>${esc(c)}</code></dt><dd>${inline(d)}</dd></div>`).join("")}</dl>` : ""}
         ${isPhone() ? `<p class="muted small">It opens the Terminal tab. Come back with the Lesson tab.</p>` : ""}</div>` : "";
       const see = st.see ? `<div class="walk-see" ${done ? "" : "hidden"} data-see="${i}"><p class="walk-label">What you should see</p><div class="prose">${md(st.see)}</div></div>` : "";
-      const cont = done ? "" : `<div class="row walk-next"><button type="button" class="btn" data-next="${i}" ${st.ask ? "disabled" : ""}>${i === total - 1 ? "Done ✓" : "Next →"}</button>
+      const cont = done ? "" : `<div class="row walk-next"><button type="button" class="btn" data-next="${i}" ${st.ask ? "disabled" : ""}>${i === total - 1 ? "Done ✓" : st.bit < st.bits ? "Next small part →" : "Next →"}</button>
         ${st.see && st.run ? `<button type="button" class="btn ghost small" data-peek="${i}">What should I see?</button>` : ""}<span class="result" data-wres="${i}"></span></div>`;
       const body = `<div class="prose">${md(st.say)}</div>${run}${see}${ask}${cont}`;
       // Steps you've done fold away, so only one thing asks for your attention.
       return done ? `<details class="card walk-step done" data-step="${i}"><summary>✓ ${inline(st.title || `Step ${i + 1}`)}</summary>${body}</details>`
-        : `<div class="card walk-step current" data-step="${i}"><div class="walk-n">Step ${i + 1} of ${total}</div>${st.title ? `<h3 class="walk-title">${inline(st.title)}</h3>` : ""}${body}</div>`;
+        : `<div class="card walk-step current" data-step="${i}"><div class="walk-n">${stepNo(st)}</div>${st.title ? `<h3 class="walk-title">${inline(st.title)}</h3>` : ""}${body}</div>`;
     };
     box.innerHTML = `<div class="bar ok walk-bar"><i style="width:${Math.round((100 * pos) / total)}%"></i></div>
       ${shown.map(stepHtml).join("")}
@@ -656,7 +657,7 @@
       ${v.practice.length ? `<section class="section"><h2>Practice in the course</h2><p class="muted" style="margin-top:-6px">${s.watched ? "Open now. Each one ends with checked tasks on your real cluster." : "These open when you mark the video watched."}</p>
         <div class="lessons">${v.practice.map((k) => { const x = find(k); if (!x) return ""; const done = isDone(k), open = isOpen(k);
           return `<a class="card lesson-row ${done ? "done" : ""} ${open ? "" : "locked"}" href="#/l/${k}"><span class="st">${done ? "✓" : open ? "" : "🔒"}</span>
-            <span><b>${esc(x.l.title)}</b><br><small>${esc(x.m.title)} · ${x.l.walk.length} small steps</small></span><span class="muted">→</span></a>`; }).join("")}</div></section>` : ""}
+            <span><b>${esc(x.l.title)}</b><br><small>${esc(x.m.title)} · ${x.l.walk.at(-1).groups} small steps</small></span><span class="muted">→</span></a>`; }).join("")}</div></section>` : ""}
 
       ${hasTasks ? `<section class="section" id="tasks"><h2>Practice from your plan</h2>
         <p class="muted" style="margin-top:-6px">Do it in the terminal${isPhone() ? " (the Terminal tab below)" : " on the right"}, then press Check.</p>

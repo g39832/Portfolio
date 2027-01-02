@@ -153,13 +153,26 @@ lessons:
     - [restart policy, what Docker should do when it falls over]
     steps:
     - title: Start one
-      say: The web server from the last lesson again. (The first part removes an old one, if there is one.)
-      run: docker rm -f walk-web >/dev/null 2>&1; docker run -d --name walk-web nginx:1.29-alpine && docker ps --format '{{.Names}} {{.Status}}' | grep walk-web
+      say: The web server from the last lesson again. Remove an old one first.
+      run: docker rm -f walk-web
       parts:
-      - [docker run -d --name walk-web, 'start it in the background, called walk-web']
-      - [docker ps --format '...', show only name and status]
-      see: '`Up`.'
-      check: docker inspect walk-web >/dev/null 2>&1
+      - [docker rm -f walk-web, stop and remove the container walk-web]
+      see: '`walk-web`, or a message that there isn''t one. Both are fine.'
+      then:
+      - title: Start a new one
+        say: In the background, so you can go on typing.
+        run: docker run -d --name walk-web nginx:1.29-alpine
+        parts:
+        - [docker run -d --name walk-web, 'start it in the background, called walk-web']
+        see: A long code. That's its ID.
+      - title: Is it running?
+        say: Ask for a short list.
+        run: docker ps --format '{{.Names}} {{.Status}}' | grep walk-web
+        parts:
+        - ['docker ps --format ''...''', show only name and status]
+        - [grep walk-web, only this one]
+        see: '`Up`.'
+        check: docker inspect walk-web >/dev/null 2>&1
     - title: Stop it
       say: Now turn it off, and look for it in the list.
       run: docker stop walk-web && docker ps -a --format '{{.Names}} {{.Status}}' | grep walk-web
@@ -190,13 +203,35 @@ lessons:
     - title: What if it crashes?
       say: |-
         By default it stays down. With one option Docker picks it up again.
-
+      
         ![A container's life](img/container-states.svg)
-      run: docker rm -f walk-web >/dev/null; docker run -d --name walk-web --restart unless-stopped nginx:1.29-alpine >/dev/null; sleep 1; docker exec walk-web kill 1; sleep 3; docker ps --format '{{.Names}} {{.Status}}' | grep walk-web
+      
+        Remove the old one, because you need to start it in a new way.
+      run: docker rm -f walk-web
       parts:
-      - [--restart unless-stopped, 'start it again after a crash, unless I stopped it myself']
-      - [kill 1, make it crash on purpose]
-      see: '`Up 1 second`. It crashed, and it''s already back.'
+      - [docker rm -f walk-web, stop and remove it]
+      see: '`walk-web`.'
+      then:
+      - title: Start it with the option
+        say: Only one thing is new here.
+        run: docker run -d --name walk-web --restart unless-stopped nginx:1.29-alpine
+        parts:
+        - ['--restart unless-stopped', 'start it again after a crash, unless I stopped it myself']
+        see: A long code.
+      - title: Make it crash
+        say: Process number 1 is the program the container was started for. If it ends, the container ends.
+        run: docker exec walk-web kill 1
+        parts:
+        - [docker exec walk-web, run this inside the container]
+        - [kill 1, make it crash on purpose]
+        see: Nothing. But it just died.
+      - title: Is it back?
+        say: Wait a few seconds and look.
+        run: sleep 3; docker ps --format '{{.Names}} {{.Status}}' | grep walk-web
+        parts:
+        - [sleep 3;, wait 3 seconds]
+        - ['docker ps --format ''...''', only name and status]
+        see: '`Up`, for only a few seconds. It crashed, and it''s already back.'
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: docker rm -f walk-web
@@ -224,45 +259,80 @@ lessons:
       see: '`hello`. The box is the same, but you changed what it does.'
     - title: A whole list of settings
       say: With many settings, put them in a file.
-      run: printf 'PORT=8080\nDEBUG=false\n' > walk.env && docker run --rm --env-file walk.env alpine env | grep -E 'PORT|DEBUG'; rm walk.env
+      run: printf 'PORT=8080\nDEBUG=false\n' > walk.env
       parts:
       - [walk.env, a file with one setting per line]
-      - [--env-file, use all of them]
-      see: Both settings came through.
-      ask:
-        q: Where should a password for a container come from?
-        choices:
-        - From outside, when you start it
-        - Inside the image
-        - On a sticky note
-        answer: 0
-        why: Anyone who has the image could read it.
+      see: Nothing. The file is made.
+      then:
+      - title: Use the file
+        say: Start a small container that only prints its settings.
+        run: docker run --rm --env-file walk.env alpine env | grep -E 'PORT|DEBUG'
+        parts:
+        - ['--env-file', use all of them]
+        - [env, print all settings]
+        - ['grep -E ''PORT|DEBUG''', only these two]
+        see: Both settings came through.
+      - title: Clean up
+        say: Remove the file.
+        run: rm walk.env
+        parts:
+        - [rm, remove it]
+        see: Nothing.
+        ask:
+          q: Where should a password for a container come from?
+          choices:
+          - From outside, when you start it
+          - Inside the image
+          - On a sticky note
+          answer: 0
+          why: Anyone who has the image could read it.
     - title: Set a limit
       say: A container can take all the memory it wants, unless you set a limit.
-      run: docker run -d --name walk-lim --memory 64m --cpus 0.5 nginx:1.29-alpine >/dev/null && docker stats --no-stream walk-lim --format '{{.Name}}  mem {{.MemUsage}}  cpu {{.CPUPerc}}'
+      run: docker run -d --name walk-lim --memory 64m --cpus 0.5 nginx:1.29-alpine
       parts:
-      - [--memory 64m, use at most 64 MB]
-      - [--cpus 0.5, at most half a CPU core]
-      - [docker stats, 'how much is it using?']
-      - [--no-stream, 'show it once, and don''t keep updating']
-      see: A little bit, out of `64MiB`.
-      check: docker inspect walk-lim >/dev/null 2>&1
+      - ['--memory 64m', use at most 64 MB]
+      - ['--cpus 0.5', at most half a CPU core]
+      see: A long code.
+      then:
+      - title: How much does it use?
+        say: Docker can measure that.
+        run: docker stats --no-stream walk-lim
+        parts:
+        - [docker stats, 'how much is it using?']
+        - ['--no-stream', 'show it once, and don''t keep updating']
+        see: A table with one line. Under `MEM USAGE / LIMIT` there's a little bit, out of `64MiB`.
+        check: docker inspect walk-lim >/dev/null 2>&1
     - title: Go over it
-      say: This one may use 16 MB, and tries to take more. Watch.
-      run: 'docker rm -f walk-lim >/dev/null; docker run --name walk-oom --memory 16m --memory-swap 16m busybox:1.37 sh -c ''head -c 100m /dev/zero | tail''; echo "exit code: $?"'
+      say: Clean up the last one first.
+      run: docker rm -f walk-lim
       parts:
-      - [--memory 16m, at most 16 MB]
-      - [the rest, a small program that keeps eating memory]
-      - [--memory-swap 16m, and no extra room on the disk either. **Swap** is disk that's used as slow memory]
-      see: '`exit code: 137`. It wanted more memory than it was allowed. Docker remembers why it died: `docker inspect -f ''{{.State.OOMKilled}}'' NAME` says `true` when it ran out of memory.'
-      ask:
-        q: A container stops with code 137. What probably happened?
-        choices:
-        - It used too much memory
-        - It finished its work
-        - It had no internet
-        answer: 0
-        why: Give it more memory, or find out why it uses so much.
+      - [docker rm -f walk-lim, stop and remove it]
+      see: '`walk-lim`.'
+      then:
+      - title: Go over the limit
+        say: This one may use 16 MB, and tries to take more. Watch.
+        run: docker run --name walk-oom --memory 16m --memory-swap 16m busybox:1.37 sh -c 'head -c 100m /dev/zero | tail'
+        parts:
+        - ['--memory 16m', at most 16 MB]
+        - ['--memory-swap 16m', 'and no extra room on the disk either. **Swap** is disk that''s used as slow memory']
+        - ['sh -c ''...''', a small program that keeps eating memory]
+        see: Nothing, or `Killed`.
+      - title: What happened?
+        say: Ask for the number it left behind.
+        run: docker inspect -f '{{.State.ExitCode}} {{.State.OOMKilled}}' walk-oom
+        parts:
+        - ['docker inspect -f ''...''', show only these facts about the container]
+        - ['.State.ExitCode', the number it ended with]
+        - ['.State.OOMKilled', 'was it stopped because it ran out of memory?']
+        see: '`137 true`. It wanted more memory than it was allowed.'
+        ask:
+          q: A container stops with code 137. What probably happened?
+          choices:
+          - It used too much memory
+          - It finished its work
+          - It had no internet
+          answer: 0
+          why: Give it more memory, or find out why it uses so much.
     - title: Clean up
       say: '![Limits: one machine''s CPU and memory, shared out](img/container-limits.svg)'
       run: docker rm -f walk-lim walk-oom
@@ -316,12 +386,24 @@ lessons:
         answer: 0
         why: Docker keeps a little phone book for each network.
     - title: On two networks at once
-      say: A container can join a second group later on, without stopping it.
-      run: docker network create walk-net2 && docker network connect walk-net2 walk-api && docker inspect -f '{{range $name, $x := .NetworkSettings.Networks}}{{$name}} {{end}}' walk-api
+      say: A container can join a second group later on, without stopping it. First make that second group.
+      run: docker network create walk-net2
       parts:
-      - [docker network connect walk-net2 walk-api, let walk-api join walk-net2 as well]
-      - [docker inspect -f '...' walk-api, show the names of all the networks it's on]
-      see: '`walk-net walk-net2`. Containers on either one can find it now.'
+      - [docker network create, make a new network]
+      see: A long code.
+      then:
+      - title: Let it join
+        say: It's on `walk-net` already, and stays there.
+        run: docker network connect walk-net2 walk-api
+        parts:
+        - [docker network connect walk-net2 walk-api, let walk-api join walk-net2 as well]
+        see: Nothing, so it worked.
+      - title: Which ones is it on?
+        say: Ask Docker for the names.
+        run: docker inspect -f '{{range $name, $x := .NetworkSettings.Networks}}{{$name}} {{end}}' walk-api
+        parts:
+        - ['docker inspect -f ''...'' walk-api', 'show the names of all the networks it''s on']
+        see: '`walk-net walk-net2`. Containers on either one can find it now.'
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: docker rm -f walk-api && docker network rm walk-net walk-net2
@@ -363,13 +445,34 @@ lessons:
         answer: 0
         why: Otherwise it's gone with the container.
     - title: Share a folder
-      say: You can also let a container look into a folder of yours. Handy when you're working on a website.
-      run: mkdir -p ~/walk-site && echo "<h1>My own page</h1>" > ~/walk-site/index.html && docker run -d --name walk-site -p 8091:80 -v ~/walk-site:/usr/share/nginx/html:ro nginx:1.29-alpine && sleep 1 && curl -s localhost:8091
+      say: You can also let a container look into a folder of yours. Handy when you're working on a website. First a folder.
+      run: mkdir -p ~/walk-site
       parts:
-      - ['-v ~/walk-site:/usr/share/nginx/html', my folder shows up as the website's folder]
-      - [':ro', the container may only read it]
-      see: Your own page, served by nginx.
-      check: curl -s localhost:8091 | grep -q "My own page"
+      - [mkdir -p ~/walk-site, make the folder]
+      see: Nothing.
+      then:
+      - title: A page in it
+        say: One line is enough.
+        run: echo "<h1>My own page</h1>" > ~/walk-site/index.html
+        parts:
+        - ['> ~/walk-site/index.html', put it in this file]
+        see: Nothing.
+      - title: Start a web server that uses it
+        say: It reads the page from your folder, not from the image.
+        run: docker run -d --name walk-site -p 8091:80 -v ~/walk-site:/usr/share/nginx/html:ro nginx:1.29-alpine
+        parts:
+        - ['-p 8091:80', door 8091 here goes to door 80 inside]
+        - ['-v ~/walk-site:/usr/share/nginx/html', 'my folder shows up as the website''s folder']
+        - [':ro', the container may only read it]
+        see: A long code.
+      - title: Ask for the page
+        say: Give it a second first.
+        run: sleep 1; curl -s localhost:8091
+        parts:
+        - [sleep 1;, wait a second]
+        - [curl -s, ask for the page]
+        see: Your own page, served by nginx.
+        check: curl -s localhost:8091 | grep -q "My own page"
     - title: Change it
       say: Change the file on your side, and ask for the page again.
       run: echo "<h1>Edited without restarting</h1>" > ~/walk-site/index.html && curl -s localhost:8091
@@ -384,12 +487,24 @@ lessons:
       - ['services:', the list of containers]
       see: 'Two containers, described in one short file. `depends_on` means "start that one first". A line like `ports: ["8081:80"]` under a service is the same as `-p 8081:80`. And `docker compose down` stops and removes everything again.'
     - title: Clean up
-      say: Put things back the way they were. Always tidy up after practice.
-      run: docker rm -f walk-site; docker volume rm walk-notes; rm -rf ~/walk-site
+      say: Put things back the way they were. First the container.
+      run: docker rm -f walk-site
       parts:
-      - [rm -rf ~/walk-site, delete the practice files]
       - [docker rm -f walk-site, stop the practice container and remove it]
-      - [docker volume rm walk-notes;, 'remove the volume, and the data in it']
+      see: '`walk-site`.'
+      then:
+      - title: The volume
+        say: It stays when its container is gone, so you remove it yourself.
+        run: docker volume rm walk-notes
+        parts:
+        - [docker volume rm walk-notes;, 'remove the volume, and the data in it']
+        see: '`walk-notes`.'
+      - title: The folder
+        say: And your own files.
+        run: rm -rf ~/walk-site
+        parts:
+        - [rm -rf ~/walk-site, delete the practice files]
+        see: Nothing. All clean.
     remember:
     - '`-v NAME:/folder` keeps data. `-v ~/folder:/folder` shares yours.'
     - '`docker compose up -d` starts everything in the file.'

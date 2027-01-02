@@ -28,6 +28,20 @@ def student(cmd, env=None, tty=True, timeout=60):
         return r.returncode, re.sub(r"(?m)^bash: (cannot set terminal|no job control).*\n?", "", out)
     except subprocess.TimeoutExpired: return 124, "(took too long)"
 
+def steps(l, some):
+    """One step with its small parts, in one shell and one folder, as a person types them (so $? and $! work too)."""
+    some = [s for s in some if s.get("run") and not s.get("screen")]      # screen: opens a full-screen program; a person has to be there
+    if not some: return
+    lines = [f"cd ~; cd \"$(cat /tmp/.at-{l['id']} 2>/dev/null || echo ~)\" 2>/dev/null"]
+    for k, s in enumerate(some): lines += [s["run"], f"_r=$?; printf '\\n@@%s %s@@\\n' {k} $_r; (exit $_r)"]
+    lines += [f"pwd > /tmp/.at-{l['id']}; kill $(jobs -p) 2>/dev/null"]
+    _, out = student("\n".join(lines), timeout=sum(s.get("wait", 20) for s in some) + 20)
+    got = re.split(r"\n?@@(\d+) (\d+)@@\n", out); res = {int(got[i + 1]): (int(got[i + 2]), got[i]) for i in range(0, len(got) - 2, 3)}
+    for k, s in enumerate(some):
+        code, text = res.get(k, (124, "(never got here) " + got[-1][-300:])); name = f"{l['id']} step {s['group']}.{s['bit']}"
+        if a.show: print(f"\n--- {name}: {s['title']}\n$ {s['run']}\n[{code}]\n{text[:1100].strip()}\n  SEE: {s.get('see', '').strip()}")
+        if code and (not s.get("fails") or k not in res): bad.append(f"{name}: exit {code}: {text[-200:]}")
+
 def group(where, setup, tasks, env=None, fill=lambda s, v: s):
     global n
     code, out = A.campus("\n".join([setup] + [t["setup"] for t in tasks]), env, 120)
@@ -57,12 +71,7 @@ for m in c["modules"]:
     if not want(m["id"]): continue
     for l in m["lessons"]:
         if not a.no_steps:
-            for i, s in enumerate(l["steps"]):
-                if s.get('screen'): continue          # opens a full-screen program; a person has to be there
-                if not s.get("run"): continue
-                code, out = student(s["run"], timeout=s.get("wait", 40))
-                if a.show: print(f"\n--- {l['id']} step {i+1}: {s['title']}\n$ {s['run']}\n[{code}]\n{out[:1100].rstrip()}\n  SEE: {s.get('see', '').strip()}")
-                if (code in (124, 126, 127) or 'Error response from daemon' in out or (code and not s.get('fails') and not a.show)) and not s.get("fails"): bad.append(f"{l['id']} step {i+1}: exit {code}: {out[-200:]}")
+            for g in range(1, l["steps"][-1]["groups"] + 1): steps(l, [s for s in l["steps"] if s["group"] == g])
         group(f"{m['id']}/{l['id']}", l["lab"].get("setup", ""), l["lab"]["tasks"])
     group(f"{m['id']} solo", "", [m["solo"]], {"SEED": a.seed})
 for h in c["homework"]:

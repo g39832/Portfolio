@@ -34,12 +34,30 @@ Blocks :: how much of the disk it uses
 Size, owner, permissions and times. The name you see is the one **you** typed. It isn't stored in the inode.
 
 @step Small file, whole block
-A file of 3 bytes still takes a full block on the disk. Compare its size with the space it uses.
-@run mkdir -p ~/work/inodes && cd ~/work/inodes && echo hi > tiny && ls -l tiny && du -h tiny
+A file of 3 bytes still takes a full block on the disk. First make such a tiny file, in a folder for this lesson.
+@run mkdir -p ~/work/inodes && cd ~/work/inodes
+mkdir -p ~/work/inodes :: make the folder
+cd ~/work/inodes :: and go into it
+@see
+Your prompt ends in `~/work/inodes$`.
+@then A file of 3 bytes
+Two letters, and the line break at the end. That's 3 bytes.
+@run echo hi > tiny
+echo hi > tiny :: put the word hi into the file tiny
+@see
+Nothing. The file is made.
+@then How big is it?
+`ls -l` tells you the size of the **contents**.
+@run ls -l tiny
 ls -l :: the size of the contents: 3 bytes
+@see
+The size is `3`.
+@then How much disk does it take?
+`du` tells you something else: the space the file **takes** on the disk.
+@run du -h tiny
 du -h :: the space it takes on the disk
 @see
-3 bytes, but 4.0K of disk. A million tiny files waste a lot of space this way.
+`4.0K`, so 4096 bytes for a text of 3. That's one full block. A million tiny files waste a lot of space this way.
 @ask A folder has 100,000 files of 100 bytes each. About how much disk do they take?
 * About 400 MB, one 4 KB block each
 - About 10 MB
@@ -47,26 +65,77 @@ du -h :: the space it takes on the disk
 = 100,000 times 4 KB. That's why many tiny files are a bad idea.
 
 @step Remove a file that's in use
-Start a program that holds a file open, then remove the file. Is it gone?
-@run cd ~/work/inodes; echo "still here" > held; sleep 20 < held & sleep 1; rm held; ls held; cat /proc/$!/fd/0
-sleep 20 :: a program that does nothing for 20 seconds
+What happens if you remove a file while a program is using it? Try it in four small moves. First a file with a line of text.
+@run cd ~/work/inodes && echo "still here" > held
+cd ~/work/inodes :: go to your practice folder
+echo "still here" > held :: make a file called held
+@see
+Nothing. The file is made.
+@then A program that holds it open
+`sleep 60` is a program that does nothing for 60 seconds. With `< held` it gets your file as its input, so it holds the file open. The `&` at the end runs it in the background, so you can go on typing.
+@run sleep 60 < held &
+sleep 60 :: a program that does nothing for 60 seconds
 < held :: it gets this file as its input, so it holds it open
 & :: run it in the background, so you can go on typing
+@see
+A line such as `[1] 812`. The second number is the program's number, its **PID**. (You have a minute for the next three parts. If it runs out, start again here.)
+@then Remove the file
+Take away its name while the program is still running.
+@run rm held
 rm held :: remove the name
-$! :: the number of the program you just put in the background. Each running program has one, its PID
-/proc/$!/fd/0 :: what that program still has open
+@see
+Nothing, so it worked.
+@then Is it gone?
+Ask `ls`.
+@run ls held
+ls held :: is there still a file with this name?
 @flags fails
 @see
-A line such as `[1] 812`: the program's number. `ls` says there's no such file. But the text `still here` is printed anyway. The name is gone and the file isn't, because a program is still using it.
+`No such file or directory`. So the name is gone.
+@then But what about the contents?
+The shell keeps the number of the last program you put in the background in `$!`. And `/proc` has a folder for each running program, which shows what it has open. Read the file through that.
+@run cat /proc/$!/fd/0
+cat :: print
+/proc/ :: the folder about running programs
+$! :: the number of the program you just put in the background. Each running program has one, its PID
+fd/0 :: the first thing that program has open: its input
+@flags fails
+@see
+`still here`! The name is gone and the file isn't, because a program is still using it. Its space on the disk only comes back when that program ends.
 
 @step Find removed files that are still open
-`lsof` lists open files. To see those of all programs, you need the administrator's rights: put `sudo` in front.
-@run cd ~/work/inodes; echo x > gone; sleep 30 < gone & sleep 1; rm gone; sudo lsof +L1 | grep -e PID -e gone
+At work you'll look for such files when a disk is full and you can't see why. Make one again, so there's something to find.
+@run cd ~/work/inodes && echo x > gone
+cd ~/work/inodes :: go to your practice folder
+echo x > gone :: make a small file
+@see
+Nothing. The file is made.
+@then Hold it open
+The same trick as before: a program in the background that has the file as its input.
+@run sleep 60 < gone &
+sleep 60 < gone & :: do nothing for 60 seconds, and keep the file gone open
+@see
+A program number, such as `[1] 830`.
+@then Remove its name
+Now the file is removed, but still in use.
+@run rm gone
+rm gone :: remove the name
+@see
+Nothing, so it worked.
+@then Find it
+`lsof` lists open files. With `+L1` it only shows files with fewer than 1 name, so removed ones. To see those of all programs, you need the administrator's rights: put `sudo` in front.
+@run sudo lsof +L1
 sudo :: run this one command as root, the administrator
 lsof +L1 :: open files with fewer than 1 name, so removed ones
+@see
+A heading, then a line for `sleep`: the program's name, its PID, and at the end the file with `(deleted)` behind it. There may be a few other lines too.
+@then Only the lines you want
+On a real server this list is long. `grep` keeps only the lines with a certain word. With `-e` you can give it two words.
+@run sudo lsof +L1 | grep -e PID -e gone
+| :: hand the list on
 grep -e A -e B :: lines with A or with B
 @see
-The heading, then a line for `sleep`: the program's name, its PID, and at the end the file with `(deleted)` behind it.
+Only two lines: the heading, because it has the word PID in it, and the one about your file `gone`.
 
 @step All names of one file
 Which other names lead to the same inode? `find` walks through a folder and tests every file.
@@ -78,10 +147,26 @@ Two names: `unzip` and `zipinfo`. It's one program with two names, and it's stor
 
 @step A size without contents
 `truncate` sets the size of a file. No data is written, so it takes no space.
-@run cd ~/work/inodes && truncate -s 5M empty && ls -lh empty && du -h empty
-truncate -s 5M :: make the file exactly 5 MB, whatever is in it
+
+@run cd ~/work/inodes && truncate -s 5M empty
+cd ~/work/inodes :: go to your practice folder
+truncate :: set the size of a file
+-s 5M :: make it exactly 5 MB, whatever is in it
+empty :: the file's name
 @see
-`5.0M` for the size, and `0` for the space on the disk.
+Nothing, so it worked.
+@then What does the list say?
+Ask for the size of its contents.
+@run ls -lh empty
+ls -lh :: the long list, with sizes that are easy to read
+@see
+`5.0M`.
+@then And the disk?
+Now ask how much space it really takes.
+@run du -h empty
+du -h :: the space it takes on the disk
+@see
+`0`. The file claims to be 5 MB, but nothing was ever written. So these two sizes can be very different, in both directions.
 
 @watch ScDv02ff8oc :: What is an inode? :: You Suck at Programming :: 1:26-13:53
 Two engineers build up the idea step by step, with drawings.
@@ -215,12 +300,30 @@ In the last module you learned that a folder is like the index of a book: a list
 
 Each file on a disk has a **number**. Behind that number the system keeps everything about the file: its size, its owner, and where its contents are. The name isn't there. The name is only in the folder, next to the number. So a name is a label that points to a number. (The record behind the number is called an **inode**. You'll see that word in manuals.)
 
-If a name is only a label, then a file can have **two** labels. That's called a **hard link**. You make one with `ln`, short for *link*. Then look at the numbers with `ls -li`. The `-i` adds the number in front.
-@run mkdir -p ~/work/links && cd ~/work/links && echo first > a.txt && ln -f a.txt b.txt && ls -li a.txt b.txt
+First a folder to work in.
+@run mkdir -p ~/work/links && cd ~/work/links
 mkdir -p ~/work/links :: make a folder to work in
 cd ~/work/links :: go there
+@see
+Your prompt ends in `~/work/links$`.
+@then Make a file
+One file, with one line in it.
+@run echo first > a.txt
 echo first > a.txt :: make a file with one line
-ln -f a.txt b.txt :: give the file a.txt a second name, b.txt. With -f it also works if you run it twice
+@see
+Nothing. The file is made.
+@then Give it a second name
+If a name is only a label, then a file can have **two** labels. That's called a **hard link**. You make one with `ln`, short for *link*.
+@run ln -f a.txt b.txt
+ln :: make a link
+-f :: also if b.txt is there already. So you can run this twice
+a.txt :: the file that exists
+b.txt :: its second name
+@see
+Nothing, so it worked.
+@then Look at the numbers
+`ls -l` is the long list. Add `-i`, and it shows each file's number in front.
+@run ls -li a.txt b.txt
 ls -li a.txt b.txt :: a long list, with each file's number in front
 @see
 Two lines. The long number in front is **the same** in both. So these aren't two files. It's one file with two names.
@@ -228,46 +331,80 @@ Two lines. The long number in front is **the same** in both. So these aren't two
 After the letters with the dashes there's a `2`. You've seen that column before, and now you know what it is: how many names the file has.
 
 @step What happens when one name is removed
-This is easier to believe when you see it. First you add a line, using the name `a.txt`. Then you read the file under its other name, `b.txt`. Before you press Run, guess: is the new line there?
-
-After that you remove `a.txt`. Guess again: what's left in `b.txt`?
-@run cd ~/work/links && echo second >> a.txt && cat b.txt && rm a.txt && cat b.txt
+This is easier to believe when you see it. Add a line, using the name `a.txt`.
+@run cd ~/work/links && echo second >> a.txt
+cd ~/work/links :: go to your practice folder
 echo second >> a.txt :: add a line at the end, using the first name
+@see
+Nothing. The line is added.
+@then Read it under the other name
+You didn't touch `b.txt`. Guess before you press Run: is the new line in there?
+@run cat b.txt
 cat b.txt :: read it, using the second name
+@see
+`first` and `second`. The new line is there, because it's the same file.
+@then Remove one name
+Now take away the first name.
+@run rm a.txt
 rm a.txt :: remove the first name
+@see
+Nothing, so it worked.
+@then What's left?
+Guess again: what's in `b.txt` now?
+@run cat b.txt
 cat b.txt :: read it again
 @see
-`first` and `second`, and then the same two lines once more.
-
-The new line was there, because it's the same file. And `rm a.txt` didn't destroy anything. It only took away one label. The contents are only given up when the **last** name is gone.
+Still `first` and `second`. `rm a.txt` didn't destroy anything. It only took away one label. The contents are only given up when the **last** name is gone.
 
 @step A signpost to another place
 Hard links are good to understand, but you won't make them often. The kind you'll use all the time is the **symbolic link**, or **symlink**. It's like a shortcut on a desktop: a tiny file of its own that only says "the real thing is over there".
 
 It has two parts. The **target** is where it points to. The **name** is what the link itself is called. In the command the target comes first: `ln -s TARGET NAME`. Many people mix that up. It helps to remember that it's the same order as `cp`: first what exists, then what's new.
-@run cd ~/work/links && ln -sfn /srv/class/logs logs && ls -l logs && ls logs/
+
+@run cd ~/work/links && ln -sfn /srv/class/logs logs
+cd ~/work/links :: go to your practice folder
 ln -s :: make a symbolic link
 -f and -n :: if there's already a link with this name, replace it. So you can run this twice
 /srv/class/logs :: the target: the folder that exists
 logs :: the name of the new link
+@see
+Nothing, so it worked.
+@then Look at the signpost
+First look at the link itself.
+@run ls -l logs
 ls -l logs :: look at the link itself
+@see
+One line. It starts with an `l`, for link, and ends with `logs -> /srv/class/logs`. The arrow shows where it points.
+@then Look through it
+Now put a `/` behind the name. Then you don't see the link, but the folder at the other end.
+@run ls logs/
 ls logs/ :: look through it, into the folder it points to
 @see
-The first line starts with an `l`, for link, and ends with `logs -> /srv/class/logs`. The arrow shows where it points.
-
-Then the files of the real folder. You can use the link as if it were the folder itself: list it, `cd` into it, and read files through it.
+The files of the real folder. You can use the link as if it were the folder itself: list it, `cd` into it, and read files through it.
 
 @step When the signpost leads nowhere
 A symlink only holds a path, written down as text. Nobody checks whether there's anything at that place. The target may be removed later, or there may have been a typing mistake from the start. Such a link is called **broken**, or *dangling*.
 
 Make one on purpose, so that you recognise it when it happens to you.
-@run cd ~/work/links && ln -sfn /no/such/place lost && ls -l lost; cat lost
+
+@run cd ~/work/links && ln -sfn /no/such/place lost
+cd ~/work/links :: go to your practice folder
 ln -sfn /no/such/place lost :: make a link called lost that points to a place that doesn't exist
+@see
+Nothing. `ln` doesn't warn you that there's no such place.
+@then It looks fine
+Look at the link in the list.
+@run ls -l lost
 ls -l lost :: look at the link
+@see
+The link with its arrow: `lost -> /no/such/place`. Nothing here says that it's broken.
+@then Until you use it
+Now try to read what it points to.
+@run cat lost
 cat lost :: try to read what it points to
 @flags fails
 @see
-`ln` says nothing, so it's content. `ls -l` shows the link with its arrow. But `cat` says `No such file or directory`.
+`No such file or directory`.
 
 That message confuses people: "But I can see the file in the list!" What's missing isn't the link. It's the thing at the **other end**. So if a file is in the list and can't be opened, run `ls -l` and look for an arrow.
 @ask `ls` shows config.yml, but `cat config.yml` says "No such file or directory". What's your first guess?
@@ -279,28 +416,60 @@ That message confuses people: "But I can see the file in the list!" What's missi
 @step Follow links, and find broken ones
 A link can point to another link, and that one to a third. `readlink -f` follows them all, and tells you where you end up.
 
-And if a big folder has many links, how do you find the broken ones? `find` walks through a folder and everything in it, and prints what fits a test. You'll learn it properly in module 5. Here you only need this one test: `-xtype l` means "links that lead nowhere".
-@run cd ~/work/links && readlink -f logs; find . -xtype l
+@run cd ~/work/links && readlink -f logs
+cd ~/work/links :: go to your practice folder
 readlink -f logs :: follow the link logs to its end, and print the place
+@see
+`/srv/class/logs`, the end of the link.
+@then Walk through a folder
+If a big folder has many links, how do you find the broken ones? `find` walks through a folder and everything in it. You'll learn it properly in module 5. First just let it walk.
+@run find .
 find . :: go through this folder (the dot) and everything in it
+@see
+Every file and link in this folder, one on each line. The `./` in front means "in this folder".
+@then Only the broken ones
+`find` can test each thing it meets, and print only what fits. The test for "a link that leads nowhere" is `-xtype l`.
+@run find . -xtype l
+find . :: walk through this folder
 -xtype l :: only show links whose target is missing
 @see
-`/srv/class/logs`, the end of the first link. Then `./lost`, the one you broke on purpose. The `./` in front means "in this folder".
+Only `./lost`, the one you broke on purpose.
 
-You'll need the second command in the lab.
+You'll need this command in the lab.
 
 @step Switch a link to something new
 Here's why engineers love symlinks. Imagine a website with two versions, each in a folder of its own. Visitors always get the one that `current` points to. To bring out the new version, you don't copy anything. You only turn the signpost.
 
-If the new version is bad, you turn it back. That takes a second, and nothing was lost.
-@run mkdir -p ~/work/links/demo/v1 ~/work/links/demo/v2 && cd ~/work/links/demo && ln -sfn v1 current && readlink current && ln -sfn v2 current && readlink current && ls
+Start with the two versions: two folders in a folder called `demo`.
+@run mkdir -p ~/work/links/demo/v1 ~/work/links/demo/v2
 mkdir -p ~/work/links/demo/v1 ~/work/links/demo/v2 :: make two folders, one for each version
-ln -sfn v1 current :: make a link called current that points to v1
-readlink current :: where does it point?
-ln -sfn v2 current :: turn it to v2. The -n matters here: without it, the new link would be made inside v1
-ls :: both versions are still there
 @see
-`v1`, then `v2`. And in the list: `current`, `v1` and `v2`. Nothing was copied or removed. Only the signpost was turned.
+Nothing, so it worked.
+@then Point to version 1
+Go into `demo`, and make the signpost.
+@run cd ~/work/links/demo && ln -sfn v1 current
+cd ~/work/links/demo :: go into the folder with the two versions
+ln -sfn v1 current :: make a link called current that points to v1
+@see
+Nothing. The link is made.
+@then Where does it point?
+`readlink` prints the target of a link.
+@run readlink current
+readlink current :: where does it point?
+@see
+`v1`. So visitors would get version 1.
+@then Turn it to version 2
+Here's the whole "release". The same command, with the other folder.
+@run ln -sfn v2 current
+ln -sfn v2 current :: turn it to v2. The -n matters here: without it, the new link would be made inside v1
+@see
+Nothing. But the signpost has turned.
+@then Check
+Ask again where it points.
+@run readlink current
+readlink current :: where does it point now?
+@see
+`v2`. Nothing was copied or removed. Only the signpost was turned. If the new version is bad, you turn it back. That takes a second, and nothing was lost.
 
 Notice that the target is just `v1`, a relative path. It's read from the place where the **link** is. In the lab you'll do exactly this.
 
@@ -456,25 +625,49 @@ s :: a socket, for programs that talk to each other
 Five lines with five different first letters. The two missing kinds are `b` (a disk) and `p` (a named pipe).
 
 @step The bin, and endless nothing
-Three devices exist only as software, and you'll use them all the time.
-@run echo "nobody reads this" > /dev/null; head -c 8 /dev/zero | xxd; head -c 8 /dev/urandom | xxd
+Three devices exist only as software, and you'll use them all the time. The first is a bin. Whatever you put in is gone.
+@run echo "nobody reads this" > /dev/null
+echo "nobody reads this" :: print a line
+> /dev/null :: but into the bin. It takes everything, and keeps nothing
+@see
+Nothing. The text is gone, and it isn't in a file either.
+@then Endless zeros
+The second device gives zero bytes, forever. So take only the first 8. And because you can't see a zero byte on the screen, `xxd` shows each byte as a number.
+@run head -c 8 /dev/zero | xxd
 head -c 8 :: the first 8 bytes (without -c it would count lines)
-/dev/null :: takes everything, keeps nothing
 /dev/zero :: gives zero bytes, forever
-/dev/urandom :: gives random bytes, forever
 xxd :: show bytes as numbers
 @see
-Eight zeros, then eight random bytes. Run it again and the random ones change.
+A row of zeros.
+@then Endless dice
+The third device gives **random** bytes, forever. Programs use it to make passwords and keys.
+@run head -c 8 /dev/urandom | xxd
+/dev/urandom :: gives random bytes, forever
+head -c 8 :: only take 8 of them
+@see
+Eight random bytes. Run it again and they change.
 
 @step Ask a running program
-Every process has a folder in `/proc`. This one is about your own shell.
-@run ls -l /proc/$$/fd && tr '\0' ' ' < /proc/$$/cmdline; echo
+Every process has a folder in `/proc`, with its number as the name. Your shell is a process too. Its number is in `$$`.
+@run echo $$
+echo :: print
 $$ :: the number of your shell
+@see
+A number, such as `214`.
+@then What does it have open?
+In that folder there's another folder, `fd`, with everything the process has open right now.
+@run ls -l /proc/$$/fd
+/proc/$$ :: the folder about your shell
 fd :: everything it has open right now
-cmdline :: how it was started
-tr '\0' ' ' :: replace each null byte by a space, so you can read it
 @see
 Numbers 0, 1 and 2, all pointing to your terminal. Those three get their own lesson in the next module.
+@then How was it started?
+The file `cmdline` holds the command that started the process. Its words are separated by null bytes, which you can't see. `tr` replaces one character by another, so turn them into spaces.
+@run tr '\0' ' ' < /proc/$$/cmdline
+tr '\0' ' ' :: replace each null byte by a space, so you can read it
+< /proc/$$/cmdline :: read from this file: how your shell was started
+@see
+Something with `bash` in it. That's your shell. Your prompt may be on the same line, because this file has no line break at the end.
 @ask A program's number 1 points to /var/log/app.log. What does that tell you?
 * Its normal output goes into that log
 - It's reading that log
@@ -490,19 +683,53 @@ sysctl :: the same setting, with a tidier command
 The same number twice. The dots in the name are the slashes of the path.
 
 @step Look into another program
-To look at a program, you need its number. `pgrep -f` finds it by a word from its command line.
-@run tail -f /srv/class/logs/app.log > /dev/null & sleep 1; pgrep -f logs/app.log; ls -l /proc/$!/fd; kill $!
-tail -f ... & :: a program that keeps running in the background
-pgrep -f WORD :: the numbers (PIDs) of programs whose command has this word in it
-/proc/PID/fd :: what it has open. Here $! stands for the number
-kill :: end the program
+To look at a program you need one that runs. Start one in the background. `tail -f` keeps watching a file, so it doesn't end by itself. Its output goes into the bin.
+@run tail -f /srv/class/logs/app.log > /dev/null &
+tail -f /srv/class/logs/app.log :: keep watching this log
+> /dev/null :: don't show anything
+& :: in the background
 @see
-A number, then the list of open files. One line ends in `-> /srv/class/logs/app.log`: that's the file it reads. For a program of another user, put `sudo` in front of `ls`.
+A line such as `[1] 912`.
+@then Find its number
+Imagine you didn't start it yourself. `pgrep -f` finds the number of a program by a word from its command line.
+@run pgrep -f logs/app.log
+pgrep -f :: the numbers (PIDs) of programs whose command has this in it
+logs/app.log :: what to look for
+@see
+The same number as a moment ago.
+@then What does it have open?
+Now look into its folder in `/proc`. `$!` stands for the number of the program you last put in the background.
+@run ls -l /proc/$!/fd
+/proc/PID/fd :: what it has open. Here $! stands for the number
+@see
+The list of open files. One line ends in `-> /srv/class/logs/app.log`: that's the file it reads. For a program of another user, put `sudo` in front of `ls`.
+@then End it
+You're done with it, so stop the program.
+@run kill $!
+kill :: end a program
+$! :: this one
+@see
+Nothing. The next time you press Enter, the shell says `Terminated`.
 
 @step An exact number of bytes
-`head -c` also makes files of any size. `K` means 1024 bytes, and `M` means 1024 times 1024.
-@run mkdir -p ~/work/devices && cd ~/work/devices && head -c 2K /dev/zero > zeros.bin && ls -l zeros.bin
+`head -c` also makes files of any size. First a folder for it.
+@run mkdir -p ~/work/devices && cd ~/work/devices
+mkdir -p ~/work/devices :: make the folder
+cd ~/work/devices :: and go into it
+@see
+Your prompt ends in `~/work/devices$`.
+@then Exactly 2 K
+`K` means 1024 bytes, and `M` means 1024 times 1024. So this takes 2048 zeros, and puts them into a file.
+@run head -c 2K /dev/zero > zeros.bin
 head -c 2K :: exactly 2048 bytes
+/dev/zero :: of these endless zeros
+> zeros.bin :: into this file
+@see
+Nothing. The file is made.
+@then Check the size
+Is it really 2048?
+@run ls -l zeros.bin
+ls -l zeros.bin :: the long list, with the size
 @see
 A size of `2048`.
 
@@ -636,16 +863,28 @@ tarball :: a tar archive, usually compressed, like site.tar.gz
 @step Pack a folder into one file
 You want to send a folder with a hundred files to another server. Sending a hundred things one by one is slow, and something gets lost. It's like moving house: you put things into a box first.
 
-On Linux the box is made by `tar`. It packs many files into **one**, which is called an **archive**. At the same time it can **compress** it, which means: write the same in less space.
+First a folder to work in.
+@run mkdir -p ~/work/archives && cd ~/work/archives
+mkdir -p ~/work/archives :: make a folder to work in
+cd ~/work/archives :: and go into it
+@see
+Your prompt ends in `~/work/archives$`.
+@then Pack the box
+On Linux the box is made by `tar`. It packs many files into **one**, which is called an **archive**.
 
 `tar` uses letters as options, and they look like a secret code. Read them as words: `-c` **c**reate, `-z` g**z**ip (the tool that compresses), `-f` **f**ile. After the `f` comes the name of the archive, and that's why `f` is always last.
-@run mkdir -p ~/work/archives && cd ~/work/archives && tar -czf reports.tar.gz -C /srv/class reports && ls -lh reports.tar.gz
-mkdir -p ~/work/archives :: make a folder to work in
+
+@run tar -czf reports.tar.gz -C /srv/class reports
 tar -c :: create an archive
--z :: compress it with gzip
+-z :: compress it with gzip: write the same in less space
 -f reports.tar.gz :: the name of the archive. People let it end in .tar.gz, so that others know how it was made
 -C /srv/class :: go to this folder first. So the archive holds reports/..., and not the whole way to it
 reports :: what to pack
+@see
+Nothing, so it worked.
+@then Look at the result
+How big is the box?
+@run ls -lh reports.tar.gz
 ls -lh reports.tar.gz :: look at the result, with a size that's easy to read
 @see
 One file of about 600 bytes. Three years of reports are in it. The originals are still where they were: `tar` only reads them.
@@ -670,17 +909,29 @@ Look at how the lines **begin**. They all start with `reports/`. So if you unpac
 = The .. means "one folder up". GNU tar, the one you have, refuses that by itself, but other tools don't. An archive like that isn't friendly.
 
 @step Unpack
-Now take the things out. The letter for that is `-x`, for e**x**tract. Give it a folder of its own with `-C`, so nothing lands between your other files. The folder must exist already, because `tar` doesn't make it for you.
+Now take the things out. First make a folder for them, so nothing lands between your other files. `tar` doesn't make it for you.
+@run cd ~/work/archives && mkdir -p out
+cd ~/work/archives :: go to your practice folder
+mkdir -p out :: make a folder for the contents
+@see
+Nothing, so it worked.
+@then Unpack
+The letter for that is `-x`, for e**x**tract.
 
 So for the three jobs, only one letter changes: `-c` create, `-t` look, `-x` unpack. The rest stays the same.
-@run cd ~/work/archives && mkdir -p out && tar -xzf reports.tar.gz -C out && ls out/reports
-mkdir -p out :: make a folder for the contents
+
+@run tar -xzf reports.tar.gz -C out
 tar -x :: extract: take everything out of the archive
 -zf reports.tar.gz :: it's compressed, and this is the file
 -C out :: put it into the folder out
+@see
+Nothing. `tar` only speaks when there's a problem.
+@then What came out?
+Look into the folder.
+@run ls out/reports
 ls out/reports :: what came out?
 @see
-`2024`, `2025` and `2026`. `tar` itself said nothing, so it worked.
+`2024`, `2025` and `2026`.
 
 The archive is still there too. Unpacking doesn't empty the box. It makes copies.
 
@@ -689,24 +940,55 @@ You send a file to another server. Did it arrive complete, without a single lett
 
 For this there's the **checksum**. A program reads the whole file and works out a short code from it. The same file always gives the same code. If one letter is different, the code is completely different. So you work out the code **before** you send the file, and again **after**. If they're the same, the file is the same.
 
-`sha256sum` makes such a code. You save it in a small file, and with `-c`, for *check*, it compares by itself.
-@run cd ~/work/archives && sha256sum reports.tar.gz | tee reports.sha256 && sha256sum -c reports.sha256
+@run cd ~/work/archives && sha256sum reports.tar.gz
+cd ~/work/archives :: go to your practice folder
 sha256sum reports.tar.gz :: work out the code for this file
+@see
+A long row of 64 letters and digits, with the file's name behind it. You never have to read that code yourself.
+@then Save the code
+You need the code later, so put it into a small file.
+@run sha256sum reports.tar.gz > reports.sha256
+sha256sum reports.tar.gz :: work out the code again
+> reports.sha256 :: and save it in this file
+@see
+Nothing. The code is in the file.
+@then Show it and save it
+With `>` you don't see anything. If you want both, on the screen **and** in a file, hand the text to `tee`. You'll meet it a lot.
+@run sha256sum reports.tar.gz | tee reports.sha256
 | tee reports.sha256 :: show it on the screen, and also save it in this file. It's like > but you still see the text
+@see
+The same long line, and it's also in the file.
+@then Check the file
+Now do what the other server would do. With `-c`, for *check*, it compares by itself.
+@run sha256sum -c reports.sha256
 sha256sum -c reports.sha256 :: read the saved code, work it out again from the real file, and compare
 @see
-A long row of 64 letters and digits with the file's name behind it. Then `reports.tar.gz: OK`.
-
-You never have to read that long code yourself. `OK` is all you need.
+`reports.tar.gz: OK`. That's all you need.
 
 @step What a damaged file looks like
 You've seen `OK`. Now see the other case, so that you'll know it when it happens.
 
-You write a small bill, and save its code. Then somebody changes a single digit in it. Nobody would notice that just by looking, because the file has the same name and even the same size. Will the checksum notice?
-@run cd ~/work/archives; echo "pay 10" > bill; sha256sum bill > bill.sha256; echo "pay 90" > bill; sha256sum -c bill.sha256
+Write a small bill.
+@run cd ~/work/archives && echo "pay 10" > bill
+cd ~/work/archives :: go to your practice folder
 echo "pay 10" > bill :: the real bill
+@see
+Nothing. The file is made.
+@then Save its code
+While the bill is still right, work out its code and keep it.
+@run sha256sum bill > bill.sha256
 sha256sum bill > bill.sha256 :: save the code of the real one
+@see
+Nothing. The code is saved.
+@then Somebody changes it
+Now a single digit is different. Nobody would notice that just by looking, because the file has the same name and even the same size.
+@run echo "pay 90" > bill
 echo "pay 90" > bill :: now it's changed
+@see
+Nothing. No alarm goes off.
+@then Will the checksum notice?
+Compare the file with the saved code.
+@run sha256sum -c bill.sha256
 sha256sum -c bill.sha256 :: does the file still fit the saved code?
 @flags fails
 @see
@@ -718,11 +1000,19 @@ It tells you **that** something is different, but not what. And it doesn't repai
 Often you don't want everything. A folder may hold a `cache`: copies that a program made to be quicker, and that it can make again. Packing those only makes the archive big.
 
 `--exclude` leaves out everything with a certain name. Put it **in front of** the folder you pack.
-@run cd ~/work/archives && tar -czf site.tar.gz -C /srv/class --exclude=css site && tar -tzf site.tar.gz
+
+@run cd ~/work/archives && tar -czf site.tar.gz -C /srv/class --exclude=css site
+cd ~/work/archives :: go to your practice folder
 tar -czf site.tar.gz :: create a compressed archive called site.tar.gz
+-C /srv/class :: go to this folder first
 --exclude=css :: leave out everything called css, and what's in it
 site :: the folder to pack
-tar -tzf site.tar.gz :: then look at what's really in it
+@see
+Nothing, so it worked.
+@then Look what's in it
+Did it really leave out `css`? Look into the box with `-t`.
+@run tar -tzf site.tar.gz
+tar -tzf site.tar.gz :: list what's in this archive, without unpacking it
 @see
 `site/` and `site/index.html`. The folder `css` isn't there, so it worked.
 
@@ -733,11 +1023,16 @@ You've unpacked an archive. Is everything there, exactly as in the original? For
 
 `diff` compares two files and prints what's different. With `-r` (*recursive*) it compares two whole folders, with everything in them.
 
-As so often on Linux, silence is good news: if it prints nothing, there's no difference. To be sure that it did something, look at the exit code.
-@run cd ~/work/archives && diff -r /srv/class/reports out/reports; echo "exit code: $?"
+@run cd ~/work/archives && diff -r /srv/class/reports out/reports
+cd ~/work/archives :: go to your practice folder
 diff -r :: compare two folders, file by file
 /srv/class/reports :: the original
 out/reports :: what you unpacked a moment ago
+@see
+Nothing. As so often on Linux, silence is good news: there's no difference.
+@then Be sure
+To be sure that it did something, look at the number it left behind.
+@run echo "exit code: $?"
 echo "exit code: $?" :: print the number that diff left behind. 0 means no difference
 @see
 Only `exit code: 0`. So the two folders are the same, down to the last letter.

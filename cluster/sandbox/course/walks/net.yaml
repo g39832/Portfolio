@@ -197,17 +197,40 @@ lessons:
         why: You want every single piece.
     - title: Open a door yourself
       say: '`nc` is a tiny tool that can wait behind a door, or knock on one. First let it wait.'
-      run: (nc -l -p 9099 > /tmp/walk-nc.txt &) ; sleep 0.5; ss -tln | grep 9099
+      run: nc -l -p 9099 > /tmp/walk-nc.txt &
       parts:
       - [nc -l -p 9099, wait behind door 9099]
-      see: A line with `9099` in it. That's you.
+      - ['> /tmp/walk-nc.txt', put what comes in into this file]
+      - ['&', 'in the background, so you can go on typing']
+      see: A line with a number.
+      then:
+      - title: Is the door open?
+        say: Look in the list of open doors.
+        run: ss -tln | grep 9099
+        parts:
+        - [ss -tln, all doors that somebody is waiting behind]
+        - [grep 9099, only this one]
+        see: A line with `9099` in it. That's you.
     - title: Knock on it
-      say: Somebody's waiting there now. Send them something.
-      run: echo "hello over TCP" | nc -q 1 127.0.0.1 9099; sleep 0.3; cat /tmp/walk-nc.txt; rm -f /tmp/walk-nc.txt
+      say: Somebody's waiting there now. Send them something. (No answer? Then start the last step again, because `nc` only waits for one visitor.)
+      run: echo "hello over TCP" | nc -q 1 127.0.0.1 9099
       parts:
-      - [echo "..." | nc ..., send this text to door 9099]
-      - [-q 1, hang up 1 second after sending]
-      see: Your message came out on the other side. You just made two programs talk.
+      - ['echo "..." | nc ...', send this text to door 9099]
+      - ['-q 1', hang up 1 second after sending]
+      see: Nothing. Your message is on its way.
+      then:
+      - title: Did it arrive?
+        say: Look at the other side.
+        run: cat /tmp/walk-nc.txt
+        parts:
+        - [cat /tmp/walk-nc.txt, 'what came in through the door?']
+        see: Your message came out on the other side. You just made two programs talk.
+      - title: Clean up
+        say: Remove the file.
+        run: rm -f /tmp/walk-nc.txt
+        parts:
+        - [rm -f, remove it]
+        see: Nothing.
     - title: Knock on an empty door
       say: And if nobody's there?
       run: nc -zv -w 2 127.0.0.1 9099; nc -zv -w 2 127.0.0.1 9098
@@ -328,12 +351,18 @@ lessons:
         why: Like the front desk.
     - title: A tiny house to practise in
       say: 'You don''t want to break your real router. This lab can build a pretend house: a laptop, a router and "the internet", each in its own **container** (a small computer inside this one).'
-      run: netlab nat up && docker exec nat-client ip -brief addr
+      run: netlab nat up
       parts:
       - [netlab nat up, a helper in this lab. It builds the pretend house]
-      - [docker exec nat-client, run the next command **inside** the pretend laptop]
-      - [ip -brief addr, 'you know this one: what are your addresses?']
-      see: The laptop has 10.10.0.10, a private address. The router is `nat-router`, and "the internet" is `nat-server` at 203.0.113.10. The router doesn't swap addresses yet. That's the first task.
+      see: It tells you that it's ready.
+      then:
+      - title: Look at the laptop
+        say: What's the address of the pretend laptop?
+        run: docker exec nat-client ip -brief addr
+        parts:
+        - [docker exec nat-client, 'run the next command **inside** the pretend laptop']
+        - [ip -brief addr, 'you know this one: what are your addresses?']
+        see: The laptop has 10.10.0.10, a private address. The router is `nat-router`, and "the internet" is `nat-server` at 203.0.113.10. The router doesn't swap addresses yet. That's the first task.
     - title: And the other way around?
       say: 'Someone outside can''t just call your Pi. The front desk doesn''t know who they want. Unless you make a **port forward**: "door 443 goes to the Pi". That opens a hole in your wall.'
     - title: You don't need one
@@ -408,17 +437,33 @@ lessons:
     - title: You already use this
       say: '`ssh grayson@192.168.1.35` means: log in as grayson, on that computer. From then on, everything you type happens over there. Type `exit` to come back.'
     - title: Make a pair
-      say: '![An SSH key pair: the public half on the server, the private half stays with you.](img/ssh-keys.svg)'
-      run: rm -f /tmp/walk_key /tmp/walk_key.pub; ssh-keygen -q -t ed25519 -f /tmp/walk_key -N '' -C walk-demo && ls -l /tmp/walk_key*
+      say: |-
+        ![An SSH key pair: the public half on the server, the private half stays with you.](img/ssh-keys.svg)
+      
+        Remove old practice keys first, if there are any.
+      run: rm -f /tmp/walk_key /tmp/walk_key.pub
       parts:
-      - [ssh-keygen, make keys]
-      - [-t ed25519, the modern kind]
-      - [-N '', no extra password (fine for practice)]
-      - [-q, 'quiet, don''t print a drawing']
-      - [-f /tmp/walk_key, 'where to put it, and what to call it']
-      - [-C walk-demo, 'a note at the end, so you know which key it is']
-      see: Two files. The one that ends in `.pub` is the padlock. The other one is your key.
-      check: test -f /tmp/walk_key.pub
+      - [rm -f, 'remove these, and don''t complain if they''re not there']
+      see: Nothing.
+      then:
+      - title: Make a pair
+        say: One command makes both halves.
+        run: ssh-keygen -q -t ed25519 -f /tmp/walk_key -N '' -C walk-demo
+        parts:
+        - [ssh-keygen, make keys]
+        - ['-t ed25519', the modern kind]
+        - ['-N ''''', no extra password (fine for practice)]
+        - ['-q', 'quiet, don''t print a drawing']
+        - ['-f /tmp/walk_key', 'where to put it, and what to call it']
+        - ['-C walk-demo', 'a note at the end, so you know which key it is']
+        see: Nothing, because of the `-q`.
+      - title: Look at them
+        say: What did you get?
+        run: ls -l /tmp/walk_key*
+        parts:
+        - ['ls -l /tmp/walk_key*', all files that start with walk_key]
+        see: Two files. The one that ends in `.pub` is the padlock. The other one is your key.
+        check: test -f /tmp/walk_key.pub
     - title: The padlock
       say: This is the half you may share. Look at it.
       run: cat /tmp/walk_key.pub
@@ -606,25 +651,39 @@ lessons:
     - title: The padlock
       say: |-
         HTTPS proves two things: this really is that website, and nobody can read along. The proof is a **certificate**, and it has an end date.
-
+      
         ![HTTPS: the TLS handshake first, then normal HTTP inside it.](img/https.svg)
-      run: echo | openssl s_client -connect graysoncodes.org:443 -servername graysoncodes.org 2>/dev/null | openssl x509 -noout -subject -issuer -dates
+      
+        Your browser can show you one, but so can the terminal. This calls the website and lets you see what it says.
+      run: echo | openssl s_client -connect graysoncodes.org:443 -servername graysoncodes.org 2>/dev/null | head -5
       parts:
-      - [openssl ..., show me the certificate]
-      - [echo |, 'send an empty line, so it doesn''t wait for you to type']
+      - ['echo |', 'send an empty line, so it doesn''t wait for you to type']
       - ['openssl s_client -connect graysoncodes.org:443', call this website on its secure door]
-      - [-servername graysoncodes.org, say which website you want. One computer can have many]
-      - [openssl x509 -noout, 'read the certificate, and don''t print all of it']
-      - [-subject -issuer -dates, 'only: who it''s for, who signed it, and from when until when']
-      see: Who it's for, who signed it, and until when. If it's past that date, your browser shows a big warning.
-      ask:
-        q: What does the padlock mean?
-        choices:
-        - Nobody in between can read it, and the site is who it says it is
-        - The site is honest
-        - The site is fast
-        answer: 0
-        why: A crook can also have a padlock. It only proves the name.
+      - ['-servername graysoncodes.org', say which website you want. One computer can have many]
+      see: A few lines about the connection. There's a lot more, and it's hard to read.
+      then:
+      - title: Only the useful part
+        say: Hand it to a second command, which reads the certificate for you.
+        run: echo | openssl s_client -connect graysoncodes.org:443 -servername graysoncodes.org 2>/dev/null | openssl x509 -noout -dates
+        parts:
+        - [openssl x509 -noout, 'read the certificate, and don''t print all of it']
+        - ['-dates', only from when until when]
+        see: Two dates. If today is past the second one, your browser shows a big warning.
+      - title: Who is it for?
+        say: Ask for two more things.
+        run: echo | openssl s_client -connect graysoncodes.org:443 -servername graysoncodes.org 2>/dev/null | openssl x509 -noout -subject -issuer
+        parts:
+        - ['-subject', 'who it''s for']
+        - ['-issuer', who signed it]
+        see: The name of the website, and the company that signed for it.
+        ask:
+          q: What does the padlock mean?
+          choices:
+          - Nobody in between can read it, and the site is who it says it is
+          - The site is honest
+          - The site is fast
+          answer: 0
+          why: A crook can also have a padlock. It only proves the name.
     remember:
     - 2 = good, 3 = moved, 4 = your mistake, 5 = the server's mistake.
     - '`curl -I ADDRESS` shows the headers.'

@@ -10,12 +10,39 @@ lessons:
     - [idempotent, you can run it ten times and nothing goes wrong]
     steps:
     - title: By hand
-      say: 'A script lists **steps**. Run it twice and see:'
-      run: mkdir -p ~/walk-iac && cd ~/walk-iac && printf 'mkdir web\necho "port=443" >> web/config\n' > setup.sh && bash setup.sh && bash setup.sh; cat web/config; cd ~
+      say: A script lists **steps**. First a folder to try that in.
+      run: mkdir -p ~/walk-iac && cd ~/walk-iac
       parts:
-      - [mkdir web, make a folder]
-      - ['>>', add a line to a file]
-      see: The second time the folder already exists, and the line is in there **twice**. A script just does its steps and doesn't look.
+      - [mkdir -p ~/walk-iac, make the folder]
+      - [cd ~/walk-iac, and go into it]
+      see: Nothing.
+      then:
+      - title: Write the script
+        say: 'Two steps: make a folder, and add a line to a file in it.'
+        run: printf 'mkdir web\necho "port=443" >> web/config\n' > setup.sh
+        parts:
+        - [mkdir web, make a folder]
+        - ['>>', add a line to a file]
+        see: Nothing. The script is written.
+      - title: Run it
+        say: The first time.
+        run: bash setup.sh
+        parts:
+        - [bash setup.sh, do the two steps]
+        see: Nothing. All is well.
+      - title: Run it again
+        say: At work that happens all the time.
+        run: bash setup.sh
+        parts:
+        - [bash setup.sh, do the same two steps again]
+        see: 'An error: the folder already exists.'
+      - title: Look at the file
+        say: What's in there now?
+        run: cat web/config; cd ~
+        parts:
+        - [cat web/config, show the file]
+        - [cd ~, and go home]
+        see: The line is in there **twice**. A script just does its steps and doesn't look.
     - title: Say how it should be
       say: '![Two ways to set up a server](img/imperative-declarative.svg)'
       run: cat ~/ansible/site.yml
@@ -128,19 +155,27 @@ lessons:
       - [content, with this in it]
       see: A setting called `greeting`, and a file. At the top is a **variable** called `greeting`, with a default. `var.greeting` fills it in.
     - title: Get ready
-      say: Tofu first has to download a helper that knows how to make files.
-      run: cd ~/tofu && tofu init -no-color -input=false | grep successfully; cd ~
+      say: Go to the folder with the code.
+      run: cd ~/tofu
       parts:
-      - [tofu init, download what you need. Only the first time]
-      - [-input=false, don't ask me questions]
-      - [-no-color, 'plain text, without colours']
-      see: '`successfully initialized`.'
+      - [cd ~/tofu, the folder with your code]
+      see: Nothing.
+      then:
+      - title: Get ready
+        say: Tofu first has to download a helper that knows how to make files.
+        run: tofu init -no-color -input=false
+        parts:
+        - [tofu init, download what you need. Only the first time]
+        - ['-input=false', 'don''t ask me questions']
+        - ['-no-color', 'plain text, without colours']
+        see: Some lines, and among them `successfully initialized`.
     - title: What would you do?
       say: Before it touches anything, ask what it's planning.
-      run: cd ~/tofu && tofu plan -input=false | tail -12; cd ~
+      run: cd ~/tofu && tofu plan -no-color -input=false
       parts:
+      - [cd ~/tofu, 'make sure you''re in the right folder']
       - [tofu plan, 'show me, but don''t do anything']
-      see: '`1 to add, 0 to change, 0 to destroy`. **Always read this line.** If it says "destroy" and you didn''t expect it, stop.'
+      see: 'A long list of what it wants to make. Look at the last part: `1 to add, 0 to change, 0 to destroy`. **Always read this line.** If it says "destroy" and you didn''t expect it, stop.'
       ask:
         q: What does `tofu plan` change?
         choices:
@@ -151,27 +186,65 @@ lessons:
         why: It only shows you.
     - title: Do it
       say: The plan looks good. Go.
-      run: cd ~/tofu && tofu apply -auto-approve -input=false | tail -2 && cat out/hello.txt; cd ~
+      run: cd ~/tofu && tofu apply -no-color -auto-approve -input=false
       parts:
+      - [cd ~/tofu, 'make sure you''re in the right folder']
       - [tofu apply, make it real]
-      - [-auto-approve, don't ask if I'm sure (only for practice)]
-      see: '`1 added`, and the text from the file.'
-      check: test -f ~/tofu/out/hello.txt
+      - ['-auto-approve', 'don''t ask if I''m sure (only for practice)']
+      see: The plan again, and at the end `1 added`.
+      then:
+      - title: Is it there?
+        say: Look at the file it made.
+        run: cat out/hello.txt
+        parts:
+        - [cat, show the file]
+        see: The text from your code.
+        check: test -f ~/tofu/out/hello.txt
     - title: And now?
-      say: '![OpenTofu: code, state and the real world](img/tofu-loop.svg)'
-      run: cd ~/tofu && tofu plan -input=false | tail -2; cd ~
+      say: |-
+        ![OpenTofu: code, state and the real world](img/tofu-loop.svg)
+      
+        Ask the same question again.
+      run: cd ~/tofu && tofu plan -no-color -input=false
       parts:
+      - [cd ~/tofu, 'make sure you''re in the right folder']
       - [tofu plan, ask again what it would do]
-      - [tail -2, only the end]
       see: '`No changes`. It''s already how you wanted it. If somebody changes something by hand, Tofu will notice here.'
     - title: When somebody changed it by hand
-      say: 'Tofu compares three things: your file, its notes, and the real world. What if someone changed the real thing? That''s called **drift**.'
-      run: cd ~/tofu && echo "changed by hand" > out/hello.txt && tofu plan -input=false -no-color | grep Plan; tofu apply -auto-approve -input=false -no-color | grep Apply; cat out/hello.txt; cd ~
+      say: |-
+        Tofu compares three things: your file, its notes, and the real world. What if someone changed the real thing? That's called **drift**.
+      
+        First play that someone.
+      run: cd ~/tofu && echo "changed by hand" > out/hello.txt
       parts:
-      - [echo "..." > out/hello.txt, somebody changes the file by hand]
-      - [tofu plan, 'Tofu notices, and wants to put it back']
-      - [tofu apply, put it back]
-      see: '`Plan: 1 to add`, and the old text is back. What''s in the code wins.'
+      - [cd ~/tofu, 'make sure you''re in the right folder']
+      - ['echo "..." > out/hello.txt', somebody changes the file by hand]
+      see: Nothing.
+      then:
+      - title: Does Tofu notice?
+        say: Ask for the plan, and only show the line that counts.
+        run: tofu plan -input=false -no-color | grep Plan
+        parts:
+        - [tofu plan, 'Tofu notices, and wants to put it back']
+        see: '`Plan: 1 to add`. It noticed.'
+      - title: Let it repair that
+        say: Go.
+        run: tofu apply -auto-approve -input=false -no-color | grep Apply
+        parts:
+        - [tofu apply, put it back]
+        see: '`Apply complete!`'
+      - title: Look at the file
+        say: Whose text is it?
+        run: cat out/hello.txt
+        parts:
+        - [cat, show the file]
+        see: The old text is back. What's in the code wins.
+      - title: Go home
+        say: You're done with Tofu for now.
+        run: cd ~
+        parts:
+        - [cd ~, go home]
+        see: Nothing.
     remember:
     - '`tofu init`, `tofu plan`, `tofu apply`.'
     - Read the plan. Watch out for "destroy".
@@ -184,41 +257,78 @@ lessons:
     - [output, something Tofu tells you at the end]
     steps:
     - title: One block, two files
-      say: We want two files. But we only describe them once.
-      run: mkdir -p ~/walk-hcl && cp $SANDBOX/data/walk/main.tf ~/walk-hcl/ && cat ~/walk-hcl/main.tf
+      say: We want two files. But we only describe them once. First a folder.
+      run: mkdir -p ~/walk-hcl
       parts:
-      - ['default = ["web", "blog"]', the list]
-      - [for_each = var.apps, make one of these for each item]
-      - [each.key, the item whose turn it is]
-      see: 'Read it slowly. It says: for `web` and for `blog`, make a file with that name. Is it a list of names? Then `each.key` and `each.value` are the same: the name. The `output` at the bottom tells you the names of the files when it''s done.'
-      check: test -f ~/walk-hcl/main.tf
+      - [mkdir -p, make the folder]
+      see: Nothing.
+      then:
+      - title: Get the code
+        say: Copy it there.
+        run: cp $SANDBOX/data/walk/main.tf ~/walk-hcl/
+        parts:
+        - [cp, copy the file to your folder]
+        see: Nothing.
+      - title: Read it
+        say: Slowly. There are three new things in it.
+        run: cat ~/walk-hcl/main.tf
+        parts:
+        - ['default = ["web", "blog"]', the list]
+        - [for_each = var.apps, make one of these for each item]
+        - [each.key, the item whose turn it is]
+        see: 'Read it slowly. It says: for `web` and for `blog`, make a file with that name. Is it a list of names? Then `each.key` and `each.value` are the same: the name. The `output` at the bottom tells you the names of the files when it''s done.'
+        check: test -f ~/walk-hcl/main.tf
     - title: Get ready
-      say: The same start as last time, plus two small checks.
-      run: cd ~/walk-hcl && tofu init -no-color -input=false | grep -m1 'successfully initialized' && tofu fmt && tofu validate -no-color; cd ~
+      say: The same start as last time.
+      run: cd ~/walk-hcl && tofu init -no-color -input=false
       parts:
-      - [tofu fmt, make it neat]
-      - [tofu validate, 'is it written correctly?']
-      see: '`Success!`'
+      - [cd ~/walk-hcl, go to the folder with the code]
+      - [tofu init, download what you need]
+      see: Some lines, and among them `successfully initialized`.
+      then:
+      - title: Make it neat
+        say: Tofu can tidy up the spaces for you.
+        run: tofu fmt
+        parts:
+        - [tofu fmt, make it neat]
+        see: The names of the files it changed, or nothing.
+      - title: Is it correct?
+        say: Check the code before you use it.
+        run: tofu validate -no-color
+        parts:
+        - [tofu validate, 'is it written correctly?']
+        see: '`Success!`'
     - title: What would it do?
       say: First the plan, always.
-      run: cd ~/walk-hcl && tofu plan -no-color -input=false | grep -E '^\s+# |Plan:'; cd ~
+      run: cd ~/walk-hcl && tofu plan -no-color -input=false
       parts:
+      - [cd ~/walk-hcl, 'make sure you''re in the right folder']
       - [tofu plan, 'show me, don''t do anything']
-      - ['| grep ...', only show the important lines]
-      see: Two things to add, one for each name.
+      see: It's long, but look for the lines that start with `#`, and the one that starts with `Plan:`. Two things to add, one for each name.
     - title: Do it
       say: That's what we wanted, so go.
-      run: cd ~/walk-hcl && tofu apply -no-color -auto-approve -input=false | tail -4 && ls out; cd ~
+      run: cd ~/walk-hcl && tofu apply -no-color -auto-approve -input=false
       parts:
+      - [cd ~/walk-hcl, 'make sure you''re in the right folder']
       - [tofu apply, make it real]
-      - [ls out, show the files it made]
-      see: '`2 added`, and both files are there.'
+      see: 'At the end: `2 added`.'
+      then:
+      - title: Look
+        say: Are they there?
+        run: ls out
+        parts:
+        - [ls out, show the files it made]
+        see: Both files.
     - title: Change the list
-      say: Now take `blog` off the list and put `shop` on it.
-      run: cd ~/walk-hcl && tofu plan -no-color -input=false -var 'apps=["web","shop"]' | grep -E '^\s+# |Plan:'; cd ~
+      say: Now take `blog` off the list and put `shop` on it. Only ask for the plan.
+      run: cd ~/walk-hcl && tofu plan -no-color -input=false -var 'apps=["web","shop"]'
       parts:
+      - [cd ~/walk-hcl, 'make sure you''re in the right folder']
       - ['-var ''apps=[...]''', use this list instead]
-      see: '`blog` goes, `shop` comes, and `web` stays as it is. In a plan, `+` means it will be made, `-` it will be removed, `~` it will be changed. And watch out for `-/+`: removed **and** made again. With a database, that means your data is gone.'
+      see: |-
+        Look for the lines that start with `#`. `blog` goes, `shop` comes, and `web` stays as it is.
+      
+        In a plan, `+` means it will be made, `-` it will be removed, `~` it will be changed. And watch out for `-/+`: removed **and** made again. With a database, that means your data is gone.
       ask:
         q: You take one name off the list. What happens to the others?
         choices:
@@ -228,10 +338,20 @@ lessons:
         answer: 0
         why: Each has its own name.
     - title: Clean up
-      say: Put things back the way they were. Always tidy up after practice.
-      run: cd ~/walk-hcl && tofu destroy -no-color -auto-approve -input=false | tail -1; cd ~ && rm -rf ~/walk-hcl
+      say: Put things back the way they were. Tofu can remove all that it made.
+      run: cd ~/walk-hcl && tofu destroy -no-color -auto-approve -input=false
       parts:
+      - [cd ~/walk-hcl, 'make sure you''re in the right folder']
       - [tofu destroy, remove everything you made]
+      see: 'At the end: `2 destroyed`.'
+      then:
+      - title: Remove the folder
+        say: Go home first. You can't stand in a folder you're removing.
+        run: cd ~ && rm -rf ~/walk-hcl
+        parts:
+        - [cd ~, go home]
+        - [rm -rf ~/walk-hcl, remove the practice folder]
+        see: Nothing. All clean.
     remember:
     - '`variable` = change it from outside, `for_each` = one for each.'
     - '`tofu destroy` cleans up everything.'

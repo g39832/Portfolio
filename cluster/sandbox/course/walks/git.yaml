@@ -11,13 +11,26 @@ lessons:
     - [commit, 'one save point, with a short message']
     steps:
     - title: Turn a folder into a repo
-      say: Git only watches a folder when you tell it to.
-      run: mkdir -p ~/walk-git && cd ~/walk-git && git init && ls -a
+      say: Git only watches a folder when you tell it to. First a folder.
+      run: mkdir -p ~/walk-git && cd ~/walk-git
       parts:
-      - [git init, start keeping track of this folder]
-      - [ls -a, 'list everything, hidden things too']
-      see: There's a hidden folder `.git` now. All the save points go in there.
-      check: test -d ~/walk-git/.git
+      - [mkdir -p ~/walk-git, make the folder]
+      - [cd ~/walk-git, and go into it]
+      see: Nothing. You're in the new folder.
+      then:
+      - title: Tell Git to watch it
+        say: This is how every project starts.
+        run: git init
+        parts:
+        - [git init, start keeping track of this folder]
+        see: '`Initialized empty Git repository`.'
+      - title: What did it do?
+        say: Look at everything in the folder.
+        run: ls -a
+        parts:
+        - [ls -a, 'list everything, hidden things too']
+        see: There's a hidden folder `.git` now. All the save points go in there.
+        check: test -d ~/walk-git/.git
     - title: Tell Git who you are
       say: Git writes a name on every save point. In this lab that's done already. Ask it which name it uses.
       run: git config user.name; git config user.email
@@ -27,41 +40,73 @@ lessons:
       see: '`Learner`, and a made-up address. On your own computer you set it once: `git config --global user.name "Your Name"`, and the same for `user.email`. `--global` means "for all my repos".'
     - title: Make a file
       say: Give Git something to look at.
-      run: cd ~/walk-git && echo "# Homelab notes" > README.md && git status --short
+      run: cd ~/walk-git && echo "# Homelab notes" > README.md
       parts:
-      - [git status --short, 'what changed?']
-      see: '`??` in front of the file. Git sees it, but isn''t saving it yet.'
+      - [cd ~/walk-git, 'make sure you''re in the right folder']
+      - ['echo "..." > README.md', make a file with this line in it]
+      see: Nothing. The file is made.
+      then:
+      - title: What does Git say?
+        say: Ask it.
+        run: git status --short
+        parts:
+        - [git status --short, 'what changed?']
+        see: '`??` in front of the file. Git sees it, but isn''t saving it yet.'
     - title: Pick it, then save it
       say: |-
         Saving takes two steps. First you **pick** what goes in, then you **save** it with a message.
-
+      
         ![Working folder → staging area → repository.](img/git-areas.svg)
-      run: cd ~/walk-git && git add README.md && git commit -m "Start notes"
+      
+        First pick.
+      run: cd ~/walk-git && git add README.md
       parts:
+      - [cd ~/walk-git, 'make sure you''re in the right folder']
       - [git add README.md, pick this file]
-      - [git commit -m "...", 'save it, with this message']
-      see: '`Start notes`, and one file. That''s your first save point.'
-      ask:
-        q: What are the two steps to save something?
-        choices:
-        - git add, then git commit
-        - git init, then git status
-        - git save, then git done
-        answer: 0
-        why: Pick, then save.
+      see: Nothing. It's picked, but not saved yet.
+      then:
+      - title: Now save
+        say: Say in a few words what you did.
+        run: git commit -m "Start notes"
+        parts:
+        - ['git commit -m "..."', 'save it, with this message']
+        see: '`Start notes`, and one file. That''s your first save point.'
+        ask:
+          q: What are the two steps to save something?
+          choices:
+          - git add, then git commit
+          - git init, then git status
+          - git save, then git done
+          answer: 0
+          why: Pick, then save.
     - title: Change it and look
-      say: Change the file, and ask Git what's different.
-      run: cd ~/walk-git && echo "- Pi 5 runs k3s" >> README.md && git diff
+      say: Add a line to the file.
+      run: cd ~/walk-git && echo "- Pi 5 runs k3s" >> README.md
       parts:
-      - [git diff, 'what changed since the last save?']
-      see: The new line, with a `+` in front.
+      - [cd ~/walk-git, 'make sure you''re in the right folder']
+      - ['>> README.md', add this line at the end]
+      see: Nothing. The file is different now.
+      then:
+      - title: Ask what changed
+        say: Git remembers how it was.
+        run: git diff
+        parts:
+        - [git diff, 'what changed since the last save?']
+        see: The new line, with a `+` in front.
     - title: Save again and see the list
-      say: Save that change as well. Now you have two save points.
-      run: cd ~/walk-git && git commit -am "Note what the Pi 5 runs" && git log --oneline
+      say: Save that change as well.
+      run: cd ~/walk-git && git commit -am "Note what the Pi 5 runs"
       parts:
-      - [git commit -am "...", 'pick and save in one go, for files Git already knows']
-      - [git log --oneline, the list of save points]
-      see: Two save points, newest on top. The odd code in front is each one's ID. In the list, `HEAD` means "the save you're standing on". Normally that's the newest one.
+      - [cd ~/walk-git, 'make sure you''re in the right folder']
+      - ['git commit -am "..."', 'pick and save in one go, for files Git already knows']
+      see: Your message, and `1 file changed`.
+      then:
+      - title: See the list
+        say: Now you have two save points.
+        run: git log --oneline
+        parts:
+        - [git log --oneline, the list of save points]
+        see: Two save points, newest on top. The odd code in front is each one's ID. In the list, `HEAD` means "the save you're standing on". Normally that's the newest one.
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: rm -rf ~/walk-git; cd ~
@@ -79,20 +124,47 @@ lessons:
     - [secret, a password or key]
     steps:
     - title: Start a fresh repo
-      say: A clean folder to practise in.
-      run: rm -rf ~/walk-repo && mkdir ~/walk-repo && cd ~/walk-repo && git init
+      say: A clean folder to practise in. Remove an old one first.
+      run: cd ~ && rm -rf ~/walk-repo
       parts:
+      - [cd ~, 'go home. You can''t stand in a folder you''re removing']
       - [rm -rf ~/walk-repo, 'remove the practice folder, if there''s an old one']
-      see: An empty repo to play with.
-      check: test -d ~/walk-repo/.git
+      see: Nothing.
+      then:
+      - title: Make a new one
+        say: And go into it.
+        run: mkdir ~/walk-repo && cd ~/walk-repo
+        parts:
+        - [mkdir ~/walk-repo, make the folder]
+        - [cd ~/walk-repo, and go into it]
+        see: Nothing. You're in the new folder.
+      - title: Start the repo
+        say: You know this one.
+        run: git init
+        parts:
+        - [git init, start keeping track of this folder]
+        see: An empty repo to play with.
+        check: test -d ~/walk-repo/.git
     - title: First save
-      say: Make a file and save it, all in one go. You know each of these.
-      run: cd ~/walk-repo && echo "# My homelab notes" > README.md && git add README.md && git commit -m "Start my notes"
+      say: Make a file.
+      run: cd ~/walk-repo && echo "# My homelab notes" > README.md
       parts:
-      - [echo "..." > README.md, make a file with this text]
-      - [git add README.md, pick it]
-      - [git commit -m "...", 'save it, with this message']
-      see: One file saved.
+      - [cd ~/walk-repo, 'make sure you''re in the right folder']
+      - ['echo "..." > README.md', make a file with this text]
+      see: Nothing.
+      then:
+      - title: Pick it
+        say: Step one of saving.
+        run: git add README.md
+        parts:
+        - [git add README.md, pick it]
+        see: Nothing.
+      - title: Save it
+        say: Step two.
+        run: git commit -m "Start my notes"
+        parts:
+        - ['git commit -m "..."', 'save it, with this message']
+        see: One file saved.
     - title: Say why
       say: A message should tell someone what you did without opening the files. `Fix broken link on the blog` is good. `stuff` isn't.
       ask:
@@ -104,14 +176,32 @@ lessons:
         answer: 0
         why: In half a year you'll be glad you wrote it.
     - title: Keep secrets out
-      say: Here's a file with a password in it. Tell Git to ignore it.
-      run: cd ~/walk-repo && echo "SECRET=hunter2" > .env && echo ".env" > .gitignore && git status --short
+      say: Here's a file with a password in it. It must never go into Git.
+      run: cd ~/walk-repo && echo "SECRET=hunter2" > .env
       parts:
-      - [.env, a file where programs often keep passwords]
-      - [echo ".env" > .gitignore, put its name on the ignore list]
-      - [git status --short, 'what does Git see now?']
-      see: Only `.gitignore`. Git doesn't see the password file anymore.
-      check: grep -qx '.env' ~/walk-repo/.gitignore
+      - [cd ~/walk-repo, 'make sure you''re in the right folder']
+      - ['.env', a file where programs often keep passwords]
+      see: Nothing.
+      then:
+      - title: Git sees it
+        say: Ask what Git wants to save.
+        run: git status --short
+        parts:
+        - [git status --short, 'what does Git see now?']
+        see: '`?? .env`. That''s dangerous. One `git add .` and your password is in there.'
+      - title: Ignore it
+        say: Put its name in a file called `.gitignore`.
+        run: echo ".env" > .gitignore
+        parts:
+        - ['echo ".env" > .gitignore', put its name on the ignore list]
+        see: Nothing.
+      - title: Ask again
+        say: Does Git still see it?
+        run: git status --short
+        parts:
+        - [git status --short, 'what does Git see now?']
+        see: Only `.gitignore`. Git doesn't see the password file anymore.
+        check: grep -qx '.env' ~/walk-repo/.gitignore
     - title: Too late?
       say: If a password was already saved **and** sent to GitHub, deleting the file doesn't help. The old save point still has it. Change the password first, then clean up.
       ask:
@@ -137,58 +227,143 @@ lessons:
     - [pull, get new saves down]
     steps:
     - title: A pretend GitHub
-      say: We'll use a folder instead of the real website. It works the same.
-      run: cd ~ && rm -rf walk-shared.git walk-alice walk-bob && git init --bare walk-shared.git
+      say: We'll use a folder instead of the real website. It works the same. Remove old ones first.
+      run: cd ~ && rm -rf walk-shared.git walk-alice walk-bob
       parts:
-      - [git init --bare, 'a repo that only stores saves, like GitHub does']
-      see: '`Initialized empty Git repository`. That''s our pretend GitHub.'
-      check: test -d ~/walk-shared.git
+      - [cd ~, go home]
+      - [rm -rf ..., 'remove the practice folders, if they''re there']
+      see: Nothing.
+      then:
+      - title: Make the pretend GitHub
+        say: GitHub only keeps saves. Nobody works in there.
+        run: git init --bare walk-shared.git
+        parts:
+        - [git init --bare, 'a repo that only stores saves, like GitHub does']
+        see: '`Initialized empty Git repository`. That''s our pretend GitHub.'
+        check: test -d ~/walk-shared.git
     - title: Copy it
       say: Alice makes her own copy.
-      run: cd ~ && git clone walk-shared.git walk-alice && git -C walk-alice remote -v
+      run: cd ~ && git clone walk-shared.git walk-alice
       parts:
+      - [cd ~, go home]
       - [git clone, make my own copy of this repo]
-      - [remote -v, 'where did this come from?']
-      - [git -C walk-alice, 'do this in the folder walk-alice, without going there']
-      see: A warning that it's empty (that's fine), and `origin`.
+      see: A warning that it's empty. That's fine.
+      then:
+      - title: Where did it come from?
+        say: A copy remembers that.
+        run: git -C walk-alice remote -v
+        parts:
+        - [git -C walk-alice, 'do this in the folder walk-alice, without going there']
+        - [remote -v, 'where did this come from?']
+        see: The word `origin`, and the path of the pretend GitHub. **Origin** is the name for "where I got this from".
     - title: Send something up
-      say: '![Your repo, GitHub, and everyone else''s copy](img/git-remote.svg)'
-      run: 'cd ~/walk-alice && echo "hi from alice" > a.txt && git add a.txt && git commit -qm "Alice: add a.txt" && git push -u origin main'
+      say: |-
+        ![Your repo, GitHub, and everyone else's copy](img/git-remote.svg)
+      
+        Alice makes a file.
+      run: cd ~/walk-alice && echo "hi from alice" > a.txt
       parts:
-      - [git push -u origin main, send my saves to origin]
-      - [git commit -qm, 'save, quietly (-q) and with a message (-m)']
-      - [-u, remember where it goes. Next time `git push` is enough]
-      see: '`main -> main`. It''s on the shared copy now.'
-      ask:
-        q: You committed, but your friend doesn't see it. Why?
-        choices:
-        - You didn't push
-        - Git is broken
-        - They need a new laptop
-        answer: 0
-        why: A commit stays on your computer until you push it.
+      - [cd ~/walk-alice, go into her copy]
+      - ['echo "..." > a.txt', make a file]
+      see: Nothing.
+      then:
+      - title: She saves it
+        say: Pick and save, as always.
+        run: 'git add a.txt && git commit -qm "Alice: add a.txt"'
+        parts:
+        - [git add a.txt, pick it]
+        - [git commit -qm, 'save, quietly (-q) and with a message (-m)']
+        see: Nothing, because of the `-q`. So far it's only on her computer.
+      - title: She sends it up
+        say: Now it goes to the shared copy.
+        run: git push -u origin main
+        parts:
+        - [git push -u origin main, send my saves to origin]
+        - ['-u', 'remember where it goes. Next time `git push` is enough']
+        see: '`main -> main`. It''s on the shared copy now.'
+        ask:
+          q: You committed, but your friend doesn't see it. Why?
+          choices:
+          - You didn't push
+          - Git is broken
+          - They need a new laptop
+          answer: 0
+          why: A commit stays on your computer until you push it.
     - title: Someone else adds something
-      say: Bob makes a copy, adds a file and pushes too.
-      run: 'cd ~ && git clone -q walk-shared.git walk-bob && cd walk-bob && ls && echo "hi from bob" > b.txt && git add b.txt && git commit -qm "Bob: add b.txt" && git push -q && git log --oneline'
+      say: Now Bob gets a copy too.
+      run: cd ~ && git clone -q walk-shared.git walk-bob
       parts:
+      - [cd ~, go home]
       - [git clone, Bob gets a copy too]
-      - ['git add, commit, push', and sends up a file of his own]
-      see: 'Two saves: one from Alice, one from Bob.'
+      see: Nothing, because of the `-q`.
+      then:
+      - title: What did he get?
+        say: Look in his folder.
+        run: cd walk-bob && ls
+        parts:
+        - [cd walk-bob, 'go into Bob''s copy']
+        - [ls, 'what''s in it?']
+        see: '`a.txt`. He has Alice''s file.'
+      - title: He adds his own
+        say: A new file.
+        run: echo "hi from bob" > b.txt
+        parts:
+        - ['echo "..." > b.txt', make a file]
+        see: Nothing.
+      - title: He saves it
+        say: Pick and save.
+        run: 'git add b.txt && git commit -qm "Bob: add b.txt"'
+        parts:
+        - [git add b.txt, pick it]
+        - ['git commit -qm "..."', 'save it, quietly']
+        see: Nothing.
+      - title: He sends it up
+        say: To the same shared copy.
+        run: git push
+        parts:
+        - [git push, send my saves to origin]
+        see: '`main -> main`. Now Bob''s file is there too. Alice doesn''t know about it yet.'
     - title: You're behind
-      say: Alice does more work and pushes. She doesn't have Bob's save yet.
-      run: 'cd ~/walk-alice && echo more >> a.txt && git commit -qam "Alice: more" && git push'
+      say: Alice does more work and saves it. She doesn't have Bob's save yet.
+      run: cd ~/walk-alice && echo more >> a.txt
       parts:
-      - [git commit, you save something too]
-      - [git push, and try to send it up]
-      see: '`rejected`. Git won''t throw Bob''s work away. This happens all the time, and it''s no big deal.'
+      - [cd ~/walk-alice, 'go into Alice''s copy']
+      - ['echo more >> a.txt', add a line]
+      see: Nothing.
+      then:
+      - title: She saves it
+        say: In one go, because Git knows this file already.
+        run: 'git commit -qam "Alice: more"'
+        parts:
+        - [git commit, you save something too]
+        see: Nothing.
+      - title: She tries to send it
+        say: What will happen?
+        run: git push
+        parts:
+        - [git push, and try to send it up]
+        see: '`rejected`. Git won''t throw Bob''s work away. This happens all the time, and it''s no big deal.'
     - title: Pull first, then push
-      say: First get their work, then send yours.
-      run: cd ~/walk-alice && git pull --no-edit && git push && git log --oneline --graph
+      say: First get their work.
+      run: cd ~/walk-alice && git pull --no-rebase --no-edit
       parts:
-      - [git pull, get what's new and mix it with mine]
-      - [--no-edit, 'use the message Git made up, don''t ask me']
-      - [--graph, draw the lines between the saves]
-      see: Both are in there now, and it's pushed. If you and Bob had changed the same line, Git would stop here and ask you which one you want. That's a **conflict**. You'll make one yourself in the next lesson.
+      - [git pull, 'get what''s new and mix it with mine']
+      - ['--no-rebase', mix the two together in a new save]
+      - ['--no-edit', 'use the message Git made up, don''t ask me']
+      see: '`b.txt` came in. Alice has Bob''s work now.'
+      then:
+      - title: Then send yours
+        say: The same push as before.
+        run: git push
+        parts:
+        - [git push, send it up again]
+        see: '`main -> main`. This time it works.'
+      - title: Look at the history
+        say: See how the two lines of work came together.
+        run: git log --oneline --graph
+        parts:
+        - ['--graph', draw the lines between the saves]
+        see: Both are in there now, and it's pushed. If you and Bob had changed the same line, Git would stop here and ask you which one you want. That's a **conflict**. You'll make one yourself in the next lesson.
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: cd ~ && rm -rf walk-shared.git walk-alice walk-bob
@@ -208,58 +383,155 @@ lessons:
     - [conflict, 'two people changed the same line, and Git asks you which one you want']
     steps:
     - title: Get a practice repo
-      say: A fresh folder with one save in it. You know all of these commands already.
-      run: rm -rf ~/walk-repo && mkdir ~/walk-repo && cd ~/walk-repo && git init -q && echo "# notes" > README.md && git add . && git commit -m "Start"
+      say: A fresh folder to practise in. Remove an old one first.
+      run: cd ~ && rm -rf ~/walk-repo
       parts:
+      - [cd ~, go home]
       - [rm -rf ~/walk-repo, 'remove the old practice folder, if there is one']
-      - [git init, start a repo]
-      - [git add . && git commit, save everything once]
-      see: '`Start`, one file.'
-      check: test -d ~/walk-repo/.git
+      see: Nothing.
+      then:
+      - title: Make a new one
+        say: And go into it.
+        run: mkdir ~/walk-repo && cd ~/walk-repo
+        parts:
+        - [mkdir ~/walk-repo, make the folder]
+        - [cd ~/walk-repo, and go into it]
+        see: Nothing.
+      - title: Start the repo
+        say: You know this one.
+        run: git init -q
+        parts:
+        - [git init, start a repo]
+        see: Nothing, because of the `-q`.
+      - title: One file
+        say: Something to work on.
+        run: echo "# notes" > README.md
+        parts:
+        - ['echo "..." > README.md', a file with one line]
+        see: Nothing.
+      - title: Save it
+        say: Pick everything, and save.
+        run: git add . && git commit -m "Start"
+        parts:
+        - ['git add . && git commit', save everything once]
+        see: '`Start`, one file.'
+        check: test -d ~/walk-repo/.git
     - title: Make a side road
       say: A branch is a side road. You can try things there, and main stays the way it is.
-      run: cd ~/walk-repo && git switch -c feature/pi4 && git branch
+      run: cd ~/walk-repo && git switch -c feature/pi4
       parts:
+      - [cd ~/walk-repo, 'make sure you''re in the right folder']
       - [git switch -c feature/pi4, make a branch called feature/pi4 and go there]
-      - [git branch, list the branches]
-      see: Two branches. The `*` is where you are.
-      check: git -C ~/walk-repo rev-parse --verify -q feature/pi4
+      see: '`Switched to a new branch`.'
+      then:
+      - title: Which ones are there?
+        say: List them.
+        run: git branch
+        parts:
+        - [git branch, list the branches]
+        see: Two branches. The `*` is where you are.
+        check: git -C ~/walk-repo rev-parse --verify -q feature/pi4
     - title: Work on it
-      say: You're on the side road now. Change something and save it.
-      run: cd ~/walk-repo && echo "- Pi 4 runs Pi-hole" >> README.md && git commit -qam "Note what the Pi 4 does" && git log --oneline
+      say: You're on the side road now. Change something.
+      run: cd ~/walk-repo && echo "- Pi 4 runs Pi-hole" >> README.md
       parts:
+      - [cd ~/walk-repo, 'make sure you''re in the right folder']
       - ['>> README.md', add a line at the end]
-      - [git commit -qam "...", pick and save in one go]
-      see: Your new save, on this branch only.
+      see: Nothing.
+      then:
+      - title: Save it
+        say: On this branch.
+        run: git commit -qam "Note what the Pi 4 does"
+        parts:
+        - ['git commit -qam "..."', pick and save in one go]
+        see: Nothing, because of the `-q`.
+      - title: See the list
+        say: Where did it go?
+        run: git log --oneline
+        parts:
+        - [git log --oneline, the list of saves]
+        see: Your new save, on this branch only.
     - title: Main is still the same
-      say: Go back to the main road and look at the file.
-      run: cd ~/walk-repo && git switch main && cat README.md
+      say: Go back to the main road.
+      run: cd ~/walk-repo && git switch main
       parts:
+      - [cd ~/walk-repo, 'make sure you''re in the right folder']
       - [git switch main, go back to main]
-      see: The Pi 4 line isn't there. Main doesn't know about it yet.
-      ask:
-        q: You break something on a branch. What happens to main?
-        choices:
-        - Nothing
-        - It breaks too
-        - It's deleted
-        answer: 0
-        why: That's why you use one.
+      see: '`Switched to branch ''main''`.'
+      then:
+      - title: Look at the file
+        say: Is your line in there?
+        run: cat README.md
+        parts:
+        - [cat, show the file]
+        see: The Pi 4 line isn't there. Main doesn't know about it yet.
+        ask:
+          q: You break something on a branch. What happens to main?
+          choices:
+          - Nothing
+          - It breaks too
+          - It's deleted
+          answer: 0
+          why: That's why you use one.
     - title: Bring it in
-      say: Happy with your work? Bring it into main.
-      run: cd ~/walk-repo && git merge feature/pi4 && cat README.md
+      say: Happy with your work? You're on main now. Bring it in.
+      run: cd ~/walk-repo && git merge feature/pi4
       parts:
-      - [git merge feature/pi4, bring that branch into the one I'm on]
-      see: Now the line is in main.
-      check: grep -q "Pi 4" ~/walk-repo/README.md
+      - [cd ~/walk-repo, 'make sure you''re in the right folder']
+      - [git merge feature/pi4, 'bring that branch into the one I''m on']
+      see: '`1 file changed`.'
+      then:
+      - title: Look at the file
+        say: And now?
+        run: cat README.md
+        parts:
+        - [cat, show the file]
+        see: Now the line is in main.
+        check: grep -q "Pi 4" ~/walk-repo/README.md
     - title: When two sides change the same line
-      say: Git can't guess which one you want, so it stops and asks. That's a **conflict**. Let's cause one.
-      run: cd ~/walk-repo && git switch -qC feature/title && sed -i "1s/.*/# Grayson homelab/" README.md && git commit -qam "Title A" && git switch -q main && sed -i "1s/.*/# The Pi cluster/" README.md && git commit -qam "Title B" && git merge feature/title
+      say: Git can't guess which one you want, so it stops and asks. That's a **conflict**. Let's cause one. First a side road.
+      run: cd ~/walk-repo && git switch -C feature/title
       parts:
-      - [feature/title, here the title becomes one thing]
-      - [main, and here it becomes something else]
-      - [git merge, now put them together]
-      see: '`CONFLICT`. Nothing''s broken. It''s a question.'
+      - [cd ~/walk-repo, 'make sure you''re in the right folder']
+      - [git switch -C, make this branch and go there. A capital C also works if it exists already]
+      see: '`Switched to a new branch`.'
+      then:
+      - title: Change the title here
+        say: On the side road the title becomes one thing.
+        run: sed -i "1s/.*/# Grayson homelab/" README.md
+        parts:
+        - ['sed -i "1s/.*/.../"', 'replace the whole first line with this. You could also do it in `nano README.md`']
+        see: Nothing.
+      - title: Save it
+        say: On the side road.
+        run: git commit -qam "Title A"
+        parts:
+        - ['git commit -qam "..."', pick and save]
+        see: Nothing.
+      - title: Back to main
+        say: Here the title is still the old one.
+        run: git switch main
+        parts:
+        - [git switch main, go back to main]
+        see: '`Switched to branch ''main''`.'
+      - title: Change the same line
+        say: On main it becomes something else.
+        run: sed -i "1s/.*/# The Pi cluster/" README.md
+        parts:
+        - ['sed -i "1s/.*/.../"', replace the whole first line with this]
+        see: Nothing.
+      - title: Save that too
+        say: Now the two roads disagree.
+        run: git commit -qam "Title B"
+        parts:
+        - ['git commit -qam "..."', pick and save]
+        see: Nothing.
+      - title: Put them together
+        say: Which title will Git choose?
+        run: git merge feature/title
+        parts:
+        - [git merge, now put them together]
+        see: '`CONFLICT`. Nothing''s broken. It''s a question.'
     - title: Read the question
       say: '![Two branches changed the same line: a merge conflict.](img/merge-conflict.svg)'
       run: cd ~/walk-repo && cat README.md
@@ -267,14 +539,38 @@ lessons:
       - [cat, show the file]
       see: Between `<<<<<<<` and `=======` is your version. Below that, up to `>>>>>>>`, is the other one. You pick, and delete the three marker lines. Lost? `git merge --abort` stops the merge and puts everything back.
     - title: Answer it
-      say: You decide what it should be. Write that in the file and save it.
-      run: 'cd ~/walk-repo && sed -i "1,5d" README.md && sed -i "1i # Grayson homelab: the Pi cluster" README.md && cat README.md && git add README.md && git commit -qm "Merge title" && git log --oneline --graph'
+      say: You decide what it should be. First take out the question that Git wrote.
+      run: cd ~/walk-repo && sed -i "1,5d" README.md
       parts:
-      - ['git add, git commit', '"I''ve fixed it"']
+      - [cd ~/walk-repo, 'make sure you''re in the right folder']
       - ['sed -i "1,5d"', 'delete lines 1 to 5: the question Git wrote']
-      - [sed -i "1i ...", put this line at the top. You could also do all of it in `nano README.md`]
-      see: One title, no markers. In real life you'd do this in your editor.
-      check: '! grep -q ''<<<<<<<'' ~/walk-repo/README.md && git -C ~/walk-repo log -1 --pretty=%P | grep -q '' '''
+      see: Nothing.
+      then:
+      - title: Write your answer
+        say: Put the title you want at the top.
+        run: 'sed -i "1i # Grayson homelab: the Pi cluster" README.md'
+        parts:
+        - ['sed -i "1i ..."', 'put this line at the top. You could also do all of it in `nano README.md`']
+        see: Nothing.
+      - title: Check it
+        say: Read the file before you save it.
+        run: cat README.md
+        parts:
+        - [cat, show the file]
+        see: One title, and no markers like `<<<<<<<`.
+      - title: Say that it's fixed
+        say: You know these two.
+        run: git add README.md && git commit -qm "Merge title"
+        parts:
+        - ['git add, git commit', '"I''ve fixed it"']
+        see: Nothing. The conflict is over.
+      - title: Look at the history
+        say: Two roads that come together.
+        run: git log --oneline --graph
+        parts:
+        - [git log --oneline --graph, 'the list, with lines between the saves']
+        see: The split and the merge, drawn with lines. In real life you'd fix the file in your editor.
+        check: '! grep -q ''<<<<<<<'' ~/walk-repo/README.md && git -C ~/walk-repo log -1 --pretty=%P | grep -q '' '''
     remember:
     - '`git switch -c NAME` makes a branch, `git merge NAME` brings it in.'
     - A conflict is just a question. Pick a version, delete the markers, commit.
@@ -305,44 +601,112 @@ lessons:
         answer: 0
         why: It's a proposal.
     - title: Set up a practice repo
-      say: A small project with one good file and some junk that doesn't belong in Git.
-      run: rm -rf ~/walk-ign && mkdir ~/walk-ign && cd ~/walk-ign && git init -q && echo app > app.sh && echo "GET / 200" > server.log && echo "KEY=abc" > .env && git status --short
+      say: A small project with one good file and some junk. First a fresh folder.
+      run: cd ~ && rm -rf ~/walk-ign
       parts:
-      - [app.sh, the good file]
-      - [the others, 'junk: a log and a file with a password']
-      see: 'Three files. Two of them don''t belong in Git: the log and `.env`.'
-      check: test -d ~/walk-ign/.git
+      - [cd ~, go home]
+      - [rm -rf ~/walk-ign, 'remove an old one, if there is one']
+      see: Nothing.
+      then:
+      - title: Make the repo
+        say: Git can make the folder for you, if you give it a name.
+        run: git init -q ~/walk-ign && cd ~/walk-ign
+        parts:
+        - [git init -q ~/walk-ign, 'make this folder, and start a repo in it']
+        - [cd ~/walk-ign, go into it]
+        see: Nothing.
+      - title: The good file
+        say: This one belongs in Git.
+        run: echo app > app.sh
+        parts:
+        - [app.sh, the good file]
+        see: Nothing.
+      - title: The junk
+        say: A log, and a file with a password.
+        run: echo "GET / 200" > server.log; echo "KEY=abc" > .env
+        parts:
+        - [server.log, a log. It changes all the time]
+        - ['.env', a password. Nobody else should see it]
+        see: Nothing.
+      - title: What does Git see?
+        say: Ask.
+        run: git status --short
+        parts:
+        - [git status --short, 'what''s new?']
+        see: 'Three files. Two of them don''t belong in Git: the log and `.env`.'
+        check: test -d ~/walk-ign/.git
     - title: Ignore the junk
       say: You write in a file which things Git should not look at.
-      run: cd ~/walk-ign && printf '*.log\n.env\n' > .gitignore && git status --short
+      run: cd ~/walk-ign && printf '*.log\n.env\n' > .gitignore
       parts:
+      - [cd ~/walk-ign, 'make sure you''re in the right folder']
       - ['*.log', every file that ends in .log]
-      see: Only `app.sh` and `.gitignore` are left.
+      - ['.env', and the file with the password]
+      see: Nothing.
+      then:
+      - title: Ask again
+        say: What does Git see now?
+        run: git status --short
+        parts:
+        - [git status --short, 'what''s new?']
+        see: Only `app.sh` and `.gitignore` are left.
     - title: Save the good ones
       say: Now you can safely say "add everything", because the junk is skipped.
-      run: cd ~/walk-ign && git add . && git commit -qm "Add app script and ignore logs and secrets" && git show --stat --format='%s' HEAD
+      run: cd ~/walk-ign && git add .
       parts:
-      - [git add ., pick everything that isn't ignored]
-      - [git show HEAD, show the newest save]
-      - [--stat, 'only which files changed, and how much']
-      - [--format='%s', 'only the message (%s), not the author and date']
-      see: Two files saved. No password.
+      - [cd ~/walk-ign, 'make sure you''re in the right folder']
+      - [git add ., 'pick everything that isn''t ignored']
+      see: Nothing.
+      then:
+      - title: Save
+        say: With a clear message.
+        run: git commit -qm "Add app script and ignore logs and secrets"
+        parts:
+        - ['git commit -qm "..."', 'save it, quietly']
+        see: Nothing.
+      - title: What's in it?
+        say: Always good to check.
+        run: git show --stat --format='%s' HEAD
+        parts:
+        - [git show HEAD, show the newest save]
+        - ['--stat', 'only which files changed, and how much']
+        - ['--format=''%s''', 'only the message (%s), not the author and date']
+        see: Two files saved. No password.
     - title: Work on a branch
-      say: New work goes on its own side road. All of these are commands you've seen.
-      run: cd ~/walk-ign && git switch -c add-health && echo 'echo ok' > health.sh && git add health.sh && git commit -qm "Add health check script" && git log --oneline --all --graph
+      say: New work goes on its own side road.
+      run: cd ~/walk-ign && git switch -c add-health
       parts:
+      - [cd ~/walk-ign, 'make sure you''re in the right folder']
       - [git switch -c add-health, make a side road and go there]
-      - [health.sh, a small new file]
-      - [--all, also show the other branches]
-      see: Your branch is one step ahead of main. On GitHub you'd push it now and open a pull request.
-      ask:
-        q: Why does the change go through a pull request?
-        choices:
-        - People and robots can check it first
-        - It's faster
-        - Git needs it
-        answer: 0
-        why: So main keeps working.
+      see: '`Switched to a new branch`.'
+      then:
+      - title: Do the work
+        say: One small new file.
+        run: echo 'echo ok' > health.sh
+        parts:
+        - [health.sh, a small new file]
+        see: Nothing.
+      - title: Save it
+        say: Pick and save.
+        run: git add health.sh && git commit -qm "Add health check script"
+        parts:
+        - [git add health.sh, pick it]
+        - ['git commit -qm "..."', save it]
+        see: Nothing.
+      - title: Where are you?
+        say: Look at both branches.
+        run: git log --oneline --all --graph
+        parts:
+        - ['--all', also show the other branches]
+        see: Your branch is one step ahead of main. On GitHub you'd push it now and open a pull request.
+        ask:
+          q: Why does the change go through a pull request?
+          choices:
+          - People and robots can check it first
+          - It's faster
+          - Git needs it
+          answer: 0
+          why: So main keeps working.
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: rm -rf ~/walk-ign; cd ~
@@ -361,56 +725,168 @@ lessons:
     - [reflog, Git's list of everything you did]
     steps:
     - title: Get a practice repo
-      say: A fresh folder with one save in it, so you can't break anything.
-      run: rm -rf ~/walk-repo && mkdir ~/walk-repo && cd ~/walk-repo && git init -q && echo "# notes" > README.md && git add . && git commit -m "Start"
+      say: A fresh folder, so you can't break anything. Remove an old one first.
+      run: cd ~ && rm -rf ~/walk-repo
       parts:
-      - [git commit -m "Start", your first save]
-      see: '`Start`, one file.'
-      check: test -d ~/walk-repo/.git
+      - [cd ~, go home]
+      - [rm -rf ~/walk-repo, 'remove the old practice folder, if there is one']
+      see: Nothing.
+      then:
+      - title: Make the repo
+        say: In one go.
+        run: git init -q ~/walk-repo && cd ~/walk-repo
+        parts:
+        - [git init -q ~/walk-repo, 'make this folder, and start a repo in it']
+        - [cd ~/walk-repo, go into it]
+        see: Nothing.
+      - title: One file
+        say: Something to practise on.
+        run: echo "# notes" > README.md
+        parts:
+        - ['echo "..." > README.md', a file with one line]
+        see: Nothing.
+      - title: Save it
+        say: Pick and save.
+        run: git add . && git commit -m "Start"
+        parts:
+        - [git add ., pick everything]
+        - ['git commit -m "Start"', your first save]
+        see: '`Start`, one file.'
+        check: test -d ~/walk-repo/.git
     - title: Not saved yet?
-      say: You messed up a file and didn't commit. Get the old one back.
-      run: cd ~/walk-repo && echo "junk" >> README.md && git restore README.md && cat README.md
+      say: You messed up a file and didn't commit. First make the mess.
+      run: cd ~/walk-repo && echo "junk" >> README.md
       parts:
-      - [echo "junk" >> README.md, make a mess]
-      - [git restore README.md, put it back how it was]
-      see: No junk.
+      - [cd ~/walk-repo, 'make sure you''re in the right folder']
+      - ['echo "junk" >> README.md', make a mess]
+      see: Nothing.
+      then:
+      - title: Get the old one back
+        say: Git still has the last save.
+        run: git restore README.md
+        parts:
+        - [git restore README.md, put it back how it was]
+        see: Nothing.
+      - title: Look
+        say: Is the junk gone?
+        run: cat README.md
+        parts:
+        - [cat, show the file]
+        see: No junk.
     - title: Already saved?
-      say: Save a mistake on purpose.
-      run: cd ~/walk-repo && echo "BROKEN LINE" >> README.md && git commit -am "Oops, bad change" && git log --oneline -3
+      say: This time the mistake gets saved. Add a bad line.
+      run: cd ~/walk-repo && echo "BROKEN LINE" >> README.md
       parts:
-      - [echo ... >> README.md, add a bad line]
-      - [git commit -am, and save it]
-      see: '`Oops, bad change` is on top.'
+      - [cd ~/walk-repo, 'make sure you''re in the right folder']
+      - ['echo ... >> README.md', add a bad line]
+      see: Nothing.
+      then:
+      - title: And save it
+        say: Oops.
+        run: git commit -am "Oops, bad change"
+        parts:
+        - [git commit -am, and save it]
+        see: '`1 file changed`.'
+      - title: See the list
+        say: The mistake is part of the history now.
+        run: git log --oneline -3
+        parts:
+        - [git log --oneline -3, the last 3 saves]
+        see: '`Oops, bad change` is on top.'
     - title: Take it back
-      say: '![Pick the undo by how far the mistake got.](img/git-undo.svg)'
-      run: cd ~/walk-repo && git revert --no-edit HEAD && git log --oneline -3 && tail -2 README.md
+      say: |-
+        ![Pick the undo by how far the mistake got.](img/git-undo.svg)
+      
+        Make a save that undoes the mistake.
+      run: cd ~/walk-repo && git revert --no-edit HEAD
       parts:
+      - [cd ~/walk-repo, 'make sure you''re in the right folder']
       - [git revert, make a new save that does the opposite]
+      - ['--no-edit', use the message Git made up]
       - [HEAD, the newest save]
-      see: The bad line is gone, and both saves are still in the list. This is safe even when others already have your mistake.
-      check: '! grep -q ''BROKEN LINE'' ~/walk-repo/README.md'
-      ask:
-        q: Your mistake is already on GitHub. How do you undo it?
-        choices:
-        - git revert, then push
-        - Delete the repo
-        - git init
-        answer: 0
-        why: It adds a fix and doesn't touch what others have.
+      see: '`Revert "Oops, bad change"`.'
+      then:
+      - title: Is the line gone?
+        say: Look at the file.
+        run: cat README.md
+        parts:
+        - [cat, show the file]
+        see: No broken line.
+      - title: What about the history?
+        say: Look at the list.
+        run: git log --oneline -3
+        parts:
+        - [git log --oneline -3, the last 3 saves]
+        see: 'Both are still in the list: the mistake, and the save that undoes it. This is safe even when others already have your mistake.'
+        check: '! grep -q ''BROKEN LINE'' ~/walk-repo/README.md'
+        ask:
+          q: Your mistake is already on GitHub. How do you undo it?
+          choices:
+          - git revert, then push
+          - Delete the repo
+          - git init
+          answer: 0
+          why: It adds a fix and doesn't touch what others have.
     - title: Put work on a shelf
-      say: Halfway through something, but you need a clean folder? Shelve it.
-      run: cd ~/walk-repo && echo "half done" >> README.md && git stash && git status --short && echo "(shelved)" && git stash pop && tail -1 README.md && git restore README.md
+      say: Halfway through something, but you need a clean folder? First some unfinished work.
+      run: cd ~/walk-repo && echo "half done" >> README.md
       parts:
-      - [git stash, put my unsaved work on the shelf]
-      - [git stash pop, get it back]
-      see: Gone, and back again.
+      - [cd ~/walk-repo, 'make sure you''re in the right folder']
+      - ['echo ... >> README.md', 'work that isn''t finished']
+      see: Nothing.
+      then:
+      - title: Put it on a shelf
+        say: Git keeps it for you.
+        run: git stash
+        parts:
+        - [git stash, put my unsaved work on the shelf]
+        see: '`Saved working directory`.'
+      - title: Is the folder clean?
+        say: Ask.
+        run: git status --short
+        parts:
+        - [git status --short, 'what has changed?']
+        see: Nothing. It's clean, and you can do something else.
+      - title: Get it back
+        say: When you're ready to go on.
+        run: git stash pop
+        parts:
+        - [git stash pop, get it back]
+        see: '`modified: README.md`. Your work is back.'
+      - title: Clean up
+        say: This was only practice, so throw it away.
+        run: git restore README.md
+        parts:
+        - [git restore, back to the last save]
+        see: Nothing.
     - title: Throw a save away
-      say: There's a rougher way. `git reset --hard` moves you back to an older save, and throws away everything after it. Only do this with saves you haven't pushed yet.
-      run: cd ~/walk-repo && echo "a bad idea" > idea.txt && git add idea.txt && git commit -qm "A bad idea" && git reset --hard HEAD~1 && git log --oneline -3
+      say: There's a rougher way, for saves you haven't pushed yet. First a bad idea.
+      run: cd ~/walk-repo && echo "a bad idea" > idea.txt
       parts:
-      - [git reset --hard, 'go back, and throw away what came after']
-      - [HEAD~1, one save before the newest]
-      see: '"A bad idea" isn''t in the list anymore, and `idea.txt` is gone.'
+      - [cd ~/walk-repo, 'make sure you''re in the right folder']
+      - ['echo "..." > idea.txt', make a file]
+      see: Nothing.
+      then:
+      - title: Save it
+        say: So there's something to throw away.
+        run: git add idea.txt && git commit -qm "A bad idea"
+        parts:
+        - [git add idea.txt, pick it]
+        - ['git commit -qm "..."', save it]
+        see: Nothing.
+      - title: Throw the save away
+        say: '`git reset --hard` moves you back to an older save, and throws away everything after it. There''s no easy way back.'
+        run: git reset --hard HEAD~1
+        parts:
+        - [git reset --hard, 'go back, and throw away what came after']
+        - [HEAD~1, one save before the newest]
+        see: '`HEAD is now at`, and the save before it.'
+      - title: Check
+        say: Look at the list.
+        run: git log --oneline -3
+        parts:
+        - [git log --oneline -3, the last 3 saves]
+        see: '"A bad idea" isn''t in the list anymore, and `idea.txt` is gone.'
     - title: The safety net
       say: Git remembers almost everything you did, even what you threw away.
       run: cd ~/walk-repo && git reflog | head -6

@@ -272,8 +272,8 @@
         ${s.see ? `<div class="walk-see prose" data-see="${i}" ${i < pos ? "" : "hidden"}><p class="walk-label">What you should see</p>${md(s.see)}</div>` : ""}
         ${s.ask && i >= pos ? `<div class="aask" data-ask="${i}"><p class="walk-label">Check yourself</p>${md(s.ask.q)}${(s.ask.choices || []).map((o, j) => `<button type="button" class="choice abtn" data-pick="${j}"><span>${t(o)}</span></button>`).join("")}<div class="aq-why" hidden></div></div>` : ""}`;
       return i < pos ? `<details class="walk-step card done" data-step="${i}"><summary>${t(s.title)}</summary>${inner}</details>`
-        : `<div class="walk-step card" data-step="${i}"><p class="walk-label">Step ${i + 1} of ${total}</p><h2 class="walk-title">${t(s.title)}</h2>${inner}
-          <div class="row walk-next"><button type="button" class="btn" data-next="${i}">${i + 1 < total ? "Next step" : "Finish this part"}</button>${s.see && s.run ? `<button type="button" class="btn ghost small" data-peek="${i}">What should I see?</button>` : ""}</div></div>`;
+        : `<div class="walk-step card" data-step="${i}"><p class="walk-label">Step ${s.group} of ${s.groups}${s.bits > 1 ? ` · part ${s.bit} of ${s.bits}${s.of ? `: ${t(s.of)}` : ""}` : ""}</p><h2 class="walk-title">${t(s.title)}</h2>${inner}
+          <div class="row walk-next"><button type="button" class="btn" data-next="${i}">${i + 1 >= total ? "Finish this part" : s.bit < s.bits ? "Next small part" : "Next step"}</button>${s.see && s.run ? `<button type="button" class="btn ghost small" data-peek="${i}">What should I see?</button>` : ""}</div></div>`;
     };
     const intro = `<div class="idea"><p class="idea-big">${t(l.big)}</p><p class="idea-like">${t(l.like)}</p>${l.needs ? `<p class="muted fine">${t(l.needs)}</p>` : ""}</div>
       <details class="drawer" ${pos ? "" : "open"}><summary>New words</summary><dl class="words">${l.words.map(([a, b]) => `<div><dt>${t(a)}</dt><dd>${t(b)}</dd></div>`).join("")}</dl></details>

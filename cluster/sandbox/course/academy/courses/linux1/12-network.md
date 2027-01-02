@@ -66,19 +66,26 @@ People use names, such as `debian.org`. Machines need numbers. So before anythin
 
 But before your machine asks DNS, it looks into a small file of its own: `/etc/hosts`. What's in there wins.
 
-So there are two ways to ask. `getent hosts` asks as a program would: first the file, and then DNS. `dig` asks only DNS. If the two give different answers, you know where to look.
-
-And whom does it ask? The address of the DNS server is in the file `/etc/resolv.conf`.
-@run getent hosts deb.debian.org; dig +short deb.debian.org; cat /etc/resolv.conf | grep nameserver
+Ask as a program would: first the file, and then DNS.
+@run getent hosts deb.debian.org
 getent hosts deb.debian.org :: ask in the same way as programs do
-dig +short deb.debian.org :: ask only the DNS server, and keep the answer short
-cat /etc/resolv.conf | grep nameserver :: which server is asked?
 @see
 One or more addresses. Big websites have several, so that they can share the work. Some may be long, with letters and colons. Those are the newer IPv6 addresses.
 
-The last line names the server that was asked.
-
 If a name can't be found, `getent` prints nothing at all. Then nothing else can work either, and so that's the first thing to check when a website doesn't answer.
+
+@then Ask only DNS
+`dig` doesn't look into the file. If the two give different answers, you know where to look.
+@run dig +short deb.debian.org
+dig +short deb.debian.org :: ask only the DNS server, and keep the answer short
+@see
+One or more addresses, often after a second name.
+@then Whom does it ask?
+The address of the DNS server is in the file `/etc/resolv.conf`.
+@run grep nameserver /etc/resolv.conf
+grep nameserver /etc/resolv.conf :: which server is asked?
+@see
+A line with the address of the server that was asked.
 
 @step Knock on a door
 "Can't connect." Is the program down? Is the whole machine down? Is something in between? You can find out in a few seconds, by knocking on the door yourself.
@@ -89,20 +96,28 @@ If a name can't be found, `getent` prints nothing at all. Then nothing else can 
 - **refused,** at once: the machine is there, but nobody is at this door
 - **nothing at all,** until the time is up: no machine there, or something in between swallows it
 
-The third command talks to a web server. `curl` does what a browser does, but in the terminal. With `-I` it only asks for the **headers**: facts about the page, and not the page itself.
-@run nc -zv -w2 127.0.0.1 22; nc -zv -w2 127.0.0.1 81; curl -sI -m 5 http://deb.debian.org | head -3
+Port 22 is where SSH listens. Knock there.
+@run nc -zv -w2 127.0.0.1 22
 nc -zv 127.0.0.1 22 :: knock at port 22 on this machine, and tell me what happens (-v)
 -w2 :: give up after two seconds
+@see
+`succeeded!` Somebody's there.
+@then A closed door
+Now a door where nobody is.
+@run nc -zv -w2 127.0.0.1 81
 nc -zv 127.0.0.1 81 :: and now at port 81, where nobody is
+@flags fails
+@see
+`Connection refused`, and at once. So the machine is there, but no program listens at this port.
+@then Talk to a web server
+`curl` does what a browser does, but in the terminal. With `-I` it only asks for the **headers**: facts about the page, and not the page itself.
+@run curl -sI -m 5 http://deb.debian.org | head -3
 curl -I http://deb.debian.org :: ask this web server for its headers
 -s :: silently, without showing the progress
 -m 5 :: give up after 5 seconds
 head -3 :: only the first three lines
-@flags fails
 @see
-Port 22: `succeeded!` Port 81: `Connection refused`.
-
-Then `HTTP/1.1 200 OK`. The number is the web server's answer, and you'll see these all the time:
+`HTTP/1.1 200 OK`. The number is the web server's answer, and you'll see these all the time:
 
 - `200`: here you are
 - `301` or `302`: it has moved, look over there
@@ -112,23 +127,44 @@ Then `HTTP/1.1 200 OK`. The number is the web server's answer, and you'll see th
 @step Headers and page together
 An answer from a web server always has two parts. First come the **headers**, each with a name, a colon and a value. Then an empty line, and then the page itself. A browser only shows you the page. But for finding faults, the headers are often more interesting.
 
-With `curl -i` you see both. To try it, start a small web server of your own. Python has one built in, which shows the files of a folder. It runs in the background, because of the `&`, and you know `$!` and `kill` from module 8.
-
-While it's running, you can also see it in the list of open doors.
-@run cd /srv/class/site; python3 -m http.server 8901 --bind 127.0.0.1 > /dev/null 2>&1 & sleep 1; curl -si localhost:8901 | tr -d '\r'; sudo ss -tlnp | grep 8901; kill $!
+To try it, start a small web server of your own. Python has one built in, which shows the files of a folder. First go to the folder with the page.
+@run cd /srv/class/site
 cd /srv/class/site :: the folder with the page
+@see
+Your prompt ends in `/srv/class/site$`.
+@then Start the web server
+It runs in the background, because of the `&`.
+@run python3 -m http.server 8901 --bind 127.0.0.1 > /dev/null 2>&1 &
 python3 -m http.server 8901 :: start Python's small web server, at port 8901
 --bind 127.0.0.1 :: only this machine may reach it
 > /dev/null 2>&1 & :: throw away its messages, and run it in the background
+@see
+A line with its number.
+@then Ask for the page
+Like a browser: only the page.
+@run sleep 1; curl -s localhost:8901
 sleep 1 :: give it a second to start
-curl -si localhost:8901 :: ask for the page, with the headers (-i), and silently (-s)
-tr -d '\r' :: each header ends with an invisible \r. Take it away
+curl -s localhost:8901 :: ask for the page, silently
+@see
+The page, with its `<html>` marks.
+@then With the headers
+With `-i` you see both parts.
+@run curl -si localhost:8901
+-i :: show the headers too
+@see
+Headers such as `Content-type: text/html`, then an empty line, and then the page. (Each header ends with an invisible `\r`. If you work on with them, take it away with `tr -d '\r'`.)
+@then Who's at this door?
+While it's running, you can also see it in the list of open doors.
+@run sudo ss -tlnp | grep 8901
 sudo ss -tlnp | grep 8901 :: who's at this door?
+@see
+A line with `127.0.0.1:8901`, and `python3` with its process number. So from a port you can find the program, and from there its user, with `ps`. In the lab you go hunting for a hidden web server in this way.
+@then Stop it
+You're done with it.
+@run kill $!
 kill $! :: stop the small web server again
 @see
-Headers such as `Content-type: text/html`, then an empty line, and then the page.
-
-At the end is the line from `ss`, with `127.0.0.1:8901`, and `python3` with its process number. So from a port you can find the program, and from there its user, with `ps`. In the lab you go hunting for a hidden web server in this way.
+Nothing, or `Terminated` at your next Enter.
 
 @watch wHfIFZlDxtU :: The ip command :: Learn Linux TV :: 2:38-16:43
 Addresses, links and routes with one tool.
@@ -265,42 +301,77 @@ Your servers aren't under your desk. They're in some building far away, and you 
 
 But how does the server know that it's really you? You could use a password. But passwords can be guessed, and on the internet somebody tries that all day long. There's something better: a pair of **keys**.
 
+First the folder for your keys. Only you may go in.
+@run mkdir -p ~/.ssh && chmod 700 ~/.ssh
+mkdir -p ~/.ssh && chmod 700 ~/.ssh :: the folder for your keys. Only you may go in
+@see
+Nothing, so it worked.
+@then Do you have a key already?
+Never make a new key over an old one that you still need. So look first.
+@run ls ~/.ssh
+ls ~/.ssh :: what's in the folder?
+@see
+Nothing yet, or some files. If you see `id_ed25519`, you have a key. Then skip the next part.
+@then Make a pair
 Think of a lock and its key. The **public key** is the lock. You may give it to everybody, and put it on as many servers as you like. The **private key** is the key that opens it. It stays with you, and nobody else ever gets it.
 
 `ssh-keygen` makes both at once.
-@run mkdir -p ~/.ssh && chmod 700 ~/.ssh; [ -e ~/.ssh/id_ed25519 ] || ssh-keygen -q -t ed25519 -N '' -C 'campus practice' -f ~/.ssh/id_ed25519; ls -l ~/.ssh; cat ~/.ssh/id_ed25519.pub
-mkdir -p ~/.ssh && chmod 700 ~/.ssh :: the folder for your keys. Only you may go in
+@run [ -e ~/.ssh/id_ed25519 ] || ssh-keygen -q -t ed25519 -N '' -C 'campus practice' -f ~/.ssh/id_ed25519
 [ -e ~/.ssh/id_ed25519 ] || :: if there's no key yet, then:
 ssh-keygen -q :: make a pair of keys, without much talk
 -t ed25519 :: the kind of key. This one is modern and short
 -N '' :: no password on the key. That's only for practice here
 -C 'campus practice' :: a comment, so that you know later which key it is
 -f ~/.ssh/id_ed25519 :: where to save it
-cat ~/.ssh/id_ed25519.pub :: look at the public half
+@see
+Nothing, because of the `-q`.
+@then Two files
+See what you got.
+@run ls -l ~/.ssh
+ls -l ~/.ssh :: the files, with their switches
 @see
 Two files. `id_ed25519` is the private key. Its switches are `-rw-------`, so only you can read it. `id_ed25519.pub` is the public one (`pub` for public), and everybody may see that.
 
-The last line **is** your public key: the kind, a long row of characters, and your comment. It's just one line of text. You can put it into an e-mail without any worry.
+@then Look at the public one
+Only ever show this half.
+@run cat ~/.ssh/id_ed25519.pub
+cat ~/.ssh/id_ed25519.pub :: look at the public half
+@see
+One line of text: the kind, a long row of characters, and your comment. You can put it into an e-mail without any worry.
 
 The other file must never leave your computer.
 
 @step Put the lock on the door
 Now you need a server to log in to. For practice it's this same machine, with another user: maria. For SSH that makes no difference. It goes out through the network and comes back in.
-
+@run id maria || sudo useradd -m -s /bin/bash maria
+id maria || :: if there's no maria yet, then:
+sudo useradd -m -s /bin/bash maria :: make the user, with a home folder and a shell
+@see
+maria's numbers, if the user was there already.
+@then A folder for the locks
 Each user has a list of locks that fit their door. It's the file `~/.ssh/authorized_keys`. Whoever has a key that fits one of them can come in as that user. So you put **your public key** into **maria's** list.
 
-SSH is strict about that folder. It must belong to maria, and nobody else may write to it. `install` is a command that copies a file, or makes a folder, and sets the owner and the switches at the same time.
-
-When you connect to a server for the first time, SSH asks whether you really know it. The option `-o StrictHostKeyChecking=accept-new` says yes to new ones.
-@run id maria >/dev/null 2>&1 || sudo useradd -m -s /bin/bash maria; sudo install -d -m 700 -o maria -g maria /home/maria/.ssh; sudo install -m 600 -o maria -g maria ~/.ssh/id_ed25519.pub /home/maria/.ssh/authorized_keys; ssh -o StrictHostKeyChecking=accept-new maria@localhost 'whoami; hostname'
-id maria >/dev/null 2>&1 || sudo useradd -m -s /bin/bash maria :: make the user, if there's none yet
+First the folder. SSH is strict about it. It must belong to maria, and nobody else may write to it. `install` makes a folder, and sets the owner and the switches at the same time.
+@run sudo install -d -m 700 -o maria -g maria /home/maria/.ssh
 sudo install -d -m 700 -o maria -g maria /home/maria/.ssh :: make a folder (-d) with the mode 700, which belongs to maria
-sudo install -m 600 -o maria -g maria ... authorized_keys :: copy your public key to there, with the mode 600
+@see
+Nothing, so it worked.
+@then Put the lock on the door
+`install` can also copy a file. Here it's your **public** key.
+@run sudo install -m 600 -o maria -g maria ~/.ssh/id_ed25519.pub /home/maria/.ssh/authorized_keys
+-m 600 -o maria -g maria :: with these switches, for this owner and this group
+~/.ssh/id_ed25519.pub :: what to copy: your public key
+/home/maria/.ssh/authorized_keys :: where to, and under which name
+@see
+Nothing again.
+@then Log in
+When you connect to a server for the first time, SSH asks whether you really know it. The option `-o StrictHostKeyChecking=accept-new` says yes to new ones.
+@run ssh -o StrictHostKeyChecking=accept-new maria@localhost whoami
 ssh maria@localhost :: log in as maria on this machine. It's always USER@MACHINE
 -o StrictHostKeyChecking=accept-new :: say yes to a server that I've never met
-'whoami; hostname' :: don't open a shell. Only run these two commands there, and come back
+whoami :: don't open a shell. Only run this command there, and come back
 @see
-`maria`, and then the name of the server, `campus`. So the command really ran as maria. And nobody asked for a password.
+`maria`. So the command really ran as maria. And nobody asked for a password.
 
 On a real server there's a command that does all of this for you: `ssh-copy-id maria@server`. But now you know what it does. In the lab you'll do it for another user.
 @ask Someone gets a copy of your public key. How bad is that?
@@ -314,22 +385,30 @@ Soon you'll have ten servers, each with another address, another user, and perha
 
 So you write it down once, in the file `~/.ssh/config`. For each server there's a block. It begins with `Host` and a short name of your choice. Below it is what the name stands for.
 
-After that, `ssh` and the short name are enough.
 @run
-cat >> ~/.ssh/config <<'X'
+cat > ~/.ssh/config <<'X'
 Host campus-maria
     HostName localhost
     User maria
     IdentityFile ~/.ssh/id_ed25519
 X
-chmod 600 ~/.ssh/config && ssh campus-maria uptime
 ---
-cat >> ~/.ssh/config <<'X' :: add the lines up to the X at the end of this file
+cat > ~/.ssh/config <<'X' :: write the lines up to the X into this file. (To add another server later, use >>)
 Host campus-maria :: the short name. You can choose any word
 HostName localhost :: the real address of the machine
 User maria :: log in as this user
 IdentityFile ~/.ssh/id_ed25519 :: use this private key
+@see
+Nothing. The file is written.
+@then Keep it to yourself
+SSH wants this file to be private.
+@run chmod 600 ~/.ssh/config
 chmod 600 ~/.ssh/config :: only you may read and change it
+@see
+Nothing, so it worked.
+@then Use the short name
+Now `ssh` and the short name are enough.
+@run ssh campus-maria uptime
 ssh campus-maria uptime :: log in with the short name, and run one command
 @see
 The output of `uptime`, from "the other" server.
@@ -364,21 +443,35 @@ Until now you've looked at your side. On the other side there's a program that w
 
 Its settings are in `/etc/ssh/sshd_config`. For your own changes there's a folder next to it, `sshd_config.d`, just like the drop-ins from module 10.
 
-Be careful here. If you make a mistake in these settings, you can lock **yourself** out of a server that's far away. That's why `sshd` can check its settings before you use them.
-@run sudo sshd -t && echo "no mistakes"; sudo sshd -T | grep -e '^passwordauth' -e '^permitroot'; ls /etc/ssh/sshd_config.d; sudo journalctl -u ssh -n 3 --no-pager
-sudo sshd -t && echo "no mistakes" :: test the settings. If that works, say so
-sudo sshd -T | grep ... :: print all the settings that really count now, and keep two of them
+First: are there any changes in that folder?
+@run ls /etc/ssh/sshd_config.d
 ls /etc/ssh/sshd_config.d :: are there any changes in the folder for that?
-sudo journalctl -u ssh -n 3 :: the last three lines of the server's log
 @see
-`no mistakes`. Then two settings:
+The names of some files, or nothing.
+@then Test the settings
+If you make a mistake in these settings, you can lock **yourself** out of a server that's far away. That's why `sshd` can check its settings before you use them.
+@run sudo sshd -t && echo "no mistakes"
+sudo sshd -t && echo "no mistakes" :: test the settings. If that works, say so
+@see
+`no mistakes`.
+@then What really counts?
+There are many settings in several files. `-T` prints the result of all of them together.
+@run sudo sshd -T | grep -e '^passwordauth' -e '^permitroot'
+sudo sshd -T | grep ... :: print all the settings that really count now, and keep two of them
+@see
+Two settings:
 
 - `permitrootlogin`: may root log in directly?
 - `passwordauthentication`: may people use passwords?
 
 On a good server both of them say `no`. In the last lab task you'll do that.
 
-Below is the log. This is where the server says **why** it refused somebody. So if a login doesn't work, and you can get at the server in some other way, look here first.
+@then Why was somebody refused?
+The server writes the reason in its log. So if a login doesn't work, and you can get at the server in some other way, look here first.
+@run sudo journalctl -u ssh -n 3 --no-pager
+sudo journalctl -u ssh -n 3 :: the last three lines of the server's log
+@see
+Three lines. You may see your own login as maria from a moment ago.
 
 @watch YS5Zh7KExvE :: OpenSSH for absolute beginners :: Learn Linux TV :: 9:36-60:40
 The complete guide: connecting, the config file, keys, and agents. Long and worth it. Split it over two evenings.
@@ -526,27 +619,73 @@ mirror :: an exact copy, where things that vanished also vanish
 bandwidth :: how much fits through the line per second
 
 @step One file over SSH
-scp works like cp, with a server in front of the path.
-@run id maria >/dev/null 2>&1 || sudo useradd -m -s /bin/bash maria; [ -e ~/.ssh/id_ed25519 ] || { mkdir -p -m 700 ~/.ssh; ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519; }; sudo install -d -m 700 -o maria -g maria /home/maria/.ssh; sudo install -m 600 -o maria -g maria ~/.ssh/id_ed25519.pub /home/maria/.ssh/authorized_keys; scp -q -o StrictHostKeyChecking=accept-new /srv/class/text/poem.txt maria@localhost:poem.txt && ssh maria@localhost ls -l poem.txt
-the long first part :: makes a key if you have none, and puts it on maria's account, as in the last lesson
+`scp` copies a file to another server. It works like `cp`, with a server in front of the path. You need the key on maria's account, from the last lesson. Check that it works.
+@run ssh -o StrictHostKeyChecking=accept-new maria@localhost whoami
+ssh ... maria@localhost whoami :: log in as maria, and run one command
+-o StrictHostKeyChecking=accept-new :: say yes to a server that I've never met
+@see
+`maria`. (If you get *Permission denied*, do step 2 of the lesson about SSH again.)
+@then Copy a file there
+First what, and then where to.
+@run scp /srv/class/text/poem.txt maria@localhost:poem.txt
 scp FILE USER@HOST:PATH :: copy it there. Without a leading / it's counted from their home
 @see
-The first part only makes sure your key works. Then the file is listed on the "other" server.
+The name of the file, and `100%`.
+@then Did it arrive?
+Look on the "other" server.
+@run ssh maria@localhost ls -l poem.txt
+ssh maria@localhost :: on that server:
+ls -l poem.txt :: show this file
+@see
+The file, and it belongs to `maria`.
 
 @step Synchronise a folder
-Look first (`-n`), then do it.
-@run rsync -avn /srv/class/reports/ maria@localhost:reports/ | tail -4; rsync -a /srv/class/reports/ maria@localhost:reports/; ssh maria@localhost 'ls reports'
+`rsync` copies a whole folder, and next time only what's new. Look first. With `-n` it only says what it would do.
+@run rsync -avn /srv/class/reports/ maria@localhost:reports/ | tail -4
 -a :: archive: folders, times, permissions, links
 -v :: say what you do
 -n :: dry run: do nothing
+tail -4 :: only the end of the list
 @see
-The dry run ends in *(DRY RUN)*. Then the three years are on the other side.
+The last line ends in *(DRY RUN)*. So nothing was copied.
+@then Now do it
+The same command without the `n`.
+@run rsync -a /srv/class/reports/ maria@localhost:reports/
+rsync -a :: copy the folder with everything in it
+@see
+Nothing, so it worked.
+@then Look on the other side
+Did it arrive?
+@run ssh maria@localhost ls reports
+ls reports :: list the folder there
+@see
+The three years.
 
 @step The slash
-With a slash at the end, rsync takes the **contents**. Without it, the folder itself.
-@run mkdir -p ~/work/transfer && cd ~/work/transfer && rm -rf a b && rsync -a /srv/class/text/ a/ && rsync -a /srv/class/text b/ && find a b
+One sign decides what rsync copies: the slash at the end of the source. Try both. First a folder to practise in.
+@run mkdir -p ~/work/transfer && cd ~/work/transfer
+mkdir -p ~/work/transfer :: make the folder
+cd ~/work/transfer :: and go into it
+@see
+Your prompt ends in `~/work/transfer$`.
+@then With a slash
+This takes the **contents** of the folder.
+@run rsync -a /srv/class/text/ a/
 text/ :: the contents of text
+a/ :: into the folder a
+@see
+Nothing, so it worked.
+@then Without a slash
+This takes the folder **itself**.
+@run rsync -a /srv/class/text b/
 text :: the folder text
+b/ :: into the folder b
+@see
+Nothing again.
+@then See the difference
+`find` shows everything in both.
+@run find a b
+find a b :: list all that's in these two folders
 @see
 `a/poem.txt`, but `b/text/poem.txt`. Everybody gets this wrong once.
 @ask You want /srv/site here to be exactly /srv/site there. Which source do you write?
@@ -556,27 +695,79 @@ text :: the folder text
 = The second would give you /srv/site/site. The third misses hidden files.
 
 @step Mirror
-`--delete` removes what's no longer in the source. Always look first.
-@run cd ~/work/transfer && touch a/old.txt && rsync -avn --delete /srv/class/text/ a/ | grep delet && rsync -a --delete /srv/class/text/ a/ && ls a
---delete :: remove in the target what's missing in the source
+What if a file was removed in the source? By default, rsync leaves it in the target. Put an extra file there, to play such a leftover.
+@run cd ~/work/transfer && touch a/old.txt
+cd ~/work/transfer :: go to your practice folder
+touch a/old.txt :: a file that's not in the source
 @see
-*deleting old.txt*, first only as a plan. After the real run, it's gone.
+Nothing. The file is made.
+@then Look first
+`--delete` removes what's no longer in the source. That's dangerous, so always look first, with `-n`.
+@run rsync -avn --delete /srv/class/text/ a/ | grep delet
+--delete :: remove in the target what's missing in the source
+-n :: only say what you would do
+grep delet :: only the lines about deleting
+@see
+*deleting old.txt*. It's only a plan so far.
+@then Then do it
+The plan is right, so leave out the `n`.
+@run rsync -a --delete /srv/class/text/ a/
+rsync -a --delete :: make the target exactly like the source
+@see
+Nothing, so it worked.
+@then Check
+Is it gone?
+@run ls a
+ls a :: what's in the copy now?
+@see
+The two texts, without `old.txt`.
 
 @step Leave something out
-`--exclude` works as it does with tar.
-@run cd ~/work/transfer && rm -rf c && rsync -a --exclude=css /srv/class/site/ c/ && find c
+Often you don't want everything. `--exclude` leaves something out, as it does with `tar`.
+@run cd ~/work/transfer && rsync -a --exclude=css /srv/class/site/ c/
+cd ~/work/transfer :: go to your practice folder
 --exclude=css :: don't copy anything called css
+@see
+Nothing, so it worked.
+@then Check
+What did you get?
+@run find c
+find c :: everything in the folder c
 @see
 `c` and `c/index.html`, without the folder `css`.
 
 @step Compare the contents
-By default, rsync only looks at size and time. With `-c` it reads the files.
-@run cd ~/work/transfer && rm -rf d && cp -a /srv/class/text d && sed -i 's/One/Two/' d/poem.txt && touch -r /srv/class/text/poem.txt d/poem.txt && touch -r /srv/class/text d; rsync -ani /srv/class/text/ d/; echo ---; rsync -anci /srv/class/text/ d/
+How does rsync know what has changed? By default it only looks at size and time. So a change can hide from it. Build such a case. First a copy.
+@run cd ~/work/transfer && rsync -a --delete /srv/class/text/ d/
+cd ~/work/transfer :: go to your practice folder
+rsync -a --delete :: make d exactly like the source
+@see
+Nothing. The two folders are the same.
+@then Change one word
+The new word has just as many letters, so the size stays the same.
+@run sed -i 's/One/Two/' d/poem.txt
+sed -i 's/One/Two/' :: change One into Two in the file
+@see
+Nothing. The copy is different now.
+@then Hide the time too
+The time of the change would give it away. So set it back.
+@run touch -r /srv/class/text/poem.txt d/poem.txt
 touch -r A B :: give B the same time as A, so the change is hidden. Here for the file and for its folder
+@see
+Nothing. Now size and time are the same again.
+@then Does rsync notice?
+Ask what it would copy. `-i` shows one line for each difference.
+@run rsync -ani /srv/class/text/ d/
 -i :: show one line for each difference
+-n :: only look
+@see
+Nothing about `poem.txt`. It doesn't notice. (There may be a line for the folder itself.)
+@then Read the contents
+With `-c` it reads the files, and compares what's in them.
+@run rsync -anci /srv/class/text/ d/
 -c :: compare the contents, by checksum
 @see
-Nothing for the first one: same size, same time. Then a line with `poem.txt`. `diff -r` would find it as well.
+Now there's a line with `poem.txt`. `diff -r` would find it as well.
 
 @watch KG78O53u8rY :: File transfers made easy with rsync :: Learn Linux TV
 Local, remote, dry runs and backups.
@@ -713,24 +904,38 @@ This is the last lesson of Linux, and it puts everything together. Somebody call
 
 Beginners start to guess. They restart things, change a setting, and hope. Experienced people do something else: they **look** first, and always in the same order. It takes one minute, and it shows you where to go on.
 
-You know all five of these commands already. They ask: how busy is it, how much memory is left, how full is the disk, which services have failed, and are there any new errors?
-@run uptime; free -h | sed -n 2p; df -h / | tail -1; systemctl --failed --no-pager | head -3; sudo journalctl -p err --since "15 min ago" --no-pager | tail -3
+First: how busy is it?
+@run uptime
 uptime :: how busy is it? And was it restarted a short time ago?
-free -h | sed -n 2p :: the memory. Only line 2, without the heading
-df -h / | tail -1 :: how full is the disk?
-systemctl --failed :: which services have failed?
-sudo journalctl -p err --since "15 min ago" :: the errors of the last 15 minutes
-| head -3 and tail -3 :: only the first, or the last, three lines
 @see
-Five answers in five seconds. Go through them:
+Compare the load with the number of cores (module 9).
+@then Is there memory left?
+The last number in the line is what counts: `available`.
+@run free -h
+free -h :: the memory, in sizes that are easy to read
+@see
+Two or three lines. Look at the end of the line that starts with `Mem:`.
+@then Is the disk full?
+A full disk breaks nearly everything.
+@run df -h /
+df -h / :: how full is the disk?
+@see
+Look at the percentage.
+@then Has a service failed?
+systemd keeps a list.
+@run systemctl --failed --no-pager
+systemctl --failed :: which services have failed?
+@see
+`0 loaded units listed` means none. You may see a service that you broke in an exercise.
+@then Any new errors?
+The last question goes to the journal.
+@run sudo journalctl -p err --since "15 min ago" --no-pager | tail -3
+sudo journalctl -p err --since "15 min ago" :: the errors of the last 15 minutes
+tail -3 :: only the last three
+@see
+The last errors, or `No entries`.
 
-- the load, compared with the number of cores (module 9)
-- `available`, the last number in the memory line
-- the percentage of the disk
-- the list of failed services. `0 loaded units listed` means none
-- the last errors, or `No entries`
-
-Most days, one of these already points the way. Write this line down. Many engineers have it in a script of their own.
+Most days, one of these five already points the way. Write them down in this order: **load, memory, disk, services, errors**. Many engineers have them in a script of their own. You could write that one now.
 
 @step Climb the layers
 "The website doesn't answer." Between you and a page there are several things that all have to work, one on top of the other, like the floors of a house:
@@ -742,41 +947,70 @@ Most days, one of these already points the way. Write this line down. Many engin
 
 If a lower floor is missing, the ones above it can't work either. So you climb from the bottom to the top, and the **first** one that fails is where you look.
 
-Each floor has its own command, and you learned them all in this module. The name of the server goes into a variable, so that you only have to change it in one place.
-@run h=deb.debian.org; getent hosts $h | head -1; ip route | head -1; nc -zv -w3 $h 80 2>&1 | tail -1; curl -s -o /dev/null -m 5 -w 'status %{http_code}, %{time_total}s\n' http://$h/
+The name of the server goes into a variable, so that you only have to change it in one place.
+@run h=deb.debian.org
 h=deb.debian.org :: the server to check
-getent hosts $h | head -1 :: floor 1: does the name lead to an address?
+@see
+Nothing. The shell remembers it.
+@then Floor 1: the name
+Does the name lead to an address?
+@run getent hosts $h
+getent hosts $h :: ask for the address of this name
+@see
+One or more addresses. If there's nothing, stop here. That's the problem.
+@then Floor 2: the way out
+Is there a way out to the network?
+@run ip route | head -1
 ip route | head -1 :: floor 2: is there a way out?
-nc -zv -w3 $h 80 2>&1 | tail -1 :: floor 3: is anybody at port 80?
+@see
+A line with `default via`. That's the way out.
+@then Floor 3: the door
+Is anybody at port 80?
+@run nc -zv -w3 $h 80
+nc -zv -w3 $h 80 :: knock there, and wait no longer than 3 seconds
+@see
+`succeeded!`
+@then Floor 4: the answer
+Does the program give a sensible answer? You only want the number and the time, and not the whole page.
+@run curl -s -o /dev/null -m 5 -w 'status %{http_code}, %{time_total}s\n' http://$h/
 curl -s -m 5 http://$h/ :: floor 4: ask for the page, and wait no longer than 5 seconds
 -o /dev/null :: throw the page itself away
 -w 'status %{http_code}, %{time_total}s\n' :: print the number of the answer in its place, and how long it took
 @see
-An address, a line with `default via`, `succeeded!`, and something like `status 200, 0.19s`. All four floors are fine.
+Something like `status 200, 0.19s`. All four floors are fine.
 
-**Try it yourself:** run it again with `h=no-such-name.example`. Now even the first floor gives you nothing. So you wouldn't waste any time on the web server.
+**Try it yourself:** set `h=no-such-name.example`, and climb again. Now even the first floor gives you nothing. So you wouldn't waste any time on the web server.
 
 @step What has changed?
 It worked yesterday, and today it doesn't. Things rarely break by themselves. **Somebody, or something, has changed them.** So the best question of all is: what's new?
 
-There are three places where changes leave a trace:
-
-- **Settings:** which files in `/etc` were changed in the last two hours? `find` knows.
-- **Programs:** what was installed or upgraded? `dpkg` writes that into a log of its own.
-- **People:** who has logged in? `last` tells you.
-
-And don't forget to simply ask: "did anybody change something?" That's often the quickest way. Ask in a friendly way, because the person may be worried already.
-@run sudo find /etc -type f -mmin -120 2>/dev/null | head; grep -h ' install \| upgrade ' /var/log/dpkg.log 2>/dev/null | tail -3; last -n 3 2>/dev/null; true
+Changes leave a trace in three places. The first is the **settings**: which files in `/etc` were changed in the last two hours?
+@run sudo find /etc -type f -mmin -120 | head
 sudo find /etc -type f -mmin -120 :: settings files that were changed in the last 120 minutes
-grep -h ' install \| upgrade ' /var/log/dpkg.log :: lines about something that was installed or upgraded. \| means "or"
-tail -3 :: the last three of those
-last -n 3 :: the last three logins
-true :: does nothing. It's only here so that the whole line ends well
 | head :: only the first ten
 @see
 Here you see your own work: the files that you've changed today in your exercises. On a real server, the answer is often right there in this list.
 
+@then Programs
+What was installed or upgraded? `dpkg` writes that into a log of its own.
+@run grep -e ' install ' -e ' upgrade ' /var/log/dpkg.log | tail -3
+grep -e ' install ' -e ' upgrade ' :: lines about something that was installed or upgraded
+/var/log/dpkg.log :: the log
+tail -3 :: the last three of those
+@flags fails
+@see
+The last three, with date and time. If nothing was installed lately, there's nothing.
+@then People
+Who has logged in?
+@run last -n 3
+last -n 3 :: the last three logins
+@flags fails
+@see
+The last logins, each with a name and a time. (On your practice server this may be empty, or the command may be missing. On a real server it's there.)
+
 Look at the **time** too. Did the trouble begin at 14:10, and was a file changed at 14:08? Then you probably don't have to search any further.
+
+And don't forget to simply ask: "did anybody change something?" That's often the quickest way. Ask in a friendly way, because the person may be worried already.
 @ask A site is down, and you know that going back to yesterday's version works. The cause is unknown. What do you do?
 * Go back first, then look for the cause in peace
 - Find the cause first
@@ -790,14 +1024,30 @@ Many programs keep their settings in a format called **JSON**. You'll see it eve
 
 It's very strict. After the **last** pair there must be **no** comma. People always get that wrong.
 
-Python can read JSON, and it tells you where the mistake is. First you check a broken file, and then the repaired one.
-@run echo '{"port": 80, "name": "shop",}' > ~/work/try.json; python3 -m json.tool ~/work/try.json; echo '{"port": 80, "name": "shop"}' > ~/work/try.json; python3 -m json.tool ~/work/try.json
+Make a file with just that mistake.
+@run echo '{"port": 80, "name": "shop",}' > ~/work/try.json
 echo '{...,}' > ~/work/try.json :: a file with a mistake in it: there's a comma before the last brace
+@see
+Nothing. The file is written. Nobody has checked it.
+@then Let it be checked
+Python can read JSON, and it tells you where the mistake is.
+@run python3 -m json.tool ~/work/try.json
 python3 -m json.tool ~/work/try.json :: read this JSON file. Print it nicely, or say what's wrong
-echo '{...}' > ~/work/try.json :: the same file, without that comma
 @flags fails
 @see
-First a complaint: `Illegal trailing comma before end of object: line 1 column 28`. It even tells you the line, and the place in the line. Then the repaired file, neatly printed, with one setting on each line.
+A complaint: `Illegal trailing comma before end of object: line 1 column 28`. It even tells you the line, and the place in the line.
+@then Repair it
+The same file, without that comma.
+@run echo '{"port": 80, "name": "shop"}' > ~/work/try.json
+echo '{...}' > ~/work/try.json :: the same file, without that comma
+@see
+Nothing.
+@then Check again
+Always check after you've repaired something.
+@run python3 -m json.tool ~/work/try.json
+python3 -m json.tool ~/work/try.json :: read the file again
+@see
+The file, neatly printed, with one setting on each line.
 
 Now you have everything for the last lab. There's a service with three faults, one behind the other. When you've repaired the first, the next one shows up. That's just how it is in real life. Don't be discouraged: each new error message means that you got one step further.
 

@@ -36,12 +36,24 @@ lessons:
         answer: 0
         why: That's why exit codes matter.
     - title: Your own little robot
-      say: Here's a script that checks something, then checks something else, and stops if one goes wrong.
-      run: 'cp $SANDBOX/data/walk/pipe.sh walk-pipe.sh && cat walk-pipe.sh && bash walk-pipe.sh; echo "exit: $?"'
+      say: Here's a script that checks something, then checks something else, and stops if one goes wrong. Get it.
+      run: cp $SANDBOX/data/walk/pipe.sh walk-pipe.sh
       parts:
-      - ['cp, cat', 'get the script, and show it']
-      - [bash walk-pipe.sh, run it]
-      see: 'Two checks, then `all green`. A pipeline is no more than that: steps in a row that stop when one fails.'
+      - [cp, copy the script to your folder]
+      see: Nothing.
+      then:
+      - title: Read it
+        say: What does it check?
+        run: cat walk-pipe.sh
+        parts:
+        - [cat, show it]
+        see: A few lines. Each check is one step.
+      - title: Run it
+        say: Be the robot.
+        run: bash walk-pipe.sh
+        parts:
+        - [bash walk-pipe.sh, run it]
+        see: 'Two checks, then `all green`. A pipeline is no more than that: steps in a row that stop when one fails.'
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: rm -f walk-pipe.sh
@@ -98,13 +110,32 @@ lessons:
       - [.name, and take its name]
       see: 'Only the names of the services with a high port. A setting that''s `true` or `false` can go in there by itself: `select(.up)`.'
     - title: Change one setting
-      say: Robots often have to change one line in a YAML file. `yq` can do that without touching the rest.
-      run: 'printf ''spec:\n  color: red\n  size: 1\n'' > walk.yaml && yq -y -i ''.spec.size = 2'' walk.yaml && cat walk.yaml; rm walk.yaml'
+      say: Robots often have to change one line in a YAML file. Make a small one.
+      run: 'printf ''spec:\n  color: red\n  size: 1\n'' > walk.yaml'
       parts:
-      - [.spec.size = 2, 'go to spec, then size, and make it 2']
-      - [-y, 'give me YAML back, not JSON']
-      - [-i, 'change the file itself, instead of printing it']
-      see: '`size: 2`. The color is still red.'
+      - ['printf ''...'' > walk.yaml', write three lines into a file]
+      see: Nothing.
+      then:
+      - title: Change one setting
+        say: '`yq` can do that without touching the rest.'
+        run: yq -y -i '.spec.size = 2' walk.yaml
+        parts:
+        - ['.spec.size = 2', 'go to spec, then size, and make it 2']
+        - ['-y', 'give me YAML back, not JSON']
+        - ['-i', 'change the file itself, instead of printing it']
+        see: Nothing. The file has changed.
+      - title: Look
+        say: What's different?
+        run: cat walk.yaml
+        parts:
+        - [cat, show the file]
+        see: '`size: 2`. The color is still red.'
+      - title: Clean up
+        say: Remove it.
+        run: rm walk.yaml
+        parts:
+        - [rm, remove the file]
+        see: Nothing.
     - title: The trap
       say: YAML guesses what you mean. Here are two versions, with and without quotes. Watch the first one.
       run: 'printf ''a: 1.10\nb: "1.10"\n'' | yq .'
@@ -188,12 +219,25 @@ lessons:
     - [quality gate, 'no green, no entry']
     steps:
     - title: A function with two tests
-      say: A small function that doubles a number, and two things we're sure about.
-      run: mkdir -p ~/walk-tests && cp $SANDBOX/data/walk/test_double.py ~/walk-tests/ && cat ~/walk-tests/test_double.py
+      say: First a folder.
+      run: mkdir -p ~/walk-tests
       parts:
-      - ['assertEqual(double(2), 4)', double of 2 should be 4]
-      see: A small function, and two tests under it.
-      check: test -f ~/walk-tests/test_double.py
+      - [mkdir -p, make the folder]
+      see: Nothing.
+      then:
+      - title: Get the file
+        say: A small function that doubles a number, and two things we're sure about.
+        run: cp $SANDBOX/data/walk/test_double.py ~/walk-tests/
+        parts:
+        - [cp, copy it to your folder]
+        see: Nothing.
+      - title: Read it
+        say: Find the function first, and then the tests.
+        run: cat ~/walk-tests/test_double.py
+        parts:
+        - ['assertEqual(double(2), 4)', double of 2 should be 4]
+        see: A small function, and two tests under it.
+        check: test -f ~/walk-tests/test_double.py
     - title: Run them
       say: Let Python find the tests and run them.
       run: 'python3 -B -m unittest discover -s ~/walk-tests -v; echo "exit: $?"'

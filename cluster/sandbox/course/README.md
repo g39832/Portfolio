@@ -79,7 +79,7 @@ lessons:
     like: An everyday comparison. ("It's like this: ...")
     words:                      # every new word in this lesson, explained without other new words
       - [folder, a place that holds files]
-    steps:                      # 3 to 8, one idea each (more than 8 is a load error)
+    steps:                      # 3 to 8, one idea each (more than 8 is a load error; small parts don't count)
       - title: Where am I?
         say: |                  # Markdown, a few short sentences: why are we doing this?
           ...
@@ -95,6 +95,8 @@ lessons:
           choices: [a, b, c]
           answer: 0
           why: ...
+        then:                   # the next small parts of this step, each a whole step of its own (title, say, run, parts, see).
+          - title: ...          # One new thing per part. test-taught.py fails on a command that does too much at once.
         lab: k8s                # optional, defaults to the module's lab (only used by check)
     remember:
       - '`pwd` = where am I?'

@@ -40,7 +40,10 @@ pages), **Do** (a lab the server checks), **Prove** (a quiz). `linux1/02-files.m
   mistake looks like. Add a **Try it yourself** with the answer. `linux1/02-files.md` is the one to copy. Modules in `DEEP` in
   `test-taught.py` are held to this. Say what a word means even when a later module explains it in full.
 - A lab, quiz, homework or exam only needs what a step or a page showed before. `test-taught.py` checks that.
-- At most 8 steps. Give a video a start and an end if only a part is about the lesson.
+- **One new thing at a time.** A step with more than one thing to do is cut into small parts: start the next part with `@then Its title`,
+  followed by its own text, `@run`, parts and `@see`. The page says "Step 2 of 6 · part 1 of 3". A command joins at most two things,
+  has at most two pipes and at most three pieces that are new. `test-taught.py` fails on anything bigger. Parts run in the same terminal.
+- At most 8 steps (small parts don't count). Give a video a start and an end if only a part is about the lesson.
 - Each lab task has a `@check` that fails before the work and says what's missing, and a `@solve` for the tests.
 - Labs get less help over the years: steps, then hints, then only the goal, then several faults at once.
 

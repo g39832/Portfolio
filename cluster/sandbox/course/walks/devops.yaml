@@ -71,14 +71,21 @@ lessons:
     - title: The surprise
       say: You'd think fast teams break more. They don't. The best teams are fast **and** safe, because small changes are easier to check and easier to undo.
     - title: Look at some deploys
-      say: Here's a list of deploys from a made-up team.
-      run: column -s, -t < $SANDBOX/data/deploys.csv | head -10
+      say: Here's a list of deploys from a made-up team. First see it as it is.
+      run: head -3 $SANDBOX/data/deploys.csv
       parts:
-      - ['column -s, -t', line the columns up neatly]
-      - [head -10, only the first 10 lines]
-      - [<, read this file and give it to the command on the left]
-      - [$SANDBOX/data/deploys.csv, 'the file. `$SANDBOX` is a name this lab fills in for you: the folder where the course keeps its practice files']
-      see: One line for each deploy. The `result` column says if it went well or failed.
+      - [head -3, only the first 3 lines]
+      - ['$SANDBOX/data/deploys.csv', 'the file. `$SANDBOX` is a name this lab fills in for you: the folder where the course keeps its practice files']
+      see: Words with commas between them. It's hard to read.
+      then:
+      - title: Line it up
+        say: '`column` makes neat columns out of it.'
+        run: column -s, -t < $SANDBOX/data/deploys.csv | head -10
+        parts:
+        - ['column -s, -t', line the columns up neatly]
+        - ['<', read this file and give it to the command on the left]
+        - [head -10, only the first 10 lines]
+        see: One line for each deploy. The `result` column says if it went well or failed.
     - title: Count the failures
       say: How many went wrong?
       run: grep -c ',failed,' $SANDBOX/data/deploys.csv

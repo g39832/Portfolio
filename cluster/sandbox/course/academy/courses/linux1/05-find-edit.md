@@ -38,27 +38,27 @@ A file is only shown if it passes all your tests.
 **Try it yourself:** list all the folders in `/srv/class`. (It's `find /srv/class -type d`.)
 
 @step By size and age
-Two questions come up at work all the time. "The disk is full. What's so big?" And: "It worked this morning. **What was changed?**"
-
-`-size` asks for the size. `-mmin` asks how many **min**utes ago the file was changed, and `-mtime` does the same with days.
-
-The sign in front of the number is what matters:
+Two questions come up at work all the time. The first: "The disk is full. What's so big?" `-size` asks for the size. The sign in front of the number is what matters:
 
 - `+` means **more** than
 - `-` means **less** than
 - no sign means exactly, which you rarely want
 
-So `-size +2M` is "larger than 2 megabytes", and `-mmin -600` is "changed less than 600 minutes ago", so within the last ten hours.
-@run find /usr/bin -type f -size +2M | head -5; echo ---; sudo find /etc -type f -mmin -600 | head -5
+@run find /usr/bin -type f -size +2M | head -5
 find /usr/bin -type f :: go through the folder with the programs, and only look at files
 -size +2M :: larger than 2 megabytes
-sudo find /etc :: go through the system's settings. Some folders there are closed to you, so do it as root
--mmin -600 :: changed in the last 600 minutes
 | head -5 :: only the first five
 @see
-Some large programs. Below the dashes, settings files that were changed in the last ten hours.
+Some large programs.
+@then By age
+The second question: "It worked this morning. **What was changed?**" `-mmin` asks how many **min**utes ago a file was changed, and `-mtime` does the same with days. So `-mmin -600` is "changed less than 600 minutes ago".
+@run sudo find /etc -type f -mmin -600 | head -5
+sudo find /etc :: go through the system's settings. Some folders there are closed to you, so do it as root
+-mmin -600 :: changed in the last 600 minutes
+@see
+Settings files that were changed in the last ten hours.
 
-Remember the second one. When something "suddenly" stops working, somebody usually changed something. This command shows you what. In the lab you'll hunt for such a file.
+Remember this one. When something "suddenly" stops working, somebody usually changed something. This command shows you what. In the lab you'll hunt for such a file.
 @ask What does `-mtime +30` mean?
 * Changed more than 30 days ago
 - Changed in the last 30 days
@@ -84,56 +84,97 @@ One line for each year: first the file, then its line with the total.
 If you forget the `+`, you get `missing argument to -exec`. It means that `find` is still waiting for the end of your command.
 
 @step Names with spaces
-There's another way to use what was found: send the names through a pipe. But you know from the pipes lesson that commands like `ls` or `rm` don't look at what comes through a pipe. They want their names as **arguments**, behind the command. `xargs` is the translator between them: it reads names from the pipe, and writes them behind a command.
-
-There's one danger. By default `xargs` splits at every space. So a file called `new list.txt` becomes two names, `new` and `list.txt`. With `ls` that's only annoying. With `rm` it could delete the wrong file.
-
-The cure is to end each name with a sign that can never be in a name. That's the **null byte**, an invisible character with the value 0. `-print0` writes it, and `xargs -0` expects it. Use them together, always.
-@run mkdir -p ~/work/find/party && cd ~/work/find/party && touch "my song.mp3" "new list.txt" plain.txt && find . -name '*.txt' -print0 | xargs -0 ls -l
+First a folder to practise in.
+@run mkdir -p ~/work/find/party && cd ~/work/find/party
 mkdir -p ~/work/find/party && cd ~/work/find/party :: make a folder to practise in, and go there
+@see
+Your prompt ends in `~/work/find/party$`.
+@then Make awkward files
+Two of these names have a space in them.
+@run touch "my song.mp3" "new list.txt" plain.txt
 touch "my song.mp3" "new list.txt" plain.txt :: make three empty files. Two of them have a space in their name
+@see
+Nothing. The files are made.
+@then Hand the names on
+You can send the names that `find` found through a pipe. But commands like `ls` or `rm` don't look at what comes through a pipe. They want names **behind** the command. `xargs` is the translator: it reads names from the pipe, and writes them behind a command.
+@run find . -name '*.txt' | xargs ls -l
 find . -name '*.txt' :: start in this folder (the dot), and find the .txt files
+xargs ls -l :: run ls -l, with the names behind it
+@flags fails
+@see
+`plain.txt` is there. But `ls` complains that there's no `./new` and no `list.txt`. `xargs` splits at every space, so one name became two. With `ls` that's only annoying. With `rm` it could delete the wrong file.
+@then The cure
+End each name with a sign that can never be in a name. That's the **null byte**, an invisible character with the value 0. `-print0` writes it, and `xargs -0` expects it. Use them together, always.
+@run find . -name '*.txt' -print0 | xargs -0 ls -l
 -print0 :: end each name with a null byte
 xargs -0 ls -l :: split only at null bytes, and run ls -l with the names
 @see
 Two files, and `new list.txt` is in one piece.
 
-**Try it yourself:** run it again without `-print0` and without the `-0`. Now `ls` complains that there's no `./new` and no `list.txt`.
-
 @step Look, then remove
-`find` can also delete. You write `-delete` at the end, and everything that passed the tests is gone. There's no question, and no bin to get it back from.
-
-So make this your habit, without any exception:
-
-1. Write the command with `-print` at the end. It only shows the names.
-2. Read the list. Is there anything in it that you want to keep?
-3. Press the Up arrow, and replace `-print` with `-delete`.
-
-The order matters too. `find` works from left to right. If `-delete` comes before the tests, it deletes first and asks later.
-@run cd ~/work/find/party && touch "old one.tmp" b.tmp && find . -type f -name '*.tmp' -print; echo ---; find . -type f -name '*.tmp' -delete; ls
+`find` can also delete. There's no question, and no bin to get it back from. First make two files that we can throw away.
+@run cd ~/work/find/party && touch "old one.tmp" b.tmp
+cd ~/work/find/party :: go to your practice folder
 touch "old one.tmp" b.tmp :: make two files that we can throw away
+@see
+Nothing. The files are made.
+@then Look first
+Write the command with `-print` at the end. It only shows the names. Read the list. Is there anything in it that you want to keep?
+@run find . -type f -name '*.tmp' -print
 find . -type f -name '*.tmp' :: find files in this folder whose names end in .tmp
 -print :: only show them
+@see
+The two `.tmp` files, and nothing else.
+@then Then delete
+Press the Up arrow, and replace `-print` with `-delete`.
+
+The order matters too. `find` works from left to right. If `-delete` comes before the tests, it deletes first and asks later.
+
+@run find . -type f -name '*.tmp' -delete
+find . -type f -name '*.tmp' :: the same files you just looked at
 -delete :: remove them. It's always the last word
+@see
+Nothing. They're gone.
+@then Check
+Are the others still there?
+@run ls
 ls :: what's left?
 @see
-The two `.tmp` files. Below the dashes, the folder without them. The other three files are still there.
+The folder without the `.tmp` files. The other three are still there.
 
 Spaces in names are no problem here, because `find` deletes the files itself and no name has to travel through a pipe.
 
 @step Newer than another file, with a word in it
-"The last ten hours" isn't always exact enough. Sometimes you know one file that was made at just the right moment. Then you can ask: what's **newer than this file**? The test is called `-newer`.
-
-And you can put it together with what you learned two steps ago. First find the new files, and then look which of them have a certain word in them. `grep -l` prints only the names of such files.
-
-Here you build a small example: first a file called `start`, which marks the moment. A second later there are two new files, and one of them mentions a port.
-@run cd ~/work/find/party && touch start && sleep 1 && echo "port 80" > web.conf && echo "nothing" > notes.conf && find . -type f -newer start; echo ---; find . -type f -newer start -exec grep -l port {} +
+"The last ten hours" isn't always exact enough. Sometimes you know one file that was made at just the right moment. Then you can ask: what's **newer than this file**? Make a file that marks the moment.
+@run cd ~/work/find/party && touch start
+cd ~/work/find/party :: go to your practice folder
 touch start :: make the file that marks the moment
-sleep 1 :: wait one second, so that the next files are really newer
+@see
+Nothing. The moment is marked.
+@then A file that came later
+Now make a new one, with a word in it.
+@run echo "port 80" > web.conf
+echo "port 80" > web.conf :: a small settings file that mentions a port
+@see
+Nothing. The file is made.
+@then And one more
+This one doesn't mention a port.
+@run echo "nothing" > notes.conf
+echo "nothing" > notes.conf :: another new file
+@see
+Nothing again.
+@then What's newer?
+The test is called `-newer`.
+@run find . -type f -newer start
 find . -type f -newer start :: files that were changed after the file start
+@see
+`web.conf` and `notes.conf`.
+@then Which one has the word?
+Now put it together with what you learned two steps ago. From the new files, keep only those with a certain word in them. `grep -l` prints only the **names** of such files.
+@run find . -type f -newer start -exec grep -l port {} +
 -exec grep -l port {} + :: from those, show only the names of files that have port in them
 @see
-Two files, `web.conf` and `notes.conf`. Below the dashes only `./web.conf`.
+Only `./web.conf`.
 
 So you went from "all files" to "the new ones" to "the new one that mentions a port". That's how you narrow a search down. The last lab task is exactly this, in `/etc`.
 

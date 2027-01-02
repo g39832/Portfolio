@@ -53,30 +53,48 @@ lessons:
         why: It already has those files.
     - title: Put it back
       say: This is the part that counts.
-      run: restic -r ~/walk-repo restore latest --target ~/walk-restore && diff -r ~/data ~/walk-restore$HOME/data && echo "IDENTICAL"
+      run: restic -r ~/walk-repo restore latest --target ~/walk-restore
       parts:
       - [restore latest, the newest one]
-      - [--target, put it in this folder]
-      - [diff -r, 'are the two folders the same?']
-      see: '`IDENTICAL`. Now you know it works.'
-      check: test -d ~/walk-restore
-      ask:
-        q: When can you trust a backup?
-        choices:
-        - When you've put it back once
-        - When it's big
-        - When it's new
-        answer: 0
-        why: Until then you're hoping.
+      - ['--target', put it in this folder]
+      see: A few lines that say it was restored.
+      then:
+      - title: Is it the same?
+        say: Compare it with the real one.
+        run: diff -r ~/data ~/walk-restore$HOME/data && echo "IDENTICAL"
+        parts:
+        - [diff -r, 'are the two folders the same?']
+        - ['&& echo "IDENTICAL"', 'if there''s no difference, say so']
+        see: '`IDENTICAL`. Now you know it works.'
+        check: test -d ~/walk-restore
+        ask:
+          q: When can you trust a backup?
+          choices:
+          - When you've put it back once
+          - When it's big
+          - When it's new
+          answer: 0
+          why: Until then you're hoping.
     - title: Which ones do I have?
-      say: Every backup is a **snapshot**. You can list them, look inside one, and throw old ones away.
-      run: restic -r ~/walk-repo snapshots; restic -r ~/walk-repo ls latest | head -5; restic -r ~/walk-repo forget --keep-last 1 --prune | tail -2
+      say: Every backup is a **snapshot**. List them.
+      run: restic -r ~/walk-repo snapshots
       parts:
       - [snapshots, list all the backups]
-      - [ls latest, 'which files are in the newest one?']
-      - [forget --keep-last 1, 'only keep the last one, and forget the others']
-      - [--prune, and really delete what nobody needs anymore]
-      see: First two snapshots, then a list of files. Without `--prune` the list gets shorter, but the disk stays just as full.
+      see: Two snapshots, each with a date.
+      then:
+      - title: Look inside one
+        say: Without putting anything back.
+        run: restic -r ~/walk-repo ls latest
+        parts:
+        - [ls latest, 'which files are in the newest one?']
+        see: A list of files.
+      - title: Throw old ones away
+        say: You can't keep every backup forever.
+        run: restic -r ~/walk-repo forget --keep-last 1 --prune
+        parts:
+        - [forget --keep-last 1, 'only keep the last one, and forget the others']
+        - ['--prune', and really delete what nobody needs anymore]
+        see: It tells you what it keeps and what it removes. Without `--prune` the list gets shorter, but the disk stays just as full.
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: rm -rf ~/walk-repo ~/walk-restore
@@ -96,20 +114,27 @@ lessons:
     - title: What goes wrong
       say: A database is always writing. Copy the file at the wrong moment and you get half of a change. It looks fine, until you need it.
     - title: Ask for a copy
-      say: SQLite has its own command for this. It waits for a safe moment.
-      run: ls ~/data/*.db && sqlite3 ~/data/app.db ".backup $HOME/walk-copy.db" && ls -l ~/walk-copy.db
+      say: SQLite has its own command for a safe copy. It waits for a good moment.
+      run: sqlite3 ~/data/app.db ".backup $HOME/walk-copy.db"
       parts:
-      - [sqlite3 ... ".backup FILE", make me a proper copy]
-      see: Two files, the same size.
-      check: test -s ~/walk-copy.db
-      ask:
-        q: Why not just use `cp`?
-        choices:
-        - You could copy it halfway through a change
-        - cp is too slow
-        - cp costs money
-        answer: 0
-        why: The database knows when it's safe.
+      - ['sqlite3 ... ".backup FILE"', make me a proper copy]
+      see: Nothing, so it worked.
+      then:
+      - title: Compare
+        say: Look at the sizes of both.
+        run: ls -l ~/data/app.db ~/walk-copy.db
+        parts:
+        - [ls -l, 'show the details, with the size']
+        see: Two files, the same size.
+        check: test -s ~/walk-copy.db
+        ask:
+          q: Why not just use `cp`?
+          choices:
+          - You could copy it halfway through a change
+          - cp is too slow
+          - cp costs money
+          answer: 0
+          why: The database knows when it's safe.
     - title: Is it in one piece?
       say: Never trust a copy you haven't checked.
       run: sqlite3 ~/walk-copy.db "PRAGMA integrity_check;"

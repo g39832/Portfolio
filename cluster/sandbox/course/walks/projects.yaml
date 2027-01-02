@@ -17,11 +17,19 @@ lessons:
     - title: What you need to know
       say: The first Docker lessons and the first Git lessons. If those feel shaky, do one again. That isn't cheating.
     - title: Look at the program first
-      say: You can't pack something you've never seen.
-      run: cd ~/checker && ls -a && head -20 checker.py
+      say: You can't pack something you've never seen. Go there, and look.
+      run: cd ~/checker && ls -a
       parts:
-      - [head -20, the first 20 lines]
-      see: A Python program, its tests, and a `.env`. The top of the program says which settings it wants.
+      - [cd ~/checker, go into the folder]
+      - [ls -a, 'list everything, hidden things too']
+      see: A Python program, its tests, and a `.env`.
+      then:
+      - title: Read the top
+        say: That's where a program says what it needs.
+        run: head -20 checker.py
+        parts:
+        - [head -20, the first 20 lines]
+        see: The settings that the program wants.
     - title: Do it in this order
       say: |-
         1. Make a Git repo, and put `.env` in `.gitignore` **before** the first save

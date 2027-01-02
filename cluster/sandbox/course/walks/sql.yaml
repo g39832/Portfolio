@@ -185,12 +185,19 @@ lessons:
     steps:
     - title: Work on a copy
       say: You're going to change and delete things. So make a copy first.
-      run: mkdir -p ~/walk && cp data/homelab.db walk/play.db && DB=walk/play.db db "SELECT COUNT(*) AS incidents FROM incidents"
+      run: mkdir -p ~/walk && cp data/homelab.db walk/play.db
       parts:
+      - [mkdir -p ~/walk, make a folder for it]
       - [cp, make a copy]
-      - [DB=walk/play.db, 'use the copy, not the real one']
-      see: '`7`. We''ll only touch the copy.'
-      check: test -f ~/walk/play.db
+      see: Nothing, so it worked.
+      then:
+      - title: Use the copy
+        say: '`DB=` in front says which database you mean.'
+        run: DB=walk/play.db db "SELECT COUNT(*) AS incidents FROM incidents"
+        parts:
+        - [DB=walk/play.db, 'use the copy, not the real one']
+        see: '`7`. We''ll only touch the copy.'
+        check: test -f ~/walk/play.db
     - title: Add
       say: Put a new computer in the table, and look.
       run: DB=walk/play.db db "INSERT INTO nodes (name, arch, ram_gb) VALUES ('nas', 'amd64', 8)" "SELECT * FROM nodes"
@@ -247,12 +254,33 @@ lessons:
     - [primary key, 'the column that tells rows apart, usually `id`']
     steps:
     - title: No rules, big mess
-      say: First a table without any rules. Watch what it accepts.
-      run: mkdir -p ~/walk && rm -f walk/t.db && DB=walk/t.db db "CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT)" "INSERT INTO users (email) VALUES ('a@example.org'), ('a@example.org'), (NULL)" "SELECT * FROM users"
+      say: First a table without any rules. Start with an empty database.
+      run: mkdir -p ~/walk && rm -f walk/t.db
       parts:
-      - [CREATE TABLE users (...), make a table with these columns]
-      see: The same person twice, and one without an email. The table took it all.
-      check: test -f ~/walk/t.db
+      - [mkdir -p ~/walk, make a folder for it]
+      - [rm -f walk/t.db, 'remove an old one, if there is one']
+      see: Nothing.
+      then:
+      - title: Make the table
+        say: 'Two columns: a number, and an email address.'
+        run: DB=walk/t.db db "CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT)"
+        parts:
+        - [CREATE TABLE users (...), make a table with these columns]
+        see: Nothing. The table is there.
+      - title: Put a mess in it
+        say: Twice the same person, and once nobody at all.
+        run: DB=walk/t.db db "INSERT INTO users (email) VALUES ('a@example.org'), ('a@example.org'), (NULL)"
+        parts:
+        - [INSERT INTO users (email) VALUES, add rows with these emails]
+        - ['NULL', 'nothing, an empty spot']
+        see: Nothing. No complaints.
+      - title: What did it accept?
+        say: Look at the whole table.
+        run: DB=walk/t.db db "SELECT * FROM users"
+        parts:
+        - ['SELECT * FROM users', show everything]
+        see: The same person twice, and one without an email. The table took it all.
+        check: test -f ~/walk/t.db
     - title: With rules
       say: The same table, but now you say what's allowed.
       run: DB=walk/t.db db "DROP TABLE users" "CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE)" "INSERT INTO users (email) VALUES ('a@example.org')" "SELECT * FROM users"
@@ -308,12 +336,19 @@ lessons:
     steps:
     - title: Work on a copy
       say: You'll change something, so take a copy again.
-      run: mkdir -p ~/walk && cp data/homelab.db walk/play.db && ls -lh walk
+      run: mkdir -p ~/walk && cp data/homelab.db walk/play.db
       parts:
+      - [mkdir -p ~/walk, make a folder for it]
       - [cp, copy]
-      - [ls -lh, 'show the file, with its size']
-      see: One file, `play.db`. That's your copy.
-      check: test -f ~/walk/play.db
+      see: Nothing, so it worked.
+      then:
+      - title: Look
+        say: Is it there?
+        run: ls -lh walk
+        parts:
+        - [ls -lh, 'show the file, with its size']
+        see: One file, `play.db`. That's your copy.
+        check: test -f ~/walk/play.db
     - title: How would you do it?
       say: You can ask the database what its plan is.
       run: DB=walk/play.db db "EXPLAIN QUERY PLAN SELECT * FROM requests WHERE path = '/login' AND status = 500"
@@ -357,16 +392,29 @@ lessons:
     - [role, a user inside the database]
     steps:
     - title: Start one
-      say: It's a container, so you don't have to install it. The last part waits until it's ready.
-      run: docker rm -f walk-pg >/dev/null 2>&1; docker run -d --name walk-pg -e POSTGRES_PASSWORD=practice -e POSTGRES_DB=homelab postgres:17-alpine; until docker exec walk-pg pg_isready -h 127.0.0.1; do sleep 1; done
+      say: Postgres runs in a container here, so you don't have to install it. Remove an old one first.
+      run: docker rm -f walk-pg
       parts:
-      - [-e POSTGRES_PASSWORD=practice, set the password]
-      - [-e POSTGRES_DB=homelab, make a first database]
-      - [pg_isready, 'are you ready yet?']
-      - [docker run -d --name walk-pg, 'start a container in the background, and call it walk-pg. More about that in the Docker topic']
-      - [until ...; do sleep 1; done, 'keep asking every second, until it says yes']
-      see: It ends with `accepting connections`.
-      check: docker exec walk-pg pg_isready -q -h 127.0.0.1
+      - [docker rm -f walk-pg, stop and remove the container walk-pg]
+      see: '`walk-pg`, or a message that there isn''t one. Both are fine.'
+      then:
+      - title: Start one
+        say: Give it a password, and a first database.
+        run: docker run -d --name walk-pg -e POSTGRES_PASSWORD=practice -e POSTGRES_DB=homelab postgres:17-alpine
+        parts:
+        - [docker run -d --name walk-pg, 'start a container in the background, and call it walk-pg. More about that in the Docker topic']
+        - ['-e POSTGRES_PASSWORD=practice', set the password]
+        - ['-e POSTGRES_DB=homelab', make a first database]
+        see: A long code. That's the container's ID.
+      - title: Wait until it's ready
+        say: It needs a few seconds. This keeps asking.
+        run: until docker exec walk-pg pg_isready -h 127.0.0.1; do sleep 1; done
+        parts:
+        - ['-h 127.0.0.1', 'knock at this address, the computer itself']
+        - [pg_isready, 'are you ready yet?']
+        - [until ...; do sleep 1; done, 'keep asking every second, until it says yes']
+        see: It ends with `accepting connections`.
+        check: docker exec walk-pg pg_isready -q -h 127.0.0.1
     - title: Say hello
       say: Log in to it, and ask which version it is.
       run: docker exec walk-pg psql -U postgres -d homelab -c "SELECT version()"
@@ -491,14 +539,27 @@ lessons:
       - [002_add_owner.sql, '`ALTER TABLE services ADD COLUMN owner` adds a column to a table that already exists']
       see: '`001` makes a table. `002` adds a column.'
     - title: Do step 1
-      say: Run the first file, and look at what's in the table.
-      run: mkdir -p ~/walk && rm -f walk/app.db && sqlite3 walk/app.db < migrate/migrations/001_create_services.sql && sqlite3 -box walk/app.db "SELECT * FROM services"
+      say: Start with no database at all.
+      run: mkdir -p ~/walk && rm -f walk/app.db
       parts:
-      - [< ...001_create_services.sql, feed this file to the database]
-      - [sqlite3 walk/app.db, 'the program behind `db`: open this database file. It''s made if it isn''t there']
-      - [sqlite3 -box, show the answer in a neat table]
-      see: Two rows, `web` and `blog`.
-      check: test -f ~/walk/app.db
+      - [mkdir -p ~/walk, make a folder for it]
+      - [rm -f walk/app.db, 'remove an old one, if there is one']
+      see: Nothing.
+      then:
+      - title: Run the first file
+        say: Feed it to the database.
+        run: sqlite3 walk/app.db < migrate/migrations/001_create_services.sql
+        parts:
+        - [sqlite3 walk/app.db, 'the program behind `db`: open this database file. It''s made if it isn''t there']
+        - ['< ...001_create_services.sql', feed this file to the database]
+        see: Nothing, so it worked.
+      - title: What did it do?
+        say: Look at what's in the table.
+        run: sqlite3 -box walk/app.db "SELECT * FROM services"
+        parts:
+        - [sqlite3 -box, show the answer in a neat table]
+        see: Two rows, `web` and `blog`.
+        check: test -f ~/walk/app.db
     - title: Do step 2
       say: '![The runner compares the files with its list and runs only the new ones.](img/sql-migrations.svg)'
       run: sqlite3 walk/app.db < migrate/migrations/002_add_owner.sql && sqlite3 -box walk/app.db "SELECT * FROM services"
@@ -538,21 +599,61 @@ lessons:
     - [restore, put it back]
     steps:
     - title: Something to protect
-      say: First you need a database with something in it.
-      run: docker rm -f walk-pg >/dev/null 2>&1; docker run -d --name walk-pg -e POSTGRES_PASSWORD=practice -e POSTGRES_DB=homelab postgres:17-alpine; until docker exec walk-pg pg_isready -q -h 127.0.0.1; do sleep 1; done; docker exec walk-pg psql -U postgres -d homelab -c "CREATE TABLE notes AS SELECT n AS id, 'note ' || n AS body FROM generate_series(1, 1000) n"
+      say: First you need a database with something in it. Remove an old one.
+      run: docker rm -f walk-pg
       parts:
-      - [docker run ... postgres, 'start Postgres, like last time']
-      - [the rest, make a table with a thousand notes]
-      see: A database with a thousand notes. (The line is long because it starts the server and fills it.)
-      check: docker exec walk-pg psql -U postgres -d homelab -tAc "SELECT count(*) FROM notes" | grep -q 1000
+      - [docker rm -f walk-pg, stop and remove the container walk-pg]
+      see: '`walk-pg`, or a message that there isn''t one. Both are fine.'
+      then:
+      - title: Start Postgres
+        say: The same as last time.
+        run: docker run -d --name walk-pg -e POSTGRES_PASSWORD=practice -e POSTGRES_DB=homelab postgres:17-alpine
+        parts:
+        - [docker run ... postgres, 'start Postgres, like last time']
+        see: A long code.
+      - title: Wait until it's ready
+        say: Keep asking until it says yes.
+        run: until docker exec walk-pg pg_isready -q -h 127.0.0.1; do sleep 1; done
+        parts:
+        - [until ...; do sleep 1; done, ask every second]
+        - ['-q', quietly]
+        see: Nothing for a few seconds, and then you can type again.
+      - title: Fill it
+        say: 'Something worth protecting: a thousand notes.'
+        run: docker exec walk-pg psql -U postgres -d homelab -c "CREATE TABLE notes AS SELECT n AS id, 'note ' || n AS body FROM generate_series(1, 1000) n"
+        parts:
+        - [docker exec walk-pg psql, run psql inside the container]
+        - [CREATE TABLE notes AS SELECT ..., make a table out of the answer to a question]
+        - ['generate_series(1, 1000)', 'the numbers 1 to 1000, so a thousand rows']
+        see: '`SELECT 1000`. A thousand notes.'
+        check: docker exec walk-pg psql -U postgres -d homelab -tAc "SELECT count(*) FROM notes" | grep -q 1000
     - title: Make a backup
-      say: One command writes the whole database into a file.
-      run: mkdir -p ~/walk && docker exec walk-pg pg_dump -U postgres homelab > walk/homelab.sql; ls -lh walk; grep -m1 -A3 'CREATE TABLE' walk/homelab.sql
+      say: First a folder for the backup.
+      run: mkdir -p ~/walk
       parts:
-      - [pg_dump, write the whole database as text]
-      - ['> walk/homelab.sql', into this file]
-      see: A file with ordinary SQL in it.
-      check: test -s ~/walk/homelab.sql
+      - [mkdir -p ~/walk, make the folder]
+      see: Nothing.
+      then:
+      - title: Make a backup
+        say: One command writes the whole database into a file.
+        run: docker exec walk-pg pg_dump -U postgres homelab > walk/homelab.sql
+        parts:
+        - [pg_dump, write the whole database as text]
+        - ['> walk/homelab.sql', into this file]
+        see: Nothing. It's all in the file.
+      - title: Is it there?
+        say: Look at the size. An empty backup is no backup.
+        run: ls -lh walk
+        parts:
+        - [ls -lh, 'show the files, with their size']
+        see: '`homelab.sql`, and it isn''t empty.'
+      - title: Look inside
+        say: It's ordinary text, so you can read it.
+        run: grep -m1 -A3 'CREATE TABLE' walk/homelab.sql
+        parts:
+        - [grep -m1 -A3, 'show the first match, and the 3 lines after it']
+        see: Ordinary SQL, that makes the table again.
+        check: test -s ~/walk/homelab.sql
     - title: Disaster
       say: Now the bad day. Somebody deletes the table.
       run: docker exec walk-pg psql -U postgres -d homelab -c "DROP TABLE notes" -c "SELECT count(*) FROM notes"
@@ -560,28 +661,47 @@ lessons:
       - [DROP TABLE notes, throw the table away]
       see: It's gone.
     - title: Put it back
-      say: Put it in a **new** database, so you can check it first.
-      run: docker exec walk-pg createdb -U postgres restore_test; docker exec -i walk-pg psql -q -U postgres -d restore_test < walk/homelab.sql; docker exec walk-pg psql -U postgres -d restore_test -c "SELECT count(*) FROM notes"
+      say: Put it in a **new** database, so you can check it first. Make an empty one.
+      run: docker exec walk-pg createdb -U postgres restore_test
       parts:
       - [createdb restore_test, make an empty database]
-      - [< walk/homelab.sql, feed the backup into it]
-      see: '`1000`. They''re all there. Now you **know** your backup works.'
-      check: docker exec walk-pg psql -U postgres -d restore_test -tAc "SELECT count(*) FROM notes" | grep -q 1000
-      ask:
-        q: When do you know that a backup works?
-        choices:
-        - When you've put it back and checked
-        - When the file exists
-        - When it's big
-        answer: 0
-        why: A file can be there and still be broken.
+      see: Nothing, so it worked.
+      then:
+      - title: Feed the backup into it
+        say: 'The arrow points the other way now: from the file to the command.'
+        run: docker exec -i walk-pg psql -q -U postgres -d restore_test < walk/homelab.sql
+        parts:
+        - ['< walk/homelab.sql', feed the backup into it]
+        - ['-i', let the container read what you feed it]
+        see: Nothing, or a few short lines.
+      - title: Count
+        say: Are they all there?
+        run: docker exec walk-pg psql -U postgres -d restore_test -c "SELECT count(*) FROM notes"
+        parts:
+        - ['SELECT count(*) FROM notes', 'how many notes are there?']
+        see: '`1000`. They''re all there. Now you **know** your backup works.'
+        check: docker exec walk-pg psql -U postgres -d restore_test -tAc "SELECT count(*) FROM notes" | grep -q 1000
+        ask:
+          q: When do you know that a backup works?
+          choices:
+          - When you've put it back and checked
+          - When the file exists
+          - When it's big
+          answer: 0
+          why: A file can be there and still be broken.
     - title: Clean up
-      say: Put things back the way they were. Always tidy up after practice.
-      run: docker rm -f walk-pg; rm -r ~/walk; ls
+      say: Put things back the way they were. First the container.
+      run: docker rm -f walk-pg
       parts:
-      - [rm -r ~/walk, delete the practice files]
       - [docker rm -f walk-pg, stop the practice container and remove it]
-      - [ls, 'look: it''s gone']
+      see: '`walk-pg`.'
+      then:
+      - title: The files
+        say: And then the practice folder.
+        run: rm -r ~/walk
+        parts:
+        - [rm -r ~/walk, delete the practice files]
+        see: Nothing. It's gone.
     remember:
     - '`pg_dump` makes a backup.'
     - 'Test it: restore into a new database and count.'

@@ -124,14 +124,14 @@ lessons:
           - "Make the folder first: mkdir -p ~/start"
           - "nproc > ~/start/cpus.txt"
         check: "[ \"$(tr -d ' \\n' < start/cpus.txt)\" = \"$(nproc)\" ]"
-        solve: "mkdir -p ~/start && nproc > ~/start/cpus.txt"
+        solve: "mkdir -p ~/start\nnproc > ~/start/cpus.txt"
       - title: How full is the disk?
         text: |
           Run `df -h /` and save its output to `~/start/disk.txt`. Then look at the **Use%** column: is the disk more or less than half full?
         hints:
           - "df -h / > ~/start/disk.txt"
         check: "grep -q 'Use%' start/disk.txt && grep -q '%' start/disk.txt"
-        solve: "mkdir -p ~/start && df -h / > ~/start/disk.txt"
+        solve: "mkdir -p ~/start\ndf -h / > ~/start/disk.txt"
 
   - id: os
     title: 2. What an operating system does
@@ -229,14 +229,14 @@ lessons:
         hints:
           - "uname -r > ~/start/kernel.txt"
         check: "grep -qxF \"$(uname -r)\" start/kernel.txt"
-        solve: "mkdir -p ~/start && uname -r > ~/start/kernel.txt"
+        solve: "mkdir -p ~/start\nuname -r > ~/start/kernel.txt"
       - title: Your shell's PID
         text: |
           The special variable `$$` holds your shell's process ID. Save the lines of `ps` output for **bash** processes to `~/start/shells.txt` (hint: `ps | grep bash`).
         hints:
           - "ps | grep bash > ~/start/shells.txt"
         check: "grep -q 'bash' start/shells.txt && grep -qE '^ *[0-9]+ ' start/shells.txt"
-        solve: "mkdir -p ~/start && ps | grep bash > ~/start/shells.txt"
+        solve: "mkdir -p ~/start\nps | grep bash > ~/start/shells.txt"
 
   - id: servers
     title: 3. What a server is
@@ -454,7 +454,7 @@ lessons:
         hints:
           - "date --help > ~/start/date-help.txt"
         check: "head -1 start/date-help.txt | grep -q '^Usage: date'"
-        solve: "mkdir -p ~/start && date --help > ~/start/date-help.txt"
+        solve: "mkdir -p ~/start\ndate --help > ~/start/date-help.txt"
       - title: Catch an exit code
         learn: |
           You know both halves of this:
@@ -702,11 +702,11 @@ lessons:
           - "getent ahostsv4 localhost"
           - "getent ahostsv4 localhost | head -1 | awk '{print $1}' > ~/start/localhost.txt"
         check: "grep -qx '127.0.0.1' start/localhost.txt"
-        solve: "mkdir -p ~/start && echo 127.0.0.1 > ~/start/localhost.txt"
+        solve: "mkdir -p ~/start\necho 127.0.0.1 > ~/start/localhost.txt"
       - title: Ask a real web server
         text: |
           Send a request to `https://example.com` with `curl -sI` and save the response headers to `~/start/headers.txt`. The first line should show status 200.
         hints:
           - "curl -sI https://example.com > ~/start/headers.txt"
         check: "head -1 start/headers.txt | grep -q ' 200'"
-        solve: "mkdir -p ~/start && curl -sI https://example.com > ~/start/headers.txt"
+        solve: "mkdir -p ~/start\ncurl -sI https://example.com > ~/start/headers.txt"

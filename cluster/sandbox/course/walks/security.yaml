@@ -63,27 +63,60 @@ lessons:
     - [hash, the fingerprint of a file]
     steps:
     - title: Make a pair
-      say: The same as in the SSH lesson. One command, two files.
-      run: mkdir -p ~/walk-keys && ssh-keygen -t ed25519 -N "" -C walk -f ~/walk-keys/id_walk -q && ls -l ~/walk-keys
+      say: First a folder for practice keys.
+      run: mkdir -p ~/walk-keys
       parts:
-      - [ssh-keygen -t ed25519, make a modern key pair]
-      see: Two files. `.pub` is the padlock. When you don't choose a name, SSH calls them `id_ed25519` (the key) and `id_ed25519.pub` (the padlock).
-      check: test -f ~/walk-keys/id_walk.pub
-      ask:
-        q: Which one do you put on GitHub?
-        choices:
-        - The .pub one
-        - The other one
-        - Both
-        answer: 0
-        why: The padlock goes out.
+      - [mkdir -p, make the folder]
+      see: Nothing.
+      then:
+      - title: Make a pair
+        say: The same as in the SSH lesson. One command, two files.
+        run: ssh-keygen -t ed25519 -N "" -C walk -f ~/walk-keys/id_walk -q
+        parts:
+        - [ssh-keygen -t ed25519, make a modern key pair]
+        - ['-N ""', no extra password (fine for practice)]
+        - ['-f ~/walk-keys/id_walk', where to put it]
+        see: Nothing, because of the `-q`.
+      - title: Look at them
+        say: What did you get?
+        run: ls -l ~/walk-keys
+        parts:
+        - [ls -l, show the files]
+        see: Two files. `.pub` is the padlock. When you don't choose a name, SSH calls them `id_ed25519` (the key) and `id_ed25519.pub` (the padlock).
+        check: test -f ~/walk-keys/id_walk.pub
+        ask:
+          q: Which one do you put on GitHub?
+          choices:
+          - The .pub one
+          - The other one
+          - Both
+          answer: 0
+          why: The padlock goes out.
     - title: The fingerprint of a file
-      say: '![Encoding, hashing, encryption and signing are different things.](img/hash-vs-encrypt.svg)'
-      run: sha256sum ~/files/release.tar.gz; echo "a" > ~/walk-keys/t.txt; sha256sum ~/walk-keys/t.txt; echo "b" > ~/walk-keys/t.txt; sha256sum ~/walk-keys/t.txt
+      say: |-
+        ![Encoding, hashing, encryption and signing are different things.](img/hash-vs-encrypt.svg)
+      
+        Ask for the fingerprint of a file.
+      run: sha256sum ~/files/release.tar.gz
       parts:
       - [sha256sum, give me the fingerprint]
-      - ['"a", then "b"', a file that changes by one letter]
-      see: Three codes. One letter changed, and the whole fingerprint is different. This kind of fingerprint is called **SHA-256**. It only says that the file is the same as the one they measured. It doesn't say the file is safe.
+      see: A long code. This kind of fingerprint is called **SHA-256**.
+      then:
+      - title: A tiny file
+        say: Now one of your own, with one letter in it.
+        run: echo "a" > ~/walk-keys/t.txt; sha256sum ~/walk-keys/t.txt
+        parts:
+        - ['echo "a" > ~/walk-keys/t.txt', a file with the letter a]
+        see: Another code. Remember how it starts.
+      - title: Change one letter
+        say: The same file, with a b.
+        run: echo "b" > ~/walk-keys/t.txt; sha256sum ~/walk-keys/t.txt
+        parts:
+        - ['echo "b" > ~/walk-keys/t.txt', 'now it''s a b']
+        see: |-
+          A completely different code, although only one letter changed.
+      
+          It only says that the file is the same as the one they measured. It doesn't say the file is safe.
     - title: What's that good for?
       say: A website puts the fingerprint next to a download. You make one of your file too. The same? Then nobody changed it on the way.
       ask:

@@ -293,19 +293,22 @@ A **path** is the way to a file or folder, with a `/` between the parts. There a
 
 `/srv/class` starts with a `/`, so it counts from the top of the tree. That's an **absolute** path. It means the same place, wherever you are.
 
-`reports/2025` doesn't start with a `/`. So it counts from the folder you're in. That's a **relative** path. It's shorter to type, but it only works if you're in the right place.
-@run cd /srv/class && cd reports/2025 && pwd
+@run cd /srv/class
 cd /srv/class :: an absolute path: start at the top
+@see
+Your prompt ends in `/srv/class$`. This command works the same from anywhere.
+@then From here, go on
+`reports/2025` doesn't start with a `/`. So it counts from the folder you're in. That's a **relative** path. It's shorter to type, but it only works if you're in the right place.
+
+@run cd reports/2025
 cd reports/2025 :: a relative path: from here, go into reports, and then into 2025
 @see
-`/srv/class/reports/2025`. The shell joined the two: where you were, and then what you typed.
+Your prompt ends in `/srv/class/reports/2025$`. The shell joined the two: where you were, and then what you typed.
 
 **A common mistake:** writing `cd /reports/2025` here, with a `/` in front. That means "from the top of the tree", and there's no `reports` at the top. One character makes the difference.
 
 @step Go up and sideways
 You can go down into a folder by its name. To go **up**, to the folder that contains the one you're in, you write two dots: `..`. The folder above is called the **parent**.
-
-`..` is a part of a path like any other, so you can combine it. To get to a folder next door, go up one level and down again. Read `../2026` from left to right: up, then into `2026`. And `../../text` is up, up again, then into `text`.
 
 It helps to think of the tree:
 
@@ -316,13 +319,38 @@ It helps to think of the tree:
       2026
    text
 ```
-@run cd /srv/class/reports/2025 && cd ../2026 && pwd && ls ../../text
-cd ../2026 :: up to reports, then down into 2026
-ls ../../text :: from 2026: up to reports, up to class, then into text. List it, without going there
-@see
-`/srv/class/reports/2026`, and then `poem.txt` and `unix.txt`, which are in the folder `text`.
 
-You're still in `2026`. `ls` only looked at the other folder. Only `cd` moves you.
+Start in `2025`.
+@run cd /srv/class/reports/2025
+cd /srv/class/reports/2025 :: go to this folder, from the top of the tree
+@see
+Your prompt ends in `reports/2025$`.
+@then One level up
+Now go to the parent, which is `reports`.
+@run cd ..
+cd .. :: go to the folder above this one
+@see
+Your prompt ends in `reports$`. The `2025` is gone from it.
+@then Down into the one next door
+From here, `2026` is right below you.
+@run cd 2026
+cd 2026 :: go down into 2026
+@see
+Your prompt ends in `reports/2026$`. So you went up, and down again on the other side.
+@then Both in one go
+You can write those two moves as one path. Read `../2025` from left to right: up, then into `2025`.
+@run cd ../2025
+cd ../2025 :: up to reports, then down into 2025
+@see
+Your prompt ends in `reports/2025$` again.
+@then Look without going
+A path works with any command, and not only with `cd`. Read `../../text`: up, up again, then into `text`.
+@run ls ../../text
+ls ../../text :: list the folder text, without going there
+@see
+`poem.txt` and `unix.txt`.
+
+You're still in `2025`. `ls` only looked at the other folder. Only `cd` moves you.
 @ask You're in /srv/class/logs. Which path leads to /srv/class/data?
 * ../data
 - ./data
@@ -331,49 +359,70 @@ You're still in `2026`. `ls` only looked at the other folder. Only `cd` moves yo
 = Up one level to /srv/class, then into data.
 
 @step Two shortcuts
-Two trips are so common that they have a shortcut.
-
-The first is going home. Each person on a Linux system has a folder of their own, the **home folder**. Yours is `/home/student`. Type `cd` with nothing after it, and you're there. In a path you can write `~` for it, as in `~/work`.
-
-The second is going back. `cd -` takes you to the folder you were in before. It's like the back button in a browser, but it only remembers one step.
-@run cd /etc && cd && pwd && cd -
+Two trips are so common that they have a shortcut. First go somewhere else, so there's a way back.
+@run cd /etc
 cd /etc :: go to the settings folder
+@see
+Your prompt ends in `/etc$`.
+@then Go home
+Each person on a Linux system has a folder of their own, the **home folder**. Yours is `/home/student`. Type `cd` with nothing after it, and you're there.
+@run cd
 cd :: nothing after it, so: go home
-pwd :: where am I?
+@see
+Your prompt shows `~`. That's the short way to write your home folder. You can use it in paths too, as in `~/work`.
+@then Go back
+`cd -` takes you to the folder you were in before. It's like the back button in a browser, but it only remembers one step.
+@run cd -
 cd - :: go back to where I was before
 @see
-`/home/student`, and then `/etc`. The second line comes from `cd -`: it prints where it takes you, so that you're not surprised.
+`/etc`. It prints where it takes you, so that you're not surprised.
 
 **Try it yourself:** type `cd -` a few times in a row. You jump back and forth between the same two folders. That's handy when you compare settings in one place with logs in another.
 
 @step When the path is wrong
 You'll get paths wrong. Everybody does, every day. So it's worth learning what that looks like while nothing is at stake.
 
-The commands below contain a mistake on purpose. You're going home first, and then you ask for `reports`. But `reports` is in `/srv/class`, and not in your home folder.
-@run cd; ls reports; ls /srv/class/reports
+First go home.
+@run cd
 cd :: go to your home folder
-ls reports :: a relative path, so: look for reports in this folder. It isn't here
-ls /srv/class/reports :: an absolute path. It works from anywhere
 @see
-First an error: `ls: cannot access 'reports': No such file or directory`. Then the list: `2024`, `2025` and `2026`.
+Your prompt shows `~`.
+@then Ask for something that isn't here
+The folder `reports` is in `/srv/class`, and not in your home folder. Ask for it anyway.
+@run ls reports
+ls reports :: a relative path, so: look for reports in this folder. It isn't here
+@flags fails
+@see
+`ls: cannot access 'reports': No such file or directory`.
 
 Read an error in three parts. **Who** complains: `ls`. About **what**: `'reports'`. And **why**: there's no such file or directory. Nothing is broken, and nothing was changed.
+
+@then Now with the whole way
+Write the path from the top of the tree. Then it doesn't matter where you are.
+@run ls /srv/class/reports
+ls /srv/class/reports :: an absolute path. It works from anywhere
+@see
+`2024`, `2025` and `2026`.
 
 With this error, check three things: am I in the folder I think I'm in (`pwd`)? Is there a typing mistake? Did I use capitals correctly? Linux sees `Reports` and `reports` as two different names.
 
 @step Let the server clean up a path
-Paths with many dots get hard to read. You'll find them in settings files that other people wrote. `realpath` walks the path for you, and tells you where it ends up, as a clean absolute path.
-
-You'll also meet a single dot here: `.` means **this folder**. In the middle of a path it does nothing: `text/./poem.txt` is the same as `text/poem.txt`. It's useful when a command wants a folder from you and you mean the one you're in.
-@run cd /srv/class/logs && realpath ../text/./poem.txt && tail -1 ../text/poem.txt
+Paths with many dots get hard to read. You'll find them in settings files that other people wrote. `realpath` walks the path for you, and tells you where it ends up.
+@run cd /srv/class/logs && realpath ../text/poem.txt
 cd /srv/class/logs :: start in the folder logs
 realpath :: work out where this path leads, and print it from the top
-../text/./poem.txt :: up to class, into text, stay there (that's the dot), then the file poem.txt
-tail -1 :: print only the last line of the file
+../text/poem.txt :: up to class, into text, then the file poem.txt
 @see
-`/srv/class/text/poem.txt`, without any dots. Then the last line of the poem.
+`/srv/class/text/poem.txt`, without any dots.
 
 Check it by hand once. You were in `/srv/class/logs`. `..` takes you to `/srv/class`. Then `text`, and then the file. When you can do that in your head, you've understood paths.
+
+@then A single dot
+A single dot means **this folder**. In the middle of a path it does nothing. Try the same path with a dot in it.
+@run realpath ../text/./poem.txt
+../text/./poem.txt :: up to class, into text, stay there (that's the dot), then the file poem.txt
+@see
+The same answer. The dot is useful when a command wants a folder from you, and you mean the one you're in.
 
 @watch Z56Jmr9Z34Q :: The Missing Semester, lecture 1 (2020): navigation :: MIT :: 10:16-17:04
 The lecturer moves around the tree live, and shows how the shell finds programs.
@@ -559,13 +608,20 @@ If your keys seem to do nothing, you may have opened something by accident. Pres
 @step Only the start or the end
 A program adds new lines at the **end** of its log. So if something broke a minute ago, the reason is in the last lines, and the first ones are old news.
 
-`head` prints the start of a file, and `tail` prints the end. Without an option each one prints 10 lines. With `-n` and a number you choose how many.
-@run head -n 2 /srv/class/logs/app.log; echo ...; tail -n 3 /srv/class/logs/app.log
-head -n 2 :: the first 2 lines. n stands for number
-echo ... :: print three dots, only to keep the two parts apart on the screen
-tail -n 3 :: the last 3 lines
+`head` prints the start of a file. Without an option it prints 10 lines. With `-n` and a number you choose how many.
+@run head -n 2 /srv/class/logs/app.log
+head :: print the start of a file
+-n 2 :: only 2 lines. n stands for number
+/srv/class/logs/app.log :: the log you just read
 @see
-Two lines from just after midnight, the dots, and then three from about ten in the morning. So in two seconds you know which period this log covers.
+Two lines from just after midnight. That's where this log starts.
+@then The end
+`tail` is its twin. It prints the **end** of a file, and it has the same option.
+@run tail -n 3 /srv/class/logs/app.log
+tail :: print the end of a file
+-n 3 :: only 3 lines
+@see
+Three lines from about ten in the morning. So with two short commands you know which period this log covers.
 
 There's one more option that you'll use all the time: `tail -f` prints the end and then **keeps watching**. Each new line appears as soon as it's written. You start it, try the thing that's broken, and watch what the program says. Ctrl+C stops it.
 
@@ -607,17 +663,22 @@ How many do you keep? Count: from 10 up to and including 12 is three lines, and 
 @step Read a compressed file
 A text can be stored in less space by writing repeated parts only once. That's called **compressing**, and on Linux the usual tool for it is `gzip`. Old logs and manual pages are kept that way.
 
-The catch is that you can't read such a file directly. `cat` would show a mess of odd signs. `zcat` unpacks it while it prints, and leaves the file as it is.
-
-There's also a new sign here. You know `>`, which puts output **into** a file. `<` is the other direction: it takes a file and feeds its contents **to** a command.
-@run file /usr/share/man/man1/ls.1.gz; zcat < /usr/share/man/man1/ls.1.gz | head -5
+First ask what kind of file this is.
+@run file /usr/share/man/man1/ls.1.gz
 file :: what kind of file is this?
 /usr/share/man/man1/ls.1.gz :: the manual page of ls, as it's stored on the disk
+@see
+`gzip compressed data`. So you can't read it directly. `cat` would show a mess of odd signs.
+@then Unpack it while you read
+`zcat` unpacks a file while it prints, and leaves the file as it is.
+
+There's also a new sign here. You know `>`, which puts output **into** a file. `<` is the other direction: it takes a file and feeds its contents **to** a command.
+@run zcat < /usr/share/man/man1/ls.1.gz | head -5
 zcat :: unpack something that gzip compressed, and print it
 < :: give the contents of this file to the command
 | head -5 :: only the first 5 lines
 @see
-`gzip compressed data`, and then five readable lines such as `.SH NAME` and `ls \- list directory contents`. This is the text that `man ls` shows you. The signs with a dot in front tell it how to lay out the page.
+Five readable lines, such as `.SH NAME` and `ls \- list directory contents`. This is the text that `man ls` shows you. The signs with a dot in front tell it how to lay out the page.
 
 Why the `<`? When you give `zcat` a file's name, it insists that the name ends in `.gz`. With `<` it only gets the contents and never sees the name. So it works for any file. You'll need that in the lab.
 
@@ -765,42 +826,87 @@ dry run :: look at what a command would do, without doing it
 @step Make a place to work
 Until now you've looked at files. Now you'll change things, so first make a place where nothing matters: a folder called `kitchen`.
 
-`mkdir` makes a folder (*make directory*). Here you ask for a folder in a folder: `kitchen`, and inside it `drawer`. Normally that fails if `kitchen` isn't there yet. With `-p`, for *parents*, it makes everything that's missing on the way.
-
-`touch` makes an empty file. You won't need empty files often, but they're perfect for practice.
-@run mkdir -p ~/work/kitchen/drawer && cd ~/work/kitchen && touch fork spoon && ls -l
-mkdir -p :: make this folder, and the ones above it if they're missing. If it's there already, that's fine too
-cd ~/work/kitchen :: go there, so that you can use short names
-touch fork spoon :: make two empty files. One command can take several names
-ls -l :: look at the result
+`mkdir` makes a folder (*make directory*). The `-p` means that it's also fine if the folder is there already.
+@run mkdir -p ~/work/kitchen
+mkdir -p :: make this folder, and the ones above it if they're missing
+~/work/kitchen :: the new folder, in your folder work
+@see
+Nothing. On Linux, silence means that it worked. You only hear something when it didn't.
+@then Go into it
+You've made the folder, but you're not in it yet. Go there, so that you can use short names from now on.
+@run cd ~/work/kitchen
+cd ~/work/kitchen :: go into the folder kitchen
+@see
+Your prompt now ends in `~/work/kitchen$`.
+@then Make a folder in the folder
+You're in `kitchen` now. So a short name is enough, and the new folder lands right here.
+@run mkdir -p drawer
+mkdir -p drawer :: make the folder drawer, inside the folder you're in
+@see
+Nothing, so it worked.
+@then Make two empty files
+`touch` makes an empty file. You won't need empty files often, but they're perfect for practice. One command can take several names.
+@run touch fork spoon
+touch :: make an empty file
+fork spoon :: two names, so you get two files
+@see
+Nothing again.
+@then Look at the result
+Three silent commands. Now see what they did.
+@run ls -l
+ls -l :: the long list of the folder you're in
 @see
 Three lines. `drawer` starts with a `d`, so it's a folder. `fork` and `spoon` start with a `-`, and their size is `0`, because nothing is in them.
 
-Notice that `mkdir` and `touch` said nothing. On Linux, silence means that it worked. You only hear something when it didn't.
-
 @step Copy
-`cp` copies a file. It always needs at least two words: **what** to copy, and then **where to**. They're called the source and the target, and the target is always last.
+`cp` copies a file. It always needs two words: **what** to copy, and then **where to**. The target is always last.
 
-What happens depends on the target. Is it a folder? Then the copy goes inside, with the same name. Is it a name that doesn't exist yet? Then that's the name of the copy.
+Start with the simplest kind: a copy right next to the original, with a new name.
+@run cd ~/work/kitchen && cp fork fork-2
+cd ~/work/kitchen :: make sure you're in the kitchen
+cp fork fork-2 :: copy the file fork. The copy is called fork-2
+@see
+Nothing, so it worked.
+@then Copy into a folder
+Now the target is a folder. Then the copy goes **inside** it, and keeps its name.
 
 Write a `/` after the name of a folder. It isn't always needed, but it says clearly "I mean the folder", to the computer and to anybody who reads your command.
-@run cd ~/work/kitchen && cp fork drawer/ && cp fork fork-2 && ls . drawer
-cp fork drawer/ :: put a copy of fork into the folder drawer
-cp fork fork-2 :: make a copy next to it, called fork-2
-ls . drawer :: list two folders: this one (the dot), and drawer
+@run cp fork drawer/
+cp fork :: copy the file fork
+drawer/ :: into the folder drawer
+@see
+Nothing again.
+@then Look in both places
+How many forks are there now? `ls` can list two folders at once. Remember that a dot means "this folder".
+@run ls . drawer
+ls :: list
+. :: this folder
+drawer :: and the folder drawer
 @see
 Two lists, each with the folder's name above it. Under `.:` you see `drawer`, `fork`, `fork-2` and `spoon`. Under `drawer:` there's another `fork`.
 
-So now there are three forks. They're separate files. If you change one, the others stay as they are.
+So there are three forks. They're separate files. If you change one, the others stay as they are.
 
 @step Move is also rename
 Moving a file works like copying, but the original is gone afterwards: `mv`, then what, then where to.
 
-You may look for a command to rename a file. There isn't a simple one, because you don't need it. Giving a file a new name is the same as moving it to another name in the same folder. So `mv` does both.
-@run cd ~/work/kitchen && mv fork-2 big-fork && mv spoon drawer/ && ls . drawer
-mv fork-2 big-fork :: there's no folder called big-fork, so the file gets that as its new name
+Move the spoon into the drawer.
+@run cd ~/work/kitchen && mv spoon drawer/
+cd ~/work/kitchen :: make sure you're in the kitchen
 mv spoon drawer/ :: drawer is a folder, so the spoon moves into it
-ls . drawer :: look in both places
+@see
+Nothing, so it worked.
+@then Rename a file
+You may look for a command to rename a file. There isn't a simple one, because you don't need it. Giving a file a new name is the same as moving it to another name in the same folder. So `mv` does both.
+
+@run mv fork-2 big-fork
+mv fork-2 big-fork :: there's no folder called big-fork, so the file gets that as its new name
+@see
+Nothing again.
+@then Look in both places
+See what the two moves did.
+@run ls . drawer
+ls . drawer :: list this folder, and the drawer
 @see
 `fork-2` is gone from the first list, and `big-fork` is there. The `spoon` is now under `drawer:`.
 
@@ -814,14 +920,30 @@ If you run this a second time, you get `cannot stat 'fork-2': No such file or di
 @step See how something gets lost
 The answer to that last question is so important that you should see it happen once, with files that don't matter.
 
-You make two files with different contents. Then you move the second onto the name of the first. Think for a moment: what do you expect? Will it ask you? Will you have two files afterwards, or one? Then run it and watch for a warning.
-@run cd ~/work/kitchen && echo "my only copy" > plan.txt && echo "shopping" > list.txt && mv list.txt plan.txt && cat plan.txt
-echo "my only copy" > plan.txt :: make a file with something valuable in it
-echo "shopping" > list.txt :: make a second file
-mv list.txt plan.txt :: give the second one a name that's taken
+First a file with something valuable in it.
+@run cd ~/work/kitchen && echo "my only copy" > plan.txt
+cd ~/work/kitchen :: make sure you're in the kitchen
+echo "my only copy" > plan.txt :: make the file plan.txt with this text in it
+@see
+Nothing. The file is made.
+@then A second file
+Now another file, with other text.
+@run echo "shopping" > list.txt
+echo "shopping" > list.txt :: make the file list.txt
+@see
+Nothing. You now have two files.
+@then Move one onto the other
+Give the second file the name of the first. That name is taken. Think for a moment before you press Run: will it ask you? Will you have two files afterwards, or one?
+@run mv list.txt plan.txt
+mv list.txt plan.txt :: rename list.txt to plan.txt, a name that already exists
+@see
+Nothing. No question and no warning.
+@then What's left?
+Look into `plan.txt`. It used to say *my only copy*.
+@run cat plan.txt
 cat plan.txt :: what's in it now?
 @see
-`shopping`. The text *my only copy* is gone. There was no warning, and there's no undo.
+`shopping`. The text *my only copy* is gone, and there's no undo.
 
 Two options protect you. With `-i` (*interactive*) the command asks first: type `y` for yes or `n` for no. With `-n` (*no clobber*) it never replaces anything. Both work with `cp` and with `mv`.
 
@@ -830,26 +952,54 @@ Two options protect you. With `-i` (*interactive*) the command asks first: type 
 @step Remove, after a look
 `rm` removes a file (*remove*). There's no recycle bin on a server. What you remove is gone, and only a backup brings it back.
 
-So build one habit now: **look first, then remove.** Run `ls` with exactly the names you want to remove. Read the list. If it's right, press the Up arrow, and change `ls` into `rm`.
-
-To remove a folder you need `-r`, for *recursive*: the folder, everything in it, and everything in the folders inside it.
-@run cd ~/work/kitchen && ls -d drawer && rm -r drawer && ls
-ls -d drawer :: first a look. -d shows the folder itself: is this really the one?
-rm -r drawer :: remove the folder with everything in it
-ls :: what's left?
+So build one habit now: **look first, then remove.** Run `ls` with exactly the names you want to remove.
+@run cd ~/work/kitchen && ls -d drawer
+cd ~/work/kitchen :: make sure you're in the kitchen
+ls -d drawer :: the look. -d shows the folder itself, and not what's in it
 @see
-`drawer` from the look, and then the list without it.
+`drawer`. That's the one, and only that one.
+@then Now remove it
+To remove a folder you need `-r`, for *recursive*: the folder, everything in it, and everything in the folders inside it.
+@run rm -r drawer
+rm :: remove
+-r :: a folder, with everything in it
+drawer :: this one
+@see
+Nothing. There's no "are you sure?" either.
+@then Check
+Is it gone, and is the rest still there?
+@run ls
+ls :: list what's left
+@see
+The list, without `drawer`.
 
 You'll see people write `rm -rf` on the internet. The `f` means *force*: never ask, and don't show errors. Leave it off. The messages it hides are the ones that would have warned you.
 
 @step Several files, one folder
-You don't need one command for each file. Give `mv` or `cp` as many names as you like. The **last** word is the target, and it must be a folder, because several files can't all get one name.
-
-That's why the order matters. The command doesn't look at which name is a folder and guess what you meant. It always takes the last one as the place to go.
-@run cd ~/work/kitchen && mkdir -p table && touch plate-1 plate-2 cup && mv plate-1 plate-2 cup table/ && ls table
-mkdir -p table :: make the folder first
-touch plate-1 plate-2 cup :: make three empty files
-mv plate-1 plate-2 cup table/ :: move the three files into the last one, the folder
+You don't need one command for each file. To try that, first make a folder to put things in.
+@run cd ~/work/kitchen && mkdir -p table
+cd ~/work/kitchen :: make sure you're in the kitchen
+mkdir -p table :: make the folder table
+@see
+Nothing, so it worked.
+@then Three files
+Make three empty files with one command.
+@run touch plate-1 plate-2 cup
+touch plate-1 plate-2 cup :: three names, so three files
+@see
+Nothing again.
+@then Move them all at once
+Give `mv` or `cp` as many names as you like. The **last** word is the target, and it must be a folder, because several files can't all get one name.
+@run mv plate-1 plate-2 cup table/
+mv :: move
+plate-1 plate-2 cup :: these three files
+table/ :: into the last one, the folder
+@see
+Nothing. They moved.
+@then Look on the table
+Did all three arrive?
+@run ls table
+ls table :: list what's in the folder table
 @see
 `cup`, `plate-1` and `plate-2`. `ls` puts them in the order of the alphabet.
 
@@ -858,16 +1008,29 @@ If you forget the folder at the end, as in `mv plate-1 plate-2 cup`, you get `ta
 @step Copy a whole folder
 `cp` refuses to copy a folder, unless you add `-r` (*recursive*), which takes along everything inside.
 
-But there's a catch. Files carry facts with them: the date of the last change, and who may read them. With `-r` the copies get today's date, as if they were new. If you make a backup and want to know later which version is older, that's useless. With `-a`, for *archive*, the copies keep those facts.
-
-Make one copy of each kind, and compare.
-@run cd ~/work/kitchen && cp -r /srv/class/text new-dates && cp -a /srv/class/text old-dates && ls -l new-dates old-dates
+@run cd ~/work/kitchen && cp -r /srv/class/text new-dates
+cd ~/work/kitchen :: make sure you're in the kitchen
 cp -r :: copy a folder with everything in it
-cp -a :: the same, and keep the dates and permissions as they were
 /srv/class/text :: the source: a folder with two files
-new-dates, old-dates :: the two targets. They don't exist yet, so the copies get these names
+new-dates :: the target. It doesn't exist yet, so the copy gets this name
 @see
-The same two files, twice. Look at the column with the date. Under `new-dates:` it's the present moment. Under `old-dates:` it's the date of the originals.
+Nothing, so it worked.
+@then Copy it, and keep the dates
+Files carry facts with them: the date of the last change, and who may read them. With `-r` the copies get today's date, as if they were new.
+
+With `-a`, for *archive*, the copies keep those facts. Make a second copy that way.
+@run cp -a /srv/class/text old-dates
+cp -a :: copy the folder too, and keep the dates and permissions as they were
+old-dates :: the name of this copy
+@see
+Nothing again.
+@then Compare the dates
+Now put the two copies next to each other, and look at the column with the date.
+@run ls -l new-dates old-dates
+ls -l :: the long list
+new-dates old-dates :: of both folders
+@see
+The same two files, twice. Under `new-dates:` the date is the present moment. Under `old-dates:` it's the date of the originals.
 
 So use `-a` when you copy a folder to keep it safe. You'll need it in the lab.
 
@@ -876,18 +1039,34 @@ So use `-a` when you copy a folder to keep it safe. You'll need it in the lab.
 @step When they refuse
 Sometimes these commands say no. Beginners often read that as "I broke something". It's the opposite: the command noticed a problem and stopped **before** doing anything.
 
-The message tells you what to do, if you know how to read it. Here are two you'll meet in your first week. Both come from treating a folder as if it were a file.
-@run cd ~/work/kitchen && mkdir -p box; rm box; cp box box-2; ls -d box
-mkdir -p box :: make a folder
-rm box :: try to remove it like a file
-cp box box-2 :: try to copy it like a file
-ls -d box :: is it still there?
+Make a folder to try it with.
+@run cd ~/work/kitchen && mkdir -p box
+cd ~/work/kitchen :: make sure you're in the kitchen
+mkdir -p box :: make the folder box
 @see
-- `rm: cannot remove 'box': Is a directory`. It's a folder, and `rm` alone only removes files. This protects you. If you mean it, use `rm -r`.
-- `cp: -r not specified; omitting directory 'box'`. *Omitting* means "I'm leaving it out". Nothing was copied.
-- `box`. It's still there, unharmed.
+Nothing, so it worked.
+@then Try to remove it like a file
+Use `rm` without `-r`, as if `box` were a file. This goes wrong on purpose.
+@run rm box
+rm box :: remove box. But it's a folder
+@flags fails
+@see
+`rm: cannot remove 'box': Is a directory`. `rm` alone only removes files. This protects you. If you mean it, use `rm -r`.
+@then Try to copy it like a file
+The same mistake, with `cp`.
+@run cp box box-2
+cp box box-2 :: copy box. But it's a folder
+@flags fails
+@see
+`cp: -r not specified; omitting directory 'box'`. *Omitting* means "I'm leaving it out". Nothing was copied.
+@then Was anything broken?
+Two errors. Look whether the folder is still there.
+@run ls -d box
+ls -d box :: show the folder itself
+@see
+`box`. It's still there, unharmed.
 
-A third one you'll see soon is `Permission denied`. It means that the file belongs to somebody else. Don't fight it. Module 7 explains who may do what.
+A third message you'll see soon is `Permission denied`. It means that the file belongs to somebody else. Don't fight it. Module 7 explains who may do what.
 
 @watch Z56Jmr9Z34Q :: The Missing Semester, lecture 1 (2020): working with files :: MIT :: 22:14-26:58
 mv, cp, rm and mkdir in five minutes, with the common mistakes.
@@ -1049,52 +1228,97 @@ Looking at what a command would do, without doing it, is called a **dry run**. D
 @step One character, or a choice
 Sometimes the star is too generous. If you want `IMG_0001` to `IMG_0009` but not `IMG_0010`, you need something more exact.
 
-- `?` stands for **exactly one** character, whatever it is.
-- `[...]` also stands for one character, but it must be one of those between the brackets. `[01]` means "a 0 or a 1".
-@run cd /srv/class/photos && ls IMG_000?.jpg && ls IMG_00[01][12].jpg
+The sign `?` stands for **exactly one** character, whatever it is.
+@run cd /srv/class/photos && ls IMG_000?.jpg
+cd /srv/class/photos :: go to the folder with the photos
 IMG_000?.jpg :: IMG_000, then one character, then .jpg
+@see
+`IMG_0001.jpg` to `IMG_0009.jpg`. `IMG_0010.jpg` isn't there, because it starts with IMG_00**1** and not IMG_000.
+@then A choice
+Square brackets also stand for one character, but it must be one of those between them. `[12]` means "a 1 or a 2".
+@run ls IMG_000[12].jpg
+IMG_000[12].jpg :: IMG_000, then a 1 or a 2, then .jpg
+@see
+Two names: `IMG_0001.jpg` and `IMG_0002.jpg`.
+@then Two choices
+You can use the brackets twice. Before you press Run, say which names you expect.
+@run ls IMG_00[01][12].jpg
 IMG_00[01][12].jpg :: IMG_00, then a 0 or a 1, then a 1 or a 2, then .jpg
 @see
-First `IMG_0001.jpg` to `IMG_0009.jpg`. `IMG_0010.jpg` isn't there, because it starts with IMG_00**1** and not IMG_000.
-
-Then four names: 0001, 0002, 0011 and 0012. Check them against the pattern: third digit 0 or 1, and last digit 1 or 2. Two choices times two choices makes four.
+Four names: 0001, 0002, 0011 and 0012. Two choices times two choices makes four.
 
 You can also give a range: `[0-9]` is any digit, and `[a-z]` is any small letter.
 
 @step When nothing fits
-What does the shell do if no name fits your pattern? It can't fill anything in. So it leaves the pattern as you typed it, star and all, and passes that on.
-
-That leads to an error that looks strange until you know this. Below, the first pattern fits nothing, and the second one does.
-@run cd /srv/class/text && ls *.pdf; ls *.txt
-*.pdf :: no file here ends in .pdf
-*.txt :: two files do
+What does the shell do if no name fits your pattern? First see one that does fit.
+@run cd /srv/class/text && ls *.txt
+cd /srv/class/text :: go to this folder
+*.txt :: every name that ends in .txt
 @see
-`ls: cannot access '*.pdf': No such file or directory`, and then `poem.txt` and `unix.txt`.
+`poem.txt` and `unix.txt`.
+@then Now one that fits nothing
+There are no `.pdf` files here. So the shell can't fill anything in. It leaves the pattern as you typed it, star and all, and passes that on.
+@run ls *.pdf
+*.pdf :: no file here ends in .pdf
+@flags fails
+@see
+`ls: cannot access '*.pdf': No such file or directory`.
 
 Read the error again. `ls` is looking for a file whose name is really `*.pdf`, with a star in it. When you see a star in an error message, the meaning is always the same: **nothing fitted**. Check that you're in the right folder, and that the ending is right.
 
 @step Quotes switch it off
-Sometimes the shell should keep its hands off your star. Put the word in quotes, and the shell passes it on exactly as it is.
-
-When do you need that? When the star is meant for the **command**, and not for the shell. Some programs, such as `find` in module 5, do their own searching and want to get the pattern itself.
-@run cd /srv/class/text && echo *.txt && echo "*.txt"
+Sometimes the shell should keep its hands off your star. First see again what it normally does.
+@run cd /srv/class/text && echo *.txt
+cd /srv/class/text :: go to this folder
 echo *.txt :: no quotes. The shell fills in the names
+@see
+`poem.txt unix.txt`. The star is gone. `echo` only got the names.
+@then The same, in quotes
+Put the word in quotes, and the shell passes it on exactly as it is.
+@run echo "*.txt"
 echo "*.txt" :: in quotes. The shell leaves it alone
 @see
-`poem.txt unix.txt`, and then `*.txt`.
+`*.txt`, with the star.
 
 You used quotes before, for a name with a space in it. It's the same rule: quotes tell the shell "this is one word, leave it as it is".
+
+When do you need that? When the star is meant for the **command**, and not for the shell. Some programs, such as `find` in module 5, do their own searching and want to get the pattern itself.
 
 @step Make a list of words
 The signs until now **find** names that exist. Braces `{...}` are different. They **write out** words, and it doesn't matter whether such files exist. So they're made for creating things.
 
-Give a list with commas and no spaces, and you get one word for each. `site/{css,js,img}` becomes `site/css site/js site/img`. With two dots you get a series: `{1..5}` is 1, 2, 3, 4, 5.
-@run mkdir -p ~/work/globs && cd ~/work/globs && mkdir -p site/{css,js,img} && touch site/page-{1..5}.html && ls site
-mkdir -p site/{css,js,img} :: becomes three words, so mkdir makes three folders
-touch site/page-{1..5}.html :: becomes five words, so touch makes five empty files
-ls site :: look at the result
+First a folder to work in.
+@run mkdir -p ~/work/globs && cd ~/work/globs
+mkdir -p ~/work/globs :: make the folder
+cd ~/work/globs :: and go into it
 @see
-Three folders and five pages. You typed two short commands for eight things.
+Your prompt ends in `~/work/globs$`.
+@then See what braces do
+Give a list with commas and no spaces, and you get one word for each. Look at it with `echo` first, so nothing is made yet.
+@run echo site/{css,js,img}
+echo :: only print what the shell makes of this
+site/{css,js,img} :: site/ with each of the three words behind it
+@see
+`site/css site/js site/img`. One word became three.
+@then Make the folders
+Now put `mkdir -p` in front of the same list.
+@run mkdir -p site/{css,js,img}
+mkdir -p site/{css,js,img} :: gets three names, so it makes three folders
+@see
+Nothing, so it worked.
+@then A series of numbers
+With two dots you get a series: `{1..5}` is 1, 2, 3, 4, 5.
+@run touch site/page-{1..5}.html
+touch :: make empty files
+site/page-{1..5}.html :: page-1.html, page-2.html, and so on up to 5
+@see
+Nothing again.
+@then Look at all of it
+You typed two short commands. Count what came out.
+@run ls site
+ls site :: list the folder site
+@see
+Three folders and five pages.
 
 **Try it yourself:** two lists in one word give every combination. Run `echo {a,b}-{1,2}` and you get `a-1 a-2 b-1 b-2`. You'll use that in the lab.
 
@@ -1103,16 +1327,30 @@ Three folders and five pages. You typed two short commands for eight things.
 @step Clean up with a pattern
 Programs often leave files behind that nobody needs, and cleaning them up is a normal job. It's also how people lose work: one pattern that fits a little more than they thought.
 
-So put this lesson together, the way you'd do it at work. Make some files, look at what a pattern fits, and only then remove them.
-@run cd ~/work/globs && touch note-{1..4}.tmp keep.txt && ls *.tmp && rm *.tmp && ls
-touch note-{1..4}.tmp keep.txt :: make four files to throw away, and one to keep
-ls *.tmp :: the look: which files would go?
-rm *.tmp :: the same pattern, now with rm
+So do it the way you'd do it at work. First some files to throw away, and one to keep.
+@run cd ~/work/globs && touch note-{1..4}.tmp keep.txt
+cd ~/work/globs :: go to your practice folder
+touch note-{1..4}.tmp keep.txt :: four files to throw away, and one to keep
+@see
+Nothing, so it worked.
+@then Look what the pattern fits
+Before you remove anything, run the pattern with `ls`. These are the files that would go.
+@run ls *.tmp
+ls *.tmp :: every name that ends in .tmp
+@see
+The four `.tmp` files, and not `keep.txt`. So the pattern is right.
+@then Remove them
+Press the Up arrow, and only change `ls` into `rm`. That way the pattern stays **the same**.
+@run rm *.tmp
+rm *.tmp :: remove the files you just looked at
+@see
+Nothing. They're gone.
+@then Check
+Is the one you wanted to keep still there?
+@run ls
 ls :: what's left?
 @see
-First the four `.tmp` files. Then a list without them, and with `keep.txt` still in it.
-
-The pattern after `ls` and the one after `rm` must be **the same**. When you type by hand, run the `ls` on its own, press the Up arrow, and only change `ls` into `rm`.
+A list without the `.tmp` files, and with `keep.txt` still in it.
 
 **Careful:** `rm *.tmp` removes files that end in .tmp. `rm * .tmp`, with a space after the star, means "remove everything here, and also a file called .tmp". One space, and the folder is empty.
 

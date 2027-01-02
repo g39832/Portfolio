@@ -54,17 +54,27 @@ lessons:
         answer: 0
         why: Use% is about storage. At 100%, nothing new can be saved.
     - title: Save an answer in a file
-      say: Last one. This makes a folder called `start` and saves your core count in it. Don't learn these pieces yet, you'll meet each one again slowly.
-      run: mkdir -p ~/start && nproc > ~/start/cpus.txt && cat ~/start/cpus.txt
+      say: Last one. You'll save your core count in a file. First make a folder for it. Don't learn these pieces yet, you'll meet each one again slowly.
+      run: mkdir -p ~/start
       parts:
       - [mkdir -p ~/start, make a folder called start]
-      - ['&&', '"and then"']
-      - ['>', put the answer in a file instead of on the screen]
-      - [cat, show what's in a file]
-      - [nproc, 'the command from step 2: how many cores?']
-      - [~/start, the folder called start inside your own home folder. `~` is short for "my home folder"]
-      see: The same number as before. This time it came out of a file you made.
-      check: test -s ~/start/cpus.txt
+      - ['~/start', 'the folder called start inside your own home folder. `~` is short for "my home folder"']
+      see: Nothing. That means it worked.
+      then:
+      - title: Save the answer
+        say: You know `nproc`. The arrow puts its answer in a file.
+        run: nproc > ~/start/cpus.txt
+        parts:
+        - [nproc, 'the command from step 2: how many cores?']
+        - ['>', put the answer in a file instead of on the screen]
+        see: Nothing on the screen. The number went into the file.
+      - title: Look in the file
+        say: Is it really in there?
+        run: cat ~/start/cpus.txt
+        parts:
+        - [cat, 'show what''s in a file']
+        see: The same number as before. This time it came out of a file you made.
+        check: test -s ~/start/cpus.txt
     remember:
     - CPU works, RAM remembers for now, storage remembers for good, network talks.
     - '`nproc` = cores, `free -h` = RAM, `df -h` = disk.'
@@ -131,13 +141,25 @@ lessons:
       - [Ctrl+C, stop what's running]
       see: 'The terminal just sits there. After Ctrl+C you can type again. Remember this one: Ctrl+C gets you out of almost anything.'
     - title: The core of the OS
-      say: Deep inside the OS is the **kernel**. It's the only part that may touch the hardware. Save its version number in a file for the lab task.
-      run: mkdir -p ~/start && uname -r > ~/start/kernel.txt && cat ~/start/kernel.txt
+      say: Deep inside the OS is the **kernel**. It's the only part that may touch the hardware. Which version do you have?
+      run: uname -r
       parts:
-      - [uname -r, the kernel's version]
-      - ['> ~/start/kernel.txt', save it in this file]
-      see: A version number, saved.
-      check: grep -qxF "$(uname -r)" ~/start/kernel.txt
+      - [uname -r, 'the kernel''s version']
+      see: A version number.
+      then:
+      - title: Save it
+        say: You need it in a file for the lab task. Use the arrow again.
+        run: uname -r > ~/start/kernel.txt
+        parts:
+        - ['> ~/start/kernel.txt', save it in this file]
+        see: Nothing. It went into the file. (No folder `start`? Then run `mkdir -p ~/start` first.)
+      - title: Look in the file
+        say: Check your work.
+        run: cat ~/start/kernel.txt
+        parts:
+        - [cat, 'show what''s in a file']
+        see: The same version number.
+        check: grep -qxF "$(uname -r)" ~/start/kernel.txt
     remember:
     - The OS shares the computer between programs. Servers mostly run Linux.
     - A program is a file. A process is that program running, and it has a PID.
@@ -165,26 +187,59 @@ lessons:
         answer: 0
         why: The client is the one who asks.
     - title: Make a page to give away
-      say: You're about to run your own web server. It needs something to hand out, so make a tiny page first.
-      run: mkdir -p ~/walk-site && echo "Hello from my server" > ~/walk-site/index.html && ls ~/walk-site
+      say: You're about to run your own web server. It needs something to hand out. First a folder for it.
+      run: mkdir -p ~/walk-site
       parts:
-      - [echo "...", print some text]
-      - ['> ~/walk-site/index.html', put that text in a file]
-      - [ls, list what's in the folder]
-      see: '`index.html`. That''s the name web servers look for first.'
-      check: grep -q Hello ~/walk-site/index.html
+      - [mkdir -p, make a folder]
+      - ['~/walk-site', 'called walk-site, in your home folder']
+      see: Nothing, so it worked.
+      then:
+      - title: Make a tiny page
+        say: One line of text is enough.
+        run: echo "Hello from my server" > ~/walk-site/index.html
+        parts:
+        - ['echo "..."', print some text]
+        - ['> ~/walk-site/index.html', put that text in a file]
+        see: Nothing. The text is in the file.
+      - title: Is it there?
+        say: Look in the folder.
+        run: ls ~/walk-site
+        parts:
+        - [ls, 'list what''s in the folder']
+        see: '`index.html`. That''s the name web servers look for first.'
+        check: grep -q Hello ~/walk-site/index.html
     - title: Start the server
-      say: This starts a small web server behind door number 8099.
-      run: cd ~/walk-site && (python3 -m http.server 8099 > /dev/null 2>&1 &) && sleep 1 && echo started
+      say: The server hands out what's in the folder you're standing in. So go there first. (`8099` in the next part is the number of its door.)
+      run: cd ~/walk-site
       parts:
-      - [python3 -m http.server 8099, a tiny web server on port 8099]
-      - ['&', 'keep it running in the background, so you can keep typing']
-      - [cd ~/walk-site, go into the folder with your page. The server hands out what's in this folder]
-      - ['> /dev/null 2>&1', 'throw away what the server prints, normal text and errors, so it doesn''t mix with your typing']
-      - [( ), 'the brackets start it on its own, apart from your terminal']
-      - [sleep 1, 'wait one second, so it has time to start']
-      see: '`started`. Nothing else happens. Servers just wait.'
-      check: curl -s localhost:8099/ | grep -q Hello
+      - [cd ~/walk-site, go into the folder with your page]
+      see: The text in front of your cursor now ends in `walk-site`.
+      then:
+      - title: Start the server
+        say: |-
+          This starts a small web server behind door number 8099. The signs at the end keep it out of your way.
+      
+          It's written in **Python**, and that's on this computer already.
+        run: python3 --version
+        parts:
+        - [python3 --version, 'is Python here, and which version?']
+        see: '`Python 3`, and some more numbers.'
+      - title: Now really start it
+        say: Port 8099 is the door it waits behind.
+        run: python3 -m http.server 8099 > /dev/null 2>&1 &
+        parts:
+        - [python3 -m http.server 8099, a tiny web server on port 8099]
+        - ['> /dev/null 2>&1', 'throw away what the server prints, normal text and errors, so it doesn''t mix with your typing']
+        - ['&', 'keep it running in the background, so you can keep typing']
+        see: A line with a number. Nothing else happens. Servers just wait.
+      - title: Is it still running?
+        say: Ask the terminal what runs in the background. In the next step you visit it.
+        run: sleep 1; jobs
+        parts:
+        - [sleep 1;, 'wait one second, so it has time to start']
+        - [jobs, 'what did I start in the background?']
+        see: Your command, with `Running` in front.
+        check: curl -s localhost:8099/ | grep -q Hello
     - title: Be the client
       say: 'Now ask it for the page. `curl` is a web browser without the pictures: it asks, then prints the answer.'
       run: curl -s http://localhost:8099/
@@ -194,23 +249,47 @@ lessons:
       - [':8099', door number 8099]
       see: '`Hello from my server`. You were both sides of a website just now.'
     - title: Turn it off
-      say: Stop the server and ask again.
-      run: pkill -f "http.server 8099"; sleep 1; curl -s http://localhost:8099/ || echo "nobody answers now"
+      say: Time to stop the server.
+      run: pkill -f "http.server 8099"
       parts:
-      - [pkill -f "...", stop the process with this text in its name]
-      - ['|| echo "..."', 'if that failed, print this']
-      - [;, 'when that''s done, do the next thing, even if it failed']
-      - [sleep 1, 'wait a second, so it can stop']
-      see: '`nobody answers now`. That''s all "the site is down" means: someone asked and nobody answered.'
+      - ['pkill -f "..."', stop the process with this text in its name]
+      see: Nothing, or the word `Terminated`.
+      then:
+      - title: Ask again
+        say: What do you get now?
+        run: curl -s http://localhost:8099/ || echo "nobody answers now"
+        parts:
+        - [sleep 1, 'wait a second, so it can stop']
+        - ['|| echo "..."', 'if that failed, print this']
+        see: '`nobody answers now`. That''s all "the site is down" means: someone asked and nobody answered.'
     - title: Keep your page
-      say: Save a copy where the lab task looks for it, and tidy up.
-      run: mkdir -p ~/start/site && echo "Hello from my server" > ~/start/site/index.html && rm -rf ~/walk-site && cat ~/start/site/index.html
+      say: Save your page where the lab task looks for it. First the folder.
+      run: cd ~ && mkdir -p ~/start/site
       parts:
-      - [mkdir -p ..., make a folder]
-      - [echo "..." > .../index.html, put your page in it]
-      - [rm -rf ..., remove the practice folder]
-      see: Your page again, in its new place.
-      check: grep -q "Hello from my server" ~/start/site/index.html
+      - [cd ~, go home first]
+      - ['&&', 'if that worked, also do the next thing']
+      - [mkdir -p ~/start/site, make the folder]
+      see: Nothing.
+      then:
+      - title: Put the page in it
+        say: The same line as before, in a new place.
+        run: echo "Hello from my server" > ~/start/site/index.html
+        parts:
+        - ['echo "..." > .../index.html', put your page in it]
+        see: Nothing. The text is in the file.
+      - title: Tidy up
+        say: You don't need the practice folder anymore.
+        run: rm -rf ~/walk-site
+        parts:
+        - [rm -rf ~/walk-site, remove the practice folder]
+        see: Nothing. It's gone.
+      - title: Check
+        say: Is your page in its new place?
+        run: cat ~/start/site/index.html
+        parts:
+        - [cat, 'show what''s in the file']
+        see: Your page again.
+        check: grep -q "Hello from my server" ~/start/site/index.html
     remember:
     - The client asks, the server answers.
     - A port is a numbered door, one for each server program.
@@ -280,12 +359,25 @@ lessons:
       see: '`0`. It worked. This number is called the **exit code**, and you''ll see it a lot later.'
     - title: Ask for help
       say: You never have to remember flags. Almost every command explains itself.
-      run: mkdir -p ~/start && date --help > ~/start/date-help.txt && head -1 ~/start/date-help.txt
+      run: date --help | head -5
       parts:
       - [date --help, 'how do I use the `date` command?']
-      - [head -1, only the first line]
-      see: The first line of the help text. You saved the rest in a file for the lab task.
-      check: 'head -1 ~/start/date-help.txt | grep -q ''^Usage: date'''
+      - ['| head -5', only show the first 5 lines]
+      see: The start of the help text. The line with `Usage:` shows how to type it.
+      then:
+      - title: Save it
+        say: Put the whole text in a file for the lab task.
+        run: date --help > ~/start/date-help.txt
+        parts:
+        - ['> ~/start/date-help.txt', put it in this file]
+        see: Nothing. It's in the file.
+      - title: Check
+        say: Look at the first line.
+        run: head -1 ~/start/date-help.txt
+        parts:
+        - [head -1, only the first line]
+        see: '`Usage: date`, and some more.'
+        check: 'head -1 ~/start/date-help.txt | grep -q ''^Usage: date'''
     remember:
     - 'Command, flags, arguments: `ls -l photos`.'
     - '**Tab** finishes names, **up arrow** repeats, `--help` explains.'
@@ -316,13 +408,25 @@ lessons:
       - [pwd, '"print working directory": where am I?']
       see: Your home folder in this lab.
     - title: Make a folder and a file
-      say: Make a practice folder with a note in it.
-      run: mkdir -p ~/walk-files/notes && echo "line one" > ~/walk-files/notes/today.txt && ls ~/walk-files/notes
+      say: Make a practice folder.
+      run: mkdir -p ~/walk-files/notes
       parts:
       - [mkdir -p, 'make a folder (and the ones above it, if needed)']
-      - [echo "..." > file, write text in a file]
-      see: '`today.txt`. You made that.'
-      check: test -f ~/walk-files/notes/today.txt
+      see: Nothing, so it worked.
+      then:
+      - title: Put a note in it
+        say: Write one line into a new file.
+        run: echo "line one" > ~/walk-files/notes/today.txt
+        parts:
+        - ['echo "..." > file', write text in a file]
+        see: Nothing. The line is in the file.
+      - title: Look
+        say: Is it there?
+        run: ls ~/walk-files/notes
+        parts:
+        - [ls, 'list what''s in the folder']
+        see: '`today.txt`. You made that.'
+        check: test -f ~/walk-files/notes/today.txt
     - title: Walk in and read it
       say: '`cd` walks into a folder. After that you can use a shorter route, because you''re already closer.'
       run: cd ~/walk-files && cat notes/today.txt
@@ -341,37 +445,72 @@ lessons:
         why: 'You start from where you are, so: into notes, then today.txt.'
     - title: Add a line
       say: One arrow replaces the file. Two arrows add to it.
-      run: cd ~/walk-files && echo "line two" >> notes/today.txt && cat notes/today.txt
+      run: cd ~/walk-files && echo "line two" >> notes/today.txt
       parts:
+      - [cd ~/walk-files, go into your practice folder]
       - ['>>', add to the end]
-      see: Both lines. With a single `>` the first line would be gone. This catches everybody once.
+      see: Nothing. The line was added.
+      then:
+      - title: Look at the file
+        say: Are both lines in there?
+        run: cat notes/today.txt
+        parts:
+        - [cat, 'show what''s in the file']
+        see: Both lines. With a single `>` the first line would be gone. This catches everybody once.
     - title: Make a copy, and write a file by hand
-      say: |-
-        `cp` copies a file. And for longer text you want an editor: **nano** is the simple one. Run the copy below, and then type `nano ~/walk-files/list.txt` yourself.
-
-        In nano you just type. **Ctrl+O** and then **Enter** saves. **Ctrl+X** closes it.
-      run: mkdir -p ~/walk-files/backup && cp ~/walk-files/notes/today.txt ~/walk-files/backup/today.txt && ls ~/walk-files/backup
+      say: '`cp` copies a file. First a folder for the copy.'
+      run: mkdir -p ~/walk-files/backup
       parts:
-      - [cp, copy]
-      - [~/walk-files/notes/today.txt, 'first: what to copy']
-      - [~/walk-files/backup/today.txt, 'then: where the copy goes, and what it''s called']
-      see: '`today.txt`. The same note is now in two places. Change one, and the other stays as it is.'
-      ask:
-        q: In `cp a.txt b.txt`, which file is the new one?
-        choices:
-        - b.txt
-        - a.txt
-        - Both
-        answer: 0
-        why: First what you copy, then where it goes.
+      - [mkdir -p, make a folder]
+      see: Nothing.
+      then:
+      - title: Copy the note
+        say: First you say what, and then where to.
+        run: cp ~/walk-files/notes/today.txt ~/walk-files/backup/today.txt
+        parts:
+        - [cp, copy]
+        - ['~/walk-files/notes/today.txt', 'first: what to copy']
+        - ['~/walk-files/backup/today.txt', 'then: where the copy goes, and what it''s called']
+        see: Nothing, so it worked.
+      - title: Look
+        say: Did the copy arrive?
+        run: ls ~/walk-files/backup
+        parts:
+        - [ls, 'list what''s in the folder']
+        see: '`today.txt`. The same note is now in two places. Change one, and the other stays as it is.'
+      - title: Write a file by hand
+        say: |-
+          For longer text you want an editor. **nano** is the simple one. Type `nano ~/walk-files/list.txt` yourself.
+      
+          In nano you just type. **Ctrl+O** and then **Enter** saves. **Ctrl+X** closes it.
+        ask:
+          q: In `cp a.txt b.txt`, which file is the new one?
+          choices:
+          - b.txt
+          - a.txt
+          - Both
+          answer: 0
+          why: First what you copy, then where it goes.
     - title: Delete, carefully
-      say: There's no recycle bin here. Gone is gone. So look first, then delete.
-      run: cd ~ && ls ~/walk-files && rm -r ~/walk-files && ls ~/walk-files 2>&1 | head -1
+      say: There's no recycle bin here. Gone is gone. So look first.
+      run: cd ~ && ls ~/walk-files
       parts:
-      - [rm -r, remove a folder and everything in it]
-      - [cd ~, go home first. You can't stand in a folder you're deleting]
-      - [2>&1 | head -1, 'also catch the error message, and show its first line']
-      see: First what's in it, then an error saying the folder isn't there anymore. That's right, you deleted it.
+      - [cd ~, 'go home first. You can''t stand in a folder you''re deleting']
+      - [ls ~/walk-files, 'look at what you''re going to delete']
+      see: Your practice folders. Nothing you still need.
+      then:
+      - title: Then delete
+        say: Now you know what will go.
+        run: rm -r ~/walk-files
+        parts:
+        - [rm -r, remove a folder and everything in it]
+        see: Nothing. It doesn't ask "are you sure?".
+      - title: Check
+        say: Look again.
+        run: ls ~/walk-files
+        parts:
+        - [ls ~/walk-files, 'is it still there?']
+        see: An error saying the folder isn't there anymore. That's right, you deleted it.
     remember:
     - '`pwd` = where am I, `ls` = what''s here, `cd` = go there.'
     - '`>` replaces, `>>` adds.'
@@ -428,13 +567,26 @@ lessons:
       - [curl -sI, 'ask, but only show the first part of the answer']
       see: 'The first line has `200`. In web language that means "OK, here you go". You''ll have seen `404` before: "I don''t have that page".'
     - title: Save one for the task
-      say: '`localhost` always means "this computer". Save its number.'
-      run: mkdir -p ~/start && getent ahostsv4 localhost | head -1 | awk '{print $1}' > ~/start/localhost.txt && cat ~/start/localhost.txt
+      say: '`localhost` always means "this computer". Ask for its number.'
+      run: getent ahostsv4 localhost | head -1
       parts:
-      - ['awk ''{print $1}''', keep only the first word]
-      - ['> ~/start/localhost.txt', and put it in this file]
-      see: '`127.0.0.1`. On every computer in the world, that number means "me".'
-      check: grep -qx 127.0.0.1 ~/start/localhost.txt
+      - [getent ahostsv4 localhost, 'which address belongs to this name?']
+      - [head -1, only the first line]
+      see: '`127.0.0.1` and some more words. On every computer in the world, that number means "me".'
+      then:
+      - title: Only the number
+        say: You don't need the other words.
+        run: getent ahostsv4 localhost | head -1 | awk '{print $1}'
+        parts:
+        - ['awk ''{print $1}''', keep only the first word]
+        see: Just `127.0.0.1`.
+      - title: Save it
+        say: Press the Up arrow, and add an arrow and a file name.
+        run: getent ahostsv4 localhost | head -1 | awk '{print $1}' > ~/start/localhost.txt
+        parts:
+        - ['> ~/start/localhost.txt', and put it in this file]
+        see: Nothing. It's in the file. (Look with `cat ~/start/localhost.txt`.)
+        check: grep -qx 127.0.0.1 ~/start/localhost.txt
     remember:
     - IP address = which computer. Port = which program.
     - DNS turns names into numbers.

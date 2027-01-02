@@ -63,13 +63,26 @@ lessons:
 
         ![What a good runbook holds, in order.](img/runbook-parts.svg)
     - title: Start one
-      say: This one is for turning off one of your Pis.
-      run: mkdir -p ~/runbooks && [ -f ~/runbooks/node-maintenance.md ] || printf '# Node maintenance\n\n## When\n\n## Impact\n\n## Before\n\n## Steps\n\n## Check\n\n## Rollback\n' > ~/runbooks/node-maintenance.md; cat ~/runbooks/node-maintenance.md
+      say: This one is for turning off one of your Pis. First a folder for it.
+      run: mkdir -p ~/runbooks
       parts:
-      - ['[ -f FILE ] ||', only if it isn't there yet]
-      - [printf ... > FILE, write the headings in it]
-      see: 'The headings. Your task is to fill them in. `nano` is the editor: Ctrl+O and Enter saves, Ctrl+X quits.'
-      check: test -f ~/runbooks/node-maintenance.md
+      - [mkdir -p, 'make the folder, if it isn''t there']
+      see: Nothing.
+      then:
+      - title: The headings
+        say: Every runbook has the same ones. This writes them for you, unless you already have the file.
+        run: '[ -f ~/runbooks/node-maintenance.md ] || printf ''# Node maintenance\n\n## When\n\n## Impact\n\n## Before\n\n## Steps\n\n## Check\n\n## Rollback\n'' > ~/runbooks/node-maintenance.md'
+        parts:
+        - ['[ -f FILE ] ||', 'only if it isn''t there yet']
+        - ['printf ... > FILE', write the headings in it]
+        see: Nothing.
+      - title: Read them
+        say: What do you have to fill in?
+        run: cat ~/runbooks/node-maintenance.md
+        parts:
+        - [cat, show the file]
+        see: 'The headings. Your task is to fill them in. `nano` is the editor: Ctrl+O and Enter saves, Ctrl+X quits.'
+        check: test -f ~/runbooks/node-maintenance.md
     - title: Look it up, don't guess
       say: What's running on `pi2`?
       run: kubectl get pods -A -o wide --field-selector spec.nodeName=pi2 | head -15
@@ -124,13 +137,26 @@ lessons:
         answer: 0
         why: You can fix a missing warning.
     - title: Your own story
-      say: On 2 December a Pi lost power, and nobody in the house could open a website, because the only Pi-hole was on another Pi that broke too. Start writing it up.
-      run: mkdir -p ~/postmortems && [ -f ~/postmortems/dns-outage.md ] || printf '# DNS outage, 2026-12-02\n\n## Summary\n\n## Timeline\n\n## Impact\n\n## Root cause\n\n## What went well\n\n## What went wrong\n\n## Action items\n- \n' > ~/postmortems/dns-outage.md; cat ~/postmortems/dns-outage.md
+      say: On 2 December a Pi lost power, and nobody in the house could open a website, because the only Pi-hole was on another Pi that broke too. Start writing it up. First a folder.
+      run: mkdir -p ~/postmortems
       parts:
-      - ['[ -f FILE ] ||', only if it isn't there yet]
-      - [printf ... > FILE, write the headings in it]
-      see: 'The headings. You can fill them in with `nano`. What you did about it: three Pi-holes instead of one. That''s an **action item**.'
-      check: ls ~/postmortems/*.md
+      - [mkdir -p, 'make the folder, if it isn''t there']
+      see: Nothing.
+      then:
+      - title: The headings
+        say: This writes them for you, unless you already have the file.
+        run: '[ -f ~/postmortems/dns-outage.md ] || printf ''# DNS outage, 2026-12-02\n\n## Summary\n\n## Timeline\n\n## Impact\n\n## Root cause\n\n## What went well\n\n## What went wrong\n\n## Action items\n- \n'' > ~/postmortems/dns-outage.md'
+        parts:
+        - ['[ -f FILE ] ||', 'only if it isn''t there yet']
+        - ['printf ... > FILE', write the headings in it]
+        see: Nothing.
+      - title: Read them
+        say: What do you have to fill in?
+        run: cat ~/postmortems/dns-outage.md
+        parts:
+        - [cat, show the file]
+        see: 'The headings. You can fill them in with `nano`. What you did about it: three Pi-holes instead of one. That''s an **action item**.'
+        check: ls ~/postmortems/*.md
     remember:
     - Get it working first, ask why later.
     - No blame. End with things you'll really do.

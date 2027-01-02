@@ -21,25 +21,51 @@ exec :: the system call that replaces the program inside a process
 zombie :: a process that has ended, whose parent hasn't asked for the result yet
 
 @step Your place in the family
-Every process has a parent. Follow the line up from your shell.
-@run echo "my shell is $$"; ps -o pid,ppid,user,comm -p $$; pstree -ps $$
+Every process has a number, and every process has a parent that started it. First your own shell's number. It's in `$$`.
+@run echo "my shell is $$"
 $$ :: the number of this shell
+@see
+`my shell is 214`, or another number.
+@then Who's its parent?
+`ps` shows processes. You choose the columns yourself.
+@run ps -o pid,ppid,user,comm -p $$
 -o pid,ppid,user,comm :: show these columns: number, the parent's number, user, name of the program
 -p $$ :: only this process
+@see
+One line under the headings. PID is your shell's number. PPID is the number of the process that started it.
+@then The whole family line
+That parent has a parent too. Follow the line all the way up.
+@run pstree -ps $$
 pstree -ps :: draw the line from process 1 down to this one
 @see
 A chain that starts at `systemd(1)` or at the program that opened your terminal.
 
 @step A child
-Start something in the background, and look at who its parent is.
-@run sleep 30 & sleep 0.2; echo "child: $!"; ps -o pid,ppid,stat,comm --ppid $$; kill $!
+Now your shell becomes a parent. Start something in the background.
+@run sleep 60 &
+sleep 60 :: a program that waits 60 seconds
 & :: start it, and don't wait
-sleep 0.2 :: wait a moment, so it has started
-stat :: a column that shows what the process is doing
-$! :: the number of the last process started that way
---ppid $$ :: show the children of my shell
 @see
-`sleep`, whose parent (PPID) is your shell.
+A line such as `[1] 812`. The second number is the child's PID.
+@then Remember the number
+The shell keeps the number of the last process you started that way.
+@run echo "child: $!"
+$! :: the number of the last process started that way
+@see
+The same number again.
+@then Show my children
+`ps` can list all the children of one process.
+@run ps -o pid,ppid,stat,comm --ppid $$
+--ppid $$ :: show the children of my shell
+stat :: a column that shows what the process is doing
+@see
+`sleep`, whose parent (PPID) is your shell. You may also see `ps` itself. It's a child of your shell too.
+@then Clean up
+End the program.
+@run kill $!
+kill $! :: end the process you started
+@see
+Nothing, or `Terminated` at your next Enter.
 
 @step exec: same process, new program
 `exec` replaces the shell itself. The number stays the same.
@@ -55,11 +81,19 @@ The same number twice, although it's another program now. Nothing after an `exec
 
 @step Everyone's processes, with their state
 `-e` means every process. The column STAT says what each one is doing.
-@run ps -eo pid,ppid,stat,comm | head -6; echo ---; ps -eo pid,ppid,stat,comm | awk '$3 ~ /^S/' | wc -l
+@run ps -eo pid,ppid,stat,comm | head -6
 -e :: every process on this server
-$3 ~ /^S/ :: awk: only lines whose column 3 starts with S, which means sleeping
+pid,ppid,stat,comm :: the same columns as before
+head -6 :: only the top of the table
 @see
-A table, then the number of sleeping processes. Nearly all of them sleep, and that's normal. A zombie would have a `Z` there, and its PPID tells you who should have collected it.
+A table. Most lines have an `S` under STAT. That means sleeping: waiting for something to do.
+@then How many of them sleep?
+You know `awk`. Let it pick the lines whose third column starts with S, and count them.
+@run ps -eo pid,ppid,stat,comm | awk '$3 ~ /^S/' | wc -l
+$3 ~ /^S/ :: awk: only lines whose column 3 starts with S, which means sleeping
+wc -l :: how many lines?
+@see
+Nearly all of them sleep, and that's normal. A zombie would have a `Z` there, and its PPID tells you who should have collected it.
 
 @watch SwIPOf2YAgI :: How programs start: processes, fork and exec :: Core Dumped :: 0:43-14:42
 Drawn step by step, with the memory of both processes on screen.
@@ -411,17 +445,24 @@ trap :: the shell command that says what to do with a signal
 @step Ask politely
 How do you stop a program that has no window to close? In the terminal you press Ctrl+C. But most programs on a server run in the background, and no terminal belongs to them.
 
+First something to stop. It's harmless, and it runs in the background.
+@run sleep 300 &
+sleep 300 & :: start a program that waits 5 minutes, in the background
+@see
+A line such as `[1] 905`.
+@then Ask it to stop
 You send them a **signal**. That's a very short message from the system to a process. It has a number and a name, and no more. The usual one is number 15, called **SIGTERM** (from *terminate*, which means end). It says: "please stop".
 
-The command for it is called `kill`. The name sounds brutal, but by default it only asks politely. You give it the number of the process.
-
-Start something harmless in the background with `&`, and keep its number in a variable. You know `$!` from module 6. Then ask it to stop.
-@run sleep 300 & p=$!; sleep 0.2; kill $p; wait $p; echo "exit code: $?"
-sleep 300 & :: start a program that waits 5 minutes, in the background
-p=$! :: keep its number in the variable p
-sleep 0.2 :: give it a moment to start
-kill $p :: send it SIGTERM: please stop
-wait $p :: wait until it has ended, and take over its exit code
+The command for it is called `kill`. The name sounds brutal, but by default it only asks politely.
+@run kill $!
+kill :: send a signal. Without an option it's SIGTERM: please stop
+$! :: to the program you just started
+@see
+Nothing. The message was sent.
+@then What did it leave behind?
+Every program leaves an exit code. `wait` waits until the program has ended, and takes over its code.
+@run wait $!; echo "exit code: $?"
+wait $! :: wait for it, and take over its exit code
 echo "exit code: $?" :: print that code
 @flags fails
 @see
@@ -432,49 +473,86 @@ So when you find 143 in a log, you know: nobody crashed. Something asked it to s
 @step A program that tidies up
 Why is asking better than forcing? Because the program can **finish its work first**. A database writes down what's still in memory. A web server answers the visitors that are still waiting.
 
+To see that, you need a program that tidies up. First a folder.
+@run mkdir -p ~/work/signals && cd ~/work/signals
+mkdir -p ~/work/signals; cd ~/work/signals :: make a folder for this lesson, and go there
+@see
+Your prompt ends in `~/work/signals$`.
+@then Write the script
 A program decides for itself what it does when a signal comes. In a script you use `trap` for that: you write what should be done, and for which signal.
 
-This little script makes a file called `lock` while it's running. Many programs do that, as a sign for "I'm busy here". When it's asked to stop, it removes the file first.
+This script makes a file called `lock` while it's running. Many programs do that, as a sign for "I'm busy here". When it's asked to stop, it removes the file first.
 @run
-mkdir -p ~/work/signals; cd ~/work/signals
 cat > tidy.sh <<'X'
 #!/bin/bash
 touch lock
 trap 'rm -f lock; echo "tidied up"; exit 0' TERM
 while :; do sleep 0.2; done
 X
-bash tidy.sh & sleep 0.5; ls; kill $!; sleep 0.6; ls
 ---
-mkdir -p ~/work/signals; cd ~/work/signals :: make a folder for this lesson, and go there
 cat > tidy.sh <<'X' :: write the lines up to the X into a file
 touch lock :: make the file that says "I'm running"
 trap '...' TERM :: when SIGTERM comes, do what's in the quotes
-while :; do ...; done :: do this again and again, without an end
-bash tidy.sh & :: start the script in the background
-kill $! :: ask it to stop
 rm -f lock :: this is in the trap: remove the file
-sleep 0.5; ls :: wait half a second, and then look at the files
+while :; do ...; done :: do this again and again, without an end
 @see
-The first list shows `lock` and `tidy.sh`. Then `tidied up`, which the script says itself. In the second list, `lock` is gone.
-
-Nobody removed that file from the outside. The program got the message, and cleaned up behind itself.
+Nothing. The script is written.
+@then Start it
+Run it in the background, so that you can go on typing.
+@run bash tidy.sh &
+bash tidy.sh & :: start the script in the background
+@see
+A line with its number.
+@then Is the lock there?
+Look at the files.
+@run ls
+ls :: which files are there now?
+@see
+`lock` and `tidy.sh`. So it's running.
+@then Ask it to stop
+Send the polite signal.
+@run kill $!; sleep 1
+kill $! :: ask it to stop
+sleep 1 :: give it a second to finish
+@see
+`tidied up`. The script says that itself.
+@then Look again
+Did it clean up behind itself?
+@run ls
+ls :: what's left?
+@see
+Only `tidy.sh`. Nobody removed `lock` from the outside. The program got the message, and did it itself.
 
 @step Pull the plug
+Take the same script, and stop it in the hard way. First start it again.
+@run cd ~/work/signals; bash tidy.sh &
+cd ~/work/signals; :: go to your practice folder
+bash tidy.sh & :: start the script again, in the background
+@see
+A line with its number. (Give it a second to make the file.)
+@then Pull the plug
 What if a program doesn't react? It may be stuck, and then it can't hear you. For that there's signal number **9**, called **SIGKILL**. It isn't a request. The program never even sees it. The kernel simply ends it, at once.
 
-It always works, and that's the problem. The program has no chance to save or tidy up anything. It's like pulling the plug out of the wall.
-
-Take the same script, and stop it with `-9`. What do you think happens to the file `lock`?
-@run cd ~/work/signals; bash tidy.sh & sleep 0.5; kill -9 $!; sleep 0.4; ls ~/work/signals; rm -f ~/work/signals/lock
-bash tidy.sh & :: start the script again, in the background
-sleep 0.5 :: give it time to make the file
+What do you think happens to the file `lock`?
+@run sleep 1; kill -9 $!
+sleep 1; :: wait a second, in case the script has only just started
 kill -9 $! :: end it at once, by force
-ls ~/work/signals :: what did it leave behind?
-rm -f ~/work/signals/lock :: clean up by hand
 @see
-`lock` is still there, and there's no `tidied up`. The trap was never run.
+No `tidied up`. At your next Enter the shell says `Killed`.
+@then What did it leave behind?
+Look at the files.
+@run ls
+ls ~/work/signals :: what did it leave behind?
+@see
+`lock` is still there. The trap was never run.
 
-Imagine a database in its place, in the middle of writing. The file would be half old and half new. And many programs refuse to start the next time, because they find the `lock` and think that they're already running.
+It always works, and that's the problem. Imagine a database in its place, in the middle of writing. The file would be half old and half new. And many programs refuse to start the next time, because they find the `lock` and think that they're already running.
+@then Clean up by hand
+Now you have to do what the program couldn't.
+@run rm -f lock
+rm -f lock :: remove the file
+@see
+Nothing, so it worked.
 @ask A service doesn't stop with `kill PID`. What do you do next?
 * Wait some seconds and look why, and only then use -9
 - Use -9 right away next time
@@ -486,7 +564,7 @@ There are about 30 signals, and not all of them mean "stop". A very useful one i
 
 Then there's **USR1**, which has no fixed meaning at all. Each program decides what to do with it.
 
-`kill` takes the name too, and that's easier to read than a number. This script has one trap for each of the two.
+This script has one trap for each of the two. First write it.
 @run
 cat > ~/work/signals/radio.sh <<'X'
 #!/bin/bash
@@ -494,26 +572,45 @@ trap 'echo "reading my settings again"' HUP
 trap 'echo "bye"; exit 0' USR1
 while :; do sleep 0.2; done
 X
-bash ~/work/signals/radio.sh & sleep 0.5; kill -HUP $!; sleep 0.5; kill -USR1 $!; sleep 0.5
 ---
 cat > ~/work/signals/radio.sh <<'X' :: write the script, up to the X
 trap '...' HUP :: when HUP comes, print this line, and go on
 trap '...' USR1 :: when USR1 comes, say goodbye, and end
-bash ~/work/signals/radio.sh & :: start it in the background
-kill -HUP $! :: send it the signal HUP
-kill -USR1 $! :: and then the signal USR1
-sleep 0.5 :: wait half a second in between, so that you see one after the other
 @see
-`reading my settings again`, and the script goes on. Then `bye`, and it ends.
+Nothing. The script is written.
+@then Start it
+In the background again.
+@run bash ~/work/signals/radio.sh &
+bash ~/work/signals/radio.sh & :: start it in the background
+@see
+A line with its number.
+@then Send HUP
+`kill` takes the name of a signal too, and that's easier to read than a number.
+@run sleep 1; kill -HUP $!
+sleep 1; :: wait a second, in case the script has only just started
+kill -HUP $! :: send it the signal HUP
+@see
+`reading my settings again`. And the script goes on running.
+@then Send USR1
+The other one means "goodbye" in this script.
+@run sleep 1; kill -USR1 $!
+kill -USR1 $! :: and then the signal USR1
+@see
+`bye`, and it ends.
 
 What if you don't have the number, but only the name? `pkill -USR1 -f radio.sh` sends the signal by name. The `-f` makes it look at the whole command, because otherwise it would only see `bash`. But first look whom you'd hit: `pgrep -af radio.sh`. And for a program that belongs to root, you need `sudo`.
 
 @step Tidy up, however it ends
-Your own scripts will often need a place for temporary files. When the script is done, they should disappear. But what if it stops in the middle, because of a mistake, or because somebody presses Ctrl+C?
+Your own scripts will often need a place for temporary files. `mktemp -d` makes a new, empty folder in `/tmp` with a name that nobody else has, and prints the name.
+@run mktemp -d
+mktemp -d :: make a temporary folder (d for directory)
+@see
+Something like `/tmp/tmp.iCLyNKFx9Z`. Run it again, and the name is different.
+@then A script that cleans up
+When the script is done, its folder should disappear. But what if it stops in the middle, because of a mistake, or because somebody presses Ctrl+C?
 
 `trap` has a special word for that: **EXIT**. It isn't a real signal. It means "whenever this script ends, for whatever reason". (Only after a `-9` it doesn't work, because then nothing works.)
 
-And `mktemp -d` makes a new, empty folder in `/tmp` with a name that nobody else has. It prints the name, and you catch it with `$( )`.
 @run
 cat > ~/work/signals/temp.sh <<'X'
 #!/bin/bash
@@ -521,21 +618,31 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 143' TERM
 echo "$tmp"
-for i in {1..5}; do sleep 0.2; done
+sleep 1
 X
-d=$(bash ~/work/signals/temp.sh); echo "it was $d"; ls -d "$d"
 ---
 cat > ~/work/signals/temp.sh <<'X' :: write the script, up to the X
 tmp=$(mktemp -d) :: make a temporary folder, and keep its name in tmp
 trap 'rm -rf "$tmp"' EXIT :: when the script ends, remove that folder
 trap 'exit 143' TERM :: when somebody asks it to stop, end. Then the line above is done too
 echo "$tmp" :: print the name, so that we can check later
-for i in {1..5}; do sleep 0.2; done :: do this 5 times: wait a little. It stands for real work
+sleep 1 :: wait a second. It stands for real work
+@see
+Nothing. The script is written.
+@then Run it, and keep the name
+The script prints the name of its folder. Catch it in a variable, so that you can look afterwards.
+@run d=$(bash ~/work/signals/temp.sh); echo "it was $d"
 d=$(bash ~/work/signals/temp.sh) :: run the script, and keep what it printed
+echo "it was $d" :: show the name
+@see
+`it was /tmp/tmp.` and some random characters.
+@then Is it gone?
+The script has ended. What about its folder?
+@run ls -d "$d"
 ls -d "$d" :: is the folder still there?
 @flags fails
 @see
-`it was /tmp/tmp.iCLyNKFx9Z`, or some other random name. Then `No such file or directory`. That's an error, and here it's just what you want: the folder is gone.
+`No such file or directory`. That's an error, and here it's just what you want: the folder is gone.
 
 Make it a habit. Whenever a script makes something temporary, the **very next line** is the trap that removes it. In the lab you'll write one yourself.
 
@@ -708,24 +815,60 @@ Ctrl+C :: stop it
 = Ctrl+Z pauses. Everything is still in memory.
 
 @step A session that survives
-Make a tmux session that runs something, without opening it. Then look inside.
-@run tmux new-session -d -s night 'for i in 1 2 3; do echo "step $i"; sleep 1; done; sleep 60'; sleep 2.5; tmux ls; tmux capture-pane -pt night | head -3; tmux kill-session -t night
+A tmux **session** goes on when you close the laptop. Make one that runs something, without opening it.
+@run tmux new-session -d -s night 'for i in {1..60}; do echo "step $i"; sleep 1; done'
+tmux :: the program that keeps terminals alive
 new-session -d -s night :: a new session called night, in the background
-'for i in 1 2 3; do ...; done' :: what runs in it: say the step and wait a second, three times
+'for i in {1..60}; do ...; done' :: what runs in it: say the step and wait a second, 60 times
+@see
+Nothing. It runs somewhere you can't see it.
+@then Which sessions are there?
+List them.
+@run tmux ls
 tmux ls :: list sessions
+@see
+A line that starts with `night`.
+@then Look inside
+You can look at its screen without going in.
+@run tmux capture-pane -pt night | head -3
 capture-pane -pt night :: print what's on the screen of night
+head -3 :: only the top of it
+@see
+`step 1`, `step 2`, `step 3`. It works without you. It belongs to tmux, and not to your connection.
+@then End it
+You're done with it.
+@run tmux kill-session -t night
 kill-session -t night :: end it
 @see
-The session `night`, and `step 1`, `step 2`... It belongs to tmux, and not to your connection. It would go on if you closed the laptop.
+Nothing. The session is gone.
 
 @step Be nice
-A heavy job shouldn't slow down everyone else.
-@run nice -n 15 sleep 5 & sleep 0.2; ps -o pid,ni,comm -p $!; renice -n 19 -p $! ; ps -o pid,ni,comm -p $!
+A heavy job shouldn't slow down everyone else. `nice` starts a program politely: others go first.
+@run nice -n 15 sleep 60 &
 nice -n 15 :: start it with niceness 15
-renice -n 19 -p PID :: change it while it runs
-ni :: the column with the niceness
+sleep 60 & :: the program: here one that only waits, in the background
 @see
-15, then 19. As a normal user you can only go up. Lower values need root.
+A line with its number.
+@then How nice is it?
+`ps` has a column for that.
+@run ps -o pid,ni,comm -p $!
+ni :: the column with the niceness
+-p $! :: only this process
+@see
+`15` under NI.
+@then Change it while it runs
+You don't have to stop a program for this.
+@run renice -n 19 -p $!
+renice -n 19 :: set the niceness to 19
+-p $! :: for this process
+@see
+A line that names the old and the new value: 15 and 19. As a normal user you can only go up. Lower values need root.
+@then Clean up
+End the program.
+@run kill $!
+kill $! :: end it
+@see
+Nothing.
 
 @watch HzsgkzCL9ow :: Background and foreground :: Learn Linux TV :: 2:08-12:11
 Ctrl+Z, bg, fg and jobs, with real programs.
@@ -861,14 +1004,28 @@ strace COMMAND :: run it, and print each system call
 A line `write(1, "hello\n", 6) = 6`. Read it as: write to number 1, this text, 6 bytes. The answer was: 6 written.
 
 @step Which files does it open?
-Filter for files. This answers "where does it read its settings from?"
-@run strace -f -e trace=%file bash -lc true 2>&1 | grep -v ENOENT | grep -o '"/[^"]*"' | grep -e profile -e bashrc | sort -u
+"Where does this program read its settings from?" You can watch it. strace shows every question a program asks the kernel. Filter for those about files.
+@run strace -f -e trace=%file bash -lc true 2>&1 | head -5
+strace :: show what a program asks the kernel
 -f :: also follow the children
 -e trace=%file :: only calls that have to do with files
 bash -lc true :: the program to watch: a login shell that does nothing
-grep -o '"/[^"]*"' :: only the parts in quotes that start with /, so the paths
+2>&1 :: strace writes to the way out for errors. Send it to the pipe too
 @see
-The startup files from module 6, such as `/etc/profile`. You don't have to believe the manual. You can watch it.
+Five long lines, each with a path in quotes. There are many more.
+@then Only the ones that matter
+Most of those are libraries. Keep only the lines about the startup files you know from module 6.
+@run strace -f -e trace=%file bash -lc true 2>&1 | grep -e profile -e bashrc
+grep -e profile -e bashrc :: lines with one of these two words
+@see
+Fewer lines. Some end in `ENOENT`, which means: it looked for this file, and there is none.
+@then Only the paths
+You know `grep -o`: show only the part that fits. Here that's whatever is in quotes and starts with a `/`.
+@run strace -f -e trace=%file bash -lc true 2>&1 | grep -o '"/[^"]*"' | grep -e profile -e bashrc | sort -u
+grep -o '"/[^"]*"' :: only the parts in quotes that start with /, so the paths
+sort -u :: each path only once
+@see
+The startup files, such as `/etc/profile`. You don't have to believe the manual. You can watch it.
 @ask A program says only "Error: could not start". How does strace help?
 * The last failed calls before the message often name the file or the permission
 - It repairs the program

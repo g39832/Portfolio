@@ -19,6 +19,7 @@ import collections, glob, hashlib, json, os, random, shutil, subprocess, sys, th
 import academy  # the degree program (course/academy.py)
 import quick  # short study on a phone, from the same courses (course/quick.py)
 import game  # XP, levels, missions, skills, achievements (course/game.py)
+import lessonfile  # the small parts of a step (course/lessonfile.py)
 import gym  # Docker gym drills (course/gym.py), page static/gym.html
 from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -130,14 +131,17 @@ def load_walks(modules, problems):
             if lid not in lessons:
                 problems.append(f"{where}: no such lesson")
                 continue
-            steps = easy.get("steps") or []
+            steps = []
+            for st in easy.get("steps") or []:      # `then` holds the next small parts of the same step
+                steps += [st, *(x | {"more": True} for x in st.pop("then", []))]
+            easy["steps"] = lessonfile.number(steps)
             for k in ("big", "like", "words", "steps", "remember"):
                 if not easy.get(k):
                     problems.append(f"{where}: needs {k}")
                 if k != "steps":
                     lessons[lid][k] = easy.get(k) or []
-            if len(steps) > MAX_STEPS:
-                problems.append(f"{where}: {len(steps)} steps, keep it to {MAX_STEPS}")
+            if steps and steps[-1]["groups"] > MAX_STEPS:
+                problems.append(f"{where}: {steps[-1]['groups']} steps, keep it to {MAX_STEPS}")
             if any(len(w) != 2 for w in easy.get("words") or []):
                 problems.append(f"{where}: each word needs [word, meaning]")
             for i, st in enumerate(steps or []):

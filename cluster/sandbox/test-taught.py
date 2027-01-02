@@ -29,7 +29,25 @@ PICK, EARLY = {"awk", "awk -F", "cut", "sed", "find -printf", "$( )", "xargs"}, 
 DEEP, SHORT, PLAIN = {"what", "files", "inside", "text", "edit", "shell", "users", "processes", "resources", "services", "scripting", "network"}, (45, 20), {"cd", "ls", "pwd", "echo", "cat", "true"}
 # The test's own way to do something a person does by hand (keys in an editor, words in a text).
 ASKED = {"make", "job", "a1"}                    # the question itself names these
+# A small step: how much one command may ask of you. Longer ones are split into parts (`@then`, or `then:` in walks/).
+JOINS, PIPES, FRESH = 1, 2, 3
 BYHAND = {"vim -e", "seq", "rsync --out-format"}
+
+
+def jump(run, have, built=False, before=""):
+    """why this command is too big for one small step, or None. `have`: what was shown before.
+    built: a pipe that the parts before this one already built up may have one more.
+    before: the last command. Adding one piece to the end of it is always fine."""
+    run = re.sub(r"\bip -([a-z]{3,})", r"ip --\1", run or "")
+    s = re.sub(r"(<<-?\s*['\"]?(\w+)['\"]?[^\n]*\n)[\s\S]*?\n\s*\2(?=\s|$)", lambda m: m[1].rstrip("\n"), run or "")
+    s = re.sub(r"\\\n", " ", strip(re.sub(r"\\;", "", s))).strip()
+    # one loop, one `if` or one { group } is one thing, however it's written
+    s = re.sub(r"(?s)\w+\(\) \{\s*\n.*?\n\}|\b(for|while|until)\b.*\bdone\b|\bif\b.*\bfi\b|\bcase\b.*\besac\b|(?<!\S)\{ [^}]*\}", "_", s)
+    joins = len(re.findall(r"&&|\|\||;|\n", s))
+    if joins > JOINS: return f"{joins + 1} commands in a row"
+    if len(re.findall(r"(?<!\|)\|(?!\|)", s)) > PIPES + built and not (before and re.fullmatch(re.escape(before.strip()) + r"\s*\|[^|]*", run.strip())): return "too many pipes"
+    new = sorted(x for x in uses(run or "") if not known(x, have))
+    if len(new) > FRESH: return f"{len(new)} new things at once: {', '.join(new)}"
 
 
 def strip(s):
@@ -161,7 +179,8 @@ def files_of(cmd):
 
 def topics(only):
     import server
-    SUB.update(TSUB); have, seen, bad, links, snap = set(), "", [], [], {}
+    big = []
+    SUB.update(TSUB); have, seen, bad, links, snap = set(), "", [], [], {}; last = ""
     fix = lambda cmd: re.sub(r"\b(%s)((?:\s+[^|;&\n]*)?)" % "|".join(LONGOPT), lambda m: m[1] + re.sub(r"(?<=\s)-(?=[a-z][\w-]+)", "--", m[2]), cmd)
     def need(where, cmd, lab, extra=(), more=""):
         cmd = fix(cmd); looks = seen + "\n" + more; body = "\n".join(t for _, t in files_of(cmd))
@@ -178,6 +197,8 @@ def topics(only):
                 here = "\n".join([parts] + [str(d) for _, d in ps] + [s["say"]])
                 if run: need(f"{l['key']} step {i + 1}", s["run"], "", shown, here)
                 if run and not ps: bad.append(f"{l['key']} step {i + 1}: a command without an explanation")
+                j = jump(run, have, s["bit"] > 1, last); last = run or last
+                if j and (not only or l["key"].split("/")[0] in only): big.append(f"{l['key']} step {s['group']}.{s['bit']}: {j}")
                 have |= u | taught_by(fix(s.get("see") or "")); seen += "\n" + "\n".join([run, parts] + [x for y in (s["say"], str(s.get("see") or ""), *(str(d) for _, d in ps)) for z in code(y) for x in z])
                 for _, d in ps: have |= taught_by(fix(str(d)))
             for _, d in l["words"]: have |= taught_by(fix(str(d)))
@@ -202,9 +223,14 @@ def topics(only):
         spans = " ; ".join(x for h in c["hints"] for x in [h] if re.match(r"[a-z./]+ ", x) and re.search(r" -|/", x))
         if spans: need(f"{c['module']}/{c['id']} hints", re.sub(r"\s{2,}\(.*", "", spans), "")
     print(f"topics: {len(bad)} places ask for something that wasn't taught yet"); [print(" -", b) for b in bad]
+    # the gyms: one thing to do per step (what's new there is said in the step itself, so only the size counts)
+    for lab, g in server.gym.GYMS.items():
+        for t in g["topics"]:
+            big += [f"{lab} gym {t['id']}/{x['id']}: {j}" for x in t["steps"] for j in [jump(x["cmd"] or "", set())] if j and "new things" not in j]
+    print(f"topics: {len(big)} steps are too big"); [print(" -", b) for b in big]
     links = sorted(set(links))
     if links: print(f"topics: {len(links)} lessons still send people to other sites: {' '.join(links[:8])}")
-    return bool(bad or links)
+    return bool(bad or links or big)
 
 
 def main():
@@ -218,7 +244,7 @@ def main():
 
 def walk(a, c, path):
     """path: only what the plan asks for. Then an optional lesson teaches nothing, and optional work isn't checked."""
-    have, bad = set(), []
+    have, bad, big = set(), [], []; last = ""
     made = {}                                        # programs that a setup puts on the server: the task names them
     def need(where, cmd, extra=(), lesson="", hand=False):
         extra = set(extra) | BYHAND if hand else set(extra)
@@ -238,10 +264,13 @@ def walk(a, c, path):
                 have |= taught_by(s["say"])
                 parts = " ".join(k for k, _ in s.get("parts") or [])
                 if mod in DEEP and not path and (not c["path"] or l["id"] in c["path"]["core"]) and (not a.only or mod in a.only):
-                    n, k = len(s["say"].split()), len((s.get("see") or "").split())
-                    if n < SHORT[0] or k < SHORT[1]: bad.append(f"{l['id']} step {i + 1}: too thin ({n} words before the command, {k} after)")
+                    g = [x for x in l["steps"] if x["group"] == s["group"]]                    # a step is as thick as its small parts together
+                    n, k = (sum(len((x.get(y) or "").split()) for x in g) for y in ("say", "see"))
+                    if s["bit"] == 1 and (n < SHORT[0] - 15 * (s["bits"] > 1) or k < SHORT[1]): bad.append(f"{l['id']} step {i + 1}: too thin ({n} words before the command, {k} after)")
                     for x in sorted(uses(s.get("run") or "")):
-                        if re.fullmatch(r"[a-z][\w-]*", x) and x not in PLAIN and not re.search(rf"\b{re.escape(x)}\b", parts): bad.append(f"{l['id']} step {i + 1}: `{x}` isn't explained in this step")
+                        if re.fullmatch(r"[a-z][\w-]*", x) and x not in PLAIN and not (s["bits"] > 1 and known(x, have)) and not re.search(rf"\b{re.escape(x)}\b", parts): bad.append(f"{l['id']} step {i + 1}: `{x}` isn't explained in this step")
+                j = not path and jump(s.get("run"), have, s["bit"] > 1, last); last = s.get("run") or last
+                if j and (not a.only or mod in a.only): big.append(f"{mod}/{l['id']} step {s['group']}.{s['bit']}: {j}")
                 if s.get("run"):
                     u = uses(s["run"])
                     need(f"{l['id']} step {i + 1}", s["run"], {x for x in u if any(t.strip("-") and t in parts for t in ([x.split(" ")[1]] if " -" in x else [x, x.split()[-1]])) or (re.search(r" -\w$", x) and re.search(r"(^|\s)-\w*" + x[-1], parts))
@@ -258,7 +287,8 @@ def walk(a, c, path):
         for name, tasks in late.get(mod, []):
             for t in tasks: need(f"{name} / {t['title']}", t["solve"], (), "", True)
     print(f"{a.course}{' (the plan)' if path else ''}: {len(bad)} places ask for something that wasn't taught yet"); [print(" -", b) for b in bad]
-    return bool(bad)
+    if not path: print(f"{a.course}: {len(big)} steps are too big"); [print(" -", b) for b in big]
+    return bool(bad or big)
 
 
 if __name__ == "__main__": sys.exit(main())

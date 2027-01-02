@@ -564,6 +564,8 @@ lessons:
           - `[ -z "$dest" ]`: is it empty? (z for zero letters)
           - `for f in "$src"/*`: go through everything in that folder. The star stays **outside** the quotes
       - mission: Bash strict mode
+        learn: |
+          You used `sed '1a set -euo pipefail' FILE`. It shows the file with that line added after line 1, but the file itself stays the same. With `-i` in front, `sed -i '1a ...' FILE`, it changes the file itself. You can also just open the file in `nano`.
       - mission: Exit codes mean something
         learn: |
           Three things you know: `[ -f FILE ]` asks if the file is there, `exit 3` stops with that number, and `echo $?` shows the number. In a script, write the full path: `"$HOME/data/ready"`. `$HOME` is your home folder, like `~`, and it also works inside quotes.

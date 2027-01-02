@@ -103,30 +103,62 @@ lessons:
       - [--dry-run=client -o yaml, 'only show it, don''t make it']
       see: '`d29ybGQ=`. That''s base64, so anyone can read it. This can **not** go in Git.'
     - title: Lock it
-      say: Now the same Secret, but locked.
-      run: mkdir -p ~/walk && kubectl create secret generic walk-demo -n playground --from-literal=hello=world --dry-run=client -o yaml | kubeseal --controller-namespace kube-system -o yaml > ~/walk/walk-demo-sealed.yaml && cat ~/walk/walk-demo-sealed.yaml
+      say: First a folder for the files.
+      run: mkdir -p ~/walk
       parts:
-      - [kubeseal, lock this with the cluster's padlock]
-      - [--controller-namespace kube-system, where the program with the key lives]
-      - [-o yaml, write the result as YAML]
-      see: A very long mess. This **can** go in Git. Only your cluster can open it.
-      check: 'grep -q ''kind: SealedSecret'' ~/walk/walk-demo-sealed.yaml'
-      ask:
-        q: Who can open a sealed secret?
-        choices:
-        - Only the cluster
-        - Everyone
-        - GitHub
-        answer: 0
-        why: It has the only key.
+      - [mkdir -p, make the folder]
+      see: Nothing.
+      then:
+      - title: Save the normal one
+        say: The same Secret as a moment ago. This time it goes into a file, and still not into the cluster.
+        run: kubectl create secret generic walk-demo -n playground --from-literal=hello=world --dry-run=client -o yaml > ~/walk/plain.yaml
+        parts:
+        - ['--dry-run=client -o yaml', 'only write it down, don''t make it']
+        - ['> ~/walk/plain.yaml', in this file]
+        see: Nothing. Anyone who has this file can read the password.
+      - title: Lock it
+        say: Feed the file to `kubeseal`, and save the locked version.
+        run: kubeseal --controller-namespace kube-system -o yaml < ~/walk/plain.yaml > ~/walk/walk-demo-sealed.yaml
+        parts:
+        - [kubeseal, 'lock this with the cluster''s padlock']
+        - ['--controller-namespace kube-system', where the program with the key lives]
+        - ['-o yaml', write the result as YAML]
+        see: Nothing. The locked one is in its own file.
+      - title: Throw the open one away
+        say: You don't need it anymore, and it must never go in Git.
+        run: rm ~/walk/plain.yaml
+        parts:
+        - [rm, remove the file]
+        see: Nothing.
+      - title: Look at the locked one
+        say: Can you read the password?
+        run: cat ~/walk/walk-demo-sealed.yaml
+        parts:
+        - [cat, show the file]
+        see: A very long mess. This **can** go in Git. Only your cluster can open it.
+        check: 'grep -q ''kind: SealedSecret'' ~/walk/walk-demo-sealed.yaml'
+        ask:
+          q: Who can open a sealed secret?
+          choices:
+          - Only the cluster
+          - Everyone
+          - GitHub
+          answer: 0
+          why: It has the only key.
     - title: Let the cluster open it
       say: Give the locked version to the cluster. It has the key.
-      run: kubectl apply -f ~/walk/walk-demo-sealed.yaml && sleep 3 && kubectl -n playground get secret walk-demo
+      run: kubectl apply -f ~/walk/walk-demo-sealed.yaml
       parts:
       - [kubectl apply -f, hand over the file]
-      - [sleep 3, give it a few seconds]
-      - [get secret walk-demo, and see if it's there]
-      see: The cluster made a normal Secret out of it.
+      see: '`created`.'
+      then:
+      - title: Did it open it?
+        say: Give it a few seconds, and look for a normal Secret.
+        run: sleep 3; kubectl -n playground get secret walk-demo
+        parts:
+        - [sleep 3, give it a few seconds]
+        - [get secret walk-demo, 'and see if it''s there']
+        see: The cluster made a normal Secret out of it.
     - title: Clean up
       say: Put things back the way they were. Always tidy up after practice.
       run: kubectl -n playground delete sealedsecret walk-demo

@@ -14,7 +14,7 @@ Usage (in the pod):  python3 test-labs.py [--work /work/.labtest] [--sandbox /op
 It leaves Docker objects and playground objects behind, so run `test-labs.py --clean` afterwards
 (removes containers/networks/volumes created during the run, and empties playground).
 """
-import argparse, glob, json, os, re, shutil, subprocess, sys, tempfile, time
+import shlex, argparse, glob, json, os, re, shutil, subprocess, sys, tempfile, time
 
 import yaml
 
@@ -175,7 +175,7 @@ if a.walks:
     # check. A run that exits non-zero is listed (some break on purpose: read them); a failing check, or
     # "No such file" anywhere, is a real problem.
     # Only what can't finish on its own: following logs, watching, full-screen programs, waiting for typing.
-    SKIP = re.compile(r"((tail|logs|journalctl)\b[^|;&]*\s-f\b|\s(-w|--watch)\b|\btop\b|\bless\b|\s-it\b|\bnano\b|\bvim?\b|^ssh\b|\bwatch\b|vimtutor|^yes\b|^cat\s*$|\bread\s+-p\b)")
+    SKIP = re.compile(r"((tail|logs|journalctl)\b[^|;&]*\s-f\b|\s(-w|--watch)\b|\btop\b|\bless\b|\s-it\b|\bnano\b|\bvim?\b|^ssh\s|\bwatch\b|vimtutor|^yes\b|^cat\s*$|\bread\s+-p\b)")
     fails, warns = [], []
     for path in sorted(glob.glob(os.path.join(COURSE, "modules", "*.yaml"))):
         mod = yaml.safe_load(open(path, encoding="utf-8"))
@@ -184,7 +184,10 @@ if a.walks:
         for l in mod["lessons"]:
             if a.only and mod["id"] not in a.only and l["id"] not in a.only:
                 continue
-            for n, st in enumerate(walks.get(l["id"], {}).get("steps", []), 1):
+            at, last = "", ""            # a lesson's steps share one folder, and their variables and functions, like in a terminal
+            flat = [(f"{n}.{k}" if len(g) > 1 else str(n), p) for n, st in enumerate(walks.get(l["id"], {}).get("steps", []), 1)
+                    for g in [[st, *st.get("then", [])]] for k, p in enumerate(g, 1)]
+            for n, st in flat:
                 if not st.get("run"):
                     continue
                 lab, where = st.get("lab", mod["lab"]), f"{mod['id']}/{l['id']} step {n}"
@@ -192,7 +195,10 @@ if a.walks:
                     print(f"skip {where}: {st['run'][:70]}"); continue
                 if os.environ.get("TL_VERBOSE"):
                     print(f"..   {where}: {st['run'][:80]}", flush=True)
-                rc, out, _ = run(lab, st["run"], 120)
+                keep = f"cd {shlex.quote(at)} 2>/dev/null\n" if at else ""
+                rc, out, _ = run(lab, f"{keep}{last}{st['run']}\n_r=$?; echo \"@@at $PWD\"; exit $_r", 120)
+                at = (re.findall(r"@@at (.*)", out) or [at])[-1]; out = re.sub(r"\n?@@at .*\n?", "", out)
+                last += "".join(f"{v}\n" for v in re.findall(r"(?m)^(\w+=(?:\"[^\"]*\"|\S+)|\w+\(\) \{.*\})$", st["run"]))
                 if a.show:
                     print(f"\n=== {where} · {st.get('title')}\n$ {st['run'][:160]}\n{out.strip()[-700:]}\n(expected: {st.get('see', '')})", flush=True)
                 missing = re.search(r"No such file or directory|cannot access|not found", out) and "command not found" not in out

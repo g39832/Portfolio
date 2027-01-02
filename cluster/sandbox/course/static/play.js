@@ -73,7 +73,7 @@
     const all = lessonsOf(m), d = all.filter((x) => done(x.key)).length;
     return `<details class="amod"><summary><span class="mono muted">${++n}</span><b>${D.esc(m.title)}</b><span class="${all.length && d === all.length ? "ayes" : "muted"}">${d} of ${all.length} done</span></summary>
       <ul class="alessons">${all.map(({ l, key }) => { const p = S().progress.lessons[key], ok = done(key);
-        return `<li><a href="#/l/${key}"><span><b>${D.esc(l.title)}</b><small class="muted">${l.walk.length} small steps</small></span><span class="${ok ? "ayes" : "muted"}">${ok ? "Done" : p && (p.walk || p.read) ? "Started" : "Not started"}</span></a></li>`; }).join("")}
+        return `<li><a href="#/l/${key}"><span><b>${D.esc(l.title)}</b><small class="muted">${l.walk.at(-1).groups} small steps</small></span><span class="${ok ? "ayes" : "muted"}">${ok ? "Done" : p && (p.walk || p.read) ? "Started" : "Not started"}</span></a></li>`; }).join("")}
       <li><a href="#/t/${m.id}"><span><b>Practice for this topic</b><small class="muted">The lab, broken things to fix, and the boss level</small></span><span class="muted">Open</span></a></li></ul></details>`; }).join("")}`).join(""); };
   const topics = () => { location.replace("#/courses"); };
 
@@ -98,7 +98,7 @@
     const stage = (C().roadmap || []).findIndex((s) => s.modules.includes(mid));
     const ord = ordered(), oi = ord.indexOf(m), prev = ord[oi - 1], nxt = ord[oi + 1];
     const row = ({ l, key }) => { const p = S().progress.lessons[key], ok = done(key), here = next && next.key === key, begun = p && (p.walk || p.read), sq = [begun || ok, ok];
-      return `<li class="${here ? "here" : ""}"><a href="#/l/${key}"><span><b>${D.esc(l.title)}</b><small class="muted">${here ? `<strong>${d || begun ? "You're here" : "Start here"}</strong> · ` : ""}${D.esc(window.Career.name(key, ""))} · ${l.quiz.length ? `About ${l.minutes || 10} min · ` : ""}${l.walk.length} small steps</small></span>
+      return `<li class="${here ? "here" : ""}"><a href="#/l/${key}"><span><b>${D.esc(l.title)}</b><small class="muted">${here ? `<strong>${d || begun ? "You're here" : "Start here"}</strong> · ` : ""}${D.esc(window.Career.name(key, ""))} · ${l.quiz.length ? `About ${l.minutes || 10} min · ` : ""}${l.walk.at(-1).groups} small steps</small></span>
         <span class="astat"><span class="${ok ? "ayes" : "muted"}">${ok ? "Done" : begun ? "Started" : "Not started"}</span><span class="adots" aria-hidden="true">${sq.map((x) => `<i class="${x ? "on" : ""}"></i>`).join("")}</span></span></a></li>`; };
     D.view.innerHTML = `<nav class="abar" aria-label="Where you are"><button type="button" class="btn ghost small" data-all>All lessons</button><div class="crumbs"><a href="#/courses">Courses</a><span>/</span><span>${D.esc(m.title)}</span></div></nav>
       <h1 class="page-title">${D.esc(m.title)}</h1><p class="sub">${D.esc(m.summary || "")}</p>

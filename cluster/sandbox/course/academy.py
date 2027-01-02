@@ -106,8 +106,8 @@ def load():
                 for k in ("title", "minutes", "goals", "big", "like", "words", "steps", "remember", "watch", "read", "lab", "quiz"):
                     if not l.get(k):
                         problems.append(f"{where}: needs {k}")
-                if len(l.get("steps") or []) > MAX_STEPS:
-                    problems.append(f"{where}: {len(l['steps'])} steps, keep it to {MAX_STEPS}")
+                if l.get("steps") and l["steps"][-1]["groups"] > MAX_STEPS:
+                    problems.append(f"{where}: {l['steps'][-1]['groups']} steps, keep it to {MAX_STEPS}")
                 for i, s in enumerate(l.get("steps") or []):
                     if not s.get("say") or not s.get("title"):
                         problems.append(f"{where} step {i + 1}: needs title and say")
@@ -207,7 +207,7 @@ def _base(l):
     """Minutes for a lesson without its videos: reading, doing the steps, the lab and the quiz."""
     words = sum(len(x.split()) for s in l["steps"] for x in (s.get("say", ""), s.get("see", ""), *(m for _, m in s.get("parts") or [])))
     words += len(l["read"].split()) + sum(len(t["text"].split()) for t in l["lab"]["tasks"])
-    return 5 * max(1, round((words / 130 + 0.75 * len(l["steps"]) + 5 * len(l["lab"]["tasks"]) + 0.8 * len(l["quiz"])) / 5))
+    return 5 * max(1, round((words / 130 + 0.75 * l["steps"][-1]["groups"] + 0.25 * (len(l["steps"]) - l["steps"][-1]["groups"]) + 5 * len(l["lab"]["tasks"]) + 0.8 * len(l["quiz"])) / 5))
 
 
 def _plan_problems(p, courses):
@@ -521,7 +521,9 @@ def course_state(cid):
         return {
             "flags": [dict(r) for r in d.execute("select lesson, yt, at from flag where course=?", (cid,))],
             "parts": parts, "place": dict(place) if place else None,
-            "steps": {r["lesson"]: r["pos"] for r in d.execute("select * from step where course=?", (cid,))},
+            # A lesson that was finished stays finished, also when its steps were split into smaller ones later.
+            "steps": {r["lesson"]: max(r["pos"], len(LESSON[(cid, r["lesson"])][1]["steps"]) if "start" in parts.get(r["lesson"], []) and (cid, r["lesson"]) in LESSON else 0)
+                      for r in d.execute("select * from step where course=?", (cid,))},
             "tasks": {r["ref"]: r["at"] for r in d.execute("select * from task where course=?", (cid,))},
             "reports": {r["ref"]: {"text": r["text"], "marks": json.loads(r["marks"] or "[]"), "handed": r["handed"]}
                         for r in d.execute("select * from report where course=?", (cid,))},

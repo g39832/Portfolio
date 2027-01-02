@@ -143,12 +143,23 @@ In each lab of this course you save answers in a folder inside `~/work`. So let'
 
 `mkdir` makes a folder. The name is short for *make directory*, and **directory** is only another word for folder. With the option `-p` it makes all the folders on the way, and doesn't mind if they're already there.
 
+@run mkdir -p ~/work/story
+mkdir -p ~/work/story :: in your home folder, make the folder work, and in it the folder story
+@see
+Nothing at all. That's good: this command only says something when there's a problem.
+@then Put a file in it
+You know `date`, and you know `>`. Together they put today's date into a file. The only new thing is that the file goes into your new folder, so the folder's name comes first.
+@run date > ~/work/story/today.txt
+date :: print the date
+> ~/work/story/today.txt :: but not on the screen. Put it into the file today.txt in that folder
+@see
+Nothing again. The date went into the file, and not onto your screen.
+@then Look into the folder
+Is the file really there? Ask.
+
 `ls` lists what's in a folder. It's short for *list*.
 
-Below are three commands on one line, and you know nearly everything in them. Read it slowly, one piece at a time.
-@run mkdir -p ~/work/story && date > ~/work/story/today.txt && ls ~/work/story
-mkdir -p ~/work/story :: in your home folder, make the folder work, and in it the folder story
-date > ~/work/story/today.txt :: print the date, but into the file today.txt in that folder
+@run ls ~/work/story
 ls ~/work/story :: list what's in the folder now
 @see
 `today.txt`. There may be other files too, if you've already done the lab.
@@ -331,18 +342,36 @@ head -5 ~/count.txt :: show the first 5 lines of the report. head can read a fil
 You'll do this again in the lab, with another program. All you need are the two options `-c` and `-o`.
 
 @step Add a line to a file
-You know that `>` puts text into a file, and that the old contents are gone. But often you want to **add** something, and keep what's there. For that you write the arrow twice: `>>`.
-
-There's also a third way to put commands on one line, the semicolon `;`. It only means "this command ends here, now do the next one". It's different from `&&`, which goes on only if the first one worked.
-@run echo one > ~/list.txt; echo two >> ~/list.txt; cat ~/list.txt
-echo one > ~/list.txt :: start the file with one line. If it was there, its old contents are gone
-; :: the end of this command. Go on with the next one, whatever happened
-echo two >> ~/list.txt :: add a second line at the end
+You know that `>` puts text into a file, and that the old contents are gone. Start with that: a file with one line in it.
+@run echo one > ~/list.txt
+echo one :: print the word one
+> ~/list.txt :: put it into the file list.txt. If the file was there, its old contents are gone
+@see
+Nothing on the screen. The word is in the file.
+@then Now add, and don't replace
+Often you want to **add** something, and keep what's there. For that you write the arrow twice: `>>`.
+@run echo two >> ~/list.txt
+echo two :: print the word two
+>> ~/list.txt :: add it at the end of the file. What was there stays
+@see
+Nothing again.
+@then Look at the file
+Two commands wrote to this file. Are both lines there?
+@run cat ~/list.txt
 cat ~/list.txt :: print the file
 @see
 `one`, and below it `two`.
 
 **Try it yourself:** run `echo three >> ~/list.txt` and look at the file again. Then run `echo four > ~/list.txt`, with one arrow. Now only `four` is left. Do it once on purpose here, and you won't do it by accident with a file you need.
+
+@then Two commands on one line
+Sometimes you'll see two commands on one line with a semicolon `;` between them. It only means "this command ends here, now do the next one". It's different from `&&`, which goes on only if the first one worked.
+@run echo five > ~/list.txt; cat ~/list.txt
+echo five > ~/list.txt :: write one line into the file, and lose the old contents
+; :: the end of this command. Go on with the next one, whatever happened
+cat ~/list.txt :: print the file
+@see
+`five`. It's the same as typing two lines. You've only put them next to each other.
 @ask You use `>` on a file that already has 100 lines. What happens?
 * The old lines are gone, and only the new text is in it
 - The new text is added at the end
@@ -509,14 +538,23 @@ It looks like a code, but it's four facts in a row:
 - `~`, after the colon, is the folder you're in. `~` is your home folder
 - `$` at the end means that you're an ordinary user
 
-You can ask for the same facts with commands. Compare the answers with your prompt.
-@run whoami; hostname; pwd
+You can ask for the same facts with commands. First: who am I?
+@run whoami
 whoami :: who am I? It prints your user name
-; :: the end of this command. Go on with the next
-hostname :: the name of the computer
-pwd :: the folder you're in. It's short for print working directory
 @see
-`student`, `campus` and `/home/student`. That last one is the full name of your home folder. The prompt writes `~` because it's shorter.
+`student`, the same as the first word of your prompt.
+@then Which computer is this?
+The second word of the prompt is the computer's name. Ask for that too.
+@run hostname
+hostname :: print the name of this computer
+@see
+`campus`, the word after the `@`.
+@then Which folder am I in?
+The last fact is the folder. The command for it is `pwd`, short for *print working directory*.
+@run pwd
+pwd :: print the folder you're in
+@see
+`/home/student`. That's the full name of your home folder. The prompt writes `~` because it's shorter.
 
 Make it a habit to glance at the prompt before you press Enter. It answers "am I on the right computer, and in the right folder?"
 @ask One day your prompt ends in a hash sign (`#`), and not in `$`. What does it mean?
@@ -585,51 +623,87 @@ tail -5 :: show only the last 5 lines
 Your last five commands, each with a number in front. The newest one, at the bottom, is the command you just ran.
 
 @step Keep a name together
+First a folder for this lesson, so you have a place to work.
+@run mkdir -p ~/work/shell
+mkdir -p ~/work/shell :: make the folder, if it isn't there
+@see
+Nothing, so it worked.
+@then Go into the folder
+There's a new command here, `cd`, short for *change directory*. It takes you into a folder. Once you're in it, you can write only a file's name, without the folders in front.
+@run cd ~/work/shell
+cd ~/work/shell :: go into this folder
+@see
+No text, but look at your prompt: it now ends in `~/work/shell$`. You're in that folder.
+@then Make a name with a space
 The shell splits your line at the spaces, and that's how it finds the words. But what if a file's name has a space **in** it, such as `shopping list.txt`? The shell sees two words, and looks for two files.
 
 The answer is quotes. Everything between `"` and `"` stays together as one word.
 
-There's another new command here, `cd`, short for *change directory*. It takes you into a folder. Once you're in it, you can write only the file's name, without the folders in front.
-@run mkdir -p ~/work/shell && cd ~/work/shell && echo tea > "shopping list.txt" && cat "shopping list.txt"
-mkdir -p ~/work/shell :: make the folder, if it isn't there
-cd ~/work/shell :: go into it
-echo tea > "shopping list.txt" :: put the word tea into a file with a space in its name
-cat "shopping list.txt" :: print that file. The quotes are needed again
+@run echo tea > "shopping list.txt"
+echo tea :: print the word tea
+> "shopping list.txt" :: put it into a file with a space in its name. The quotes keep the name together
 @see
-`tea`. And your prompt has changed: it now ends in `~/work/shell$`, because you're in that folder.
+Nothing. The file is made.
+@then Read it
+To read the file you need the quotes again. Without them, `cat` would look for two files.
+@run cat "shopping list.txt"
+cat "shopping list.txt" :: print that one file
+@see
+`tea`.
 
 **Try it yourself:** leave out the quotes: `cat shopping list.txt`. You get **two** errors, one about `shopping` and one about `list.txt`. When an error shows only half of a name, think of quotes.
 
 That's also why people on servers write `shopping-list.txt`, without spaces.
 
 @step A name with a dash in front
-Here's a small trap. Somebody has made a file whose name starts with a dash, such as `-list.txt`. You type `cat -list.txt`. But to `cat`, a word with a dash is an **option**, and it doesn't have options like that. So it complains.
-
-You need a way to say "from here on there are no more options, only names". That's what two dashes on their own mean: `--`.
-
-It won't happen often. But it happens in the lab, and one day on a server, when somebody makes such a file by accident.
-@run cd ~/work/shell && echo milk > -list.txt && cat -- -list.txt
-cd ~/work/shell :: go to the folder
+Here's a small trap: a file whose name starts with a dash. Make one, so that you've seen it.
+@run cd ~/work/shell && echo milk > -list.txt
+cd ~/work/shell :: go to the folder, in case you're not there any more
+&& :: if that worked, do the next one
 echo milk > -list.txt :: make the awkward file. After > the shell always expects a name, so there's no problem here
+@see
+Nothing. The file is there.
+@then Watch it go wrong
+Now read it the normal way. To `cat`, a word with a dash in front is an **option**, and not a file. What will it say?
+@run cat -list.txt
+cat -list.txt :: this looks right, but cat takes -list.txt for an option
+@flags fails
+@see
+`cat: invalid option -- 'l'`. So now you know what *invalid option* means: the program took something for an option, and doesn't know it.
+@then Say "no more options"
+You need a way to say "from here on there are only names". That's what two dashes on their own mean: `--`.
+@run cat -- -list.txt
 cat -- :: no more options after this
 -list.txt :: so this is a file's name, although it starts with a dash
 @see
 `milk`.
 
-**Try it yourself:** run `cat -list.txt`, without the `--`. The answer is `cat: invalid option -- 'l'`. So now you know what *invalid option* means: the program took something for an option, and doesn't know it.
+It won't happen often. But it happens in the lab, and one day on a server, when somebody makes such a file by accident.
 
 @step Did it work?
 When a command works, it often says nothing. So how do you know for sure? And how could another program know?
 
 Every command leaves a number behind when it ends, its **exit code**. `0` means "it worked". Any other number means "there was a problem". That seems the wrong way round, but there's a reason: there's only one way to succeed, and there are many ways to fail. So each kind of failure can have its own number.
 
-The shell keeps the number of the last command in `$?`. To see it, print it with `echo`.
-@run ls /srv; echo $?; ls /not-there; echo $?
+First run something that works.
+@run ls /srv
 ls /srv :: list a folder that exists
-echo $? :: print the exit code of the command right before it
-ls /not-there :: list a folder that doesn't exist. This fails on purpose
 @see
-What's in `/srv`, and then `0`: it worked. Then an error, `No such file or directory`, and a `2`: it didn't.
+What's in `/srv`.
+@then Ask for the number
+The shell keeps the number of the last command in `$?`. To see it, print it with `echo`.
+@run echo $?
+echo $? :: print the exit code of the command right before it
+@see
+`0`. It worked.
+@then Now one that fails
+Ask for a folder that doesn't exist. This goes wrong on purpose.
+@run ls /not-there; echo $?
+ls /not-there :: list a folder that doesn't exist
+; :: then do the next one, also if this one failed
+echo $? :: print the exit code of that ls
+@see
+An error, `No such file or directory`, and below it a `2`. Any number that isn't 0 means it failed.
 
 It's always about the command **right before** it. If you run anything in between, even another `echo`, you get the number of that one.
 
@@ -883,6 +957,7 @@ Why should you care? Because it tells you where the manual is, and because a nic
 @run type ls cd grep ll
 type :: say what the shell would run for each of these words
 ls cd grep ll :: four words to ask about
+@flags fails
 @see
 One answer for each word:
 

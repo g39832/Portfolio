@@ -26,10 +26,13 @@ lessons:
       see: On a normal computer, number 1 is the boss of the whole system. Here it's just the program this container was made for.
     - title: It has a limit
       say: Linux keeps the limits in files. Read this container's own limit.
-      run: cat /sys/fs/cgroup/memory.max; echo "$(( $(cat /sys/fs/cgroup/memory.max 2>/dev/null || echo 0) / 1024 / 1024 )) MiB"
+      run: cat /sys/fs/cgroup/memory.max
       parts:
       - [memory.max, the most memory this container may use]
-      see: A number, and the same in MiB. Go over it and it gets killed. The part of the kernel that guards a limit like this is called **cgroups**. And the part that puts the blinders on is called **namespaces**.
+      see: |-
+        A long number, in bytes. (Or the word `max`, which means: no limit.) Go over it and it gets killed.
+      
+        The part of the kernel that guards a limit like this is called **cgroups**. And the part that puts the blinders on is called **namespaces**.
       ask:
         q: A container shows `OOMKilled`. What happened?
         choices:
@@ -120,47 +123,96 @@ lessons:
         - `RUN` = do this while building
         - `CMD` = do this when it starts
     - title: A good one
-      say: Here's one for a small web app.
-      run: mkdir -p ~/walk-app && cp ~/app/app.py ~/app/requirements.txt $SANDBOX/data/walk/Dockerfile ~/walk-app/ && cat ~/walk-app/Dockerfile
+      say: Here's one for a small web app. First a folder.
+      run: mkdir -p ~/walk-app
       parts:
-      - [cp, copy the app and its shopping list]
-      - [cat ~/walk-app/Dockerfile, show the recipe]
-      see: Read it from top to bottom. Start with Python, put in the shopping list, install it, put in the app, and start it. `USER app` means it doesn't run as root.
-      check: grep -q '^USER app' ~/walk-app/Dockerfile
-      ask:
-        q: Which line says what to do when the container starts?
-        choices:
-        - CMD
-        - RUN
-        - FROM
-        answer: 0
-        why: RUN happens while building, CMD when it starts.
+      - [mkdir -p ~/walk-app, make the folder]
+      see: Nothing.
+      then:
+      - title: The app
+        say: Copy the program and its shopping list into it.
+        run: cp ~/app/app.py ~/app/requirements.txt ~/walk-app/
+        parts:
+        - [app.py, the program]
+        - [requirements.txt, 'its shopping list: what it needs']
+        - ['~/walk-app/', where they go]
+        see: Nothing.
+      - title: The recipe
+        say: And the Dockerfile.
+        run: cp $SANDBOX/data/walk/Dockerfile ~/walk-app/
+        parts:
+        - ['$SANDBOX', the folder where the course keeps its practice files]
+        see: Nothing.
+      - title: Read it
+        say: Take your time. Each line is one thing to do.
+        run: cat ~/walk-app/Dockerfile
+        parts:
+        - [cat ~/walk-app/Dockerfile, show the recipe]
+        see: Read it from top to bottom. Start with Python, put in the shopping list, install it, put in the app, and start it. `USER app` means it doesn't run as root.
+        check: grep -q '^USER app' ~/walk-app/Dockerfile
+        ask:
+          q: Which line says what to do when the container starts?
+          choices:
+          - CMD
+          - RUN
+          - FROM
+          answer: 0
+          why: RUN happens while building, CMD when it starts.
     - title: Build it
-      say: You have a recipe. Now let Docker follow it.
-      run: cd ~/walk-app && docker build -t walk-app . 2>&1 | tail -4; cd ~
+      say: You have a recipe. Now let Docker follow it. Go to the folder first.
+      run: cd ~/walk-app
       parts:
-      - [docker build, follow the recipe]
-      - [-t walk-app, call the result walk-app]
-      - [., the recipe is in this folder]
-      - [2>&1 | tail -4, only show the last 4 lines]
-      see: The last line has `walk-app` in it. You made an image.
-      check: docker image inspect walk-app >/dev/null 2>&1
+      - [cd ~/walk-app, the folder with the recipe]
+      see: Nothing.
+      then:
+      - title: Build
+        say: The dot at the end is important.
+        run: docker build -t walk-app .
+        parts:
+        - [docker build, follow the recipe]
+        - ['-t walk-app', call the result walk-app]
+        - ['.', the recipe is in this folder]
+        see: A lot of lines, one for each step of the recipe. The last ones have `walk-app` in them. You made an image.
+      - title: Go home
+        say: The next steps start from your home folder.
+        run: cd ~
+        parts:
+        - [cd ~, go home]
+        see: Nothing.
+        check: docker image inspect walk-app >/dev/null 2>&1
     - title: Change something and build again
-      say: '![Order a Dockerfile so the build cache helps you.](img/build-cache.svg)'
-      run: cd ~/walk-app && echo "# tiny change" >> app.py && docker build -t walk-app . 2>&1 | grep -B1 CACHED; cd ~
+      say: |-
+        ![Order a Dockerfile so the build cache helps you.](img/build-cache.svg)
+      
+        Change the app a tiny bit.
+      run: cd ~/walk-app && echo "# tiny change" >> app.py
       parts:
-      - [echo ... >> app.py, change the app a tiny bit]
-      - [docker build, follow the recipe again]
-      - [grep -B1 CACHED, 'show the lines with CACHED, and the one line above each']
-      see: '`CACHED`, also under the line with `pip install`. It skipped the slow step, because the shopping list didn''t change. That''s why the list goes in **before** your code. The order of the lines decides this. A line that changed, and **every line after it**, runs again. With `COPY . .` (copy everything) above `RUN pip install`, one letter changed in the code is enough to install everything again.'
-      ask:
-        q: Why do you copy the shopping list before the code?
-        choices:
-        - So the slow install is skipped when only the code changes
-        - It looks better
-        - Docker needs it
-        answer: 0
-        why: Your code changes all day, the list almost never.
+      - [cd ~/walk-app, the folder with the recipe]
+      - ['echo ... >> app.py', change the app a tiny bit]
+      see: Nothing.
+      then:
+      - title: Build again
+        say: Watch how fast it is this time.
+        run: docker build -t walk-app . 2>&1 | grep -B1 CACHED
+        parts:
+        - [docker build, follow the recipe again]
+        - ['2>&1', also catch what it prints as messages]
+        - [grep -B1 CACHED, 'show the lines with CACHED, and the one line above each']
+        see: '`CACHED`, also under the line with `pip install`. It skipped the slow step, because the shopping list didn''t change. That''s why the list goes in **before** your code.'
+      - title: Why the order matters
+        say: A line that changed, and **every line after it**, runs again. With `COPY . .` (copy everything) above `RUN pip install`, one letter changed in the code is enough to install everything again.
+        run: cd ~
+        parts:
+        - [cd ~, go home]
+        see: Nothing.
+        ask:
+          q: Why do you copy the shopping list before the code?
+          choices:
+          - So the slow install is skipped when only the code changes
+          - It looks better
+          - Docker needs it
+          answer: 0
+          why: Your code changes all day, the list almost never.
     - title: Let a tool check it
       say: There's a tool that reads recipes and points out mistakes. Give it a bad one.
       run: hadolint ~/app/Dockerfile || true
@@ -205,12 +257,26 @@ lessons:
     - [logs, what it printed before it died]
     steps:
     - title: One that fails
-      say: Let's start one that goes wrong straight away.
-      run: 'docker rm -f walk-c1 walk-c2 walk-c3 >/dev/null 2>&1; docker run --name walk-c1 busybox:1.37 sh -c ''echo "starting"; echo "ERROR: config file missing" >&2; exit 1''; echo "exit code $?"'
+      say: Let's start one that goes wrong straight away. Remove old ones first.
+      run: docker rm -f walk-c1 walk-c2 walk-c3
       parts:
-      - ['>&2', print it as an error]
-      - [exit 1, stop with number 1]
-      see: 'Its message, and `exit code 1`. That means: the program itself found a problem.'
+      - [docker rm -f, stop and remove these]
+      see: Names, or messages that there aren't any. Both are fine.
+      then:
+      - title: Start it
+        say: This little program says something, complains, and stops.
+        run: 'docker run --name walk-c1 busybox:1.37 sh -c ''echo "starting"; echo "ERROR: config file missing" >&2; exit 1'''
+        parts:
+        - ['sh -c ''...''', 'a small program, written right here']
+        - ['>&2', print it as an error]
+        - [exit 1, stop with number 1]
+        see: '`starting`, and its error message.'
+      - title: Which number did it leave?
+        say: Docker remembers that.
+        run: docker inspect -f '{{.State.ExitCode}}' walk-c1
+        parts:
+        - ['docker inspect -f ''{{.State.ExitCode}}''', show only the number it ended with]
+        see: '`1`. That means: the program itself found a problem.'
     - title: Read the note
       say: Pretend you don't know what happened. Ask it.
       run: docker logs walk-c1
@@ -278,23 +344,49 @@ lessons:
 
         ![From Dockerfile to a pod on the Pis.](img/ship-path.svg)
     - title: Build your image
-      say: The same app and recipe as in the Dockerfile lesson. The first time takes a moment.
-      run: mkdir -p ~/walk-app && cp ~/app/app.py ~/app/requirements.txt $SANDBOX/data/walk/Dockerfile ~/walk-app/ && docker build -q -t walk-app ~/walk-app
+      say: The same app and recipe as in the Dockerfile lesson. First a folder.
+      run: mkdir -p ~/walk-app
       parts:
-      - [cp, 'copy the app, its shopping list and the recipe']
-      - [docker build -t walk-app, 'follow the recipe, and call it walk-app']
-      - [-q, 'quiet, only show the result']
-      see: A long code. That's the fingerprint of your image.
-      check: docker image inspect walk-app >/dev/null 2>&1
+      - [mkdir -p, 'make the folder, if it isn''t there']
+      see: Nothing.
+      then:
+      - title: Copy it all
+        say: The app, its shopping list and the recipe.
+        run: cp ~/app/app.py ~/app/requirements.txt $SANDBOX/data/walk/Dockerfile ~/walk-app/
+        parts:
+        - [cp, 'copy the app, its shopping list and the recipe']
+        - ['~/walk-app/', the last one is where they go]
+        see: Nothing.
+      - title: Build it
+        say: The first time takes a moment.
+        run: docker build -q -t walk-app ~/walk-app
+        parts:
+        - [docker build -t walk-app, 'follow the recipe, and call it walk-app']
+        - ['-q', 'quiet, only show the result']
+        see: A long code. That's the fingerprint of your image.
+        check: docker image inspect walk-app >/dev/null 2>&1
     - title: Run it
-      say: Now start a container from your own image.
-      run: docker rm -f walk-app 2>/dev/null; docker run -d --name walk-app -p 8092:8000 walk-app && sleep 2 && curl -s localhost:8092
+      say: Remove an old one first, if there is one.
+      run: docker rm -f walk-app
       parts:
-      - [docker run -d --name walk-app, start it in the background]
-      - ['-p 8092:8000', door 8092 here goes to door 8000 inside]
-      - [curl, and ask for the page]
-      see: '`hello from a container`. Your own app in your own image.'
-      check: curl -s localhost:8092 | grep -q "hello from a container"
+      - [docker rm -f walk-app, stop and remove it]
+      see: '`walk-app`, or a message that there isn''t one.'
+      then:
+      - title: Start your own image
+        say: The first `walk-app` is the name of the container. The last one is your image.
+        run: docker run -d --name walk-app -p 8092:8000 walk-app
+        parts:
+        - [docker run -d --name walk-app, start it in the background]
+        - ['-p 8092:8000', door 8092 here goes to door 8000 inside]
+        see: A long code.
+      - title: Ask for the page
+        say: Give it two seconds first.
+        run: sleep 2; curl -s localhost:8092
+        parts:
+        - [sleep 2;, 'wait, so it can start']
+        - [curl, and ask for the page]
+        see: '`hello from a container`. Your own app in your own image.'
+        check: curl -s localhost:8092 | grep -q "hello from a container"
     - title: What's running on your Pis?
       say: 'Now the real thing: which images does your cluster use right now?'
       run: kubectl -n graysoncodes get pods -o jsonpath='{range .items[*]}{.metadata.name}{"  "}{.spec.containers[0].image}{"\n"}{end}'

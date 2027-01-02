@@ -76,21 +76,36 @@ lessons:
       - [server = pihole, with spaces around the `=`. That's the mistake]
       see: '`server: command not found`. Bash thinks `server` is a command. So: **no spaces around the `=`**.'
     - title: Put quotes around it
-      say: If the value has a space in it, bash cuts it in two. Quotes keep it in one piece.
-      run: f="my notes.txt"; printf '[%s]\n' $f; printf '[%s]\n' "$f"
+      say: Put a name with a space in it into a variable.
+      run: f="my notes.txt"
       parts:
-      - ['printf ''[%s]\n''', print each thing it gets between brackets]
-      - [$f, without quotes]
-      - ['"$f"', with quotes]
-      see: 'First two pieces, `[my]` and `[notes.txt]`. Then one piece, `[my notes.txt]`. So always write `"$f"`. And with single quotes nothing gets filled in at all: `echo ''$f''` prints `$f`, the dollar sign and the letter.'
-      ask:
-        q: Which one is safe if the name has a space in it?
-        choices:
-        - rm "$f"
-        - rm $f
-        - rm f
-        answer: 0
-        why: The quotes keep the name in one piece.
+      - ['f="my notes.txt"', f now holds this name]
+      see: Nothing. bash remembers it.
+      then:
+      - title: Without quotes
+        say: See what a command gets when you use it.
+        run: printf '[%s]\n' $f
+        parts:
+        - ['printf ''[%s]\n''', print each thing it gets between brackets]
+        - ['$f', without quotes]
+        see: Two pieces, `[my]` and `[notes.txt]`. bash cut it at the space.
+      - title: With quotes
+        say: Quotes keep it in one piece.
+        run: printf '[%s]\n' "$f"
+        parts:
+        - ['"$f"', with quotes]
+        see: |-
+          One piece, `[my notes.txt]`. So always write `"$f"`.
+      
+          With single quotes nothing gets filled in at all: `echo '$f'` prints `$f`, the dollar sign and the letter.
+        ask:
+          q: Which one is safe if the name has a space in it?
+          choices:
+          - rm "$f"
+          - rm $f
+          - rm f
+          answer: 0
+          why: The quotes keep the name in one piece.
     - title: Fill a box with a command's answer
       say: You don't have to type what goes in. A command can fill the box for you.
       run: n=$(wc -l < data/servers.txt); echo "There are $n servers"
@@ -118,12 +133,19 @@ lessons:
     steps:
     - title: Every command says yes or no
       say: When a command is done, it leaves a number. You don't see it, unless you ask.
-      run: 'ls /etc > /dev/null; echo "ls /etc: $?"; ls /nope 2>/dev/null; echo "ls /nope: $?"'
+      run: ls /etc > /dev/null; echo $?
       parts:
       - [ls /etc, this folder exists]
-      - [ls /nope, this one doesn't]
+      - ['> /dev/null', 'don''t show the list']
       - ['$?', 'did the last one work?']
-      see: '`0` for the first one, `2` for the second. Remember: **0 is good**.'
+      see: '`0`. Remember: **0 is good**.'
+      then:
+      - title: One that fails
+        say: Ask for a folder that isn't there.
+        run: ls /nope; echo $?
+        parts:
+        - [ls /nope, 'this one doesn''t']
+        see: An error, and `2`. Anything that isn't 0 means it went wrong.
     - title: Use it in an if
       say: |-
         Is pihole in the list of servers?
@@ -151,12 +173,25 @@ lessons:
         answer: 0
         why: d for directory, another word for folder.
     - title: Mind the spaces
-      say: Brackets need space around them, inside and outside.
-      run: x=1; [$x = 1] ; echo "---"; [ "$x" = 1 ] && echo "ok with spaces"
+      say: Brackets need space around them, inside and outside. First a variable to ask about.
+      run: x=1
       parts:
-      - ['[$x = 1]', 'no space after the `[`. Wrong']
-      - ['[ "$x" = 1 ]', spaces inside the brackets. Right]
-      see: The first one fails with an odd error. The second works. If you get `command not found` with a `[` in it, you forgot a space.
+      - [x=1, x is now 1]
+      see: Nothing.
+      then:
+      - title: The right way
+        say: Is x equal to 1?
+        run: '[ "$x" = 1 ] && echo "ok with spaces"'
+        parts:
+        - ['[ "$x" = 1 ]', spaces inside the brackets. Right]
+        - ['&& echo "..."', 'if yes, print this']
+        see: '`ok with spaces`.'
+      - title: The wrong way
+        say: Now leave out the space after the bracket.
+        run: '[$x = 1]'
+        parts:
+        - ['[$x = 1]', 'no space after the `[`. Wrong']
+        see: An odd error. If you get `command not found` with a `[` in it, you forgot a space.
     - title: Tell others it failed
       say: Your script leaves a number behind too. End it with `exit 1` when something went wrong.
       run: bash -c 'echo "doing work"; exit 3'; echo "the script returned $?"
@@ -205,12 +240,25 @@ lessons:
         answer: 0
         why: It reads one line at a time.
     - title: Give commands a name
-      say: A **function** is a small command you make yourself.
-      run: greet() { echo "Hello, $1"; }; greet Pi5; greet minipc
+      say: A **function** is a small command you make yourself. First you say what it does.
+      run: greet() { echo "Hello, $1"; }
       parts:
       - ['greet() { ... }', make a command called greet]
-      - [$1, the first word you put after it]
-      see: '`Hello, Pi5`, then `Hello, minipc`. Same function, different word. You can keep functions in a file of their own. `source FILE` reads that file into your terminal, and then you can use them.'
+      - ['$1', the first word you put after it]
+      see: Nothing. bash knows a new command now.
+      then:
+      - title: Use it
+        say: Put a word behind it.
+        run: greet Pi5
+        parts:
+        - [greet Pi5, Pi5 becomes $1]
+        see: '`Hello, Pi5`.'
+      - title: Use it again
+        say: With another word.
+        run: greet minipc
+        parts:
+        - [greet minipc, now minipc becomes $1]
+        see: '`Hello, minipc`. Same function, different word. You can keep functions in a file of their own. `source FILE` reads that file into your terminal, and then you can use them.'
     remember:
     - '`for x in a b c; do ... done`'
     - '`while read -r line; do ... done < FILE` goes line by line.'
@@ -286,13 +334,30 @@ lessons:
     - [environment variable, a setting given to a program from outside]
     steps:
     - title: Give it a name
-      say: '![Where a script''s inputs come from, and its exit code going out.](img/script-inputs.svg)'
-      run: mkdir -p ~/walk && printf '#!/bin/bash\nset -euo pipefail\necho "Hello, $1! You gave me $# argument(s)."\n' > ~/walk/greet.sh && chmod +x ~/walk/greet.sh && ~/walk/greet.sh Grayson
+      say: |-
+        ![Where a script's inputs come from, and its exit code going out.](img/script-inputs.svg)
+      
+        Write a script that uses the words you give it.
+      run: mkdir -p ~/walk && printf '#!/bin/bash\nset -euo pipefail\necho "Hello, $1! You gave me $# argument(s)."\n' > ~/walk/greet.sh
       parts:
-      - [$1, the first word after the script's name]
-      - [$#, how many words there were]
-      see: '`Hello, Grayson!` You put the name in from outside.'
-      check: test -x ~/walk/greet.sh
+      - [mkdir -p ~/walk, make a folder for it]
+      - ['$1', 'the first word after the script''s name']
+      - ['$#', how many words there were]
+      see: Nothing. The script is written.
+      then:
+      - title: Allow it to run
+        say: You did this in the Linux topic.
+        run: chmod +x ~/walk/greet.sh
+        parts:
+        - [chmod +x, this file may be run]
+        see: Nothing.
+      - title: Give it a name
+        say: Put a word behind the script's name.
+        run: ~/walk/greet.sh Grayson
+        parts:
+        - [Grayson, this becomes $1]
+        see: '`Hello, Grayson!` You put the name in from outside.'
+        check: test -x ~/walk/greet.sh
     - title: Forget the name
       say: Now run it with nothing behind it. What does it do?
       run: ~/walk/greet.sh
@@ -300,21 +365,35 @@ lessons:
       - [~/walk/greet.sh, 'the script, with no name after it']
       see: An error about `$1`. It stopped, which is good. But the message doesn't help anyone. Let's fix that.
     - title: Say what you need
-      say: Check first, and explain how to use it.
-      run: 'printf ''#!/bin/bash\nset -euo pipefail\nif [ $# -lt 1 ]; then echo "usage: greet.sh NAME" >&2; exit 1; fi\necho "Hello, $1!"\n'' > ~/walk/greet.sh && ~/walk/greet.sh; echo "exit code: $?"'
+      say: Check first, and explain how to use it. Here's a new version of the script.
+      run: 'printf ''#!/bin/bash\nset -euo pipefail\nif [ $# -lt 1 ]; then\n  echo "usage: greet.sh NAME" >&2\n  exit 1\nfi\necho "Hello, $1!"\n'' > ~/walk/greet.sh'
       parts:
-      - ['if [ $# -lt 1 ]', if there's fewer than 1 word]
+      - ['if [ $# -lt 1 ]', 'if there''s fewer than 1 word']
       - ['>&2', print it as an error message]
       - [exit 1, 'stop, and say it failed']
-      see: '`usage: greet.sh NAME`. Now anybody knows what to do.'
-      ask:
-        q: What does `$1` hold in `./greet.sh Sam`?
-        choices:
-        - Sam
-        - greet.sh
-        - '1'
-        answer: 0
-        why: It's the first word after the script's name.
+      see: Nothing. The new version is written.
+      then:
+      - title: Read it
+        say: It's easier to read in the file than in that long line.
+        run: cat ~/walk/greet.sh
+        parts:
+        - [cat, show the script]
+        see: 'Seven lines. Read them slowly: if there''s no word, say how to use it, and stop. Otherwise say hello.'
+      - title: Forget the name
+        say: Run it without a word.
+        run: '~/walk/greet.sh; echo "exit code: $?"'
+        parts:
+        - ['~/walk/greet.sh', run it with nothing behind it]
+        - ['echo "exit code: $?"', 'did it work?']
+        see: '`usage: greet.sh NAME`, and `exit code: 1`. Now anybody knows what to do.'
+        ask:
+          q: What does `$1` hold in `./greet.sh Sam`?
+          choices:
+          - Sam
+          - greet.sh
+          - '1'
+          answer: 0
+          why: It's the first word after the script's name.
     - title: Settings from outside
       say: Some settings come in through the environment. Docker and Kubernetes do it this way.
       run: bash -c 'echo "env=${APP_ENV:-dev}"'; APP_ENV=prod bash -c 'echo "env=${APP_ENV:-dev}"'

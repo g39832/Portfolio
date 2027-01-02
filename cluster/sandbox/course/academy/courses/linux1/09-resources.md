@@ -38,23 +38,28 @@ For example `load average: 2.00, 0.59, 0.31`, and `16` cores. Now **divide**: 2 
 (Your practice server is only a part of a bigger computer. These numbers are those of the whole computer.)
 
 @step Make some load
-Why are there three numbers? So that you can see **where it's going**. If the first is the highest, it's getting busier right now. If the last is the highest, the worst is over.
-
-You'll see that better if you make some load yourself. This command keeps one core busy for 12 seconds, with a loop that does nothing, as fast as it can. `timeout` stops it. Look at the three numbers before and after.
-
-It takes 12 seconds, so be patient.
-@run cat /proc/loadavg; timeout 12 sh -c 'while :; do :; done'; cat /proc/loadavg
+Why are there three numbers? So that you can see **where it's going**. Look at them first, before anything happens.
+@run cat /proc/loadavg
 cat /proc/loadavg :: the same three numbers, straight from the kernel
+@see
+Three numbers with a dot in them: for the last minute, the last 5, and the last 15. Remember the first one. (Ignore the last two things in the line.)
+@then Make some load
+This keeps one core busy for 12 seconds, with a loop that does nothing, as fast as it can. `timeout` stops it. So be patient.
+@run timeout 12 sh -c 'while :; do :; done'
 timeout 12 :: stop the following command after 12 seconds
 sh -c '...' :: run what's in the quotes in another shell. sh is a simple relative of bash
 while :; do :; done :: again and again: do nothing
 @flags wait=30 fails
 @see
-Compare the first number in both lines. It went up a bit. The third number has hardly changed, because 12 seconds are little in 15 minutes.
+Nothing for 12 seconds, and then your prompt.
+@then Look again
+Compare the three numbers with the ones from before.
+@run cat /proc/loadavg
+cat /proc/loadavg :: the three numbers now
+@see
+The first number went up a bit. The third has hardly changed, because 12 seconds are little in 15 minutes.
 
-Ignore the last two things in each line.
-
-So the first number reacts quickly, and the third shows you what has been normal for a while.
+So if the first is the highest, it's getting busier right now. If the last is the highest, the worst is over.
 @ask Load is 9, 4, 2 on 4 cores. What's happening?
 * It has become busy in the last minutes, and it's too much
 - It was busy and is calming down
@@ -261,19 +266,27 @@ The second line, `Swap:`, is a place on the **disk**. Linux can put things there
 = Available counts. The copies give way when the space is needed.
 
 @step See the copies at work
-The copies of files in memory are called the **page cache**. You can see that it's there. Make a big file, and then read it completely, twice. If it came from the disk each time, reading 300 MB would take a while.
-
-To read the whole file, use `md5sum`. It works out a checksum, as you did in module 3, and for that it has to read every byte. And `time`, from the last lesson, tells you how long it took.
-@run head -c 300M /dev/zero > /tmp/big; sync; time md5sum /tmp/big; time md5sum /tmp/big; rm /tmp/big
+The copies of files in memory are called the **page cache**. You can see that it's there. First a big file.
+@run head -c 300M /dev/zero > /tmp/big
 head -c 300M /dev/zero > /tmp/big :: make a file of 300 MB. /dev/zero gives as many zeros as you like
-sync :: write everything to the disk now
-time md5sum /tmp/big :: read the whole file, and measure how long it takes
-rm /tmp/big :: remove it again
 @flags wait=60
 @see
-Look at `real`. Both take only a fraction of a second. Why was the first one so fast too? Because you've just written the file, so it was still in memory.
+Nothing. The file is made.
+@then Read all of it
+`md5sum` works out a checksum, and for that it has to read every byte. `time`, from the last lesson, tells you how long that took.
+@run time md5sum /tmp/big
+time md5sum /tmp/big :: read the whole file, and measure how long it takes
+@flags wait=60
+@see
+Look at `real`. It takes only about a second or less. If it came from the disk, reading 300 MB would often take longer. But you've just written the file, so it was still in memory.
 
-On a real server you notice it after a restart. The memory is empty then, and everything is slow for the first few minutes. That's normal.
+On a real server you notice this after a restart. The memory is empty then, and everything is slow for the first few minutes. That's normal.
+@then Clean up
+300 MB is a lot to leave lying around.
+@run rm /tmp/big
+rm /tmp/big :: remove it again
+@see
+Nothing, so it worked.
 
 @step Give a program a limit, and watch it die
 What happens when a program wants more memory than there is? The kernel can't make more. So it picks a process and **ends it by force**. The part that does this is called the **OOM killer**. OOM stands for *out of memory*.
@@ -314,21 +327,34 @@ Remember this for your job: **when a program has "just disappeared", search the 
 @step Ask the service itself
 Many programs on a server run all the time in the background, under the care of systemd. Such a program is called a **service**. When a service ends, systemd remembers how. You don't even need the log. You can ask it directly.
 
-`systemctl` is the command for talking to systemd, and `show` prints the facts about a service. There are hundreds of them. With `-p Result` you only ask for one: how did it end?
-
-Here you start a service that takes too much memory again, and call it `greedy`. Then you ask what became of it.
-@run sudo systemd-run --quiet --unit=greedy -p MemoryMax=50M -p MemorySwapMax=0 python3 -c 'x = bytearray(200*1024*1024)'; sleep 2; systemctl show greedy -p Result; systemctl show greedy -p Result --value; sudo systemctl reset-failed greedy
+Start a service that takes too much memory, as before, and call it `greedy`.
+@run sudo systemd-run --quiet --unit=greedy -p MemoryMax=50M -p MemorySwapMax=0 python3 -c 'x = bytearray(200*1024*1024)'
 sudo systemd-run --quiet --unit=greedy :: start a service with the name greedy, and say nothing about it
 -p MemoryMax=50M -p MemorySwapMax=0 :: with the same limits as before
 python3 -c '...' :: the program that wants too much
-sleep 2 :: give it two seconds to fail
+@see
+Nothing. But behind the scenes it fails.
+@then Ask what became of it
+`systemctl` is the command for talking to systemd, and `show` prints the facts about a service. There are hundreds of them. With `-p Result` you only ask for one.
+@run sleep 2; systemctl show greedy -p Result
+sleep 2; :: give it two seconds to fail
 systemctl show greedy -p Result :: how did it end?
+@see
+`Result=oom-kill`. The kernel ended it, because it wanted too much memory.
+
+If the program had ended by itself, it would say `success`, or `exit-code` if it had failed.
+@then Only the answer
+In a script you don't want the name in front.
+@run systemctl show greedy -p Result --value
 --value :: print only the answer, without the name in front
+@see
+`oom-kill`. In the lab there's a service that disappeared, and you find out why in this way.
+@then Forget about it
+systemd remembers a failed service until you say it's fine.
+@run sudo systemctl reset-failed greedy
 sudo systemctl reset-failed greedy :: forget about it, so that you can run this step again
 @see
-`Result=oom-kill`, and then only `oom-kill`.
-
-If the program had ended by itself, it would say `success`, or `exit-code` if it had failed. In the lab there's a service that disappeared, and you find out why in this way.
+Nothing, so it worked.
 
 @step One number from the table
 For a script, or for a small report, you often want just **one** number, and not a whole table. You have the tools for that.
@@ -517,16 +543,29 @@ On a server with a problem, it's usually `/var`, where the logs and the data are
 @step Make a filesystem
 A new disk is empty. Before you can put files on it, somebody has to build the shelves: it needs a filesystem. The command for that is `mkfs` (*make filesystem*).
 
-It wipes everything that was there before, so nobody practises it on a real disk. But there's a nice trick. On Linux, nearly everything can be treated like a file, and that works the other way round too: you can use a **file** as if it were a disk. So you make an empty file of 50 MB, and build a filesystem into it.
-
-You can also give it a name, called a **label**, so that you can tell your disks apart.
-@run mkdir -p ~/work/disk && cd ~/work/disk && truncate -s 50M disk.img && mkfs.ext4 -q -L practice disk.img && file disk.img
+First a folder for this lesson.
+@run mkdir -p ~/work/disk && cd ~/work/disk
 mkdir -p ~/work/disk && cd ~/work/disk :: make a folder for this lesson, and go there
+@see
+Your prompt ends in `~/work/disk$`.
+@then A file that plays the disk
+Making a filesystem wipes everything that was there before, so nobody practises it on a real disk. But there's a nice trick: you can use a **file** as if it were a disk.
+@run truncate -s 50M disk.img
 truncate -s 50M disk.img :: make a file that's 50 MB big
+@see
+Nothing. You have an empty "disk" of 50 MB.
+@then Build the shelves
+Now make a filesystem in it. You can also give it a name, called a **label**, so that you can tell your disks apart.
+@run mkfs.ext4 -q -L practice disk.img
 mkfs.ext4 :: build an ext4 filesystem
 -q :: quietly, without a long report
 -L practice :: with this label
 disk.img :: in this file. On a real server, this would be the name of a disk
+@see
+Nothing, because of the `-q`.
+@then What is it now?
+Ask `file`.
+@run file disk.img
 file disk.img :: what is it now?
 @see
 `Linux rev 1.0 ext4 filesystem data`, and near the end `volume name "practice"`.
@@ -534,32 +573,63 @@ file disk.img :: what is it now?
 So `file` sees it as a disk now, and not as an ordinary file. Cloud servers and virtual machines are made in just this way: their "disks" are often only big files on a bigger computer.
 
 @step Look inside it
-Your small disk is ready, but how do you get a file onto it? Normally you'd **mount** it, which means that it's hung into the tree as a folder. Your practice server isn't allowed to do that. (Remember, it's a container.) But there's a tool that can look directly into a filesystem: `debugfs`.
+Your small disk is ready, but how do you get a file onto it? Normally you'd **mount** it, which means that it's hung into the tree as a folder. Your practice server isn't allowed to do that. (Remember, it's a container.) But there's a tool that can look directly into a filesystem.
 
-You don't have to learn this tool. You'll rarely need it. It's here so that you see with your own eyes that a filesystem really is a list of inodes, and blocks of data.
-@run cd ~/work/disk && echo "hello disk" > hello.txt && debugfs -w -R "write hello.txt hello.txt" disk.img 2>/dev/null; debugfs -R "ls -l" disk.img 2>/dev/null; dumpe2fs -h disk.img 2>/dev/null | grep -e 'Inode count' -e 'Block count' -e 'Block size' -e 'Free blocks'
+First a small file, here in the normal folder.
+@run cd ~/work/disk && echo "hello disk" > hello.txt
+cd ~/work/disk :: go to your practice folder
 echo "hello disk" > hello.txt :: make a small file, here in the normal folder
+@see
+Nothing. The file is made.
+@then Copy it onto the disk
+The tool is called `debugfs`. You don't have to learn it. You'll rarely need it.
+@run debugfs -w -R "write hello.txt hello.txt" disk.img
 debugfs -w -R "write hello.txt hello.txt" disk.img :: copy it into the filesystem. -w allows writing, and -R runs one command
+@see
+One or two lines, such as `Allocated inode: 12`. That's the number the file got.
+@then List what's in there
+Is the file on the disk?
+@run debugfs -R "ls -l" disk.img
 debugfs -R "ls -l" disk.img :: list what's in there
-dumpe2fs -h disk.img :: show the facts about the whole filesystem
-grep -e '...' :: only four of the lines
 @see
 `hello.txt` is in the list. The number at the start of its line is its **inode**, which you know from module 3.
-
-Below it are the facts. `Inode count` is how many files this disk can ever hold. `Block size` is the size of one piece. A file always takes whole pieces, so even a tiny file uses a whole one. That's why `ls` and `du` sometimes show different sizes.
+@then Facts about the disk
+Every filesystem knows how big it is, and how much room is left.
+@run dumpe2fs -h disk.img | grep -e 'Inode count' -e 'Block size'
+dumpe2fs -h disk.img :: show the facts about the whole filesystem
+grep -e '...' :: only two of the lines
+@see
+`Inode count` is how many files this disk can ever hold. `Block size` is the size of one piece. A file always takes whole pieces, so even a tiny file uses a whole one. That's why `ls` and `du` sometimes show different sizes.
 
 @step Empty a file, and keep it
 You've found the culprit: a log of 20 GB. So you remove it with `rm`, and nothing happens. The disk is as full as before. Why?
 
 Because a program still has the file open, and is writing to it. `rm` only took away the name, as you saw with the hard links. As long as the program holds on to the file, the space isn't given back.
 
-The right way is to **empty** the file, and leave it where it is. `truncate` sets the size of a file. So you set it to 0. The program doesn't notice, and goes on writing.
-@run cd ~/work/disk && head -c 5M /dev/zero > old.log && ls -lh old.log && truncate -s 0 old.log && ls -lh old.log
+Make a "log" to practise with.
+@run cd ~/work/disk && head -c 5M /dev/zero > old.log
+cd ~/work/disk :: go to your practice folder
 head -c 5M /dev/zero > old.log :: make a log of 5 MB, for practice
+@see
+Nothing. The file is made.
+@then How big is it?
+Look first.
+@run ls -lh old.log
 ls -lh old.log :: look at its size
+@see
+`5.0M`.
+@then Empty it
+The right way is to **empty** the file, and leave it where it is. `truncate` sets the size of a file. So you set it to 0. The program doesn't notice, and goes on writing.
+@run truncate -s 0 old.log
 truncate -s 0 old.log :: set its size to 0. The file itself stays
 @see
-`5.0M`, and then `0`. It's still there, with the same owner and the same switches.
+Nothing, so it worked.
+@then Look again
+Is the file still there?
+@run ls -lh old.log
+ls -lh old.log :: the size now
+@see
+`0`. It's still there, with the same owner and the same switches.
 
 What was in it is gone, of course. So before you empty a log on a real server, look at its last lines, or copy them somewhere else. Maybe they tell you why it got so big.
 
@@ -725,20 +795,41 @@ tmpfs :: a filesystem in memory. Empty after a restart
 Two different answers. `/run/lock` is only in memory.
 
 @step The name that never changes
-`/dev/sdb1` may be `/dev/sdc1` after a restart. The UUID stays.
-@run mkdir -p ~/work/mount && cd ~/work/mount && truncate -s 20M data.img && mkfs.ext4 -q data.img && blkid -p data.img
+`/dev/sdb1` may be called `/dev/sdc1` after a restart. But each filesystem has a number of its own that never changes, its **UUID**. Look one up. First a folder.
+@run mkdir -p ~/work/mount && cd ~/work/mount
+mkdir -p ~/work/mount :: make the folder
+cd ~/work/mount :: and go into it
+@see
+Your prompt ends in `~/work/mount$`.
+@then A small disk
+As in the last lesson: a file that plays the disk.
+@run truncate -s 20M data.img && mkfs.ext4 -q data.img
+truncate -s 20M data.img :: a file of 20 MB
+mkfs.ext4 -q data.img :: with a filesystem in it
+@see
+Nothing, so it worked.
+@then Its number
+Ask what's in there.
+@run blkid -p data.img
 blkid -p :: look into this disk or file, and show UUID, label and type
 @see
 `UUID="..."` and `TYPE="ext4"`. This is what you write in fstab.
 
 @step Check a list before you trust it
-Write two lines, one good and one bad, and let `findmnt` judge.
-@run cd ~/work/mount && printf 'tmpfs /tmp tmpfs size=100M 0 0\n/dev/nothere /srv/data ext4 defaults 0 2\n' > try.fstab && findmnt --verify --tab-file try.fstab
+A mistake in `/etc/fstab` can keep a server from starting. So practise on a file of your own. It gets two lines, one good and one bad.
+@run cd ~/work/mount && printf 'tmpfs /tmp tmpfs size=100M 0 0\n/dev/nothere /srv/data ext4 defaults 0 2\n' > try.fstab
+cd ~/work/mount :: go to your practice folder
+printf '...' > try.fstab :: write two lines into a file. The second names a disk that doesn't exist
+@see
+Nothing. The file is written.
+@then Let it be checked
+`findmnt` can judge such a list, without mounting anything.
+@run findmnt --verify --tab-file try.fstab
 --verify :: check the file, mount nothing
 --tab-file :: use this file and not /etc/fstab
 @flags fails
 @see
-Complaints about the second line: the device doesn't exist, and neither does the folder. On a real server, such a line can keep the machine from starting.
+Complaints about the second line: the device doesn't exist, and neither does the folder. Do this each time before you restart a server.
 @ask What makes a bad fstab line harmless at start?
 * The option nofail
 - The option ro
