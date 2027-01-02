@@ -230,12 +230,12 @@ Which package does the file `/usr/bin/top` belong to? Save the package's name in
 - /proc
 = Logs, databases and caches grow in /var. /proc takes no disk space at all.
 
-@q Why do files in /proc have a size of 0 but still have contents?
-* The kernel makes up the contents when you read them
-- They're empty until a restart
-- They're compressed
-- They belong to another user
-= There's no file on a disk. Reading it asks the kernel a question.
+@q You have to change a setting of a service on this server. In which folder do you look first?
+* /etc
+- /usr
+- /var
+- /tmp
+= Settings for the whole system are in /etc, mostly as plain text.
 
 @q You're rebuilding a broken server. Which folder do you NOT need from the backup?
 * /usr
@@ -630,7 +630,7 @@ stat :: show everything the system knows about this file, except its contents
 @see
 Several lines. `Size` is the one you know from `ls -l`. The word `Access` comes twice, and that's confusing. The first one, with `Uid` and `Gid` on the same line, says who may use the file, and who its owner and group are. The second one, with a date, is a time: when it was last read. `Modify` and `Change` are below it. `Birth` is when the file was made here.
 
-Don't learn the rest now. Just remember that `stat` exists, and that the reading page explains the three times.
+Don't learn the rest now. Just remember that `stat` exists, and that it shows more than one time.
 
 @watch Z56Jmr9Z34Q :: The Missing Semester, lecture 1 (2020): flags and permissions of files :: MIT :: 17:04-22:14
 Reading the long list from left to right, with the reasons behind it.
@@ -647,24 +647,10 @@ Linux keeps those apart too. The **contents** are what's in the file, and `cat` 
 
 So you can change one without the other. Give a file a new owner, and not a letter of its contents changes.
 
-## Three clocks
-A file doesn't have one date, but three. That helps when you have to find out what happened to it.
+## Which date?
+The date in `ls -l` is when the **contents** last changed. That's the one you need nearly every time: "was this settings file touched today?"
 
-| Time | Changes when | See it with |
-| --- | --- | --- |
-| mtime (modify) | the contents change | `ls -l` |
-| ctime (change) | the contents **or the facts** change, such as the owner | `ls -lc` |
-| atime (access) | the file is read | `ls -lu` |
-
-An example. On Monday you write a file. On Tuesday someone makes you its owner. On Wednesday you read it. Then mtime says Monday, ctime says Tuesday, and atime says Wednesday.
-
-People often think the c in ctime stands for "created". It doesn't. It stands for **change**, and it includes changes to the facts.
-
-How far can you trust them?
-
-- **atime** isn't exact. Writing down each time somebody reads a file would make the server slow. So Linux only updates it now and then.
-- **mtime** can be set by anyone who owns the file. `touch -d "2019-01-01" notes.txt` makes it look years old. So it proves nothing.
-- **ctime** can't be set with a simple command. Changing the mtime even moves it to now. That's why people who investigate a break-in look at ctime first.
+`stat` shows two more. *Access* is when it was last read, and isn't exact. *Change* also moves when only the facts change, such as the owner. It is **not** when the file was made.
 
 ## Choosing a tool
 | You want | Use |
@@ -733,12 +719,12 @@ Save lines 100 to 105 of `/srv/class/logs/app.log` (6 lines) in `~/work/look/mid
 - A device
 = The first character is the kind: - is a normal file, d a directory, l a link.
 
-@q You change only the owner of a file. Which time changes?
-* ctime
-- mtime
-- atime
-- none
-= The contents stayed the same, so mtime doesn't move. The facts changed, and that's ctime.
+@q `ls` shows nothing in a folder, but a program reads its settings from there. What do you run?
+* ls -a, because a name that starts with a dot is left out
+- ls -l, because it shows more columns
+- cat, because it lists every file
+- file, because the folder is broken
+= Settings files often start with a dot. `ls -la` shows them with all the facts.
 
 @q Type the command that prints the last 20 lines of app.log.
 ~ tail (-n ?20|-20|--lines=20) (\./)?app\.log
@@ -762,7 +748,7 @@ Save lines 100 to 105 of `/srv/class/logs/app.log` (6 lines) in `~/work/look/mid
 @remember
 - `ls -la` for the list, `stat` for all facts, `file` for what it really is.
 - `less` for long files, `tail -F` for live logs.
-- ctime is the change of the facts, not the creation time.
+- `ls -l` shows when the contents last changed.
 
 @lesson make :: Making, copying, moving and removing :: 45
 @goals
@@ -1272,12 +1258,12 @@ cd $W/solo/delivery || no "delivery is gone"
 - Two folders, backup and backup-1
 = The second time backup existed, so the copy went inside it. This surprises people every week.
 
-@q A log's mtime says it was last changed in 2019, but its ctime is ten minutes ago. What fits?
-* Someone changed its facts, or set the mtime by hand, ten minutes ago
-- The clock is broken
-- The file was read ten minutes ago
-- It was created ten minutes ago, for certain
-= ctime moves when owner, permissions, name count or times are changed. Reading only touches atime.
+@q The shop has been failing for two minutes, and its log has two million lines. What do you type first?
+* tail -n 50 app.log
+- cat app.log
+- head -n 50 app.log
+- file app.log
+= New lines are added at the end, so that's where the reason is.
 
 @q In a folder with a million files `rm *` says "Argument list too long". What's true?
 * The shell's finished list is longer than the kernel accepts for one command

@@ -475,12 +475,12 @@ su maria -c 'cat /srv/projects/plans/2027/plan.txt' >/dev/null 2>&1 || no "maria
 - Read it, always
 = Names belong to the folder. (Unless the folder has the sticky bit.)
 
-@q You own a file with mode 040, and you're in its group. Can you read it?
-* No, for the owner only the owner's switches count
-- Yes, through the group
-- Yes, owners can always read
-- Only with x
-= The kernel stops at the first set that fits you. You can chmod it, though, since it's yours.
+@q `./deploy.sh` says "Permission denied", and `ls -l` shows `-rw-r--r--`. What's missing?
+* x, the right to run it
+- w, the right to change it
+- r, the right to read it
+- A different name
+= A script needs x before you can start it by its name. `chmod +x deploy.sh` adds it.
 
 @q Why is `chmod -R 755` on a website not ideal?
 * It makes every text and picture file executable

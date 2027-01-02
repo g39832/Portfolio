@@ -820,13 +820,16 @@ def _fill(text, vars_):
 def _pub_attempt(r):
     cid, sp = r["course"], _spec(r["course"], r["kind"], r["ref"])
     pool, vars_ = _pool(cid, {k.split("/")[0] for k in json.loads(r["questions"])}), json.loads(r["vars"] or "{}")
-    ks = [k for k in json.loads(r["questions"]) if k in pool]
+    asked = json.loads(r["questions"])
+    ks = [k for k in asked if k in pool]
     goals = json.loads(r["goals"] or "{}")
     out = {"id": r["id"], "course": cid, "kind": r["kind"], "ref": r["ref"], "title": sp["title"], "started": r["started"], "due": r["due"], "pass": sp["pass"],
            "submitted": r["submitted"], "score": r["score"], "now": int(time.time()), "questions": [_pub_q(pool[k]) for k in ks],
            "goals": [{"id": t["id"], "title": _fill(t["title"], vars_), "text": _fill(t["text"], vars_), "done": bool(goals.get(t["id"]))} for t in sp["tasks"]]}
     if r["submitted"]:
         ans = json.loads(r["answers"] or "[]")
+        if len(ans) == len(asked):               # a question may have left the course since: its answer goes with it
+            ans = [a for k, a in zip(asked, ans) if k in pool]
         out["answers"] = ans
         out["results"] = [_reveal(pool[k], ans[i] if i < len(ans) else None) for i, k in enumerate(ks)]
         out["detail"] = json.loads(r["detail"] or "{}")
@@ -919,8 +922,8 @@ def act_submit(b):
     with Store() as d:
         _row(d, r["id"])
         before = d.execute("select max(score) from attempt where course=? and kind=? and ref=? and submitted is not null", (r["course"], r["kind"], r["ref"])).fetchone()[0]
-        d.execute("update attempt set submitted=?, answers=?, goals=?, score=?, detail=? where id=?",
-                  (now, json.dumps(answers), json.dumps(goals), score, json.dumps({"written": written, "practical": practical, "late": late}), r["id"]))
+        d.execute("update attempt set submitted=?, questions=?, answers=?, goals=?, score=?, detail=? where id=?",
+                  (now, json.dumps(ks), json.dumps(answers), json.dumps(goals), score, json.dumps({"written": written, "practical": practical, "late": late}), r["id"]))
         out = _pub_attempt(d.execute("select * from attempt where id=?", (r["id"],)).fetchone())
     if score >= sp["pass"] and (before or 0) < sp["pass"]:
         _log("academy", f"{r['course']}/{r['kind']}/{r['ref']}", sp["xp"])

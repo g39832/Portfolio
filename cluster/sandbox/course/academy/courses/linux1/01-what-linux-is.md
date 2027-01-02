@@ -7,7 +7,7 @@ Where Linux came from, what its parts are, and how to talk to it and ask it for 
 
 @lesson story :: The story of Unix and Linux :: 45
 @goals
-- Say who made Unix and Linux, and why
+- Run your first commands, and save what they print in a file
 - Explain the Unix idea of small tools that work together
 - Explain what free and open source software means in practice
 @big Linux is a free operating system that runs most of the world's servers. Its ideas come from Unix, made in 1969.
@@ -159,23 +159,14 @@ These are your two tools for checking your own work. `ls` tells you whether the 
 The people who made Unix explain it themselves. Everything they show still works on your server today.
 - What problem were they trying to solve with small programs?
 - Watch Kernighan join programs together. What does the output of one become?
-@watch ECCr_KFl41E :: The early days of Unix at Bell Labs :: Brian Kernighan, Princeton University (linux.conf.au 2022) :: 8:35-25:51 :: extra
-The longer history, from someone who was in the room.
-- Why did Bell Labs leave the Multics project?
-- What made it easy to move Unix to other computers?
-@watch o8NPllzkFhE :: The mind behind Linux :: Linus Torvalds (TED) :: 0:00-7:26 :: extra
-How a student's hobby project became the system most servers run.
-- Why was the code shared with everyone?
 
 @read
-## Before Unix
-In the 1960s a computer filled a room and cost more than a house. So many people shared one. Three organisations, Bell Labs (the research centre of a telephone company), the university MIT, and General Electric, worked on a big shared system called **Multics**. It was meant to do everything, and it was very late. Bell Labs left the project in 1969.
+## Where Linux comes from
+An **operating system** called **Unix** was made in 1969 at Bell Labs. It was soon rewritten in **C**, a **programming language** (a language for writing programs) that works on many kinds of computers, so Unix could spread to all of them.
 
-Two of the researchers there, **Ken Thompson** and **Dennis Ritchie**, missed having a good system to work on. Thompson found a little-used small computer and wrote a much simpler system for it. A colleague made a joke on the name Multics, and it became **Unix**.
+What a programmer writes is called the **source code**. With it, you can see how a program works, and change it. Unix belonged to a company, so later a group called **GNU** wrote free versions of its tools, such as `ls` and `cat`. In 1991 **Linus Torvalds** added the missing part, a free core. Together they're the system on your server, and that's why it calls itself *GNU/Linux*.
 
-Then came the step that made Unix famous. Programmers write instructions in a **programming language**. At that time, an operating system was written in a language that only worked on **one** kind of computer. If you bought another kind, you had to write the whole system again.
-
-In 1973 Unix was rewritten in a new language, **C**, which Ritchie had made. A program in C can be translated for many kinds of computers. So Unix could move to a new machine with a little work, and not with years of it. That was a new idea, and it's why Unix spread.
+You don't have to remember names or years. What matters at work is the next part.
 
 ## The Unix way of thinking
 Unix had little memory to work with, so its programs had to be small. The team turned that limit into a style:
@@ -186,15 +177,6 @@ Unix had little memory to work with, so its programs had to be small. The team t
 
 You'll see why this matters in module 4. With ten small tools you can answer thousands of questions nobody planned for. One big program can only answer what its author thought of.
 
-## From Unix to Linux
-What a programmer writes is called the **source code**. With it, you can see how a program works, and change it. Without it, you can only use the program as it is.
-
-Unix belonged to a company, AT&T. At first, universities could get its source code cheaply, and learned a lot from it. But in the 1980s companies sold their own versions, each a little different, and kept the source code secret.
-
-In 1983 **Richard Stallman** started the **GNU** project, to write a complete system like Unix that everyone may use, study, change and share. By 1991 GNU had nearly everything, including commands you've just used, such as `ls` and `cat`. Only the core was missing: the part that controls the computer itself.
-
-That year **Linus Torvalds**, a student in Finland, wrote a core for his own PC, called it a hobby, and put it on the internet. People joined in. The Linux core and the GNU tools fit together, and there was a complete free system. That's why your server calls itself *GNU/Linux*.
-
 ## Free, and who pays
 "Free" here isn't mainly about the price. It's about what you're **allowed** to do. Every program comes with a **licence**, a text that says what you may do with it. The Linux core uses one called the **GPL**. It says: you may use, read, change and share this. But if you give your changed version to others, you must give them its source code too. That way it stays open for everybody.
 
@@ -203,14 +185,6 @@ Software like this is also called **open source**.
 So who writes it? Mostly people paid by companies that need it to be good: chip makers, cloud companies, phone makers. Thousands of people change it every year. Sharing the work is cheaper than each company writing its own.
 
 For you this means something practical. When something on a server behaves strangely, you can look inside. The manual, the code and the discussions are all open. Much of an engineer's skill is knowing how to use that.
-
-| Year | What happened |
-| --- | --- |
-| 1969 | Unix starts at Bell Labs |
-| 1973 | Unix is rewritten in C, and gets pipes |
-| 1983 | The GNU project starts |
-| 1991 | Linux is announced |
-| Today | Most web servers, all of the biggest supercomputers, and Android phones run the Linux core |
 
 @lab
 Your first two answers go into files, as in the last steps of Start. Every lab works like this. **Check my work** looks at your server to see what you did.
@@ -233,19 +207,17 @@ Read `/srv/class/text/unix.txt`. In which year were pipes added? Save only the y
 @solve echo 1973 > ~/work/story/year.txt
 
 @quiz
-@q Why did rewriting Unix in C matter so much?
-* It made it possible to move Unix to other kinds of computers
-- It made Unix free
-- It added a graphical desktop
-- It removed the need for a compiler
-= Assembly language only fits one kind of processor. C can be translated for many, so the system could move.
+@q You have windows open on three servers, and you're about to restart one. Type the command that tells you which server this window is on.
+~ hostname
+! hostname
+= Your prompt shows it too, after the @. Look before you restart anything.
 
-@q What was missing from the GNU project in 1991?
-* A finished core (kernel)
-- A shell
-- A compiler
-- A way to copy files
-= GNU had the tools. Linux was the core that completed it.
+@q notes.txt already has ten lines in it. You run `echo hello > notes.txt`. What's in the file now?
+* Only hello
+- The ten lines, and then hello
+- The ten lines. You get an error
+- hello, and then the ten lines
+= `>` replaces what was there, without a question.
 
 @q Which of these fits the Unix way of thinking best?
 * Small programs that each do one job and pass text to each other
@@ -254,12 +226,12 @@ Read `/srv/class/text/unix.txt`. In which year were pipes added? Save only the y
 - Programs that only work with files from the same company
 = Small tools joined by text is the main idea, and you'll use it in every later module.
 
-@q You change a program that is under the GPL, and give your version to a customer. What must you do?
-* Offer them the source code of your version
-- Pay the original author
-- Nothing at all
-- Remove your changes first
-= The GPL lets you change and share. In return, whoever gets your version must be able to get its source too.
+@q `cat /srv/class/text/unx.txt` says "No such file or directory". What do you do first?
+* Check the spelling of the name
+- Restart the server
+- Install cat again
+- Make an empty file with that name
+= It's nearly always a typing mistake. Press the Up arrow, correct it, and press Enter.
 
 @q Which command prints the version of the core that's running? Type the command with its option.
 ~ uname -r
@@ -1104,10 +1076,12 @@ printf '4M\n900K\n2G\n12K\n1G\n35M\n' > $W/solo/sizes.txt; own $W/solo
 - --file=backup.tar
 = `--file` takes backup.tar as its value. `photos` is what tar should work on.
 
-@q Which manual section describes commands for system administrators? Type the number.
-~ 8
-! 8
-= Section 8 holds admin commands, such as useradd(8) and mount(8).
+@q You know the command `cp`, but not which option you need. What's the quickest way to a short list of its options?
+* cp --help
+- cp /etc
+- echo $?
+- apropos cp help
+= `--help` prints a short reminder. `man cp` has the full text.
 
 @q A command ends and `echo $?` prints 127. The screen said "command not found". What is a sensible conclusion?
 * The shell couldn't find a program with that name

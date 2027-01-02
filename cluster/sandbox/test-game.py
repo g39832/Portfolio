@@ -201,6 +201,14 @@ tq = lambda a: S.act_quiz({"lesson": key3, "answers": a})
 r = tq([-1] * len(qs)); ok("topic quizzes: no answers after a failed try", r["score"] == 0 and all(set(x) == {"right"} for x in r["results"]))
 ok("... and open again at once, also after many zeros", all("results" in tq([-1] * len(qs)) for _ in range(5)) and tq(good).get("passed"))
 
+# a question that has left the course: an old test still shows your own answers next to the right questions
+aid = A.act_begin({"course": cid, "kind": "test", "ref": "what"})["id"]; a0 = A.attempt(aid)
+A.act_submit({"id": aid, "answers": [0 if q.get("choices") else "zz%d" % i for i, q in enumerate(a0["questions"])]})
+with A.Store() as d:
+    row = d.execute("select questions, answers from attempt where id=?", (aid,)).fetchone(); qs, an = json.loads(row[0]), json.loads(row[1])
+    d.execute("update attempt set questions=?, answers=? where id=?", (json.dumps(["what/gone"] + qs), json.dumps([3] + an), aid))
+ok("an old test survives a question that was removed", A.attempt(aid)["answers"] == an and len(A.attempt(aid)["questions"]) == len(an))
+
 # project links
 pid = plan["projects"][0]["id"]
 ok("a project keeps its GitHub link", A.act_repo({"project": pid, "url": "https://github.com/me/app/"})["ok"] and A.repos()[pid] == "https://github.com/me/app")
