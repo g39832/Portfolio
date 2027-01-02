@@ -19,48 +19,92 @@ standard error (2) :: where messages about problems go. Also your screen, but a 
 redirect :: connect a stream to a file instead
 
 @step Results into a file
-`>` connects output to a file, and empties that file first. `>>` adds to the end.
+You've used `>` many times. In this lesson you'll learn what really happens there, because logs, scripts and nightly jobs all depend on it.
+
+When a program prints something, it doesn't know where that goes. It just puts text into a kind of pipe that leads out of it. Normally the other end is your screen. With `>` you connect the other end to a file. This is called **redirecting**: you send the output in another direction.
+
+Remember the two arrows. `>` starts the file fresh, so what was in it is gone. `>>` adds to the end.
 @run mkdir -p ~/work/streams && cd ~/work/streams && date > log.txt && date >> log.txt && cat log.txt
-> :: write into this file, starting fresh
->> :: add to the end of this file
+mkdir -p ~/work/streams && cd ~/work/streams :: make a folder for this lesson and go there
+date > log.txt :: write the date into the file, starting fresh
+date >> log.txt :: write the date again, at the end of the same file
+cat log.txt :: look at the file
 @see
-Two dates. With `>` both times you'd have only one.
+The date, twice. With `>` both times, there would be only one line, because the second would have replaced the first.
+
+**Try it yourself:** run it again. There are still two lines, and not four. Do you see why? The first `date` starts the file fresh each time.
 
 @step Complaints are separate
-Ask for one folder that exists and one that doesn't, and save the output.
+Here's something that surprises everybody. A program doesn't have one way out. It has **two**. One is for results. The other is for complaints, such as error messages. Normally both lead to your screen, so you can't tell them apart.
+
+But `>` only redirects the first one. Let's make them visible. Ask `ls` for two folders at once: `/srv`, which exists, and `/nope`, which doesn't. So you get a result **and** a complaint. Then send the output to a file, and watch which of them still shows up.
 @run cd ~/work/streams && ls /srv /nope > found.txt; echo "--- in the file:"; cat found.txt
-/nope :: a folder that isn't there, so ls complains
+ls /srv /nope :: list two folders. The second isn't there, so ls complains about it
+> found.txt :: put the results into this file
+echo "--- in the file:" :: print a line, so that you can see where the file's contents begin
+cat found.txt :: what ended up in the file?
 @see
-The error still shows on the screen. Only the result went into the file. They're two different streams.
+First the complaint about `/nope`, on your screen, although you redirected the output. Then the line with the dashes, and then the file, with only the result in it.
+
+So the two really are separate. That's on purpose. If errors went into the file too, you wouldn't notice that something was wrong.
 
 @step Send each its own way
-Put the number in front: `2>` is for errors.
+The system gives these ways in and out a number. Number **1** is for results, and it's called *standard output*. Number **2** is for errors, and it's called *standard error*. (There's also number 0, the way **in**, which is normally your keyboard.)
+
+To redirect the errors, put their number in front of the arrow: `2>`. No space between the 2 and the arrow.
+
+So `>` alone is short for `1>`.
 @run cd ~/work/streams && ls /srv /nope > found.txt 2> problems.txt; cat problems.txt
-2> :: connect stream 2 (errors) to this file
+> found.txt :: results go into this file
+2> problems.txt :: errors go into this one
+cat problems.txt :: read the errors
 @see
-The screen stays quiet until `cat` shows you the complaint from the file.
+The screen stays quiet until `cat` shows you the complaint: `ls: cannot access '/nope': No such file or directory`.
+
+You've also seen `2>/dev/null` before. Now you can read it: send the errors to `/dev/null`. That's a special file that forgets everything you put into it, like a bin without a bottom.
 @ask A nightly job runs `backup.sh > /dev/null`. What happens to its error messages?
 * They still come out, because only normal output is thrown away
 - They're thrown away too
 - They stop the job
-= Errors are stream 2. That's useful: the job is quiet when all is well, and speaks when it isn't.
+= Errors are number 2. That's useful: the job is quiet when all is well, and speaks when it isn't.
 
 @step Both into one file
-`2>&1` means: send 2 to wherever 1 goes **now**. So 1 must be set first.
+Sometimes you want everything in one file, in the order in which it happened. A log, for example, should have the errors right between the other lines.
+
+For that you write `2>&1`. Read it as: "send 2 to the same place as 1". The `&` only says that the 1 is a number of a way out. Without it, you'd get a file that's called `1`.
+
+The order matters. First you say where 1 goes, and then you say that 2 goes to the same place. So `2>&1` comes **after** the file.
 @run cd ~/work/streams && ls /srv /nope > all.txt 2>&1; cat all.txt
-2>&1 :: connect 2 to the same place as 1
+> all.txt :: results go into this file
+2>&1 :: and errors go to the same place as the results
+cat all.txt :: look at the file
 @see
-The error and the result, in one file.
+The complaint and the result, both in the file. Nothing came to the screen on its own.
+
+You'll see `2>&1` in nearly every script that somebody else wrote. It looks like a secret code, but now you can read it.
 
 @step Write where only root may
-Some files belong to root. `sudo echo ... > file` doesn't help, because **your** shell opens the file. `tee` is a program that writes a file itself, so it can run with sudo.
+Some files belong to the administrator, who's called **root**. Your own user may read them, but not change them. `sudo` in front of a command runs it as root.
+
+So you'd think that `sudo echo hello > /etc/note` works. It doesn't. Why? Who writes the file? Not `echo`. **Your shell** sees the `>` and opens the file, before `sudo` even starts. And your shell is you, not root.
+
+The way out is a program that writes the file by itself: `tee`. It takes what comes through the pipe, writes it into a file, and also shows it. Now `sudo` helps, because `tee` is the one who writes.
 @run echo "made by me" | sudo tee /etc/campus-note; cat /etc/campus-note
-| sudo tee FILE :: write what comes through the pipe into this file, as root, and also show it
+echo "made by me" :: make the text
+| :: hand it to the next command
+sudo tee /etc/campus-note :: as root: write it into this file, and show it
+cat /etc/campus-note :: reading is allowed for everyone
 @see
-`made by me` twice: once from `tee`, once from the file. `tee -a` adds to the end, like `>>`.
+`made by me`, twice. The first is from `tee`, which always shows what it writes. The second is from the file.
+
+`tee` replaces the file, like `>`. To add to the end, use `tee -a`, which is like `>>`.
 
 @step Write a longer text
-A **here document** gives a command several lines of text. It ends at the word you choose.
+How do you write a file with several lines? You know `printf` and its `\n`, but for a long text that gets ugly. There's a nicer way, called a **here document**. You tell the shell: "take all the following lines, until you see my end word".
+
+You start it with `<<` and a word of your choice. People often use `END`. Then you type your lines. When you write the word alone on a line, the text is complete.
+
+Here the text goes to `cat`, and `cat` passes it on into a file.
 @run
 cat > ~/work/streams/letter.txt <<'END'
 Dear reader,
@@ -68,10 +112,13 @@ it costs $5.
 END
 cat ~/work/streams/letter.txt
 ---
-<<'END' :: read the following lines, up to a line that only has END in it
-'END' in quotes :: leave the text exactly as it is, also the $
+cat > ~/work/streams/letter.txt :: whatever cat gets, goes into this file
+<<'END' :: take the lines below this one, up to a line with only END on it
+the quotes around 'END' :: take the text exactly as it is. Without them, the shell would try to replace the $5 with something
 @see
-Two lines, exactly as written. This is how you'll make small files and scripts from now on.
+Two lines, exactly as you wrote them. The word `END` isn't in the file.
+
+If you type it by hand, the prompt changes to `>` after the first line. That only means "go on, I'm listening". If you get stuck there, type `END` and Enter, or press Ctrl+C.
 
 @watch zMKacHGuIHI :: Data streams: stdin, stdout and stderr :: Learn Linux TV :: 1:17-17:12
 All three streams, one at a time, with clear examples.
@@ -91,9 +138,11 @@ When a program starts, it already has three things open. The kernel only knows t
 | 1 | stdout | screen | results |
 | 2 | stderr | screen | errors, warnings, progress |
 
-You saw these in `/proc/PID/fd`. If a program opens a file, that gets the next free number, 3.
+The names are short forms. *stdin* is "standard input", *stdout* is "standard output", and *stderr* is "standard error". You'll hear people say "standard out".
 
-Because results and errors both land on your screen, it's easy to think they're the same. They aren't, and the difference pays off when you join programs: only results travel on, and errors still reach you.
+If the program opens a file, that gets the next number, 3, and so on.
+
+Results and errors both land on your screen, so it's easy to think that they're the same. But when you join programs with a pipe, the difference matters. Only the results travel on through the pipe. The errors still come to you.
 
 ## The signs
 | Write | It means |
@@ -111,11 +160,10 @@ The shell sets this up **before** the program starts. The program doesn't know. 
 ## Two classic traps
 **Order.** The shell reads redirections from left to right. `> file 2>&1` first connects 1 to the file, then 2 to the same place. Turned around, `2>&1 > file` first connects 2 to where 1 goes at that moment, the screen, and only then moves 1. The errors stay on the screen.
 
-Think of `2>&1` as "copy the arrow", not "tie them together".
+So `2>&1` means "point 2 to where 1 points **at this moment**". It doesn't tie the two together for good.
 
 **Reading and writing one file.** `sort names.txt > names.txt` leaves you with an empty file. The shell empties the file before `sort` gets to read it. Use another name and then `mv`, or `sort -o names.txt names.txt`.
 
-You can ask bash to protect you: after `set -o noclobber`, `>` refuses to replace a file that exists.
 
 ## Here documents
 To give a program several lines, use a **here document**:
@@ -127,7 +175,9 @@ name=shop
 END
 ```
 
-Everything up to the word `END` becomes the input. With quotes around the first `'END'`, the text is taken exactly as it is. Without them, the shell fills in variables. This is the usual way to write a settings file from a script.
+Everything up to the word `END` becomes the input.
+
+What about the quotes? A `$` has a special meaning for the shell: it replaces `$NAME` with a value that it has stored under that name. (Such a stored value is a **variable**. Module 6 is about them.) With quotes around the first `'END'`, the shell leaves every `$` alone. If in doubt, use the quotes.
 
 ## Writing a file as root
 `sudo echo hi > /etc/motd` fails with *Permission denied*. Your shell opens the file, as you, before `sudo` even starts. The fix is a program that does the writing as root: `echo hi | sudo tee /etc/motd > /dev/null`.
@@ -210,69 +260,127 @@ pipe :: the sign |, and the connection it makes
 pipeline :: several programs joined by pipes
 filter :: a program that reads text, changes or chooses, and writes text
 tee :: saves what passes by in a file, and passes it on too
+field :: one piece of a line, such as the third word
 
 @step One connection
-How many files are in `/etc`? One program lists, the other counts.
+How many files are in `/etc`? No program does exactly that. But there's one that lists files, and another that counts lines. Together they have your answer.
+
+You've used the pipe `|` a few times. Now look at it properly. It connects the way **out** of the left program with the way **in** of the right one. So the right program reads what the left one prints, as if you had typed it in.
+
+`wc` counts (*word count*), and with `-l` it only counts **l**ines.
 @run ls /etc | wc -l
-| :: the output of the left becomes the input of the right
-wc -l :: count lines
+ls /etc :: print the names, one on each line
+| :: don't show them, but give them to the next program
+wc -l :: count the lines that come in
 @see
-One number, more than a hundred. Neither program knows about the other.
+One number, more than a hundred.
+
+Think about what you didn't need: a file for the list, and a program that was made for this question. `ls` knows nothing about counting, and `wc` knows nothing about folders. This is the "garden hose" idea from your first lesson.
 
 @step Build it up slowly
-Never write a long pipeline at once. Add one part, look, add the next. What are the kinds of messages in the app's log?
+The question: what kinds of messages are in the app's log, and how many of each? A line looks like this:
+
+```
+2026-10-14 00:05:25 [WARN] shop: slow query (485 ms)
+```
+
+The kind is the third word. So you need four moves: take out the third word of each line, put equal words next to each other, count them, done. Each move is one small program.
+
+Don't type a long line all at once. Do the first move, look at the result, and then add the next. That's why there are two commands below: first only a look, and then the whole thing.
 @run cut -d' ' -f3 /srv/class/logs/app.log | head -3; echo ...; cut -d' ' -f3 /srv/class/logs/app.log | sort | uniq -c
-cut -d' ' -f3 :: split at spaces and keep column 3
-sort :: put equal lines next to each other
-uniq -c :: count equal lines that are next to each other
+cut :: take a piece out of each line
+-d' ' :: the pieces are separated by a space (d for delimiter)
+-f3 :: take piece number 3 (f for field)
+| head -3 :: for now, only look at the first 3
+sort :: put the lines in order. So equal ones end up next to each other
+uniq -c :: make one line out of equal neighbours, and count them
 @see
-First a look at the raw column, then the finished table: how many DEBUG, ERROR, INFO and WARN.
+First three words, such as `[INFO]`. That's how you know that the first move was right. Then the finished table: about 129 DEBUG, 59 ERROR, 330 INFO and 82 WARN.
+
+**Why `sort` first?** `uniq` only compares a line with the one just above it. If equal lines aren't next to each other, it doesn't notice. So these two nearly always come together: `sort | uniq -c`.
 
 @step All parts run at once
-The left side doesn't finish before the right side starts. `yes` prints forever, yet this ends at once.
+You might think that the left program finishes first, and then the right one starts. But no: they all run **at the same time**, and the text flows through.
+
+Here's the proof. `yes` is an odd little program that prints the letter `y` forever. If the right side had to wait for it to finish, you'd wait forever too.
 @run yes | head -3
-yes :: prints y, without end
-head -3 :: takes three lines, and leaves
+yes :: print y again and again, without end
+| head -3 :: take 3 lines, and then stop
 @see
-Three times `y`. When `head` left, the kernel stopped `yes`, because nobody was listening.
+Three times `y`, and your prompt is back at once.
+
+When `head` had its three lines, it left. Then nobody was listening to `yes` any more, and the system stopped it. That's why you can look at the start of a huge file without waiting for the rest.
 @ask Why does `less` open a pipeline from a 10 GB log right away?
 * Both programs run at the same time, and less only takes what it shows
 - The log is put in memory first
 - less guesses
-= Data flows in small pieces, and the kernel makes the left side wait when the right side is slow.
+= Text flows in small pieces, and the kernel makes the left side wait when the right side is slow.
 
 @step A hidden failure
-The exit code of a pipeline is that of its **last** part.
+Remember the exit code: every command leaves a number behind, and 0 means that it worked. But what's the exit code of **several** commands in a pipe? It's only that of the **last** one.
+
+That's dangerous. In the command below, the first part fails, because there's no such file. But the last part, `wc`, works fine: it counts nothing, and that's 0 lines. So the whole thing reports success.
+
+There's a switch for that, called `pipefail`. With it, the pipeline fails as soon as **any** part fails. To try it without changing your own shell, you start a second one with `bash -c '...'`. It runs what's between the quotes, and is gone again.
 @run cat /nope 2>/dev/null | wc -l; echo "exit code: $?"; bash -c 'set -o pipefail; cat /nope 2>/dev/null | wc -l; echo "exit code: $?"'
-cat /nope :: fails, there's no such file
-wc -l :: works fine, on nothing
-set -o pipefail :: count a failure in any part, not only in the last
-bash -c '...' :: run this line in a new shell, so your own shell isn't changed
+cat /nope :: this fails. There's no such file
+2>/dev/null :: throw the error message away, so that you don't see it
+wc -l :: counts 0 lines, and is happy with that
+bash -c '...' :: run this in a new shell, only for a moment
+set -o pipefail :: from now on, a failure in any part counts
 @see
-`0` and `exit code: 0`: the first part failed, and nothing told you. Then the same with `pipefail`, and now it's `exit code: 1`.
+`0` and `exit code: 0`: something failed, and nobody told you. Then `0` and `exit code: 1`: the same failure, and now it's reported.
+
+Imagine that the left part was your backup. You'll use `pipefail` in every script you write.
 
 @step How many different ones?
-`uniq` keeps one line of each group of equal neighbours. So sort first, and then count what's left.
+Another question that comes up all the time: not "how many?" but "how many **different** ones?" How many different visitors were there, and how many different errors?
+
+It's the same start as before. But this time you don't need a count for each. So use `uniq` without `-c`: it keeps one line of each kind. Then count the lines that are left.
 @run cut -d' ' -f3 /srv/class/logs/app.log | sort | uniq | wc -l
-sort | uniq :: every value once. `sort -u` does both in one
-wc -l :: how many lines are left
+cut -d' ' -f3 :: the third word of each line
+sort :: equal ones next to each other
+uniq :: keep only one of each
+wc -l :: how many lines are left?
 @see
 `4`: DEBUG, ERROR, INFO and WARN.
 
+`sort -u` does `sort | uniq` in one go (u for *unique*). You'll see both.
+
+In the lab you'll count different visitors in this way. Build it up slowly, and look after each part.
+
 @step What's missing on the other side?
-`comm` compares two sorted lists. It prints three columns: only in the first, only in the second, in both. You switch off the columns you don't want.
+You have two lists: who works here, and who has an account. Who's missing? `comm` compares two lists and shows what they have in **comm**on, and what they don't. Both lists must be sorted.
+
+It prints three columns:
+
+1. lines that are only in the first list
+2. lines that are only in the second
+3. lines that are in both
+
+To see only one column, switch off the others. `-23` means "without columns 2 and 3", so you only get what's in the first list and not in the second.
 @run cd ~/work && printf 'ada\nken\nlinus\n' > here.txt && printf 'ada\nlinus\nrob\n' > list.txt && comm here.txt list.txt; echo ---; comm -23 here.txt list.txt
-comm A B :: compare two lists. Both must be sorted
--23 :: leave out columns 2 and 3. What stays is only in A
+printf 'ada\nken\nlinus\n' > here.txt :: make the first list, with three names
+printf 'ada\nlinus\nrob\n' > list.txt :: make the second list
+comm here.txt list.txt :: compare them, all three columns
+comm -23 here.txt list.txt :: only column 1: in the first, and not in the second
 @see
-First all three columns. Then only `ken`, who is in the first list and not in the second.
+First the three columns. They're shown by how far a name is moved to the right: `ken` at the left is only in the first list, `rob` is only in the second, and `ada` and `linus` are in both.
+
+Below the dashes only `ken` is left. That's the answer.
 
 @step Compare without making files
-`<( )` runs a command, and lets another command read its output as if it were a file.
+In the last step you made two files only to compare them. Often the lists come from commands, and you don't want to leave files lying around.
+
+Then write `<( )` around a command. The shell runs it, and hands its output to the other program as if it were a file. Read `<(ls /srv/class/text)` as "a file with the output of this ls".
 @run comm -23 <(ls /srv/class/text) <(echo poem.txt)
-<(ls ...) :: the output of ls, in place of a file name
+comm -23 :: show what's only in the first list
+<(ls /srv/class/text) :: the first list: the names in this folder
+<(echo poem.txt) :: the second list: just one name
 @see
-`unix.txt`, the file that's in the folder and not in the "list".
+`unix.txt`. It's in the folder, and not in the second list.
+
+There's no space between `<` and `(`. With a space you get a `syntax error`, which means that the shell can't make sense of your line.
 
 @watch bKzonnwoR2I :: Unix pipeline :: Brian Kernighan (Computerphile)
 Kernighan was there when pipes were added. Five minutes on why they changed everything.
@@ -286,11 +394,11 @@ Exactly the kind of question you'll get at work: who's trying to break in?
 
 @read
 ## What the kernel does
-A pipe is a small piece of memory inside the kernel, usually 64 KB. The left program writes into it, and the right one reads from it. If it's full, the kernel puts the writer to sleep. If it's empty, the reader sleeps. The two always keep the same speed, and a file of any size flows through using almost no memory.
+A pipe is a small piece of memory that the kernel sets aside, big enough for a few pages of text. The left program puts text in, and the right one takes it out.
 
-If the reader leaves, the writer gets a signal (SIGPIPE) at its next write, and stops. That's what ended `yes`.
+What if one is faster than the other? If the pipe is full, the kernel lets the left program wait. If it's empty, the right one waits. So they always keep the same speed. That's why a file of any size can flow through: only a small piece of it is in memory at any moment.
 
-Every part of a pipeline is its own process, and they really run at the same time, on different cores if there are any free. So a pipeline is a simple kind of parallel program.
+And if the right program leaves, the kernel tells the left one to stop. That's what ended `yes`.
 
 ## How to build one
 1. Look at a few lines of the raw data with `head`.
@@ -305,9 +413,9 @@ Ask at each step: what does one line look like now? If you can't say, look.
 Stream 2 doesn't go through a pipe. Errors stay on the screen, which is what you want. If you do need to search through error messages, join them first: `command 2>&1 | grep refused`, or in bash `command |& grep refused`.
 
 ## When a command doesn't read input
-Some commands, such as `rm`, `cp` and `echo`, ignore their input. They only look at their arguments. So `cat list.txt | rm` doesn't work. `xargs` is the translator: it reads input and turns it into arguments. It's in module 5.
+There are two ways to give something to a program: as **input**, through a pipe, or as **arguments**, the words after its name. Some commands, such as `rm`, `cp` and `echo`, only look at their arguments. So `cat list.txt | rm` doesn't work: `rm` never looks at what comes through the pipe. For that there's a translator called `xargs`, which you'll learn in module 5.
 
-You can also put a command's output into another command's line with `$( )`:
+You can also put a command's output right into the line of another command, with `$( )`. The shell runs what's in the brackets first, and writes its output in that place:
 
 ```
 echo "Today is $(date +%A)"
@@ -326,7 +434,9 @@ Only the last exit code counts, unless you say otherwise. In a script that makes
 pg_dump shop | gzip > shop.sql.gz
 ```
 
-If the database refuses, `gzip` happily compresses nothing, and the script reports success. People find out on the day they need the backup. `set -o pipefail` makes the pipeline fail when any part fails. In bash, `${PIPESTATUS[@]}` shows the code of each part.
+The left part reads all the data out of a database called *shop*, and the right part compresses it. Now suppose that the database isn't running. The left part fails. But `gzip` happily compresses nothing, and the script reports success. People find out on the day they need the backup.
+
+That's why `set -o pipefail` is so important. With it, the script would have failed, and somebody would have looked.
 
 > A small point of style: `cat file | grep x` can be `grep x file`. It's not wrong, only one process more. While you're exploring, `cat` at the front is easy to change. In a script, leave it out.
 
@@ -400,36 +510,71 @@ context :: the lines around a match
 case :: capital or small letters. For grep, Error and error are different
 
 @step Find lines
-Show the lines about a lost order.
+You've used `grep` a little. Now you'll learn it well, because it's probably the tool you'll use most on a server. Something is wrong, there's a log with ten thousand lines, and you need the twenty that matter.
+
+`grep` reads a text line by line. If your word is in the line, it prints the whole line. If not, it skips it. What you search for is called the **pattern**, and a line that has it is a **match**.
+
+The order is always: pattern first, then the file. If the pattern has a space in it, put it in quotes.
 @run grep "order lost" /srv/class/logs/app.log | head -3
-"order lost" :: the pattern. Quotes, because it has a space in it
+grep :: print the lines that have this in them
+"order lost" :: the pattern. In quotes, because there's a space in it
+/srv/class/logs/app.log :: the file to search
+| head -3 :: only the first three
 @see
-Three lines, each with the words `order lost`.
+Three lines, each with `order lost` in it. At the start of each line you see when it happened.
+
+**Try it yourself:** leave out the quotes. `grep` then searches for `order` in two files, one called `lost` and the other the log. And it complains that there's no file `lost`. When an error names a part of your pattern as a file, the quotes are missing.
 
 @step Count, and turn it around
-`-c` counts the lines. `-v` shows the lines that do **not** match.
+Two options change what you get back.
+
+`-c` counts. You don't see the lines, only how many there were. That's the first thing you want to know: is it 3 errors, or 3000?
+
+`-v` turns it around: it shows the lines that do **not** match. That's very useful in a log that's full of harmless lines. You say what you don't want to see, and the interesting part is left.
+
+If you have more than one pattern, put `-e` in front of each.
 @run cd /srv/class/logs && grep -c ERROR app.log && grep -v -e INFO -e DEBUG app.log | head -3
--c :: count matching lines
--v :: the lines that don't match
--e :: one pattern. Use it more than once to search for several
+grep -c ERROR app.log :: how many lines have ERROR in them?
+grep -v :: show the lines that don't match
+-e INFO -e DEBUG :: two patterns. A line with either of them is left out
+| head -3 :: only the first three
 @see
-A number, then only WARN and ERROR lines.
+A number, 59 or so. Then three lines with WARN, because the harmless INFO and DEBUG lines are gone.
+
+`-c` counts **lines**. If a line has the word three times, it still counts as one.
 
 @step See what happened around it
-An error alone says little. What came before it?
-@run grep -n -B2 -A1 "database refused" /srv/class/logs/app.log | head -8
--n :: show line numbers
--B2 :: two lines before each match
--A1 :: one line after
-@see
-Matches have `:` after the line number, and the lines around them have `-`. `--` separates the groups.
+An error alone often says little: "the database refused the connection". Why? The answer is usually in the lines **before** it.
 
-@step Search a whole tree
-You don't know which file has a setting. Search them all.
-@run grep -rn "port" /srv/class/config
--r :: go through all files in this folder and below
+`-B2` also shows 2 lines **b**efore each match. `-A1` shows 1 line **a**fter it. And `-n` puts the line number in front, so that you can find the place again.
+@run grep -n -B2 -A1 "database refused" /srv/class/logs/app.log | head -8
+grep :: search for a pattern, with these options:
+-n :: show the number of each line
+-B2 :: and 2 lines before the match (before)
+-A1 :: and 1 line after it (after)
+"database refused" :: the pattern
+| head -8 :: only the first 8 lines
 @see
-File name, line number and line, for each match. This finds "where is this set?" in seconds.
+Look at the sign after the line number. Line `15:` has a colon, so it's the match itself. Lines `13-`, `14-` and `16-` have a dash, so they're only the neighbours.
+
+`--` on a line of its own separates one group from the next.
+
+Here you can see that the shop was already "retrying payment" just before. So the trouble started earlier than the error.
+
+@step Search a whole folder
+Often you know **what** you're looking for, but not in which file. "Somewhere a port is set. Where?" (A *port* is a number that a program listens on. More about that in module 12.)
+
+With `-r` you give `grep` a folder, and it goes through every file in it, and in all the folders below.
+@run grep -rn "port" /srv/class/config
+grep :: search for a pattern, with these options:
+-r :: go through all files in this folder, and in the folders inside it
+-n :: with line numbers
+"port" :: the pattern
+/srv/class/config :: the folder
+@see
+Lines such as `/srv/class/config/app.conf:2:port = 8080`. Read it in three parts, with colons between them: the file, the line number, and the line.
+
+`db_port` was found too, because it has the letters `port` in it. `grep` looks for letters and not for meaning. The next step shows how to be stricter.
 @ask You want only the names of the files that contain "password" under /etc. What do you add to `sudo grep -r password /etc`?
 * -l
 - -n
@@ -437,21 +582,36 @@ File name, line number and line, for each match. This finds "where is this set?"
 = -l lists the files with a match, and nothing else.
 
 @step Exactly this word
-In a pattern, a dot means "any character". And `web1` is also found in `web10`. Two options make grep strict.
+Two things about `grep` lead to wrong answers, and both look harmless.
+
+First: in a pattern, a **dot means "any character"**. So `web.1` also fits `web-1`. Second: `grep` is happy with a **part** of a word. So it also finds `web.1` in `web.10`.
+
+Two options make it strict. `-F` takes the pattern as plain text, so a dot is only a dot. `-w` only accepts whole words.
+
+When you search for an address such as `10.0.1.1`, or a file name, always use both.
 @run printf 'web.1\nweb-1\nweb.10\n' > ~/work/names.txt; grep 'web.1' ~/work/names.txt; echo ---; grep -F -w 'web.1' ~/work/names.txt
--F :: take the pattern as plain text. A dot is only a dot
--w :: whole words only, so web.1 doesn't fit web.10
+printf '...' > ~/work/names.txt :: make a small file with three names
+grep 'web.1' :: the usual way. The dot fits any character
+-F :: take the pattern as plain text (fixed)
+-w :: only whole words
 @see
-First all three lines. Then only `web.1`. You can join the options: `grep -Fw`.
+First all three names, although you only asked for one. Below the dashes only `web.1`.
+
+People have blamed the wrong computer because of this. They searched a log for `10.0.1.1`, and got the lines of `10.0.1.10` to `10.0.1.19` as well. You'll need this in the lab.
 
 @step Only the first one, or only the names
-Sometimes you don't want all matches.
+Sometimes you don't want all the matches. When did the trouble **start**? For that you only need the first error. `-m 1` stops after one match.
+
+And when you search a whole folder, you may not care about the lines. You only want to know **which files** have the word. `-l` prints only their names. You can write it together with `-r`, as `-rl`.
 @run grep -m 1 ERROR /srv/class/logs/app.log; grep -rl ERROR /srv/class
--m 1 :: stop after the first match. It works together with -B and -A
--r :: through all files and folders
--l :: print only the names of the files, not the lines
+grep -F -w :: search, but strictly:
+-m 1 :: stop after the first match (m for maximum)
+-r :: go through the whole folder
+-l :: only the names of the files that have it (list)
 @see
-The first error of the log. Then the path of each file that has the word in it.
+The first error of the day, from about a quarter past midnight. Then one or more file names.
+
+You can combine them all. `-m 1` together with `-B 5` gives you the first error and the five lines before it: "what happened just before it all went wrong?" That's a task in the lab.
 
 @watch VGgTmxXp7xQ :: The grep command: search files for patterns :: Corey Schafer
 The best single video about grep. It ends with patterns, which are the next lesson.
@@ -478,7 +638,9 @@ How Ken Thompson made grep, more or less overnight.
 | `-E` | extended patterns (next lesson) |
 | `-q` | print nothing, only set the exit code |
 
-`--include='*.conf'` limits `-r` to some files. `--exclude-dir=.git` skips folders.
+You don't have to learn these by heart. You'll use `-i`, `-v`, `-c`, `-n` and `-r` all the time, and you can look up the others with `man grep`.
+
+When you search a folder with `-r`, `--include='*.conf'` only looks in files that end in .conf.
 
 ## Counting lines, not matches
 `grep -c` counts **lines**. If a word is on a line three times, that's one. To count every match, print each on a line of its own and count those: `grep -o word file | wc -l`.
@@ -489,7 +651,7 @@ In a pattern, a dot means "any character". So `grep 10.0.1.1 file` also finds `1
 This is a real cause of wrong conclusions: someone counts the visits from `10.0.1.1` and gets the visits from `10.0.1.10` to `10.0.1.19` too.
 
 ## grep in decisions
-grep's exit code is 0 when it found something, 1 when it didn't, and 2 when there was a problem. Scripts use that:
+`grep` also answers a question with yes or no. Its exit code is 0 when it found something, and 1 when it didn't. (2 means that there was a problem, such as a missing file.) So a script can use it to decide. You'll learn to write scripts in module 11. But you can nearly read this one already: if the line is found, then print the sentence. `fi` is the end of the *if*.
 
 ```
 if grep -q '^maria:' /etc/passwd; then
@@ -500,9 +662,9 @@ fi
 `-q` stops at the first match, so it's quick even on large files.
 
 ## Speed and habits
-grep reads the whole file, but it does so extremely fast. Still, put the filter that removes the most lines first. `grep ERROR huge.log | sort` is much quicker than sorting first.
+`grep` reads the whole file, but it's extremely fast. In a pipeline, put it at the front. `grep ERROR huge.log | sort` only has to sort the few lines that are left. The other way round, you'd sort everything first, and then throw most of it away.
 
-On compressed logs, use `zgrep`. In a Git project, `git grep` only looks at files that belong to the project. Developers often install `ripgrep` (`rg`), which searches folders in parallel and skips what Git ignores. The options are nearly the same, so learning grep first costs you nothing.
+For compressed logs there's `zgrep`. It works the same, and unpacks while it reads.
 
 > When you look for a problem in a log, start wide: `grep -i -e error -e fail -e denied -e timeout`. Then narrow it down by removing the harmless ones with `-v`. Don't search only for the word you expect.
 
@@ -579,60 +741,121 @@ character class :: a set of characters, any one of which fits, like [0-9]
 quantifier :: says how many times the thing before it may appear
 greedy :: takes as much text as it can
 
-@step Tie it to the start or the end
-`^` is the start of the line, `$` is the end.
-@run cd /srv/class/config && grep '^port' app.conf; echo ---; grep -v -e '^#' -e '^$' app.conf
-'^port' :: lines that start with port
-'^#' :: lines that start with #, the comments
-'^$' :: the start and then right away the end: an empty line
+@step Any character, and how often
+`grep "ERROR"` looks for exact letters. But often you don't know the exact letters. You only know what it **looks like**: a date, a phone number, a name with a number behind it.
+
+A **regular expression**, or **regex**, describes what a text looks like. Most characters in it simply mean themselves. A few signs have a special meaning, and you'll learn them one by one.
+
+You know the first: a **dot** is any one character. The second says how often something may come: a **plus** after a character means "once or more". For the plus and a few others, `grep` needs the option `-E` (*extended*). In this course, always write it.
+
+And `-o` shows only the **part** that matched, and not the whole line. It's the best way to see what your pattern does.
+@run echo 'cat cut coat caat' | grep -oE 'c.t'; echo ---; echo 'cat cut coat caat' | grep -oE 'ca+t'
+echo '...' :: a small text to practise on
+grep -oE :: -o prints only what matched. -E switches on all the signs
+'c.t' :: a c, then any one character, then a t
+'ca+t' :: a c, then one a or more, then a t
 @see
-First one line. Then the settings without comments and empty lines. You'll use that second trick on every settings file you ever read.
+First `cat` and `cut`. `coat` isn't there, because there are **two** characters between the c and the t, and the dot stands for only one.
+
+Below the dashes, `cat` and `caat`: one a, or more.
+
+**Careful:** this isn't the star from file names. In module 2, `*` meant "anything". In a regex, `*` means "the thing in front of me, as often as you like, even zero times". So "anything" is written `.*`: any character, as often as you like.
+
+@step Tie it to the start or the end
+By default a pattern may fit anywhere in the line. Two signs tie it down: `^` is the **start** of the line, and `$` is the **end**. They don't stand for a character. They stand for a place.
+
+Here's why you need them. A settings file is full of comments: lines that start with `#`, which are notes for people and are ignored by the program. Often there are so many that you can't see the real settings. You want to hide the comments, and the empty lines too.
+
+What's an empty line, as a pattern? The start, and then at once the end: `^$`.
+@run cd /srv/class/config && grep '^port' app.conf; echo ---; grep -v -e '^#' -e '^$' app.conf
+'^port' :: lines that start with port. So db_port isn't found
+grep -v :: show the lines that do not match
+-e '^#' :: first pattern: lines that start with #
+-e '^$' :: second pattern: the start and right away the end, which is an empty line
+@see
+First `port = 8080`, and not `db_port`, because of the `^`. Then the file without comments and empty lines: only the real settings are left.
+
+Remember that second command. On a server you'll use it for nearly every settings file you open.
 
 @step Describe the characters
-`[0-9]` is one digit. `{3}` means exactly three of them. `-E` turns on the modern way of writing.
+Square brackets describe **one** character, by saying which ones are allowed. `[0-9]` is any digit. `[a-z]` is any small letter. You know this from file names.
+
+Curly braces say how often: `{3}` is exactly three times, and `{1,3}` is one to three times.
+
+Now describe the address of a computer, such as `192.0.2.10`. It's four numbers with dots between them, and each number has one to three digits. One problem: a dot means "any character". You want a real dot. So you put a backslash in front, `\.`, which takes away its special meaning.
 @run grep -Eo '[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}' /srv/class/logs/auth.log | sort | uniq -c
-[0-9] :: one digit
-{1,3} :: one to three times
-\. :: a real dot. The backslash takes away its special meaning
--o :: print only the matching part
+grep -Eo :: find what fits this pattern, with all the signs switched on
+[0-9]{1,3} :: one to three digits
+\. :: a real dot
+'[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}' :: number, dot, number, dot, number, dot, number
+-o :: print only the address, and not the whole line
+sort | uniq -c :: count how often each one comes
 @see
-Every address in the log, counted. You didn't need to know which column they're in.
+Each address in the log, with a count in front.
+
+The pattern looks frightening, but it's the same piece four times. Read such things from left to right, one piece at a time. And notice what you didn't have to know: where in the line the address is.
 
 @step Choices and groups
-`|` means or. Brackets keep things together.
+The sign `|` means **or** in a pattern. (Inside quotes it isn't a pipe. The shell doesn't look there.)
+
+But "or" between what? `password for root|maria from` would mean "either *password for root*, or *maria from*". So you put round brackets around the part that has the choice, as you would in arithmetic.
 @run grep -E 'Failed password for (root|maria) from' /srv/class/logs/auth.log | head -3
-(root|maria) :: either of the two
+grep -E :: find lines that fit this pattern
+Failed password for :: these letters, exactly as they are
+(root|maria) :: then either root or maria
+from :: and then from
+| head -3 :: only the first three
 @see
-Failed logins of those two users only.
+Three lines, about `root` or `maria`, and nobody else.
+
+This is a real question from work: is somebody trying to guess the passwords of our most important users?
 @ask Which text does `^(cat|dog)s?$` match?
 * dogs
 - cat dog
 - hotdog
-= The whole line must be cat or dog, with an optional s at the end.
+= The ? means that the thing before it may be there once or not at all. So the whole line must be cat or dog, with or without an s.
 
-@step Greedy
-A repeat takes as much as it can. See the difference.
-@run echo '<b>one</b> and <b>two</b>' | grep -o '<b>.*</b>'; echo '<b>one</b> and <b>two</b>' | grep -oE '<b>[^<]*</b>'
+@step It takes as much as it can
+Here's a trap that everybody falls into once. You have a text with marks around some words, `<b>one</b>`, and you want to pull out each marked part. So you write `<b>.*</b>`: the start mark, anything, the end mark.
+
+But `.*` is **greedy**. It takes as much as it possibly can. So it doesn't stop at the first end mark. It runs on to the last one in the line.
+
+The cure: don't say "anything". Say "anything **except** the sign where it should stop". A `^` **inside** square brackets means "not", so `[^<]` is any character that isn't a `<`.
+@run echo '<b>one</b> and <b>two</b>' | grep -o '<b>.*</b>'; echo ---; echo '<b>one</b> and <b>two</b>' | grep -oE '<b>[^<]*</b>'
+grep -oE :: show only the parts that fit the pattern
 .* :: any characters, as many as possible
 [^<]* :: any characters except <, as many as possible
+<b> and </b> :: the marks, as plain letters
 @see
-The first takes everything from the first `<b>` to the **last** `</b>`. The second stops in time, and gives two matches.
+First one long piece, from the first `<b>` to the very last `</b>`. Below the dashes there are two pieces, as you wanted: `<b>one</b>` and `<b>two</b>`.
+
+So the sign `^` has two meanings. At the start of a pattern it's the start of the line. Right after a `[`, it means "not these".
 
 @step At least so many
-`{5,}` with a comma and nothing after it means: five or more. `\b` is the edge of a word.
+`{4}` is exactly four. With a comma and nothing after it, `{4,}`, it means **four or more**.
+
+But look out. If you ask for exactly four digits, `grep` also finds four digits **inside** a longer number, just as it finds `cat` in `category`. You have to say that the number must end there. `\b` stands for the edge of a word: the place where a word begins or ends. (b for *boundary*.)
 @run echo '12 1234 123456' | grep -oE '[0-9]{4,}'; echo ---; echo '12 1234 123456' | grep -oE '\b[0-9]{4}\b'
-{4,} :: four or more
-\b[0-9]{4}\b :: exactly four: right before and right after them, the word ends
+grep -oE :: show only the parts that fit the pattern
+[0-9]{4,} :: four digits or more
+\b[0-9]{4}\b :: the edge of a word, exactly four digits, and the edge again
 @see
-`1234` and `123456`, then only `1234`. Without the edges, a part of the longer number would fit too.
+`1234` and `123456`, and then only `1234`.
+
+**Try it yourself:** run the second one without the two `\b`. You get `1234` twice: the second one is the first part of `123456`. In the lab you'll look for phone numbers, and this is where people go wrong.
 
 @step One sign from a set
-Square brackets hold any set you like. Here it's `#` or `;`, the two signs that start a comment in this file.
+Not every settings file uses `#` for comments. Some use `;`, and some use both. A pair of square brackets with both signs in it solves that: `[#;]` is one character, either a `#` or a `;`.
+
+Put the `^` in front of the brackets, outside, and it's "at the start of the line, one of these two".
 @run grep -E '^[#;]' /srv/class/config/app.conf; echo ---; grep -E '^(port|host) ' /srv/class/config/app.conf
-^[#;] :: at the start of the line, one of these two signs
-^(port|host) :: at the start, one of these two words
+grep -E :: find lines that fit this pattern
+^[#;] :: at the start of the line, a # or a ;
+^(port|host) :: at the start of the line, the word port or the word host, and then a space
 @see
-The three comments, then two settings. The brackets `( | )` can hold any patterns, also `$` for "nothing more on this line".
+Three comments, of both kinds. Below the dashes two settings.
+
+When do you use which brackets? `[ ]` choose between single **characters**. `( )` choose between whole **words**, with a `|` between them.
 
 @watch 528Jc3q86F8 :: Regular expressions :: Computerphile
 Where they come from: a piece of mathematics from the 1950s that turned out to be useful.
@@ -661,10 +884,12 @@ Phone numbers and other shapes, step by step.
 | `\b` | edge of a word | `\bcat\b` |
 | `\` | take the next sign as plain text | `\.` |
 
-Named classes also exist, and handle letters of every language: `[[:digit:]]`, `[[:alpha:]]`, `[[:space:]]`. In many tools you can write `\s` for a space or tab and `\w` for a letter, digit or underscore. `\d` for a digit only works with `grep -P`.
+Don't learn this table by heart. Come back to it whenever you write a pattern. After a week or two you'll know most of it.
+
+In patterns that other people wrote, you'll also see `\s`, which is a space or a tab, and `\w`, which is a letter, a digit or an underscore. And `[[:space:]]` is only a longer way to say "a space or a tab".
 
 ## Three dialects
-This confuses everybody at first:
+Regular expressions are older than most programs that use them, and each program changed them a little. That's why a pattern from the internet may not work in your tool. There are three main kinds:
 
 - **Basic** (`grep`, `sed`): `+ ? { } ( ) |` are plain characters. With a backslash in front they become special.
 - **Extended** (`grep -E`, `sed -E`, `awk`): they're special right away. Use this one.
@@ -684,7 +909,7 @@ Always write `-E` in this course, and you have one thing less to think about.
 `[0-9]{1,3}(\.[0-9]{1,3}){3}` finds addresses, and it also accepts 999.999.999.999. For finding addresses in a log that's fine. For checking what a user typed, it isn't. How strict you need to be depends on what happens when you're wrong.
 
 ## When not to use one
-Regular expressions are for flat text. HTML, JSON and programming languages have parts inside parts, and a regular expression can't count how deep it is. Use a tool that understands the format: `jq` for JSON, a parser for HTML.
+Regular expressions are good for plain lines of text. Some files have parts **inside** other parts, like boxes in boxes. Web pages are like that, and so is JSON, a format that programs use to exchange data. A pattern can't keep track of how deep inside it is. For those there are tools that understand the format. You'll learn `jq`, the one for JSON, in a later stage.
 
 And be kind to the next reader. A pattern of 200 characters that nobody can read is a problem waiting to happen. Two simple steps are better than one clever one.
 
@@ -776,36 +1001,66 @@ key :: the field that a sort looks at
 stable :: equal lines keep the order they had
 
 @step Take a column
-`/etc/passwd` has fields with colons between them. Take the first and the last.
+Much of the text on a server is really a table: each line is a row, and some sign separates the columns. That sign is called the **delimiter**. It may be a space, a comma, or something else.
+
+A good example is `/etc/passwd`. It lists all users of the system, one on each line, with colons between the columns. (In spite of its name there are no passwords in it.) The first column is the user's name, and the seventh is the program that starts when they log in.
+
+`cut` takes out the columns you want.
 @run cut -d: -f1,7 /etc/passwd | head -4
--d: :: the fields are separated by colons
--f1,7 :: keep fields 1 and 7
+cut :: take out columns
+-d: :: the columns are separated by a colon (delimiter)
+-f1,7 :: keep columns 1 and 7 (fields)
+/etc/passwd :: the list of all users on this system
+| head -4 :: only the first four lines
 @see
-User names with their shells, such as `root:/bin/bash`.
+Lines such as `root:/bin/bash`. So root gets bash, the same shell as you.
+
+The others end in `nologin`. Those "users" aren't people. Programs run under their names, and nobody can log in as them. You'll meet them again in module 7.
 
 @step Numbers are not text
-Sort the same numbers in two ways.
+`sort` puts lines in order, letter by letter, as in a dictionary. For words that's right. For numbers it isn't. In a dictionary, `100` comes before `9`, because the first character 1 comes before 9.
+
+If you mean numbers, say so with `-n`.
+
+To fit the result on one line here, it goes through `xargs`. You'll learn what that's really for in module 5.
 @run printf '10\n9\n100\n' | sort | xargs; printf '10\n9\n100\n' | sort -n | xargs
-sort :: as text, letter by letter
-sort -n :: as numbers
-xargs :: here only used to put the result on one line
+printf '10\n9\n100\n' :: print three numbers, one on each line
+sort :: in order as text, character by character
+sort -n :: in order as numbers
+xargs :: here it only puts everything on one line
 @see
-`10 100 9`, then `9 10 100`. As text, 1 comes before 9, whatever follows it.
+`10 100 9`, and then `9 10 100`.
+
+If a list ever looks strangely mixed up, such as 1, 10, 11, 2, then somebody sorted numbers as text. Add `-n`.
 
 @step Why sort comes before uniq
-`uniq` only compares a line with the one directly above it.
+You've used `sort | uniq -c` to count things. Here you see what goes wrong if you forget the `sort`.
+
+`uniq` has a very short memory. It only compares each line with the one directly above it. If there's an apple, then a fig, and then another apple, it has already forgotten the first apple.
 @run cd /srv/class/data && uniq -c fruit.txt | head -4; echo ---; sort fruit.txt | uniq -c
-uniq -c :: count equal lines that are neighbours
+uniq -c fruit.txt :: count equal neighbours, without sorting
+sort fruit.txt | uniq -c :: put equal lines next to each other first, and then count
+| head -4 :: only the first four lines
 @see
-Without sorting, apple shows up several times with a 1. After sorting, each fruit has one line. `Apple` with a capital is counted on its own.
+At the top, `apple` appears twice, each time with a 1. Below the dashes there's one line for each fruit, with the right number.
+
+`Apple` with a capital has a line of its own, because for the computer it's another word. If you want to ignore that, use `sort -f | uniq -ci`.
 
 @step The most useful line in Linux
-Count, then sort by the count, largest first. Learn this ending by heart.
+Who visits our website most? Which error is the most common? Which page is the slowest? They're all the same question: **count, and show the biggest first**.
+
+You can already count. Now sort the result by the count. `-n` for numbers, and `-r` for **r**everse, so that the largest is on top. Then keep only the first five.
+
+Learn this ending by heart: `sort | uniq -c | sort -rn | head`. Only the beginning changes, where you pick **what** to count.
 @run cut -d' ' -f1 /srv/class/logs/access.log | sort | uniq -c | sort -rn | head -5
-sort -rn :: as numbers, reversed: largest first
+cut -d' ' -f1 :: pick what to count: the first column, the visitor's address
+sort | uniq -c :: count how often each one comes
+sort -rn :: by number, the largest first
 head -5 :: the top five
 @see
-The five busiest visitors. Change the first part, and you have the top five of anything.
+Five addresses with their number of visits. The busiest has nearly a thousand.
+
+Why two times `sort`? They do different jobs. The first puts equal lines together, so that `uniq` can count. The second puts the finished counts in order.
 @ask You want the most common error messages in a log. What changes?
 * Only the first part, which picks what to count
 - The order of sort and uniq
@@ -813,28 +1068,53 @@ The five busiest visitors. Change the first part, and you have the top five of a
 = Pick, sort, count, sort, cut off. The rest stays the same.
 
 @step Skip the header
-A table often has a first line with names. `tail -n +2` starts at line 2.
+Many tables come as a **CSV** file. That stands for *comma-separated values*: a comma between the columns. You can save one from any spreadsheet.
+
+The first line is usually not data. It holds the names of the columns, and it's called the **header**. If you count or sort, you have to leave it out, or it ends up somewhere in the middle of your result.
+
+`tail -n 2` gives the last two lines. But with a **plus**, `tail -n +2` means something else: "everything, starting **at** line 2".
 @run cd /srv/class/data && head -2 staff.csv; echo ---; tail -n +2 staff.csv | head -1
-tail -n +2 :: with a plus: everything from line 2 on
+head -2 staff.csv :: the first two lines: the header and the first person
+tail -n +2 :: everything from line 2 on, so without the header
+| head -1 :: only the first of those, to check
 @see
-The header and the first person, then only the first person.
+`id,name,department,city,salary,start`, and then a person. Below the dashes only the person.
+
+Always look at the header before you work with a table. It tells you that the salary is column 5, and then you don't have to guess.
 
 @step Sort by one column
-Say what separates the columns (`-t`) and which column counts (`-k`).
+Until now, `sort` looked at the whole line. In a table you want to sort **by a column**. You need to tell it two things: what separates the columns, with `-t`, and which column counts, with `-k` (for *key*).
+
+Write the number twice: `-k3,3` means "from column 3 to column 3", so only that one. If you write only `-k3`, it means "from column 3 to the end of the line".
+
+You can give more than one. Here it sorts by department first. People in the same department are then sorted by salary. The `n` after the 5 says: this column is a number.
 @run cd /srv/class/data && tail -n +2 staff.csv | sort -t, -k3,3 -k5,5n | head -4
+sort :: put the lines in order, with these options:
+tail -n +2 staff.csv :: the table without its header
 -t, :: the columns are separated by commas
--k3,3 :: first by column 3, and only that one: the department
--k5,5n :: if that's equal, by column 5, as a number. An r after it turns the order around: -k5,5nr
+-k3,3 :: first by column 3, the department
+-k5,5n :: if that's the same, by column 5, as a number
+| head -4 :: only the first four people
 @see
-Four people from the department `data`, the lowest salary first.
+Four people, all from `data`, the lowest salary first.
+
+For the highest first, add an `r` for that column: `-k5,5nr`. You'll need that in the lab.
 
 @step Take out a character
-Files from Windows have an invisible `\r` at the end of each line. `cat -A` makes it visible, and `tr -d` removes it.
+Here's a problem that has cost people many hours. Somebody writes a file on Windows and copies it to the server. It looks fine, but nothing works with it.
+
+The reason is how a line ends. Linux marks the end of a line with one invisible character, `\n`. Windows uses two: `\r` and `\n`. So on Linux there's an extra `\r` at the end of each line, and you can't see it.
+
+`cat -A` makes invisible characters visible. And `tr -d` **d**eletes a character wherever it appears. `tr` can't open a file by itself, so you feed it with `<`.
 @run printf 'one\r\ntwo\r\n' > ~/work/dos.txt; cat -A ~/work/dos.txt; tr -d '\r' < ~/work/dos.txt | cat -A
-cat -A :: show invisible characters. $ marks the end of a line, ^M is \r
-tr -d '\r' :: delete each \r. tr has no file argument, so give it the file with <
+printf 'one\r\ntwo\r\n' > ~/work/dos.txt :: make a file as Windows would
+cat -A :: print it, and show what's invisible. $ is the end of a line, and ^M is the \r
+tr -d '\r' :: delete every \r
+< ~/work/dos.txt :: give tr the contents of this file
 @see
-`one^M$` and `two^M$`, then `one$` and `two$`.
+`one^M$` and `two^M$`, and then `one$` and `two$`.
+
+When something "should work but doesn't", and the file came from a Windows computer, think of `cat -A`. The `file` command also tells you: *with CRLF line terminators*. CRLF is the name for the two characters together.
 
 @watch sz_dsktIjt4 :: The Missing Semester, lecture 4: sort, uniq and columns :: MIT :: 28:33-36:50
 From a messy log to a top ten.
@@ -864,14 +1144,14 @@ Write `-k5,5` and not `-k5`. The short one means "from field 5 **to the end of t
 You can give more than one key. `-k3,3 -k5,5nr` sorts by department, and inside each department by salary from high to low.
 
 ## Two limits of cut
-**It takes every single delimiter.** Many tools line up their columns with several spaces, and `cut -d' '` sees an empty field between each two. Squeeze them first with `tr -s ' '`, or use awk, which handles this by itself.
+**It takes every single space seriously.** Many programs line up their columns with several spaces. Between two spaces, `cut -d' '` sees an empty column. So column 2 is suddenly empty. You can squeeze many spaces into one with `tr -s ' '`. Or you use `awk`, which you'll learn soon, and which doesn't have this problem.
 
-**It doesn't understand quotes.** In a CSV, a field can be `"Smith, Ada"`, with a comma inside. cut splits there. For real CSV files, use a tool that knows the format, such as Python's csv module.
+**It doesn't understand quotes.** In a CSV file, a name may be written as `"Smith, Ada"`, with a comma inside. `cut` splits there, in the middle of the name. For such files you need a tool that knows the rules of CSV. In the next stage you'll learn Python, and it has one.
 
 ## The order depends on the language
-Is `a` before `B`? It depends on your system's language setting. In English, `sort` ignores case at first and gives a, B, c. In plain byte order (`LC_ALL=C sort`), all capitals come first.
+Is `a` before `B`? That depends on the language your system is set to. In English you get a, B, c, as in a dictionary. With the simplest setting, which is called `C`, all the capitals come first: B, a, c.
 
-This causes strange errors: `comm` and `join` say *input is not in sorted order*, although you sorted it, because the two files were sorted under different settings. In scripts, put `LC_ALL=C` in front, so the result is the same on every machine. It's also quicker.
+It matters when two lists were sorted on different computers. Then `comm` says *file 1 is not in sorted order*, although you did sort it. The cure is to write `LC_ALL=C` in front of `sort`, in both places. It sets the language for just this one command, and the order is the same everywhere.
 
 ## Windows line endings
 A file from Windows has an invisible `\r` at the end of every line. The last column then never matches anything, and scripts fail with `\r: command not found`. `file` tells you (*with CRLF line terminators*), and `tr -d '\r' < in > out` cures it.
@@ -954,31 +1234,57 @@ address :: says which lines an order is for
 in place :: change the file itself, and not only the output
 
 @step Replace
-The order `s/old/new/` replaces the first match on each line. `g` at the end replaces them all.
+In an editor you'd open a file, search for a word, and replace it. That's fine for one file. But what about fifty files on ten servers? Or a change that a script should make at night, when nobody is there?
+
+`sed` is an editor without a window. The name means *stream editor*: text flows through it, and it changes the text on the way. You say in advance what it should do.
+
+Its most important order is `s`, for **s**ubstitute, which means replace. It's written with slashes: `s/old/new/`. By default it replaces only the **first** one on each line. A `g` at the end (*global*) replaces them all.
 @run echo "tea, tea and tea" | sed 's/tea/coffee/'; echo "tea, tea and tea" | sed 's/tea/coffee/g'
-s :: substitute
-/tea/coffee/ :: what to look for, and what to put there
-g :: every match on the line (global)
+sed :: change text while it flows through
+'s/tea/coffee/' :: replace tea with coffee, once on each line
+'s/tea/coffee/g' :: the same, but every time it comes
 @see
-One coffee the first time, three the second time.
+`coffee, tea and tea`, and then `coffee, coffee and coffee`.
+
+Put the order in single quotes, so that the shell doesn't touch it. And don't forget the last slash. Without it you get `unterminated 's' command`, which means "your order has no end".
 
 @step Only some lines
-Put an address in front of the order: a line number, a range, or a pattern.
+An order is carried out on every line, unless you say for which lines it is. You write that in front of the order, and it's called an **address**. It can be:
+
+- a line number, such as `5`
+- a range, such as `1,3`, which is lines 1 to 3
+- a pattern between slashes, such as `/^#/`, which is every line that starts with `#`
+
+Here are two more orders. `p` **p**rints the line, and `d` **d**eletes it. Normally `sed` prints every line anyway. So for `p` you add `-n`, which means "print nothing unless I say so".
 @run sed -n '1,3p' /srv/class/text/unix.txt; echo ---; sed '/^#/d; /^$/d' /srv/class/config/app.conf
--n :: don't print every line by itself
+sed -n :: don't print the lines by yourself
 1,3p :: print lines 1 to 3
-/^#/d :: delete lines that start with #
+/^#/d :: delete each line that starts with #
+; :: the next order
+/^$/d :: delete each empty line
 @see
-The first three lines of the text. Then the settings without comments and empty lines. The files didn't change.
+Three lines from the text. Then the settings, without comments and empty lines.
+
+Were the files changed? No. `sed` reads a file and prints the result on your screen. The file stays as it is. So you can try things out without any risk.
 
 @step Change a file
-First look at the result. Then do it with `-i`, and keep a copy.
+Now for real. With `-i`, for *in place*, `sed` changes the file itself. That can't be undone. So work in three moves:
+
+1. Run it **without** `-i`, and read the result.
+2. Run it with `-i.bak`. It changes the file, and keeps the old one with `.bak` at the end of its name.
+3. Compare the two with `diff`.
+
+The pattern here is `^debug = true$`: the whole line, from the start to the end. That's on purpose, and the question below is about why.
 @run mkdir -p ~/work/sed && cd ~/work/sed && cp /srv/class/config/app.conf . && sed -i.bak 's/^debug = true$/debug = false/' app.conf && diff app.conf.bak app.conf
--i.bak :: change the file in place, and keep the old one as app.conf.bak
-^debug = true$ :: the whole line, so nothing else can match
-diff :: show what's different
+mkdir -p ~/work/sed && cd ~/work/sed :: make a folder for this lesson, and go there
+cp /srv/class/config/app.conf . :: copy a settings file to this folder (the dot), to practise on
+sed -i.bak :: change the file itself, and keep the old one as app.conf.bak
+'s/^debug = true$/debug = false/' :: the whole line debug = true becomes debug = false
+diff app.conf.bak app.conf :: compare the old one and the new one
 @see
-One line changed: `< debug = true`, `> debug = false`. If diff shows more than you expected, you have the copy.
+`4c4` means that line 4 was changed. Then the old line with a `<` in front, and the new one with a `>`.
+
+Exactly one line, as planned. If `diff` shows more than you wanted, you still have the copy: `mv app.conf.bak app.conf`, and all is as before.
 @ask Why write `^debug = true$` and not only `true`?
 * Other settings may be true as well, and they'd change too
 - sed needs long patterns
@@ -986,28 +1292,50 @@ One line changed: `< debug = true`, `> debug = false`. If diff shows more than y
 = Match as much as you need to be sure it's the right line.
 
 @step When the text has slashes
-Paths are full of `/`. Then use another sign between the parts.
+Paths are full of slashes. But `sed` uses the slash to separate its parts. So with `s//var/www//srv/shop/` it couldn't tell what's what.
+
+The solution is simple: take another sign. Whatever comes right after the `s` is the separator. People often use `|`. So you write the same order as before, only with other signs between its parts: first what to look for, then what to put there.
 @run echo "root /var/www;" | sed 's|/var/www|/srv/shop|'
-s|old|new| :: the same order, with | between the parts
+sed :: change text while it flows through
+echo "root /var/www;" :: a line to practise on
+s|old|new| :: replace, as before, but with | between the parts
+/var/www :: the old path
+/srv/shop :: the new one
 @see
-`root /srv/shop;`. Any sign will do, as long as it's not in your text.
+`root /srv/shop;`
+
+Any sign will do, as long as it isn't in your text. In quotes, `|` isn't a pipe.
 
 @step A sign that may be there
-With `-E` you can use the patterns from the last lessons. `#?` means: a `#`, or none.
+This is a job you'll really do. A server has a settings file for remote logins. (That's `sshd`, in module 12.) You want to change the **port**, the number that it listens on. In the file, the line is `#Port 22`. The `#` in front makes it a comment: it's only shown as an example, and isn't active.
+
+You want `Port 2222`, without the `#`. But on another server the `#` may be gone already, and your order should work there too. So you say "a `#`, or none": `#?`. The `?` comes from the last lessons, and it needs `-E`.
+
+After `Port ` comes `.*`, which is whatever else is on the line.
 @run sed -E 's/^#?Port .*/Port 2222/; s/^#?MaxAuthTries .*/MaxAuthTries 3/' /srv/class/config/sshd_sample
--E :: the modern way of writing patterns
-^#?Port .* :: the whole line for Port, whether it's a comment or not
-; :: the next order
+sed -E :: use the modern way of writing patterns, as with grep -E
+^#?Port .* :: from the start of the line: a # or none, then Port, then anything
+Port 2222 :: what the whole line becomes
+; :: then the second order, which does the same for another setting
 @see
-`Port 2222` and `MaxAuthTries 3` without the `#` in front. The other lines are as they were.
+`Port 2222` and `MaxAuthTries 3`, both without a `#`. The other lines are as they were.
+
+The file itself didn't change, because there's no `-i`. In the lab you'll do this with a copy, and then you'll add it.
 
 @step Keep a part, and move it
-What a pair of brackets matched, you can use again: `\1` is the first pair, `\2` the second.
+Until now you threw the old text away. But sometimes you want to keep a part of it. For example, to write a date in another order: `2026-10-14` should become `14.10.2026`.
+
+Put round brackets around each part you want to keep. `sed` remembers what was in them, and numbers them from left to right. In the new text, `\1` stands for what was in the first pair, `\2` for the second, and so on.
 @run echo "2026-10-14" | sed -E 's/(.*)-(.*)-(.*)/\3.\2.\1/'
-(.*)-(.*)-(.*) :: three parts with dashes between them
-\3.\2.\1 :: the third, the second, the first, with dots between them
+sed -E :: change text, with the modern way of writing patterns
+(.*)-(.*)-(.*) :: three parts with dashes between them. Each part is remembered
+\3.\2.\1 :: the third, a dot, the second, a dot, and the first
 @see
 `14.10.2026`
+
+Go through it once by hand: the first pair got `2026`, the second `10`, and the third `14`.
+
+**Try it yourself:** turn `Lovelace, Ada` into `Ada Lovelace`. You need two pairs of brackets, with `, ` between them. (`echo "Lovelace, Ada" | sed -E 's/(.*), (.*)/\2 \1/'`) The lab has a whole list like that.
 
 @watch nXLnx8ncZyE :: The sed command :: Learn Linux TV :: 1:23-15:25
 Replacing, other separators, and changing files, all on one screen.
@@ -1052,19 +1380,19 @@ This prints `Ken Thompson`. Use `-E`, as with grep, so that brackets are special
 ## Changing settings safely
 Automation changes settings files all the time. Three rules make it safe:
 
-1. **Match the whole line,** from `^` to `$`, and allow for spaces: `^#?Port[[:space:]].*`. The `#?` also catches the line if it's still a comment.
-2. **Make it repeatable.** Running it twice should give the same file as running it once. `s/^#?Port .*/Port 2222/` is repeatable. `a Port 2222` adds another line each time. Engineers call this **idempotent**, and you'll hear that word for the rest of your career.
-3. **Test before you restart.** Most services can check their settings: `sshd -t`, `nginx -t`.
+1. **Match the whole line,** from `^` to the end. So nothing else can be changed by accident. The `#?` also catches the line if it's still a comment.
+2. **Make it repeatable.** A script may run twice. The second time, nothing bad should happen. `s/^#?Port .*/Port 2222/` is fine: run it ten times, and the line is still `Port 2222`. But the order `a Port 2222`, which adds a line, adds another one each time. Engineers have a word for "running it twice is the same as running it once": **idempotent**. You'll hear it often.
+3. **Test before you restart.** A program reads its settings when it starts. If you made a mistake, it may not come back. Most programs can check their settings first, for example with `sshd -t`.
 
 What if the line isn't there at all? sed does nothing and says nothing. So check afterwards with `grep`.
 
 ## -i isn't quite "in place"
-`sed -i` writes a new file and gives it the old name. So the inode changes. Hard links keep the old contents, and if the file was a symlink, it may be replaced by a normal file. (`--follow-symlinks` prevents that.) You learned enough in module 3 to see why.
+`sed -i` doesn't really change the file. It writes a **new** file, and gives it the old name. Usually you don't notice. But think of the links from module 3. If the file had a second name, a hard link, then that one still has the old contents. And if the name was a symlink, it's now an ordinary file. So look with `ls -l` first.
 
-On a Mac, `sed -i` needs an argument: `sed -i ''`. This is why some scripts work on Linux and fail on a Mac.
+On a Mac, `sed -i` works a little differently. That's why some scripts run on Linux and fail on a Mac.
 
 ## When to use something else
-For changing one word on many lines, sed is perfect. For columns, awk is better. For JSON or YAML, use `jq` or `yq`. And for one change in one file, open an editor.
+For changing one word on many lines, sed is perfect. For columns, `awk` is better, and that's the next lesson. And for one change in one file, just open an editor.
 
 @lab
 @setup
@@ -1138,62 +1466,145 @@ record :: one line, for awk
 $1, $2, $NF :: the first, the second and the last column
 NR :: the number of the line awk is on
 associative array :: a list where the places have names instead of numbers, like count["web"]
+variable :: a name that holds a value, such as sum
+condition :: something that's true or false, such as $3 == "down"
+
+@step Look at the table first
+`cut` takes out columns, and that's all it can do. `awk` can also **think**: compare numbers, add them up, and count per group. It's a small programming language, made for tables. (The name is the first letters of the three people who made it.) If you've never programmed, don't worry. You'll start with one word.
+
+Before you work with any table, look at it. Which columns are there, and what separates them? Here's a list of servers.
+@run head -5 /srv/class/data/servers.txt
+head -5 :: the first five lines
+/srv/class/data/servers.txt :: a table with one server on each line
+@see
+Each line is a server. The first column is its name, the third says whether it's `up` or `down`, and the fourth is how full its disk is, such as `22%`.
+
+The columns have several spaces between them, to line them up. `cut` would stumble over that. `awk` doesn't: for `awk`, any number of spaces is one gap.
 
 @step Print columns
-`$1` is column 1. awk splits at spaces and tabs, however many there are.
+An awk program is written between single quotes and curly braces: `'{ ... }'`. What's in the braces is done **for each line**, from the first to the last.
+
+`$1` is column 1 of that line, `$2` is column 2, and so on. `print` prints. So `{print $1, $4}` means "for each line, print the first and the fourth column". The comma puts a space between them.
+
+(In the shell, `$` has another meaning. That's why the program is in single quotes: then the shell leaves it alone, and only `awk` sees it.)
 @run awk '{print $1, $4}' /srv/class/data/servers.txt | head -4
-'{ ... }' :: the program, run for each line
-print $1, $4 :: print these columns with a space between them
+awk '...' :: run this small program on each line
+{ } :: what's to be done for a line
+print $1, $4 :: print column 1 and column 4, with a space between them
+| head -4 :: only the first four lines
 @see
-Server names and how full they are.
+Names with how full they are, such as `web01 22%`.
+
+**Try it yourself:** print the columns the other way round, `{print $4, $1}`. That's something `cut` can't do. There's also `$NF`, which is always the **last** column, however many there are.
 
 @step Choose lines
-Put a condition in front of the braces.
+In front of the braces you can write a **condition**. Then the braces are only done for lines where it's true.
+
+`$3 == "down"` asks: is column 3 exactly the word `down`? It's **two** equals signs, because one sign would mean something else: "make it so". The word is in double quotes, because it's a text and not a number or a name.
+
+You can also print words of your own. Put them in double quotes, next to the column.
 @run awk '$3 == "down" {print $1 " is down"}' /srv/class/data/servers.txt
+awk '...' :: run this small program on each line
 $3 == "down" :: only for lines where column 3 is exactly down
+{print $1 " is down"} :: then print the name, followed by these words
 @see
-The servers that are down. With grep you'd also find a server that's **named** down.
+`web01 is down`, and perhaps others.
+
+You could do that with `grep down`. But `grep` looks at the whole line. A server that's **called** `down01` would be found too, although it's running. `awk` looks only at the column you mean.
 
 @step Add up
-`BEGIN` runs before the first line, `END` after the last.
-@run awk '{sum += $10; n++} END {print n " requests, " sum/1024/1024 " MB"}' /srv/class/logs/access.log
-sum += $10 :: add column 10 (the size) to sum
-n++ :: add one to n
-END {...} :: after the last line, print the totals
-@see
-4000 requests and the total number of megabytes.
+How much did our website send out today? In its log, column 10 is the size of each answer, in bytes. You have to add up 4000 numbers.
 
-@step Group
-An array with names as places counts per group, in one pass and without sorting.
-@run awk -F, 'NR > 1 {n[$3]++; pay[$3] += $5} END {for (d in n) print d, n[d], int(pay[d] / n[d])}' /srv/class/data/staff.csv
--F, :: columns are separated by commas
-NR > 1 :: skip line 1, the header
-n[$3]++ :: count, per department
-for (d in n) :: go through all departments
+For that you need a place to remember the sum so far. Such a place has a name and holds a value. It's called a **variable**. You don't have to prepare it. In `awk`, it starts at 0.
+
+- `sum += $10` means "add column 10 to sum"
+- `n++` means "add 1 to n", so it counts the lines
+- `END { ... }` is done once, **after** the last line. That's where you print the result
+@run awk '{sum += $10; n++} END {print n " requests, " sum/1024/1024 " MB"}' /srv/class/logs/access.log
+awk '...' :: run this small program on each line
+{sum += $10; n++} :: for each line: add the size to sum, and add one to n
+; :: between two instructions
+END { } :: after the last line, do this once
+sum/1024/1024 :: bytes, divided by 1024 is kilobytes, and again by 1024 is megabytes
 @see
-Each department with its number of people and its average salary. That would take a spreadsheet a few minutes.
+`4000 requests` and about 94 `MB`.
+
+Without `END` it would print a line for each of the 4000 requests. **Try it yourself** if you like, and stop it with Ctrl+C, or add `| head`.
+
+@step Count for each group
+How many servers are up, and how many are down? You need one counter for `up`, and another for `down`. And what if there's a third word that you didn't think of?
+
+For this there's a list whose places have **names**. It's called an array. Think of a shelf with labelled jars. `count[$3]++` means: take the jar that's labelled with the word in column 3, and put one in. If there's no such jar yet, it's made.
+
+At the end you go through all the jars. `for (s in count)` means "for each label, call it `s`, and do the following".
+@run awk '{count[$3]++} END {for (s in count) print s, count[s]}' /srv/class/data/servers.txt
+awk '...' :: run this small program on each line
+count[$3]++ :: for each line: add one to the counter that has the name from column 3
+END { } :: after the last line
+for (s in count) :: go through all the names, one after the other
+print s, count[s] :: print the name and its number
+@see
+A line for `up` and one for `down`, each with a number.
+
+You know another way to do this: `sort | uniq -c`. For simple counting that's just as good. But with `awk` you can do more than count, and that's the next step.
+
+@step Group and calculate
+Now a question you'd normally need a spreadsheet for: what's the average salary in each department?
+
+You need two shelves. One counts the people for each department, and the other adds up their salaries. At the end, divide one by the other.
+
+There are two new things. The file has commas between the columns, so you say `-F,`. And the first line is the header, which you have to skip. `NR` is the number of the line that `awk` is at, so `NR > 1` means "not for line 1".
+
+It's a long line. Read it in pieces.
+@run awk -F, 'NR > 1 {n[$3]++; pay[$3] += $5} END {for (d in n) print d, n[d], int(pay[d] / n[d])}' /srv/class/data/staff.csv
+awk '...' :: run this small program on each line
+-F, :: the columns are separated by commas
+NR > 1 :: only from line 2 on, because line 1 is the header
+n[$3]++ :: one more person in this department
+pay[$3] += $5 :: add the salary to this department's sum
+for (d in n) :: at the end: for each department, call it d
+int(pay[d] / n[d]) :: the sum divided by the number of people, without the digits after the dot
+@see
+Each department with its number of people and the average salary. The order may look random, because the jars on that shelf aren't sorted. Add `| sort` if you want them in order.
+
+You'll use the same idea in the lab, to add up bytes for each visitor.
 @ask What does `awk 'NR % 2 == 0' file` print?
 * Every second line
 - Lines with an even number in them
 - The first two lines
-= NR is the line number. A condition without braces means: print the line.
+= NR is the line number, and % is what's left over after dividing. So it's true for lines 2, 4, 6 and so on. A condition without braces means: print the line.
 
 @step Two conditions, and a number with a sign
-Column 4 is text such as `97%`. `+0` turns it into the number 97. `&&` means that both must be true.
+Which servers are up, **and** have a disk that's nearly empty? Those are two conditions. Join them with `&&`, which means "and". (`||` means "or".)
+
+There's one catch. Column 4 is `19%`. That's a text, because of the percent sign, and with a text you can't ask "is it less than 20?" in the way you'd expect. Add zero: `$4+0`. To add, `awk` has to make a number of it. So it reads the digits, and stops at the `%`.
 @run awk '$3 == "up" && $4+0 < 20 {print $1, $4}' /srv/class/data/servers.txt
-$4+0 :: use the number at the start of column 4
-&& :: and. `||` would be or
+awk '...' :: run this small program on each line
+$3 == "up" :: column 3 is exactly up
+&& :: and, at the same time
+$4+0 < 20 :: column 4 as a number is less than 20
+{print $1, $4} :: then print the name and how full it is
 @see
-The servers that are up and less than 20% full.
+The servers that are up and less than 20% full, such as `web03 19%`.
+
+In the lab it's the other way round: which ones are nearly full? That's a list that somebody on a team really looks at every morning.
 
 @step Round a number
-`printf` in awk lets you say how a number looks.
+`print` shows numbers as they come, often with many digits. With `printf` you decide how they look. You know it from the shell, and it's the same idea here.
+
+In the text you put a placeholder where the number goes. `%.1f` means "a number, with **one** digit after the dot". The number itself comes after the text, behind a comma.
+
+`printf` doesn't start a new line by itself, so end with `\n`.
 @run awk '{s += $10} END {printf "%.1f KB on average\n", s / NR / 1024}' /srv/class/logs/access.log
-NR in END :: how many lines there were in all
-%.1f :: a number goes here, with one digit after the dot
-\n :: a new line. printf doesn't add one by itself
+awk '...' :: run this small program on each line
+{s += $10} :: add up column 10
+NR :: at the end, this is the number of the last line. So it's how many lines there were
+s / NR / 1024 :: the average, in kilobytes
+"%.1f KB on average\n" :: the text. The number goes where %.1f is
 @see
-Something like `25.1 KB on average`.
+Something like `24.2 KB on average`.
+
+With `%.2f` you get two digits, and with `%d` none at all. For a percentage, you multiply by 100 first: `100 * part / whole`. You'll need that in the lab.
 
 @watch 9YOZmI-zWok :: Learning awk is essential for Linux users :: DistroTube
 Columns, conditions and small programs, at an easy pace.
@@ -1211,7 +1622,9 @@ Goes as far as functions and loops.
 awk 'BEGIN { before }  condition { for each line }  END { after }' file
 ```
 
-Every part can be left out. A condition alone prints the line. Braces alone run for every line.
+Read it like this: do the *before* part once. Then, for each line, if the condition is true, do what's in the braces. And at the end do the *after* part once.
+
+You can leave out any part. A condition alone prints the line. Braces alone are done for every line.
 
 | Name | Holds |
 | --- | --- |
@@ -1233,7 +1646,7 @@ Conditions can compare (`$5 > 100`), match a pattern (`$1 ~ /^web/`), and be joi
 | largest value | `awk '$2 > max {max = $2; line = $0} END {print line}'` |
 | each line once, order kept | `awk '!seen[$0]++'` |
 
-The last one is famous. `seen[$0]` starts at 0, so `!seen` is true the first time. Then it's raised, and the same line doesn't get through again. No sorting needed.
+The last one is famous, and it's fun to work out. `$0` is the whole line, so there's a counter for each different line. It starts at 0. `!` means "not", and "not 0" is true. So the first time, the line is printed. Then `++` raises the counter to 1. When the same line comes again, "not 1" is false, and it's skipped.
 
 ## Nice output
 `printf` gives you control over width and decimals:
@@ -1245,7 +1658,7 @@ awk '{printf "%-10s %6.1f%%\n", $1, $2}'
 `%-10s` is text in 10 places, to the left. `%6.1f` is a number in 6 places with one decimal. `%%` is a real percent sign.
 
 ## Values from the shell
-The program is in single quotes, so shell variables don't work inside it. Pass them in with `-v`:
+The shell has variables too. You'll learn about them in module 6. In the line below, `limit=80` makes one. But the awk program is in single quotes, so the shell can't put its value in there. You hand it over with `-v`:
 
 ```
 limit=80; awk -v max="$limit" '$4+0 > max' servers.txt
@@ -1253,12 +1666,11 @@ limit=80; awk -v max="$limit" '$4+0 > max' servers.txt
 
 `$4+0` makes a number of `97%`: awk reads the digits from the start and stops at the sign.
 
-Don't build the program by pasting variables into it. A strange value could then become part of the program. You'll meet this idea again as *injection*, in the security courses.
 
 ## Awk, pipeline or program?
 - One simple question: a pipeline.
 - Columns with calculations or groups: awk.
-- More than about ten lines, or something others must maintain: Python.
+- More than about ten lines, or something that other people will have to change later: Python. You'll learn that in the next stage.
 
 There are several versions of awk. Your server has `mawk`, which is small and fast. Many systems have `gawk`, which can do more. If a program from the web fails, that's often why.
 

@@ -17,25 +17,43 @@ expansion :: the shell replacing something in your line by its value
 word splitting :: cutting the result into separate words at the spaces
 command substitution :: $(command): put the output of a command here
 escape :: take away the special meaning of one character, with a backslash
+variable :: a value that the shell keeps under a name. $NAME puts the value into your line
 
 @step Three ways to say it
-The same text, with each kind of quoting.
+You type a line and press Enter. You might think that the command gets exactly what you typed. It doesn't. First **the shell** goes through your line and replaces some things. You've seen it: `*.txt` becomes a list of files, and `~` becomes your home folder. Only then does it start the command.
+
+Here's another thing it replaces. The shell can store a value under a name, and that's called a **variable**. A `$` in front of the name means "put the value here". One that's always there is `HOME`, which holds the path of your home folder.
+
+With **quotes** you decide what the shell may touch. Look at the same text three times: without quotes, in double quotes, and in single quotes.
 @run echo $HOME has     space; echo "$HOME has     space"; echo '$HOME has     space'
-$HOME :: a variable: your home folder
-"..." :: double quotes: variables are filled in, spaces are kept
-'...' :: single quotes: everything stays as you typed it
+$HOME :: the value of the variable HOME: the path of your home folder
+no quotes :: the shell fills in variables, and only uses spaces to tell words apart
+"..." :: double quotes: variables are filled in, and everything else stays
+'...' :: single quotes: nothing is touched at all
 @see
-First: the variable is filled in, and the spaces shrink to one. Second: filled in, with all the spaces. Third: exactly your text, with `$HOME` as it is.
+1. `/home/student has space`. The value is there, but the five spaces have become one. Why? Without quotes, `echo` got three separate words, and it prints them with one space between them.
+2. `/home/student has     space`. The value is there, and so are the spaces.
+3. `$HOME has     space`. Exactly what you typed.
+
+In short: **double quotes fill in, single quotes don't.**
 
 @step The bug everyone writes
-A file name with a space, in a variable, without quotes.
+Now you'll make the most common mistake in all of shell scripting, on purpose.
+
+You make a variable of your own by writing its name, an equals sign, and the value: `f="my notes.txt"`. There must be **no spaces** around the `=`. When you make it, you write no `$`. When you use it, you do.
+
+There's a file called `my notes.txt`, and its name has a space in it. You put that name into `f`. Then you show the file twice, once without quotes, and once with them.
 @run mkdir -p ~/work/quoting && cd ~/work/quoting && echo hello > "my notes.txt" && f="my notes.txt" && cat $f; echo ---; cat "$f"
-f="my notes.txt" :: put the name in a variable. No spaces around the =
-cat $f :: without quotes, cat gets two words
-cat "$f" :: with quotes, cat gets one
+mkdir -p ~/work/quoting && cd ~/work/quoting :: make a folder for this lesson, and go there
+echo hello > "my notes.txt" :: make a file with a space in its name
+f="my notes.txt" :: store that name in a variable called f
+cat $f :: without quotes: the shell fills it in, and then cuts it at the space
+cat "$f" :: with quotes: it stays one name
 @flags fails
 @see
-Two errors: no file `my`, no file `notes.txt`. Then, with quotes, `hello`.
+Above the dashes there are two errors: there's no file `my`, and no file `notes.txt`. `cat` was given **two** names. Below the dashes: `hello`.
+
+Nobody notices this bug at first, because it works as long as no name has a space. And then one day one does. With `rm` in place of `cat`, it removes the wrong files.
 @ask What's the simplest rule that prevents this?
 * Always put double quotes around variables
 - Never use spaces in file names
@@ -43,32 +61,53 @@ Two errors: no file `my`, no file `notes.txt`. Then, with quotes, `hello`.
 = You can't control what names other people choose. You can control your quotes.
 
 @step Put a command inside a command
-`$( )` runs a command and puts its output in your line.
+Sometimes you need the **result** of a command in the middle of a line. For example, a backup file should have today's date in its name. You don't want to type the date by hand, and a script can't.
+
+Write `$( )` around a command. The shell runs it first, takes what it prints, and puts it in that place. The name for that is **command substitution**.
+
+`date` prints the date, and with a `+` you choose its form. `date +%A` gives only the day of the week, and `date +%F` gives the date as 2026-12-29.
 @run echo "Today is $(date +%A), and /etc has $(ls /etc | wc -l) entries."
-$(date +%A) :: the output of date: the day of the week. `date +%F` gives a date like 2026-12-29
+$(date +%A) :: run date, and put the day of the week here
+$(ls /etc | wc -l) :: run this pipeline, and put its number here
+"..." :: in double quotes, $( ) works. In single quotes it wouldn't
 @see
-A full sentence, with the day and a number filled in. `$( )` works inside double quotes, and not inside single quotes.
+A whole sentence, such as `Today is Saturday, and /etc has 125 entries.`
+
+**Try it yourself:** make a file with today's date in its name: `touch "notes-$(date +%F).txt"`, and then `ls`. You'll do that in nearly every backup script.
 
 @step Look over the shell's shoulder
-`set -x` makes the shell print each command as it really runs it.
+When a command does something you don't understand, you'd like to know what it **really** got, after the shell had replaced everything. There's a switch for that: `set -x`. From then on, the shell prints each command in its final form before it runs it. `set +x` switches it off again. (Yes, minus is on and plus is off. It's an old oddity.)
+
+Here's a line with four things that the shell replaces: the `~`, a variable, a star, and the braces that you know from module 2. Try to guess what `echo` gets.
 @run set -x; echo ~ "$HOME" *.txt {1..3}; set +x
-set -x :: print commands after all replacements
-set +x :: stop doing that
+set -x :: from now on, show each command as it really is
+echo ~ "$HOME" *.txt {1..3} :: four things that the shell will replace
+set +x :: stop showing them
 @see
-A line with `+` in front: `echo /home/student /home/student 'my notes.txt' 1 2 3`. That's what `echo` really got. When a command surprises you, this shows why.
+A line that starts with a `+`. That's what `echo` really got: two times your home folder, the files that end in .txt (or the star itself, if there are none in this folder), and `1 2 3`.
+
+`echo` never saw a `~`, a `$` or a brace. When a script of yours goes wrong, put `set -x` at its top. You'll see at once in which line your idea and the truth are different.
 
 @step A quote inside quotes
-Single quotes end at the next single quote. So how do you write `It's`? Leave the quotes for a moment, or use a here document.
+Here's a small puzzle. In single quotes nothing is special, so a text in single quotes ends at the next `'`. Then how do you write a text that **has** one in it, such as `It's`?
+
+There are three ways:
+
+- Use double quotes: `"It's"`. That's the easiest, if there's no `$` in the text.
+- Write `'\''` in its place. It looks wild, but it's three simple things: the first `'` ends the text, `\'` is a real quote, and the last `'` starts the text again. (A backslash takes away the special meaning of the next character.)
+- Use a here document, as in module 4. In there, quotes are just characters.
 @run
 echo 'It'\''s 5 o'\''clock'
 cat <<'END'
 It's $5, isn't it?
 END
 ---
-'\'' :: end the quotes, add one real quote (`\'`), and start new quotes
-<<'END' :: the lines up to END, with nothing changed in them
+'\'' :: end the text, add one real quote, and start the text again
+cat <<'END' :: print the lines below, up to END, with nothing changed in them
 @see
-`It's 5 o'clock`, then the second line exactly as written. The here document is easier to read.
+`It's 5 o'clock`, and then the second line exactly as you wrote it, with its quote and its `$`.
+
+Which one do you like better? Most people find the here document easier to read. In the lab you'll write a line that has nearly every special character in it.
 
 @watch VIUoHnFwEH4 :: Bash quoting is really not that difficult :: anthonywritescode
 Eight clear minutes by an engineer who writes developer tools for a living.
@@ -79,7 +118,7 @@ How the shell reads a line, as part of a tour of its language.
 
 @read
 ## The order of things
-When you press Enter, bash works through your line in this order:
+You don't have to learn this list by heart. But it's good to have seen it once, and to know where it is when something puzzles you. When you press Enter, bash works through your line in this order:
 
 1. **Braces:** `{a,b}` is written out.
 2. **Tilde:** `~` becomes your home folder.
@@ -90,7 +129,7 @@ When you press Enter, bash works through your line in this order:
 
 The command only sees what's left at the end. Most puzzles in the shell are solved by asking in which step something happened.
 
-The order explains some odd things. `{1..$n}` doesn't work, because braces come before variables. And a variable that holds `*` is turned into file names if you don't quote it.
+The order explains some odd things. Suppose `n` is 5, and you write `{1..$n}`. You don't get 1 2 3 4 5. Braces are done first, and at that moment there's no 5 yet, only the text `$n`.
 
 ## Three kinds of quoting
 | | Variables, `$( )` | Spaces | `*` |
@@ -103,12 +142,14 @@ The order explains some odd things. `{1..$n}` doesn't work, because braces come 
 Inside single quotes nothing is special, not even a backslash. So you can't put a single quote in there. Close, add an escaped quote, and open again: `'it'\''s'`. Or use double quotes: `"it's"`.
 
 ## The rule
-**Put double quotes around every variable and every `$( )`,** unless you know why not. `"$file"`, `"$1"`, `"$(pwd)"`.
+**Put double quotes around every variable and every `$( )`,** unless you know why not. So write `"$file"` and `"$(pwd)"`.
 
-Without quotes your script works on your files, and fails on someone else's. In 2015 a bug in the Steam client for Linux removed all of some users' files, because a script ran `rm -rf "$STEAMROOT/"*` while the variable was empty. Quotes alone wouldn't have saved that one, but the lesson is the same: think about what your line looks like after the shell has filled it in. `"${STEAMROOT:?}"` stops with an error if the variable is empty.
+Here's a true story about what can go wrong. In 2015, the game program Steam had a script with the line `rm -rf "$STEAMROOT/"*`. It means: remove everything in the folder whose path is in the variable STEAMROOT. But on some computers that variable was **empty**. Put nothing in its place, and the line says `rm -rf "/"*`: remove everything. Some people lost all their files.
+
+The quotes were there, and they didn't help. What would have helped is this question: **what does my line look like when the variable is empty?** You can write `"${STEAMROOT:?}"`. Then the shell stops with an error if there's no value.
 
 ## When you want splitting
-Sometimes you do want several words, for example a list of options. Don't put them in one string. Use an array:
+Sometimes you do want to store several words, for example a list of options. Then use an **array**: a variable that holds a list. You make it with round brackets. It's enough to recognise this for now. You'll use it in module 11.
 
 ```
 opts=(-l -h --sort=size)
@@ -118,7 +159,7 @@ ls "${opts[@]}" /var/log
 `"${opts[@]}"` gives each item as its own word, spaces and all.
 
 ## Sums
-`$(( ))` calculates with whole numbers: `echo $((7 * 6))`. For decimals use `awk` or `bc`: `echo "scale=2; 7/3" | bc`.
+With **two** pairs of brackets, `$(( ))`, the shell calculates: `echo $((7 * 6))` prints 42. It only knows whole numbers, so `$((7 / 2))` is 3. For numbers with a dot, use `awk`.
 
 @lab
 @setup
@@ -189,54 +230,99 @@ variable :: a name with a value
 environment :: the list of names and values that each process carries
 export :: mark a variable, so that programs you start get it
 PATH :: the list of folders where the shell looks for commands
+script :: a text file with commands in it, which can be run like a program
+PID :: the number that each running program has
 
 @step Yours alone, or passed on
-Set two variables, export one, and start a second shell to see what it got.
+In the last lesson you made a variable. But who can see it? Only your own shell. If you start another program, it knows nothing about it.
+
+Often that's not what you want. Programs need to be told things: which language to use, which database to talk to. So there's a second kind of variable, one that's **passed on** to each program you start. You make it with `export`. All of these together are called the **environment**.
+
+To see the difference, you need another program that can show you what it got. A second shell will do. `bash -c '...'` starts one, and it runs just the line between the quotes.
 @run mine=tea; export shared=coffee; bash -c 'echo "mine is: [$mine], shared is: [$shared]"'
-mine=tea :: a shell variable. No spaces around =
-export shared=coffee :: an environment variable
-bash -c '...' :: start another shell that runs this line
+mine=tea :: a normal variable. It stays in your shell
+export shared=coffee :: this one is passed on to programs you start
+bash -c '...' :: start a second shell, which runs this line
+'...' :: in single quotes, so that your own shell doesn't fill in the variables. The second one should
 @see
-`mine is: [], shared is: [coffee]`. Only the exported one was passed on.
+`mine is: [], shared is: [coffee]`. The second shell knows nothing of `mine`. Between those brackets there's nothing.
+
+Notice that this is no error. A variable that doesn't exist is simply empty. That's why typing mistakes in names are so hard to find.
 
 @step For one command only
-Put the setting in front of a command, and it only counts for that one.
+Sometimes a program should get a setting just this once. You could export it, run the program, and then remove it again. There's a shorter way: write the setting **in front of** the command, on the same line. It counts only for that one command.
+
+Many programs look at a variable called `TZ`, for *time zone*. `date` is one of them. So you can ask what time it is in Tokyo, without moving your server to Japan.
 @run TZ=Asia/Tokyo date; date
-TZ=Asia/Tokyo :: the time zone, only for this command
+TZ=Asia/Tokyo date :: run date, with this time zone just for this one command
+date :: run it again, as always
 @see
-The time in Tokyo, then the time here. Your shell itself didn't change.
+Two times, some hours apart. In the second line everything is as before. So the setting is gone again.
+
+Between `TZ=Asia/Tokyo` and `date` there's only a space, and no `;`. With a `;` they'd be two separate commands. You can also write several settings, one after the other, with spaces between them. You'll need that in the lab.
 
 @step How a command is found
-`PATH` is a list of folders with colons between them. The shell looks in each, from left to right, and takes the first match.
+When you type `ls`, how does the shell know where that program is? It's a file, `/usr/bin/ls`, but you never type that.
+
+The answer is a variable called `PATH`. It holds a list of folders, with colons between them. The shell looks into the first folder for a file called `ls`. If it isn't there, it looks into the second, and so on. It takes the **first** one it finds. If it gets to the end without finding any, it says `command not found`.
+
+The list is hard to read on one line. `tr` can swap characters, so let it turn each colon into a new line.
 @run echo "$PATH" | tr ':' '\n'; type -a ls
-tr ':' '\n' :: put each folder on its own line
-type -a :: show every place where this command is found
+echo "$PATH" :: print the list of folders
+tr ':' '\n' :: turn each colon into a new line
+type -a ls :: show every place where ls can be found, in order
 @see
-The list of folders, then all the versions of `ls`. The first one wins.
+The folders, one below the other, from first to last. Then all the answers for `ls`. First the nickname from module 1, and then the program, in one or two folders. The one at the top wins.
+
+So `command not found` means: "in none of **these** folders is there a program with this name". Either you typed it wrong, or it isn't installed, or it's in a folder that isn't on the list.
 @ask You put a program called `deploy` in ~/tools. Typing `deploy` says "command not found". Why?
 * ~/tools isn't in PATH
 - The program is broken
 - Programs only run in /usr/bin
 = Add the folder to PATH, or type the full path.
 
-@step Add a folder
-Put your own folder in front of the list. This only counts for this shell. The next lesson makes it stay.
+@step Make a command of your own
+Now you can make your own command. You need three things.
+
+**A file with commands in it.** That's called a **script**. Its first line is always `#!/bin/bash`. It tells the system which program should read the rest. Below it you write commands, just as you'd type them.
+
+**The permission to run it.** A new file is only text. `chmod +x` marks it as something that may be run. (`x` is for *execute*. Module 7 explains this fully.)
+
+**A folder that's in PATH.** People use `~/bin` for their own commands. You put it in front of the old list: `PATH="$HOME/bin:$PATH"`. Read it as "the new list is my folder, a colon, and the old list".
 @run mkdir -p ~/bin && printf '#!/bin/bash\necho "my own command"\n' > ~/bin/hey && chmod +x ~/bin/hey && PATH="$HOME/bin:$PATH" && hey
-printf ... > ~/bin/hey :: write two lines into a file: a small program, a **script**
-#!/bin/bash :: always the first line of such a script. It says that bash should run it
-chmod +x :: allow it to be run as a program
-PATH="$HOME/bin:$PATH" :: my folder first, then everything that was there
+mkdir -p ~/bin :: make a folder for your own commands
+printf '#!/bin/bash\necho "my own command"\n' > ~/bin/hey :: write a script with two lines into the file hey
+chmod +x ~/bin/hey :: allow it to be run
+PATH="$HOME/bin:$PATH" :: put your folder at the front of the list
+hey :: run it, just by its name
 @see
-`my own command`. You made a command.
+`my own command`. You typed a word that didn't exist on this server a moment ago, and it worked.
+
+Never write `PATH="$HOME/bin"` without the rest. Then your folder is the **only** one, and even `ls` is `command not found`. If that happens to you, close the terminal and open a new one.
+
+This change only lasts as long as this terminal. To keep it, you'd write it into a file that the shell reads whenever it starts: `~/.bashrc`.
 
 @step Look at another program's settings
-The kernel shows the environment of each running program in `/proc/PID/environ`. The items are separated by null bytes, so turn those into new lines.
+A program is running, and it behaves strangely. Which settings did it get when it was started? You can look that up.
+
+You'll need three small things for it:
+
+- Each running program has a **number**, its process ID, or **PID**. `pgrep` finds it by the program's name.
+- In module 2 you met `/proc`, where the kernel shows what it knows. For a program with the number 317, there's a folder `/proc/317`. The file `environ` in it holds the program's environment.
+- In that file the settings are separated by null bytes, the invisible character from the last module. `tr` turns them into new lines.
+
+To have something to look at, start a program that does nothing but wait: `sleep 30`. A `&` at the end runs it **in the background**. So you get your prompt back, while it goes on. The shell keeps the number of that program in the variable `$!`.
 @run LEVEL=debug sleep 30 & sleep 1; pgrep sleep; tr '\0' '\n' < /proc/$!/environ | grep LEVEL; kill $!
-pgrep NAME :: the numbers of all running programs with this name
-/proc/$!/environ :: the environment of the program you just started
-tr '\0' '\n' :: turn each null byte into a new line
+LEVEL=debug sleep 30 & :: start a program that waits 30 seconds, with a setting, in the background
+sleep 1 :: wait one second, so that it has really started
+pgrep sleep :: print the numbers of all running programs called sleep
+tr '\0' '\n' < /proc/$!/environ :: read its environment, and turn each null byte into a new line
+grep LEVEL :: only the line we want
+kill $! :: stop the program that's waiting
 @see
-One or more numbers, then `LEVEL=debug`. If the program belongs to root, start with `sudo cat /proc/PID/environ`, and pipe that into `tr`.
+One or more numbers, and then `LEVEL=debug`. That's what the program was given when it started.
+
+If the program belongs to root, you may not read that file. Then begin with `sudo cat`, and send it through the pipe: `sudo cat /proc/317/environ | tr '\0' '\n'`. In the lab you'll find out in this way which database a program uses.
 
 @watch hk0RwVC6uts :: What is $PATH? :: Learn Linux TV :: 2:53-21:40
 Shows a world without PATH first, so you see what problem it solves.
@@ -250,11 +336,9 @@ Variables from the beginning, with small scripts.
 
 @read
 ## Two kinds of variable
-A **shell variable** exists only in your shell. An **environment variable** is part of the environment, a list of `NAME=value` texts that the kernel gives to a program when it starts.
+A **shell variable** exists only in your shell. An **environment variable** is passed on to the programs you start. `export NAME` turns the first kind into the second. To see your whole environment, type `env`.
 
-`export NAME` moves a variable from the first kind to the second. `env` shows the environment. `declare -p NAME` shows whether something is exported.
-
-The environment is **copied**, from parent to child, at the start. So:
+A program that you start is called a **child** of your shell, and your shell is its **parent**. The child gets a **copy** of the environment, at the moment when it starts. Two things follow from that:
 
 - A program can never change a variable in the shell that started it. That's why `cd` must be built into the shell.
 - If you change a variable, programs that are already running don't notice. They must be restarted.
@@ -270,17 +354,17 @@ The environment is **copied**, from parent to child, at the start. So:
 | `PS1` | the look of your prompt (a shell variable) |
 
 ## Settings from outside
-Modern programs often read their settings from the environment: the address of a database, a port, a level of logging. The same program can then run on a laptop, in a test and in production, without a changed file. Docker and Kubernetes are built around this idea. You'll use it every week.
+Why is this so important for your job? A program usually runs in several places: on a developer's laptop, on a test server, and on the real one. Everywhere it needs another database. Nobody wants three versions of the program. So the program reads the address from its environment, and each place sets its own. You'll see this again with Docker, and in nearly every project you work on.
 
-Mind secrets, though. A password in the environment is visible in `/proc/PID/environ` to the same user and to root. It's passed on to every child process, and often lands in error reports. A file with tight permissions is usually better, and later you'll use tools made for secrets.
+Be careful with passwords, though. You've just seen how easy it is to read another program's environment. It's also passed on to every child. Later you'll learn better places for secrets.
 
 ## How a command is found
 For the word `deploy`, bash tries in this order:
 
-1. an alias
-2. a word of the shell language, such as `if`
-3. a function
-4. a builtin, such as `cd`
+1. an alias, which is a nickname, such as the one for `ls`
+2. a word of the shell's own language, such as `if`, which comes in the next lesson
+3. a function, which is a small command that you define yourself (module 11)
+4. a builtin, which is a part of the shell, such as `cd`
 5. a program in one of the folders in PATH, from left to right
 
 If the word has a `/` in it, bash goes straight to that file.
@@ -299,7 +383,7 @@ If the word has a `/` in it, bash goes straight to that file.
 | `${path##*/}` | only the part after the last `/` |
 | `${name//a/b}` | every a replaced by b |
 
-These save you a `sed` or `basename` each time, and make scripts much quicker.
+You don't need these now. They're here so that you can look them up when you see one in somebody's script. The first is the most useful: `${PORT:-80}` means "the value of PORT, or 80 if nobody has set it".
 
 @lab
 @setup
@@ -386,6 +470,7 @@ ll ~
 alias name='command' :: from the next line on, this word stands for that command
 alias :: with nothing behind it: list all your aliases
 --group-directories-first :: folders first, then files
+ll ~ :: use the new word, like any command
 @see
 The list of aliases, and your home folder in the new layout.
 
@@ -562,30 +647,50 @@ exit code :: the number from 0 to 255 that a program leaves behind
 && :: go on only if the last command succeeded
 || :: go on only if it failed
 $? :: the exit code of the last command
+script :: a text file with commands in it, which can be run like a program
 
 @step Look at the number
-`$?` holds the code of the last command. Read it at once, because the next command replaces it.
-@run ls /etc/hostname; echo "code: $?"; ls /nope; echo "code: $?"
-$? :: how the last command ended
-@see
-`code: 0`, then `code: 2`. ls uses 2 for "couldn't open what you asked for".
+You've met this before: when a command ends, it leaves a number behind, its **exit code**. 0 means "it went well". Anything else means "something went wrong". In this lesson you'll learn to **use** it, so that one command can depend on another.
 
-@step Zero is true
-Two small commands do nothing but succeed and fail.
-@run true; echo $?; false; echo $?; test -f /etc/hostname; echo $?
-true :: always ends with 0
-false :: always ends with 1
-test -f :: is this a normal file? The answer is only the exit code
+The number is in the special variable `$?`. It always belongs to the **last** command. So read it at once. Even an `echo` is a command, and it replaces the number with its own.
+@run ls /etc/hostname; echo "code: $?"; ls /nope; echo "code: $?"
+ls /etc/hostname :: this file exists
+echo "code: $?" :: print the exit code of the ls
+ls /nope :: this one doesn't
 @see
-0, 1, 0. In the shell, 0 means yes. There's one way to succeed and many ways to fail, so failures need the numbers.
+`code: 0` after the first `ls`, and `code: 2` after the second.
+
+Why 2, and not 1? Each program decides what its numbers mean. They're explained in its manual, under EXIT STATUS. For most things you only need to know: is it zero or not?
+
+@step Zero is yes
+The number isn't only for errors. It's also how a command answers a question with **yes or no**. 0 is yes, and 1 is no. That feels the wrong way round at first. Think of it like this: "How many problems were there?" Zero problems is good.
+
+Three commands show it. `true` does nothing, and always says yes. `false` does nothing, and always says no. And `test` answers real questions. `test -f NAME` asks "is there a file with this name?" It prints nothing. Its whole answer is the number.
+@run true; echo $?; false; echo $?; test -f /etc/hostname; echo $?
+true :: does nothing, and ends with 0
+false :: does nothing, and ends with 1
+test -f /etc/hostname :: is there a normal file with this name?
+echo $? :: print the answer of the command before it
+@see
+`0`, `1`, `0`. So yes, no, and yes, the file is there.
+
+**Try it yourself:** ask about a file that doesn't exist: `test -f /etc/nothing; echo $?`. It says 1. There's no error message, because "no" is an answer and not a mistake.
 
 @step Go on only if it worked
-This is the safest habit in the shell.
+Now use the answer. You've written `&&` between commands many times, and here's what it really does. The second command only runs if the first one ended with 0. A `;` is different: it always goes on, whatever happened.
+
+Most of the time, `&&` is what you want. If the first step fails, the second shouldn't even start.
+
+The command below has two parts. In the first, everything works. In the second, the `cd` fails, because there's no folder `/nope`.
 @run mkdir -p ~/work/codes && cd ~/work/codes && echo "in the right place"; cd /nope && echo "never printed"
-A && B :: B only runs if A succeeded
+mkdir -p ~/work/codes && cd ~/work/codes :: make a folder. Only if that worked, go there
+&& echo "in the right place" :: and only if that worked too, print this
+cd /nope && echo "never printed" :: this cd fails, so the echo isn't run
 @flags fails
 @see
-The sentence once. The second `cd` failed, so its `echo` never ran. Imagine `rm -r *` in place of that `echo`.
+`in the right place`, then an error from `cd`. And `never printed` really isn't there.
+
+That's a small difference in typing, and a big one in what can go wrong. Look at the question below.
 @ask What's dangerous about `cd /old-data; rm -r *`?
 * If cd fails, rm runs in the folder you're in now
 - Nothing
@@ -593,22 +698,48 @@ The sentence once. The second `cd` failed, so its `echo` never ran. Imagine `rm 
 = With && in place of ; the rm wouldn't run.
 
 @step Or else
-`||` runs the second part only when the first fails.
-@run cd ~/work/codes && grep -q error /srv/class/text/poem.txt || echo "no errors in the poem"
-A || B :: B only runs if A failed
+There's an opposite. `||` means "or else": the second command only runs if the first one **failed**. (The sign is the one you use for a pipe, twice. But it has nothing to do with pipes.)
+
+It's good for messages such as "this didn't work". It's also good for a plan B: "use this file, or else make a new one".
+
+Remember that `grep` also answers a question. It ends with 0 if it found something, and with 1 if it didn't. And `-q` makes it **q**uiet, so that it only leaves the number and prints no lines.
+@run grep -q error /srv/class/text/poem.txt || echo "no errors in the poem"
+grep -q error /srv/class/text/poem.txt :: is the word error in this file? Print nothing, and only answer
+|| :: if the answer was no, or if it failed
+echo "no errors in the poem" :: then do this
 @see
-`no errors in the poem`. grep found nothing, which counts as a failure, so the second part ran.
+`no errors in the poem`. The word wasn't there, so `grep` ended with 1, and the second command ran.
+
+You can read such lines aloud. `A && B` is "A, **and then** B". `A || B` is "A, **or else** B".
 
 @step If this, then that
-`if` runs a command and looks at its exit code. `[ ... ]` is another way to write `test`.
+With `&&` and `||` you can say short things. When there's more to do, use `if`. It's nearly English: **if** this is true, **then** do that, **else** do the other thing. At the end comes `fi`, which is *if* written backwards. It marks where it stops.
+
+After `if` comes a command, and the shell looks at its exit code. Mostly that command is `test`. And `test` has a second way of writing that's easier to read, with square brackets: `[ -s FILE ]` is the same as `test -s FILE`.
+
+The brackets need a **space** on the inside, on both sides. That's the mistake everybody makes: with `[-s FILE]` you get `[-s: command not found`.
 @run if [ -s /etc/hostname ]; then echo "there's something in it"; else echo "missing or empty"; fi
-[ -s FILE ] :: is there such a file, with something in it? Keep the spaces inside the brackets
-then ... else ... fi :: what to do for yes, what to do for no, and the end (if, backwards)
+if [ -s /etc/hostname ] :: is there such a file, with something in it? (s for size)
+then echo "there's something in it" :: if yes, do this
+else echo "missing or empty" :: if no, do this
+fi :: the end of the if
 @see
-`there's something in it`. Other questions: `-f` is it a normal file, `-d` is it a folder, `-n "$x"` is this text not empty.
+`there's something in it`.
+
+There are other questions you can ask in the brackets:
+
+- `-f` is it a normal file?
+- `-d` is it a folder?
+- `-n "$x"` is there any text in the variable x?
+
+**Try it yourself:** ask about `/dev/null`, which is always empty. Press the Up arrow, and change the name.
 
 @step Put it in a script
-A script is a file with commands. This one takes the name of a folder, and ends with a code that others can use.
+In the last lesson you made a small script. Now write one that's really useful: you give it the name of a folder, and it says whether the folder exists.
+
+How does a script get the name? What you write behind the script's name ends up in `$1`. A second word would be in `$2`, and so on.
+
+And a good script answers like every other program, with an exit code. `exit 1` ends the script at once, with the number 1. The message about the problem goes to the way out for errors, number 2, which you know from module 4. `>&2` sends it there.
 @run
 cat > ~/work/codes/isfolder.sh <<'X'
 #!/bin/bash
@@ -617,23 +748,38 @@ X
 chmod +x ~/work/codes/isfolder.sh
 ~/work/codes/isfolder.sh /etc; echo "code: $?"; ~/work/codes/isfolder.sh /nope; echo "code: $?"
 ---
-"$1" :: the first word you write after the script's name
->&2 :: send this message to stream 2, the one for errors
-exit 1 :: end the script here, with the code 1
-chmod +x :: allow it to be run as a program
+cat > ~/work/codes/isfolder.sh <<'X' :: write the next lines, up to the X, into a file
+#!/bin/bash :: the first line of each script: bash should read it
+[ -d "$1" ] :: is the first word that was given to the script a folder?
+echo "no folder: $1" >&2 :: print the message as an error
+exit 1 :: end here, and leave the code 1
+chmod +x ~/work/codes/isfolder.sh :: allow the script to be run
+~/work/codes/isfolder.sh /etc :: run it, and give it the word /etc
 @flags fails
 @see
-`yes` and `code: 0`, then the message and `code: 1`. If a script reaches its end without `exit`, its code is that of its last command.
+`yes` and `code: 0`. Then `no folder: /nope` and `code: 1`.
+
+There's no `exit 0` for the good case. If a script simply reaches its end, its code is that of its last command, which was an `echo` that worked.
+
+In the lab you'll write one that's very much like this.
 
 @step Choose by the name
-`case` compares a word with patterns, and runs the first one that fits.
+What if there are more than two possibilities? "If it's a picture, do this. If it's a text, do that. Otherwise do something else." You could write many `if`s. `case` is shorter.
+
+It takes a word, and compares it with one pattern after the other. The patterns are the same as for file names, with stars. The first one that fits wins. Each choice ends with two semicolons, `;;`. The last pattern is often a star alone, which fits everything that's left. And the end is `esac`, which is *case* written backwards.
 @run f="photo.jpg"; case "$f" in *.jpg|*.png) echo "a picture";; *.txt) echo "a text";; *) echo "something else";; esac
-*.jpg|*.png) :: if it fits one of these patterns
+f="photo.jpg" :: the word to look at, in a variable
+case "$f" in :: compare it with the patterns that follow
+*.jpg|*.png) :: does it end in .jpg or in .png?
 ;; :: the end of this choice
-*) :: everything else. It comes last
-esac :: the end of case
+*) :: everything else
+esac :: the end of the case
 @see
-`a picture`. Press the Up arrow, change the name to `notes.txt`, and run it again.
+`a picture`.
+
+**Try it yourself:** press the Up arrow, change the name to `notes.txt`, and run it again. Then try `song.mp3`. That one fits nothing but the star.
+
+You'll see `case` in many scripts that take a word such as `start` or `stop`.
 
 @watch 6N4RNPRx0xs :: Exit codes :: Learn Linux TV :: 0:54-20:55
 What the numbers mean, and how a script decides with them.
@@ -644,9 +790,9 @@ Short and precise, with `&&` and `||`.
 
 @read
 ## A promise between programs
-Text on the screen is for people. The exit code is for programs. CI systems, Kubernetes, systemd and cron never read your friendly message. They look at the number.
+Text on the screen is for people. The exit code is for programs. On a real server, most scripts are started by other programs: one that runs the backup each night, or one that tests new code. They never read your friendly message. They only look at the number.
 
-So a script that prints *Backup failed!* and ends with 0 tells the machine that everything is fine. This is a real and common cause of silent failures.
+So a script that prints *Backup failed!* and ends with 0 tells them that everything is fine, and nobody is called. This really happens, and quite often.
 
 ## The numbers
 | Code | Usually means |
@@ -656,12 +802,11 @@ So a script that prints *Backup failed!* and ends with 0 tells the machine that 
 | 2 | used wrongly, such as an unknown option |
 | 126 | found, but not allowed to run |
 | 127 | command not found |
-| 128 + n | stopped by signal n |
-| 130 | 128 + 2: Ctrl+C |
-| 137 | 128 + 9: killed by force, often for lack of memory |
-| 143 | 128 + 15: asked to stop, and it did |
+| 130 | somebody pressed Ctrl+C |
+| 137 | it was stopped by force, often because the memory was full |
+| 143 | it was asked to stop, and it did |
 
-Learn 127, 137 and 143. In containers you'll see them every week. 137 makes you check memory. 143 is usually a normal stop.
+Remember 127, 137 and 143. In this job you'll see them again and again. With 137, look at the memory first. 143 is usually a normal stop. (Why these odd numbers? You'll find out in module 8.)
 
 Each program may use its own numbers between 1 and 125. grep uses 1 for "nothing found" and 2 for a real error. The section EXIT STATUS in the man page tells you.
 
@@ -671,17 +816,17 @@ Each program may use its own numbers between 1 and 125. grep uses 1 for "nothing
 | `A ; B` | A, then B, whatever happens |
 | `A && B` | B only if A succeeded |
 | `A \|\| B` | B only if A failed |
-| `A &` | start A in the background |
+| `A &` | start A in the background, and go on at once |
 | `! A` | turn the answer around |
-| `{ A; B; }` | a group, in this shell |
-| `( A; B )` | a group, in a child shell: `cd` in there doesn't affect you |
+| `{ A; B; }` | take two commands together as one |
+| `( A; B )` | the same, in a second shell. If you use `cd` in there, you yourself stay where you are |
 
 `A && B || C` looks like if-then-else, but it isn't quite. If A succeeds and **B** fails, C runs too. For anything important, write a real `if`.
 
 ## In a script
 `exit 3` ends a script with code 3. Without it, the script ends with the code of its **last command**. So a script whose last line is `echo done` always reports success.
 
-`set -e` makes a script stop at the first failure. You'll learn its limits in module 11.
+There's also a switch that makes a script stop at the first failure. You'll learn it in module 11.
 
 ## Words given to a script
 | Write | It is |

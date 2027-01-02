@@ -17,21 +17,40 @@ root folder :: the top of the tree, written as /
 directory :: another word for folder. Linux people say directory
 path :: the way to a file, like /etc/hostname
 standard :: an agreement on what goes where, so every Linux looks alike
+log :: a file in which a program writes down what it does, line by line
+package :: a program packed up with its settings and manual, ready to install
 
 @step Stand at the top
-List the top of the tree.
+On your own computer you probably click through folders with a mouse. On a server there's no mouse and no window with folders, only text. So you need a map in your head, and this lesson draws it.
+
+Everything on a Linux system sits inside **one** folder. That folder contains folders, and those contain more folders, like the branches of a tree. The outermost folder has the shortest name there is: a single `/`. People call it the **root folder**, because the tree grows from there.
+
+You know `ls` from the last module: it lists what's in a folder. Give it `/` as its argument, and it lists the top of the tree.
 @run ls /
-/ :: the root folder, the start of every path
+ls :: list what's in a folder
+/ :: the folder to list. This one contains all the others
 @see
-About twenty short names. They're old: `usr`, `etc` and `bin` have meant the same since the 1970s.
+About twenty short names, such as `etc`, `home`, `usr` and `var`. They look strange because they were chosen around 1970, when people typed on slow machines and every letter counted.
+
+You don't have to know them all. The next steps show the three that matter most at work.
+
+**Try it yourself:** list what's inside `home`, one level down. (It's `ls /home`, and you'll see `student`. That's you.)
 
 @step Settings live in /etc
-Nearly every program on the server keeps its settings in `/etc`, as plain text you can read.
+Every program needs to be told how to behave. A web server, for example, needs to know which pages to show. On Windows you click through a settings window. On a server, settings are **plain text files**. You read and change them like any other text, and they're nearly all in one folder: `/etc`.
+
+That's good news. If you ever wonder "where do I change this?", you already know where to start looking.
+
+The command below has two halves. The first lists the folder, but only the first 20 names, because there are many. The second prints one of the files.
 @run ls /etc | head -20 && cat /etc/hostname
-/etc :: settings for this machine
-/etc/hostname :: a settings file with one word in it
+ls /etc :: list the settings folder
+| head -20 :: hand the list on, and keep only the first 20 lines
+&& :: if that worked, do the next command too
+cat /etc/hostname :: print the file hostname, which is in the folder etc
 @see
-A list of settings files, then `campus`. The computer's own name is just text in a file.
+Twenty names, and then `campus`.
+
+Look at that last line again. The name of this computer isn't hidden in some deep place. It's one word in a text file. Nearly all of Linux is like that: open a file, and there's the setting.
 @ask You install a web server and want to change its settings. Where do you look first?
 * /etc
 - /tmp
@@ -39,37 +58,76 @@ A list of settings files, then `campus`. The computer's own name is just text in
 = Settings for the whole machine belong in /etc, usually in a folder named after the program.
 
 @step Things that grow live in /var
-Logs, databases and mail change all day. They live in `/var`, from *variable*.
+Some files hardly ever change. Others grow all day long. The best example is a **log**: a file in which a program writes down what it's doing, one line at a time, like a diary. A busy program can write thousands of lines an hour.
+
+Files like these live in `/var`. The name comes from *variable*, which means "it changes".
+
+Why keep them apart? Because a disk can fill up, and then programs stop working. When that happens, you look in `/var` first. To find out how much space a folder takes, use `du`, short for *disk usage*.
 @run du -sh /var/log /var/cache /usr 2>/dev/null
-du -sh :: how much space does this take, in total, for humans
-2>/dev/null :: throw error messages away (you'll learn how in module 4)
+du :: how much disk space do these folders take?
+-s :: one total for each folder, not a line for every folder inside it
+-h :: sizes that are easy to read: K for thousands of bytes, M for millions, G for billions
+/var/log :: where the logs are
+/var/cache :: copies that programs keep so they don't have to fetch something again
+/usr :: where the installed programs are
+2>/dev/null :: don't show error messages. Some folders are private, and du would complain about each one. Module 4 explains how this works
+@flags fails
 @see
-`/usr` is the biggest: it holds the installed programs. It hardly changes. `/var` is the part that can fill a disk.
+Three lines, each with a size and a folder. Something like `8.3M` for the logs and `592M` for `/usr`.
+
+`/usr` is the biggest here, because it holds all the programs. But its size stays the same for weeks. On a real server it's `/var` that grows, and it can go from a few megabytes to a full disk in one bad night.
 
 @step A folder that isn't on any disk
-`/proc` looks like a folder with files. In fact the kernel makes up its contents at the moment you look.
+Here's something odd. The folder `/proc` looks like any other, but none of its files are stored anywhere.
+
+Remember the **kernel**, the core of the system. It knows everything that's going on: how long the machine has been on, how much memory is free, which programs are running. Linux needed a way to let you ask for that. The answer was to make it look like files. When you read a file in `/proc`, the kernel writes the answer at that very moment.
+
+So you don't need a special program to ask the kernel something. `cat` is enough.
 @run cat /proc/uptime && ls -ld /proc/1
-/proc/uptime :: how many seconds the machine has been on
-ls -ld :: `-l` shows the details, and `-d` shows the folder itself and not what's in it
-/proc/1 :: a folder about the process with number 1. A process is a running program
+cat /proc/uptime :: print how many seconds the machine has been on. That's the first number. You can ignore the second
+ls -ld :: -l shows details. -d means: show the folder itself, and not what's in it
+/proc/1 :: a folder about process number 1. A process is a program that's running, and each one has a number
 @see
-A number of seconds, and a folder. Run it again, and the number has grown. No disk was involved.
+Two numbers, then one line about a folder. In that line the size is `0`, because nothing is stored.
+
+**Try it yourself:** press the Up arrow and Enter to run it again. The first number is a little higher. No file was changed. The kernel just gave you a fresh answer.
 
 @step Who put this file here?
-Nearly every file outside your home folder came with a package. `dpkg` knows which one.
+You'll often find a file on a server and wonder: what is this, and may I change it? Most files came with a program when it was installed. On this system programs are installed as **packages**: one bundle with the program, its settings and its manual.
+
+The system remembers which file came with which package, and `dpkg` is the tool that lets you ask. You can ask in both directions: from a file to its package, or from a package to its files.
+
+Try it with `nano`, a small program for editing text.
 @run dpkg -S /usr/bin/nano; dpkg -L nano | head -5
-dpkg -S FILE :: which package does this file belong to? S is for search
-dpkg -L PACKAGE :: the other way round: which files came with this package? L is for list
+dpkg :: the tool that keeps the list of installed packages
+-S /usr/bin/nano :: search: which package does this file belong to?
+; :: the end of the first command. Then the second one starts
+-L nano :: list: which files came with the package nano?
+| head -5 :: only the first 5 lines
 @see
-`nano: /usr/bin/nano`. The package's name is in front of the colon. Then the first files and folders of that package.
+First `nano: /usr/bin/nano`. Read it as "package: file". The package's name is in front of the colon.
+
+Then the first files and folders of that package. One of them is `/etc/nanorc`, its settings file, exactly where you'd expect it by now.
+
+If `dpkg -S` says *no path found*, no package brought that file. Then a person or a program made it, and nobody will bring it back if you remove it.
 
 @step Write several lines at once
-Some labs want a file with several lines. `printf` starts a new line wherever you write `\n`.
+In the lab you'll write a file with several lines. You know `echo`, which prints one line. For several lines there's `printf`.
+
+You can't press Enter in the middle of a command, because Enter starts it. So you need a sign that means "start a new line here". That sign is `\n`: a backslash and the letter n, from *new line*.
+
+The text goes between single quotes `'...'`. They keep it together as one piece, and make sure that the shell leaves the backslashes alone.
 @run printf 'red\ngreen\nblue\n' > ~/colors.txt; cat ~/colors.txt
-printf '...' :: print this text. Put it in single quotes
-\n :: here a new line begins
+printf '...' :: print the text between the quotes
+\n :: a new line starts here
+> ~/colors.txt :: don't show it, but put it into the file colors.txt in your home folder
+cat ~/colors.txt :: print the file, to check what's in it
 @see
-Three lines. You can also use `echo` once per line, with `>` for the first and `>>` for the others.
+Three lines: `red`, `green` and `blue`. The `\n` itself is gone, because it has become a line break.
+
+If you see `rednngreen` or everything on one line, a backslash or a quote is missing. Look at the command closely and try again.
+
+**Try it yourself:** make a file with four lines of your own. You can also do it with `echo`, one line at a time, with `>` for the first line and `>>` for the others.
 
 @watch HbgzrKJvDRw :: Linux file system structure explained :: DorianDotSlash
 A tour of every folder at the top, with what each one is for. Five million people learned it here.
@@ -81,12 +139,18 @@ A calm classroom explanation, by a longtime Linux teacher.
 
 @read
 ## No drive letters
-On Windows each disk has a letter. On Linux there's one tree, and a disk is attached to a folder in it. That's called **mounting**. A second disk might appear at `/srv/data`, and to every program it's just a folder.
+If you've used Windows, you know `C:` and `D:`. Each disk has a letter, and each has its own folders. So you always have to know which disk something is on.
 
-This means a path doesn't tell you which disk a file is on. `df /srv/data` does. You'll do more with this in module 9.
+Linux does it differently. There's only one tree. When you add a second disk, you choose a folder, and from then on the contents of the disk appear **in that folder**. That's called **mounting**. Say you mount a disk at `/srv/data`. When you save a file in `/srv/data`, it goes to the second disk. Everywhere else, it goes to the first.
+
+Think of a house with one front door. When you build an extra room, it doesn't get a front door of its own. You reach it through a door in the hallway.
+
+The good part is that programs don't have to know anything about disks. They only see folders. The other side of it is that a path doesn't tell you which disk a file is on. If you need to know, `df /srv/data` tells you (*disk free*: how much space is left on the disk behind this folder).
 
 ## The map
-The layout is written down in the **Filesystem Hierarchy Standard**. You don't need to know it by heart, but these are worth learning now:
+Who decided that settings go in `/etc`? People who make Linux systems agreed on it, and wrote it down. The agreement is called the **Filesystem Hierarchy Standard**. Thanks to that, what you learn here works on nearly every Linux server in the world.
+
+Don't try to learn the table by heart. Read it once, and come back when you need it. The first column you'll remember by using it.
 
 | Folder | What belongs there |
 | --- | --- |
@@ -95,28 +159,37 @@ The layout is written down in the **Filesystem Hierarchy Standard**. You don't n
 | `/root` | The home folder of the administrator |
 | `/usr` | Installed programs and their files. Managed by packages |
 | `/usr/local` | Programs you installed yourself, outside the package system |
-| `/var` | Data that grows: logs, databases, queues |
+| `/var` | Data that grows: logs, and the data of databases (programs that store and look up information) |
 | `/tmp` | Short-lived files. May be emptied at a restart |
 | `/srv` | Data this server offers to others, like a website |
 | `/opt` | Large add-on programs that keep to themselves |
-| `/boot` | The kernel and what's needed to start |
-| `/dev` | Devices, shown as files |
+| `/boot` | The kernel, and what the computer needs to start |
+| `/dev` | Devices such as disks and keyboards, shown as if they were files |
 | `/proc`, `/sys` | Windows into the kernel, not real files |
 | `/run` | Facts about the system since it started. Gone after a restart |
 
-`/bin` and `/sbin` used to be separate folders for commands. On modern systems they're only links to `/usr/bin` and `/usr/sbin`.
+You also saw `/bin` and `/sbin`. Long ago they were separate folders for commands. Today they're only **links**: signs that point to another folder, here `/usr/bin` and `/usr/sbin`. So `/bin/ls` and `/usr/bin/ls` are the same program.
 
 ## Why it's split like this
-The split follows three questions:
+It can look random, but there's a reason for each place. Ask three questions about a file:
 
 - **Does it change?** `/usr` changes only when you update. `/var` changes all the time.
 - **Is it special to this machine?** `/etc` is. `/usr` is the same on every server with the same packages.
 - **Does it need to survive a restart?** `/run` and `/tmp` don't.
 
-This is useful at work. To rebuild a server you need its package list, its `/etc`, and its data in `/var`, `/srv` and `/home`. Everything in `/usr` can be downloaded again. A good backup plan starts from exactly that thought.
+Here's why that's worth knowing. Imagine that a server breaks for good, and you have to build it again on a new machine. What do you need from the old one?
+
+- Not `/usr`. Those are programs, and you can install them again.
+- The list of what was installed, so you know which programs.
+- `/etc`, because nobody else has your settings.
+- `/var`, `/srv` and `/home`, because that's the work people did.
+
+So you've just made a backup plan, only by knowing the map.
 
 ## Guess first, then look
-Take the web server nginx. Without looking anything up you can now guess: settings in `/etc/nginx`, logs in `/var/log/nginx`, the program in `/usr/sbin/nginx`. All three guesses are right.
+Let's test the map on a program you've never used. **nginx** (say "engine x") is a popular web server: a program that sends web pages to people's browsers. Where are its files?
+
+Try to answer before you read on. Settings go in `/etc`, so: `/etc/nginx`. Logs go in `/var/log`: `/var/log/nginx`. And the program itself is in `/usr`: `/usr/sbin/nginx`. All three are right, and you didn't have to look anything up.
 
 To be sure, ask the package system. `dpkg -L name` lists every file a package installed, and `dpkg -S /path/to/file` tells you which package a file belongs to.
 
@@ -200,29 +273,56 @@ absolute path :: starts with /, and works from anywhere
 relative path :: doesn't start with /, and counts from where you are
 working directory :: the folder you're in now
 parent :: the folder one level up, written as ..
+home folder :: the folder that belongs to you. Short: ~
 
 @step Go somewhere
-Go to the class folder, and check where you are.
+When you work in a terminal, you're always **in** some folder, like you're always in some room of a house. Commands work on that folder unless you say something else. That's called your **working directory**. (*Directory* is the older word for folder. You'll see both.)
+
+To walk to another folder, use `cd`, short for *change directory*. It says nothing when it works. So ask `pwd`, *print working directory*, where you are now.
 @run cd /srv/class && pwd
-cd :: change directory: go to a folder
-pwd :: print where you are
+cd /srv/class :: go to the folder class, which is in the folder srv, which is at the top of the tree
+&& :: if that worked, do the next command
+pwd :: print the folder you're in
 @see
-`/srv/class`. Your prompt changed too.
+`/srv/class`.
+
+Look at your prompt too, the text in front of your cursor. It said `~` before, and now it says `/srv/class`. So a glance at the prompt always tells you where you are. That's a good habit before you change or remove anything.
 
 @step Go down with a relative path
-No `/` at the start now, so it counts from where you are.
+A **path** is the way to a file or folder, with a `/` between the parts. There are two kinds, and the first character tells them apart.
+
+`/srv/class` starts with a `/`, so it counts from the top of the tree. That's an **absolute** path. It means the same place, wherever you are.
+
+`reports/2025` doesn't start with a `/`. So it counts from the folder you're in. That's a **relative** path. It's shorter to type, but it only works if you're in the right place.
 @run cd /srv/class && cd reports/2025 && pwd
-reports/2025 :: the folder reports in here, then 2025 inside it
+cd /srv/class :: an absolute path: start at the top
+cd reports/2025 :: a relative path: from here, go into reports, and then into 2025
 @see
-`/srv/class/reports/2025`.
+`/srv/class/reports/2025`. The shell joined the two: where you were, and then what you typed.
+
+**A common mistake:** writing `cd /reports/2025` here, with a `/` in front. That means "from the top of the tree", and there's no `reports` at the top. One character makes the difference.
 
 @step Go up and sideways
-`..` means one level up. You can use it in the middle of a path.
+You can go down into a folder by its name. To go **up**, to the folder that contains the one you're in, you write two dots: `..`. The folder above is called the **parent**.
+
+`..` is a part of a path like any other, so you can combine it. To get to a folder next door, go up one level and down again. Read `../2026` from left to right: up, then into `2026`. And `../../text` is up, up again, then into `text`.
+
+It helps to think of the tree:
+
+```
+/srv/class
+   reports
+      2025    you start here
+      2026
+   text
+```
 @run cd /srv/class/reports/2025 && cd ../2026 && pwd && ls ../../text
-../2026 :: up one level, then down into 2026
-../../text :: up two levels, then into text
+cd ../2026 :: up to reports, then down into 2026
+ls ../../text :: from 2026: up to reports, up to class, then into text. List it, without going there
 @see
-`/srv/class/reports/2026`, then the two files in the text folder.
+`/srv/class/reports/2026`, and then `poem.txt` and `unix.txt`, which are in the folder `text`.
+
+You're still in `2026`. `ls` only looked at the other folder. Only `cd` moves you.
 @ask You're in /srv/class/logs. Which path leads to /srv/class/data?
 * ../data
 - ./data
@@ -231,21 +331,49 @@ reports/2025 :: the folder reports in here, then 2025 inside it
 = Up one level to /srv/class, then into data.
 
 @step Two shortcuts
-`cd` alone takes you home. `cd -` takes you back to the folder you were in before.
+Two trips are so common that they have a shortcut.
+
+The first is going home. Each person on a Linux system has a folder of their own, the **home folder**. Yours is `/home/student`. Type `cd` with nothing after it, and you're there. In a path you can write `~` for it, as in `~/work`.
+
+The second is going back. `cd -` takes you to the folder you were in before. It's like the back button in a browser, but it only remembers one step.
 @run cd /etc && cd && pwd && cd -
-cd :: with nothing after it: go to your home folder
-cd - :: go back to the previous folder
+cd /etc :: go to the settings folder
+cd :: nothing after it, so: go home
+pwd :: where am I?
+cd - :: go back to where I was before
 @see
-`/home/student`, then `/etc`, because the last command took you back there.
+`/home/student`, and then `/etc`. The second line comes from `cd -`: it prints where it takes you, so that you're not surprised.
+
+**Try it yourself:** type `cd -` a few times in a row. You jump back and forth between the same two folders. That's handy when you compare settings in one place with logs in another.
+
+@step When the path is wrong
+You'll get paths wrong. Everybody does, every day. So it's worth learning what that looks like while nothing is at stake.
+
+The commands below contain a mistake on purpose. You're going home first, and then you ask for `reports`. But `reports` is in `/srv/class`, and not in your home folder.
+@run cd; ls reports; ls /srv/class/reports
+cd :: go to your home folder
+ls reports :: a relative path, so: look for reports in this folder. It isn't here
+ls /srv/class/reports :: an absolute path. It works from anywhere
+@see
+First an error: `ls: cannot access 'reports': No such file or directory`. Then the list: `2024`, `2025` and `2026`.
+
+Read an error in three parts. **Who** complains: `ls`. About **what**: `'reports'`. And **why**: there's no such file or directory. Nothing is broken, and nothing was changed.
+
+With this error, check three things: am I in the folder I think I'm in (`pwd`)? Is there a typing mistake? Did I use capitals correctly? Linux sees `Reports` and `reports` as two different names.
 
 @step Let the server clean up a path
-`realpath` works out where a path really leads, and prints the full, clean version.
+Paths with many dots get hard to read. You'll find them in settings files that other people wrote. `realpath` walks the path for you, and tells you where it ends up, as a clean absolute path.
+
+You'll also meet a single dot here: `.` means **this folder**. In the middle of a path it does nothing: `text/./poem.txt` is the same as `text/poem.txt`. It's useful when a command wants a folder from you and you mean the one you're in.
 @run cd /srv/class/logs && realpath ../text/./poem.txt && tail -1 ../text/poem.txt
-realpath :: turn any path into a clean absolute one
-. :: this folder. It changes nothing, so `text/./poem.txt` is the same as `text/poem.txt`
-tail -1 :: only the last line of the file
+cd /srv/class/logs :: start in the folder logs
+realpath :: work out where this path leads, and print it from the top
+../text/./poem.txt :: up to class, into text, stay there (that's the dot), then the file poem.txt
+tail -1 :: print only the last line of the file
 @see
-`/srv/class/text/poem.txt`, without dots. Then the poem's last line.
+`/srv/class/text/poem.txt`, without any dots. Then the last line of the poem.
+
+Check it by hand once. You were in `/srv/class/logs`. `..` takes you to `/srv/class`. Then `text`, and then the file. When you can do that in your head, you've understood paths.
 
 @watch Z56Jmr9Z34Q :: The Missing Semester, lecture 1 (2020): navigation :: MIT :: 10:16-17:04
 The lecturer moves around the tree live, and shows how the shell finds programs.
@@ -259,9 +387,11 @@ The same ground, slower, with many examples. Good if you want to see it twice.
 ## Two kinds of path
 An **absolute** path starts with `/`. It gives the full way from the top, so it means the same thing from anywhere, for anyone.
 
-A **relative** path starts with anything else. The shell and every other program join it to the current folder. If you're in `/srv/class`, then `text/poem.txt` means `/srv/class/text/poem.txt`.
+A **relative** path starts with anything else. It's joined to the folder you're in. If you're in `/srv/class`, then `text/poem.txt` means `/srv/class/text/poem.txt`. If you're in `/etc`, the same words mean `/etc/text/poem.txt`, and there's no such file.
 
-Neither is better. Relative paths are short, and handy when you type. Absolute paths are safe in scripts and scheduled jobs, because you can't be sure which folder those start in. Many "works for me, fails at night" problems come from a relative path in a scheduled job.
+Which one should you use? When you type, the relative one is shorter. But think of commands that run **without you**. You'll learn to write a **script**, a file with commands that run one after another. And you'll learn to let a script start by itself every night. That's called a **scheduled job**.
+
+Such a job doesn't start in the folder you happen to be in. It starts somewhere else, often in the home folder. So a relative path that worked when you tried it leads to the wrong place at night. "It works for me, but it fails at night" is a classic, and this is often the reason. In anything that runs without you, write absolute paths.
 
 ## The special names
 | Name | Means |
@@ -272,23 +402,28 @@ Neither is better. Relative paths are short, and handy when you type. Absolute p
 | `~maria` | the home folder of the user maria |
 | `-` | only with `cd`: the folder you were in before |
 
-`.` and `..` are real entries in every folder. `ls -a` shows them. `~` is different: the shell replaces it with your home folder before the command starts. That's why `"~/notes"` in quotes doesn't work. The quotes stop the shell from replacing it.
+`.` and `..` are really there, in every folder. `ls -a` shows them.
 
-The top is its own parent. `cd /..` leaves you at `/`.
+`~` is different. It doesn't exist on the disk. When you type `cat ~/notes.txt`, the shell first replaces `~` with your home folder, and then it starts `cat /home/student/notes.txt`. If you put the path in quotes, as in `"~/notes.txt"`, the shell leaves it alone. Then `cat` looks for a folder whose name is really `~`, and fails. So: no quotes around the `~`.
+
+And what's above the top? Nothing, so the top is its own parent. `cd /..` leaves you at `/`.
 
 ## Why `./script`?
-When you type a bare word such as `ls`, the shell looks in a fixed list of folders. The folder you're in isn't on that list, on purpose. Otherwise someone could leave a program called `ls` in a shared folder and wait for you to run it.
+Soon you'll see commands that start with `./`, such as `./backup.sh`. Here's what that means.
 
-So to run a program in the current folder, you say where it is: `./script`. That's a relative path with `.` as its first part.
+When you type `ls`, the shell has to find a program with that name. It looks in a fixed list of folders, such as `/usr/bin`. The folder you're in **isn't** on that list, and that's on purpose. Suppose someone puts a harmful program in a folder that everybody uses, and calls it `ls`. You go there and type `ls` to look around. If the shell looked in your current folder first, you'd have started it.
+
+So if you do want to run a program from the folder you're in, you have to say so. `./backup.sh` means: in **this** folder (`.`), the file `backup.sh`. It's an ordinary relative path.
 
 ## Every process has a working directory
-The current folder isn't a thing of the shell only. The kernel keeps one for **every** running program, and a program gets it from whatever started it. That's how `ls` knows what to list.
+You have a working directory, but so does every running program. (A running program is called a **process**.) A program gets it from whatever started it. You're in `/srv/class` and type `ls`. The shell starts `ls` and passes on "you're in /srv/class". That's how `ls` knows what to list, although you didn't tell it.
 
-It also explains something you'll run into: you can't unmount a disk while some program is "standing" in a folder on it. The error is *target is busy*, and the cause is often your own second terminal.
+It also explains an error you'll see one day. You want to take a disk out of the tree again (*unmount* it), and Linux says *target is busy*. That means some program still has its working directory there. Very often it's you, in another terminal window.
 
 ## Useful tools
-- `realpath file` prints the absolute path of something.
-- `basename /srv/class/logs/app.log` gives `app.log`, and `dirname` gives the folder part.
+- `realpath poem.txt` prints the absolute path of a file.
+- `basename /srv/class/logs/app.log` gives only the last part, `app.log`.
+- `dirname /srv/class/logs/app.log` gives the rest, `/srv/class/logs`.
 - `tree -L 2 /srv/class` draws a folder, two levels deep.
 
 @lab
@@ -362,31 +497,59 @@ metadata :: facts about a file, such as its size and owner. Not its contents
 hidden file :: a file whose name starts with a dot. ls leaves it out
 timestamp :: a stored date and time
 binary file :: a file that isn't text, such as a program or a photo
+byte :: the unit for the size of a file. A plain letter takes one byte
+compress :: store something in less space. It has to be unpacked before you can read it
 
 @step The long list
-Every column has a meaning. The parts below go from left to right.
+`ls` only shows names. Often you need more: how big is this file, when was it last changed, whose is it? The option `-l` (for *long*) gives each file a line of its own, with the facts in columns.
+
+It looks like a wall of signs at first. But it's always the same columns in the same order, so you only have to learn it once. The parts below go from left to right.
 @run ls -l /srv/class/text
--rw-r--r-- :: the kind of file and who may do what (module 7)
-1 :: how many names this file has (module 3)
-root root :: the owner, and the group
-a number :: the size in bytes
-a date :: when the contents last changed
+-rw-r--r-- :: the first character is the kind: - is a file, d is a folder. The other nine say who may read and change it. Module 7 is about those
+1 :: how many names this file has. Nearly always 1. Module 3 explains it
+root root :: who owns it, and which group of people it belongs to
+141 :: the size in bytes. In a simple text one letter takes one byte
+Dec 30 16:39 :: when the contents were last changed. Your date may be another one
+poem.txt :: the name
 @see
-Two files, `poem.txt` and `unix.txt`. The first character is `-` for a normal file. A folder has a `d` there.
+`total 8`, which is the space they take on the disk, and then a line for each of two files.
+
+Pick the line of `unix.txt` and read it out loud: "a file, owned by root, 589 bytes, last changed on that day". If you can do that, you can read any long list.
+
+**Try it yourself:** run `ls -l /srv/class`. The lines start with a `d` there, because those are folders.
 
 @step Hidden files
-A name that starts with a dot is left out of the normal list. Settings files in your home folder use this to stay out of the way.
+Programs keep small settings files in your home folder. If you saw them all the time, they'd be in the way. So there's an old agreement: a file whose name starts with a **dot** is left out of the list. It isn't secret or protected. It's only out of sight.
+
+This matters at work. "The folder is empty" is often wrong, and the file that causes the trouble is a hidden one. The option `-a`, for *all*, shows everything.
 @run ls -a ~
--a :: all: show names that start with a dot too
+ls -a :: list all names, also those that start with a dot
+~ :: your home folder
 @see
-Extra names such as `.bashrc` and `.profile`, and also `.` and `..`.
+Names such as `.bashrc` and `.profile`, next to your own files. `.bashrc` holds the settings of your shell.
+
+The first two are special: `.` is this folder and `..` is the one above it. You know them from the last lesson. They're in every folder.
+
+You can put options together. `ls -la` is the long list with the hidden files, and it's probably the command you'll type most.
 
 @step Read a long file
-`cat` is fine for short files. For long ones use `less`: it opens at once, even if the file is huge. Space goes on, `/word` searches, `G` jumps to the end, `q` leaves.
+`cat` prints a whole file at once. For ten lines that's fine. For a log with thousands of lines, everything rushes past, and you only see the end.
+
+`less` shows one screen at a time and waits for you. It takes over the whole window until you leave it with **q**. You know it already: the manual pages open in it. These keys work:
+
+- **Space** goes one screen on, and **b** goes one back
+- **G** (a capital) jumps to the end, and **g** to the start
+- **/** and a word and Enter searches, and **n** goes to the next place where it's found
+- **q** leaves
 @run less /srv/class/logs/app.log
 less :: read a file one screen at a time
+/srv/class/logs/app.log :: the log of a made-up shop
 @see
-The first screen of a log. Search it with `/ERROR` and press `n` a few times. Then `q`.
+The first screen of a log. Each line has the same form: the date, the time, how serious it is, which part of the shop wrote it, and what happened.
+
+**Try it yourself:** type `/ERROR` and press Enter. You jump to the first error. Press `n` a few times to see the next ones. Then `G` for the end, and `q` to leave.
+
+If your keys seem to do nothing, you may have opened something by accident. Press `q`.
 @ask Someone sends you a 4 GB log. Which tool do you open it with?
 * less
 - cat
@@ -394,35 +557,80 @@ The first screen of a log. Search it with `/ERROR` and press `n` a few times. Th
 = less only reads the part you look at. cat would pour 4 GB over your screen.
 
 @step Only the start or the end
-New lines are added at the **end** of a log, so that's where the news is.
+A program adds new lines at the **end** of its log. So if something broke a minute ago, the reason is in the last lines, and the first ones are old news.
+
+`head` prints the start of a file, and `tail` prints the end. Without an option each one prints 10 lines. With `-n` and a number you choose how many.
 @run head -n 2 /srv/class/logs/app.log; echo ...; tail -n 3 /srv/class/logs/app.log
-head -n 2 :: the first 2 lines
+head -n 2 :: the first 2 lines. n stands for number
+echo ... :: print three dots, only to keep the two parts apart on the screen
 tail -n 3 :: the last 3 lines
 @see
-The oldest two lines and the newest three. `tail -f file` keeps watching and prints new lines as they arrive. Ctrl+C stops it.
+Two lines from just after midnight, the dots, and then three from about ten in the morning. So in two seconds you know which period this log covers.
+
+There's one more option that you'll use all the time: `tail -f` prints the end and then **keeps watching**. Each new line appears as soon as it's written. You start it, try the thing that's broken, and watch what the program says. Ctrl+C stops it.
 
 @step What is it really?
-On Linux the end of a name (`.txt`, `.jpg`) is only a habit. `file` looks inside.
+On Windows the end of a name decides what a file is: `.jpg` is a photo. On Linux that's only a habit, to help people. You can call any file anything.
+
+So a name can be wrong, by mistake or on purpose. `file` doesn't trust the name. It opens the file, looks at the first bytes, and recognises the kind from those. Ask it about three files at once.
 @run file /bin/ls /etc/hostname /srv/class/photos/IMG_0001.jpg
-file :: say what kind of file this is, by looking at its contents
+file :: say what kind of file this really is
+/bin/ls :: the program ls itself. Programs are files too
+/etc/hostname :: the text file with the computer's name
+/srv/class/photos/IMG_0001.jpg :: something that claims to be a photo
 @see
-A program (ELF), a text file, and a "photo" that is really just text. The name said .jpg, and the contents say otherwise.
+Three lines, each with a file and its kind. You can ignore most of the first line.
+
+- `ELF ... executable` is a program. ELF is the name of the format for programs on Linux.
+- `ASCII text` is plain text, with ordinary letters.
+- The "photo" is `ASCII text` too. So it isn't a photo at all.
+
+That last one is why this matters. If a website lets people upload photos, somebody will upload something that only has the name of a photo.
 
 @step Lines from the middle
-`head` gives the start and `tail` the end. Join them with `|`, and you get a piece from the middle.
+How do you get lines 10 to 12 of a file? `head` only gives you the start, and `tail` only the end. But you can join them.
+
+You've used the sign `|` before. It's called a **pipe**. It takes what the command on the left prints, and gives it to the command on the right, as if it came from a file.
+
+So do it in two moves: take the first 12 lines, and of **those** keep only the last 3.
 @run head -n 12 /srv/class/logs/app.log | tail -n 3
-head -n 12 :: the first 12 lines
-| tail -n 3 :: of those 12, only the last 3: lines 10, 11 and 12
+head -n 12 :: the first 12 lines of the log
+| :: don't show them, but hand them on
+tail -n 3 :: of the 12 lines it gets, keep the last 3: numbers 10, 11 and 12
 @see
-Three lines, from the middle of the file's beginning.
+Three lines, from about nine to twelve minutes past midnight.
+
+How many do you keep? Count: from 10 up to and including 12 is three lines, and not two. It's last minus first, plus one. People get this wrong all the time.
+
+**Try it yourself:** print lines 20 to 25. (It's `head -n 25 /srv/class/logs/app.log | tail -n 6`.)
 
 @step Read a compressed file
-Manual pages are stored compressed, to save space. `cat` would show garbage. `zcat` unpacks while it reads.
+A text can be stored in less space by writing repeated parts only once. That's called **compressing**, and on Linux the usual tool for it is `gzip`. Old logs and manual pages are kept that way.
+
+The catch is that you can't read such a file directly. `cat` would show a mess of odd signs. `zcat` unpacks it while it prints, and leaves the file as it is.
+
+There's also a new sign here. You know `>`, which puts output **into** a file. `<` is the other direction: it takes a file and feeds its contents **to** a command.
 @run file /usr/share/man/man1/ls.1.gz; zcat < /usr/share/man/man1/ls.1.gz | head -5
-zcat :: like cat, for files that were compressed with gzip
-< :: the opposite of >. It gives the file's contents to the command
+file :: what kind of file is this?
+/usr/share/man/man1/ls.1.gz :: the manual page of ls, as it's stored on the disk
+zcat :: unpack something that gzip compressed, and print it
+< :: give the contents of this file to the command
+| head -5 :: only the first 5 lines
 @see
-`gzip compressed data`, then the first lines of the page behind `man ls`. Without the `<`, zcat insists on a name that ends in `.gz`. With it, it only gets the contents and doesn't see the name.
+`gzip compressed data`, and then five readable lines such as `.SH NAME` and `ls \- list directory contents`. This is the text that `man ls` shows you. The signs with a dot in front tell it how to lay out the page.
+
+Why the `<`? When you give `zcat` a file's name, it insists that the name ends in `.gz`. With `<` it only gets the contents and never sees the name. So it works for any file. You'll need that in the lab.
+
+@step All the facts at once
+`ls -l` shows a selection. If you want everything the system knows about one file, use `stat`. You'll need it when you have to find out what happened to a file: when did it last change, and whose is it?
+
+A file has more than one time. **Modify** is when the contents changed. **Change** is when the contents or the facts changed, for example the owner. **Access** is when somebody last read it. Two of these names sound the same, and nearly everybody mixes them up at first.
+@run stat /srv/class/text/poem.txt
+stat :: show everything the system knows about this file, except its contents
+@see
+Several lines. `Size` is the one you know from `ls -l`. The word `Access` comes twice, and that's confusing. The first one, with `Uid` and `Gid` on the same line, says who may use the file, and who its owner and group are. The second one, with a date, is a time: when it was last read. `Modify` and `Change` are below it. `Birth` is when the file was made here.
+
+Don't learn the rest now. Just remember that `stat` exists, and that the reading page explains the three times.
 
 @watch Z56Jmr9Z34Q :: The Missing Semester, lecture 1 (2020): flags and permissions of files :: MIT :: 17:04-22:14
 Reading the long list from left to right, with the reasons behind it.
@@ -433,20 +641,30 @@ A drawn explanation that repeats the last lessons in pictures.
 
 @read
 ## A file is contents plus facts
-Linux keeps two things about a file apart: the contents, and the facts about it. `cat` shows the first, and `ls -l` and `stat` show the second.
+Think of a letter in an envelope. What's written in the letter is one thing. What's on the envelope is another: who it's from, and when it was sent.
 
-`stat file` shows everything the system knows: size, owner, permissions, and three or four times.
+Linux keeps those apart too. The **contents** are what's in the file, and `cat` shows them. The facts about the file are its **metadata**: its size, its owner, who may read it, and when it changed. `ls -l` shows some of them, and `stat` shows them all.
+
+So you can change one without the other. Give a file a new owner, and not a letter of its contents changes.
 
 ## Three clocks
+A file doesn't have one date, but three. That helps when you have to find out what happened to it.
+
 | Time | Changes when | See it with |
 | --- | --- | --- |
 | mtime (modify) | the contents change | `ls -l` |
 | ctime (change) | the contents **or the facts** change, such as the owner | `ls -lc` |
 | atime (access) | the file is read | `ls -lu` |
 
-People often read ctime as "creation time". It isn't. It's the time of the last change to the file's facts.
+An example. On Monday you write a file. On Tuesday someone makes you its owner. On Wednesday you read it. Then mtime says Monday, ctime says Tuesday, and atime says Wednesday.
 
-Two practical notes. Atime isn't exact on most servers: writing down every read would be slow, so Linux only updates it now and then. And mtime can be set to anything with `touch -d`, so it proves nothing about who did what. Ctime can't be set that easily, which is why investigators look at it.
+People often think the c in ctime stands for "created". It doesn't. It stands for **change**, and it includes changes to the facts.
+
+How far can you trust them?
+
+- **atime** isn't exact. Writing down each time somebody reads a file would make the server slow. So Linux only updates it now and then.
+- **mtime** can be set by anyone who owns the file. `touch -d "2019-01-01" notes.txt` makes it look years old. So it proves nothing.
+- **ctime** can't be set with a simple command. Changing the mtime even moves it to now. That's why people who investigate a break-in look at ctime first.
 
 ## Choosing a tool
 | You want | Use |
@@ -460,15 +678,26 @@ Two practical notes. Atime isn't exact on most servers: writing down every read 
 | to know what kind of file it is | `file` |
 | to count lines | `wc -l` |
 
-`tail -F` (capital) is the better choice for real logs. Servers rename a log now and then and start a new one. With `-f` you keep watching the old file, in silence. With `-F` you follow the name.
+## Watching a log that gets replaced
+A log can't grow forever, or the disk would fill up. So servers clean up, often once a night: `app.log` is renamed to something like `app.log.1`, and a new, empty `app.log` is started.
+
+What happens if you were watching with `tail -f`? It holds on to the **file** it opened, and that's now called `app.log.1`. Nothing is written there any more. Your screen stays still, and you think all is quiet, while the new file fills with errors.
+
+`tail -F`, with a capital, follows the **name**. When a new `app.log` appears, it switches over. For real logs, always use the capital.
 
 ## Names don't decide
-Windows opens a file by the end of its name. Linux mostly doesn't care. A script called `backup` is as good as `backup.sh`. The kernel looks at the first bytes to decide how to run a program, and `file` uses the same trick.
+On Windows, `.exe` makes something a program. On Linux the end of the name has no such power. A script called `backup` works as well as one called `backup.sh`. People still write the ending, so that others see what it is.
 
-This matters for safety. An uploaded "photo.jpg" can be a script. Check with `file`, not with your eyes.
+How does Linux know, then? Most kinds of files start with a few typical bytes, like a signature. A gzip file always starts with the same two, and so does a real photo. The kernel looks at the first bytes to see how to run a program, and `file` does the same to tell you what something is.
+
+This matters for safety. Suppose your website lets people upload a photo. Someone uploads a harmful script, and calls it `photo.jpg`. The name looks fine. `file` tells you the truth.
 
 ## Careful with binary files
-If you `cat` a program, the terminal gets bytes that aren't text, and some of them are instructions to the terminal. The screen fills with odd signs. Nothing is broken. Type `reset` and press Enter, even if you can't see what you type.
+A **binary file** isn't made for people to read: a program, a photo, a compressed file. What happens if you `cat` one anyway?
+
+The terminal tries to show every byte as a letter. You get rows of odd signs and maybe some beeps. Worse, a few of those bytes mean something to the terminal, such as "change the letters". Afterwards even your prompt may look wrong.
+
+Don't worry, nothing is broken. Type `reset` and press Enter, even if you can't see what you're typing. The terminal starts fresh.
 
 @lab
 @setup
@@ -548,55 +777,131 @@ source and target :: what you copy, and where to
 dry run :: look at what a command would do, without doing it
 
 @step Make a place to work
-`-p` makes the folders in between as well, and doesn't complain if they're there already.
+Until now you've looked at files. Now you'll change things, so first make a place where nothing matters: a folder called `kitchen`.
+
+`mkdir` makes a folder (*make directory*). Here you ask for a folder in a folder: `kitchen`, and inside it `drawer`. Normally that fails if `kitchen` isn't there yet. With `-p`, for *parents*, it makes everything that's missing on the way.
+
+`touch` makes an empty file. You won't need empty files often, but they're perfect for practice.
 @run mkdir -p ~/work/kitchen/drawer && cd ~/work/kitchen && touch fork spoon && ls -l
-mkdir -p :: make a folder, with its parents if needed
-touch :: make an empty file (or update the time of one that's there)
+mkdir -p :: make this folder, and the ones above it if they're missing. If it's there already, that's fine too
+cd ~/work/kitchen :: go there, so that you can use short names
+touch fork spoon :: make two empty files. One command can take several names
+ls -l :: look at the result
 @see
-A folder `drawer` and two files with size 0.
+Three lines. `drawer` starts with a `d`, so it's a folder. `fork` and `spoon` start with a `-`, and their size is `0`, because nothing is in them.
+
+Notice that `mkdir` and `touch` said nothing. On Linux, silence means that it worked. You only hear something when it didn't.
 
 @step Copy
-The last word is the target. If the target is a folder, the copy goes inside it.
+`cp` copies a file. It always needs at least two words: **what** to copy, and then **where to**. They're called the source and the target, and the target is always last.
+
+What happens depends on the target. Is it a folder? Then the copy goes inside, with the same name. Is it a name that doesn't exist yet? Then that's the name of the copy.
+
+Write a `/` after the name of a folder. It isn't always needed, but it says clearly "I mean the folder", to the computer and to anybody who reads your command.
 @run cd ~/work/kitchen && cp fork drawer/ && cp fork fork-2 && ls . drawer
-cp fork drawer/ :: copy into a folder. The / at the end makes your meaning clear
-cp fork fork-2 :: copy to a new name
+cp fork drawer/ :: put a copy of fork into the folder drawer
+cp fork fork-2 :: make a copy next to it, called fork-2
+ls . drawer :: list two folders: this one (the dot), and drawer
 @see
-`fork` now exists in both places, and there's a `fork-2`.
+Two lists, each with the folder's name above it. Under `.:` you see `drawer`, `fork`, `fork-2` and `spoon`. Under `drawer:` there's another `fork`.
+
+So now there are three forks. They're separate files. If you change one, the others stay as they are.
 
 @step Move is also rename
-There's no rename command. Moving a file to another name in the same folder is the same thing.
+Moving a file works like copying, but the original is gone afterwards: `mv`, then what, then where to.
+
+You may look for a command to rename a file. There isn't a simple one, because you don't need it. Giving a file a new name is the same as moving it to another name in the same folder. So `mv` does both.
 @run cd ~/work/kitchen && mv fork-2 big-fork && mv spoon drawer/ && ls . drawer
-mv A B :: move A to B, or give A the name B
+mv fork-2 big-fork :: there's no folder called big-fork, so the file gets that as its new name
+mv spoon drawer/ :: drawer is a folder, so the spoon moves into it
+ls . drawer :: look in both places
 @see
-`fork-2` is gone and `big-fork` is there. The spoon is in the drawer now.
+`fork-2` is gone from the first list, and `big-fork` is there. The `spoon` is now under `drawer:`.
+
+If you run this a second time, you get `cannot stat 'fork-2': No such file or directory`. That's right: there's no `fork-2` any more. The words *cannot stat* only mean "I can't find it".
 @ask What happens with `mv notes.txt old.txt` if old.txt already exists?
 * old.txt is replaced, without a question
 - mv stops with an error
 - You get old.txt and old-1.txt
 = mv and cp overwrite silently. -i makes them ask, and -n makes them refuse.
 
-@step Remove, after a look
-There's no bin to get things back from. So first run the same pattern with `ls`, read the list, and only then use `rm`.
-@run cd ~/work/kitchen && ls -d drawer && rm -r drawer && ls
-ls -d drawer :: show the folder itself: is this the right one?
-rm -r :: remove a folder and everything in it
+@step See how something gets lost
+The answer to that last question is so important that you should see it happen once, with files that don't matter.
+
+You make two files with different contents. Then you move the second onto the name of the first. Think for a moment: what do you expect? Will it ask you? Will you have two files afterwards, or one? Then run it and watch for a warning.
+@run cd ~/work/kitchen && echo "my only copy" > plan.txt && echo "shopping" > list.txt && mv list.txt plan.txt && cat plan.txt
+echo "my only copy" > plan.txt :: make a file with something valuable in it
+echo "shopping" > list.txt :: make a second file
+mv list.txt plan.txt :: give the second one a name that's taken
+cat plan.txt :: what's in it now?
 @see
-Only `big-fork` and `fork` are left.
+`shopping`. The text *my only copy* is gone. There was no warning, and there's no undo.
+
+Two options protect you. With `-i` (*interactive*) the command asks first: type `y` for yes or `n` for no. With `-n` (*no clobber*) it never replaces anything. Both work with `cp` and with `mv`.
+
+**Try it yourself:** run `echo new > other.txt`, and then `mv -i other.txt plan.txt`. Answer with `n`, and check that both files are still there.
+
+@step Remove, after a look
+`rm` removes a file (*remove*). There's no recycle bin on a server. What you remove is gone, and only a backup brings it back.
+
+So build one habit now: **look first, then remove.** Run `ls` with exactly the names you want to remove. Read the list. If it's right, press the Up arrow, and change `ls` into `rm`.
+
+To remove a folder you need `-r`, for *recursive*: the folder, everything in it, and everything in the folders inside it.
+@run cd ~/work/kitchen && ls -d drawer && rm -r drawer && ls
+ls -d drawer :: first a look. -d shows the folder itself: is this really the one?
+rm -r drawer :: remove the folder with everything in it
+ls :: what's left?
+@see
+`drawer` from the look, and then the list without it.
+
+You'll see people write `rm -rf` on the internet. The `f` means *force*: never ask, and don't show errors. Leave it off. The messages it hides are the ones that would have warned you.
 
 @step Several files, one folder
-Give `mv` as many names as you like. The last word is the folder they go into.
+You don't need one command for each file. Give `mv` or `cp` as many names as you like. The **last** word is the target, and it must be a folder, because several files can't all get one name.
+
+That's why the order matters. The command doesn't look at which name is a folder and guess what you meant. It always takes the last one as the place to go.
 @run cd ~/work/kitchen && mkdir -p table && touch plate-1 plate-2 cup && mv plate-1 plate-2 cup table/ && ls table
-mv A B C table/ :: move A, B and C into the folder table
+mkdir -p table :: make the folder first
+touch plate-1 plate-2 cup :: make three empty files
+mv plate-1 plate-2 cup table/ :: move the three files into the last one, the folder
 @see
-`cup`, `plate-1` and `plate-2`, all in `table`.
+`cup`, `plate-1` and `plate-2`. `ls` puts them in the order of the alphabet.
+
+If you forget the folder at the end, as in `mv plate-1 plate-2 cup`, you get `target 'cup': Not a directory`. That tells you `mv` took the last name as the target.
 
 @step Copy a whole folder
-A folder needs `-r`, or `cp` refuses. The copies get today's date. With `-a`, they keep the original dates and permissions.
+`cp` refuses to copy a folder, unless you add `-r` (*recursive*), which takes along everything inside.
+
+But there's a catch. Files carry facts with them: the date of the last change, and who may read them. With `-r` the copies get today's date, as if they were new. If you make a backup and want to know later which version is older, that's useless. With `-a`, for *archive*, the copies keep those facts.
+
+Make one copy of each kind, and compare.
 @run cd ~/work/kitchen && cp -r /srv/class/text new-dates && cp -a /srv/class/text old-dates && ls -l new-dates old-dates
 cp -r :: copy a folder with everything in it
-cp -a :: the same, and keep all facts: dates, permissions, links (archive)
+cp -a :: the same, and keep the dates and permissions as they were
+/srv/class/text :: the source: a folder with two files
+new-dates, old-dates :: the two targets. They don't exist yet, so the copies get these names
 @see
-The same two files twice. In `new-dates` the time is now. In `old-dates` it's the time of the originals.
+The same two files, twice. Look at the column with the date. Under `new-dates:` it's the present moment. Under `old-dates:` it's the date of the originals.
+
+So use `-a` when you copy a folder to keep it safe. You'll need it in the lab.
+
+**Careful:** if you run this command twice, you get `new-dates/text`. The second time the target exists, so the copy goes **inside** it.
+
+@step When they refuse
+Sometimes these commands say no. Beginners often read that as "I broke something". It's the opposite: the command noticed a problem and stopped **before** doing anything.
+
+The message tells you what to do, if you know how to read it. Here are two you'll meet in your first week. Both come from treating a folder as if it were a file.
+@run cd ~/work/kitchen && mkdir -p box; rm box; cp box box-2; ls -d box
+mkdir -p box :: make a folder
+rm box :: try to remove it like a file
+cp box box-2 :: try to copy it like a file
+ls -d box :: is it still there?
+@see
+- `rm: cannot remove 'box': Is a directory`. It's a folder, and `rm` alone only removes files. This protects you. If you mean it, use `rm -r`.
+- `cp: -r not specified; omitting directory 'box'`. *Omitting* means "I'm leaving it out". Nothing was copied.
+- `box`. It's still there, unharmed.
+
+A third one you'll see soon is `Permission denied`. It means that the file belongs to somebody else. Don't fight it. Module 7 explains who may do what.
 
 @watch Z56Jmr9Z34Q :: The Missing Semester, lecture 1 (2020): working with files :: MIT :: 22:14-26:58
 mv, cp, rm and mkdir in five minutes, with the common mistakes.
@@ -615,26 +920,33 @@ A chapter from a six-hour course that goes over the same ground. Use it as a sec
 | `mv` | moves or renames | `-i` ask, `-n` never overwrite |
 | `rm` | removes | `-r` folders, `-i` ask, `-f` never ask |
 
-For copying folders, prefer `cp -a`. Plain `-r` makes files that belong to you, with today's date. `-a` (archive) keeps owner, permissions, times and links.
+For copying folders, prefer `cp -a`. With plain `-r` the copies have today's date. With `-a` (archive) they keep their dates and permissions. They can only keep their **owner** if the administrator makes the copy, because you can't make files in somebody else's name.
 
-## The trailing slash
-`cp report.txt archive` does two different things. If a folder `archive` exists, the copy goes inside. If it doesn't, you get a **file** called archive. Write `archive/` and you can't be surprised: when the folder is missing, you get an error in place of a mystery.
+## The slash at the end
+This is a small thing that causes big surprises.
+
+`cp report.txt archive` does two different things. If a folder `archive` exists, the copy goes inside. If it doesn't, you get a **file** called archive. 
+
+Imagine the second case. You think your reports are safe in a folder. You copy the next report the same way, and it **replaces** the first one, because `archive` is only a file.
+
+Write `archive/`, with the slash, and that can't happen. It says "this must be a folder". If there's no such folder, `cp` stops with an error, and you know at once.
 
 ## Why mv is instant
-Moving a 50 GB file within one disk takes no time. Only its entry in the folder changes. The contents stay where they are.
+Moving a huge file within one disk takes no time at all. That's strange, if you think of carrying something heavy.
 
-Moving it to **another** disk is really a copy followed by a remove, so it takes as long as a copy. If it's interrupted, you can end up with half a file on the other side. For big moves between disks, engineers use `rsync` (module 12), check the result, and then remove the original.
+But a folder doesn't really **contain** its files. It's more like the index of a book: a list of names, and where on the disk each file is. When you move a file, its name is crossed out in one list and written in another. The contents stay exactly where they are.
+
+Moving it to **another** disk is really a copy followed by a remove, so it takes as long as a copy. And if it's interrupted, you can end up with half a file on the other side. So for something big and important: copy it first, check that the copy is complete, and only then remove the original.
 
 ## Removing safely
-`rm` doesn't erase the contents. It removes the name. When no name is left, the space is marked as free, and sooner or later something else is written there. In practice: gone.
+Now you can also guess what `rm` does. It crosses the name out of the list. The contents are still on the disk for a while, but the space is marked as free, and sooner or later something else is written over it. In practice, treat it as gone.
 
 Habits that prevent accidents:
 
 - **Look with `ls` first,** using exactly the same pattern.
 - **Use full paths** for anything important, or run `pwd` first.
 - **Move instead of remove.** Rename `data` to `data.old`, wait a week, then delete it.
-- **Never type a space by accident.** `rm -r project /` with a space means two things: `project`, and the whole system. (Modern `rm` refuses `/`, but it won't refuse `/home`.)
-- **Watch out for empty variables in scripts.** `rm -r "$DIR/"*` with an empty `DIR` starts at `/`. You'll learn the guard for that in module 11.
+- **Never type a space by accident.** `rm -r project /` with a space means two things: remove `project`, and also remove `/`, which is the whole system. (Today `rm` refuses to remove `/`. But it doesn't refuse `project /home`.)
 
 > `rm -rf` is a habit to avoid. `-f` hides the errors that would have warned you. Use `-r`, read what it says, and add `-f` only if you know why.
 
@@ -716,19 +1028,32 @@ expand :: replace a pattern by the names that fit
 brace expansion :: write one word with a list in it, and get many words
 
 @step The star
-`*` fits any number of characters, even none.
+Imagine a folder with 300 log files, and you want to copy them all. You won't type 300 names. You describe them: "everything that ends in .log".
+
+For that there are **wildcards**, signs that stand for other characters. The most important one is the star, `*`. It stands for any characters, and any number of them, even none. So `*.txt` means: anything at all, and then `.txt`.
 @run ls /srv/class/reports/2025/*.txt
+/srv/class/reports/2025/ :: look in this folder
 *.txt :: every name that ends in .txt
 @see
-Four names. The `.bak` files are left out.
+Four files, `q1.txt` to `q4.txt`.
+
+There are more files in that folder. **Try it yourself:** run `ls /srv/class/reports/2025` without the star. You'll see names that end in `.bak` too. They didn't fit the pattern, so they were left out.
+
+The star can stand anywhere: `q1*` is everything that starts with q1, and `*data*` is everything with data somewhere in it.
 
 @step See what the shell does
-Put `echo` in front of any command, and you see the line after the shell has filled in the names. It's the best dry run there is.
+Here's the idea that makes this whole lesson clear. Who turns `*.txt` into a list of names? You might think that `ls` does. In fact the **shell** does it, before `ls` even starts. It looks in the folder, finds the names that fit, and writes them into your command. `ls` only gets the finished list and never sees a star.
+
+You can watch it. `echo` prints the words it's given. So put `echo` in front of a command, and you see what the shell made of it, while nothing happens.
 @run cd /srv/class/reports && echo rm */q1.*
-echo :: print the words it gets, and do nothing else
-*/q1.* :: in every folder here, names that start with q1.
+echo :: only print the words that come after it. So rm isn't run here. It's just a word
+*/q1.* :: in every folder here (that's the first star), every name that starts with q1. (and then the second star)
 @see
-`rm 2024/q1.bak 2024/q1.txt 2025/q1.bak ...`. Nothing was removed. You saw exactly what `rm` would have been given.
+`rm 2024/q1.bak 2024/q1.txt 2025/q1.bak 2025/q1.txt 2026/q1.bak 2026/q1.txt`
+
+Nothing was removed. But this is exactly what `rm` would have been given: six files. Did you mean to remove the `.txt` files too? If not, you've just saved them.
+
+Looking at what a command would do, without doing it, is called a **dry run**. Do one before every `rm` with a star.
 @ask Who turns `*.txt` into file names?
 * The shell, before the command starts
 - The command, such as ls
@@ -736,21 +1061,74 @@ echo :: print the words it gets, and do nothing else
 = The command only ever sees the finished list.
 
 @step One character, or a choice
-`?` fits exactly one character. `[...]` fits one character from a set.
+Sometimes the star is too generous. If you want `IMG_0001` to `IMG_0009` but not `IMG_0010`, you need something more exact.
+
+- `?` stands for **exactly one** character, whatever it is.
+- `[...]` also stands for one character, but it must be one of those between the brackets. `[01]` means "a 0 or a 1".
 @run cd /srv/class/photos && ls IMG_000?.jpg && ls IMG_00[01][12].jpg
-? :: exactly one character
-[01] :: a 0 or a 1
-[12] :: a 1 or a 2
+IMG_000?.jpg :: IMG_000, then one character, then .jpg
+IMG_00[01][12].jpg :: IMG_00, then a 0 or a 1, then a 1 or a 2, then .jpg
 @see
-First 0001 to 0009. Then only 0001, 0002, 0011 and 0012.
+First `IMG_0001.jpg` to `IMG_0009.jpg`. `IMG_0010.jpg` isn't there, because it starts with IMG_00**1** and not IMG_000.
+
+Then four names: 0001, 0002, 0011 and 0012. Check them against the pattern: third digit 0 or 1, and last digit 1 or 2. Two choices times two choices makes four.
+
+You can also give a range: `[0-9]` is any digit, and `[a-z]` is any small letter.
+
+@step When nothing fits
+What does the shell do if no name fits your pattern? It can't fill anything in. So it leaves the pattern as you typed it, star and all, and passes that on.
+
+That leads to an error that looks strange until you know this. Below, the first pattern fits nothing, and the second one does.
+@run cd /srv/class/text && ls *.pdf; ls *.txt
+*.pdf :: no file here ends in .pdf
+*.txt :: two files do
+@see
+`ls: cannot access '*.pdf': No such file or directory`, and then `poem.txt` and `unix.txt`.
+
+Read the error again. `ls` is looking for a file whose name is really `*.pdf`, with a star in it. When you see a star in an error message, the meaning is always the same: **nothing fitted**. Check that you're in the right folder, and that the ending is right.
+
+@step Quotes switch it off
+Sometimes the shell should keep its hands off your star. Put the word in quotes, and the shell passes it on exactly as it is.
+
+When do you need that? When the star is meant for the **command**, and not for the shell. Some programs, such as `find` in module 5, do their own searching and want to get the pattern itself.
+@run cd /srv/class/text && echo *.txt && echo "*.txt"
+echo *.txt :: no quotes. The shell fills in the names
+echo "*.txt" :: in quotes. The shell leaves it alone
+@see
+`poem.txt unix.txt`, and then `*.txt`.
+
+You used quotes before, for a name with a space in it. It's the same rule: quotes tell the shell "this is one word, leave it as it is".
 
 @step Make a list of words
-Braces aren't a pattern. They write words out, whether or not the files exist. That makes them good for **making** things.
+The signs until now **find** names that exist. Braces `{...}` are different. They **write out** words, and it doesn't matter whether such files exist. So they're made for creating things.
+
+Give a list with commas and no spaces, and you get one word for each. `site/{css,js,img}` becomes `site/css site/js site/img`. With two dots you get a series: `{1..5}` is 1, 2, 3, 4, 5.
 @run mkdir -p ~/work/globs && cd ~/work/globs && mkdir -p site/{css,js,img} && touch site/page-{1..5}.html && ls site
-{css,js,img} :: three words, one for each
-{1..5} :: 1 2 3 4 5
+mkdir -p site/{css,js,img} :: becomes three words, so mkdir makes three folders
+touch site/page-{1..5}.html :: becomes five words, so touch makes five empty files
+ls site :: look at the result
 @see
-Three folders and five pages, from two short commands.
+Three folders and five pages. You typed two short commands for eight things.
+
+**Try it yourself:** two lists in one word give every combination. Run `echo {a,b}-{1,2}` and you get `a-1 a-2 b-1 b-2`. You'll use that in the lab.
+
+**Careful:** no space inside the braces. `{css, js}` with a space isn't a list, and you'd get folders with odd names.
+
+@step Clean up with a pattern
+Programs often leave files behind that nobody needs, and cleaning them up is a normal job. It's also how people lose work: one pattern that fits a little more than they thought.
+
+So put this lesson together, the way you'd do it at work. Make some files, look at what a pattern fits, and only then remove them.
+@run cd ~/work/globs && touch note-{1..4}.tmp keep.txt && ls *.tmp && rm *.tmp && ls
+touch note-{1..4}.tmp keep.txt :: make four files to throw away, and one to keep
+ls *.tmp :: the look: which files would go?
+rm *.tmp :: the same pattern, now with rm
+ls :: what's left?
+@see
+First the four `.tmp` files. Then a list without them, and with `keep.txt` still in it.
+
+The pattern after `ls` and the one after `rm` must be **the same**. When you type by hand, run the `ls` on its own, press the Up arrow, and only change `ls` into `rm`.
+
+**Careful:** `rm *.tmp` removes files that end in .tmp. `rm * .tmp`, with a space after the star, means "remove everything here, and also a file called .tmp". One space, and the folder is empty.
 
 @watch kgII-YWo3Zw :: The Missing Semester, lecture 2: globbing :: MIT :: 17:12-22:19
 Globs and braces together, with the kind of commands you'll really type.
@@ -772,23 +1150,35 @@ Two minutes on the less known ones.
 | `{one,two}` | not a pattern: writes both words |
 | `**` | folders at any depth, after `shopt -s globstar` |
 
-A star doesn't cross a `/`. `/srv/*/logs` looks one level deep. And a star doesn't fit names that start with a dot, so `rm *` leaves `.git` and other hidden files alone.
+You won't need the last one often. By default Linux doesn't understand it, and `shopt -s globstar` switches it on. (`shopt` stands for *shell options*, settings of your shell.)
+
+Two limits of the star are worth remembering:
+
+- **It stays in one folder.** `/srv/*/logs` fits `/srv/class/logs`. It doesn't fit `/srv/class/old/logs`, because a star never stands for a `/`.
+- **It skips hidden files.** `rm *` leaves every name that starts with a dot. So a folder that you "emptied" may not be empty. Look with `ls -a`.
 
 ## The shell does it, and why that matters
-When you type `ls *.txt`, the program `ls` never sees a star. The shell looks in the folder, finds `a.txt` and `b.txt`, and starts `ls a.txt b.txt`.
+You type `ls *.txt` and press Enter. This is what happens, in order:
+
+1. The shell reads your line and sees a star.
+2. It looks in the folder and finds `a.txt` and `b.txt`.
+3. It writes those names in place of the pattern. Your line is now `ls a.txt b.txt`.
+4. Only now does it start `ls`.
+
+So `ls` never sees a star.
 
 Four things follow from that:
 
 - **It works with every command,** even ones that know nothing about patterns.
 - **No match leaves the pattern as it is.** `ls *.xyz` with no such file gives `cannot access '*.xyz'`. The star itself was passed on.
 - **Quotes switch it off.** `ls "*.txt"` looks for a file whose name is really `*.txt`. Sometimes you want that: `find . -name "*.txt"` needs the quotes, so that find gets the pattern and not the shell's list.
-- **Names can bite.** A file called `-rf` in a folder will be filled in by `rm *` and read as an option. `rm ./*` is safer, because every name then starts with `./`.
+- **Names can bite.** Imagine a file with the odd name `-rf`. With `rm *` the shell fills in that name too, and `rm` can't tell it from the option `-rf`. Write `rm ./*`, and every name starts with `./`, so none of them can look like an option.
 
 ## Too many files
-There's a limit to how long a command line may be, about 2 MB. In a folder with a million files, `rm *` fails with *Argument list too long*. The limit is in the kernel, not in `rm`. The fix is a tool that works through names bit by bit, such as `find` with `-delete` (module 5).
+The shell writes all the names into your command, and a command can't be endlessly long. In a folder with a million files, `rm *` fails with *Argument list too long*. Nothing is wrong with the files or with `rm`. The line was simply too long for the kernel. You then need a tool that takes the names one by one, and doesn't need them all on one line. That's `find`, and you'll learn it in module 5.
 
 ## Globs are not regular expressions
-In module 4 you'll meet regular expressions, for searching **text**. They use some of the same signs with other meanings. In a glob `*` alone means "anything". In a regular expression, `*` means "the thing before me, any number of times". Keep them apart: globs are for file names, regular expressions are for text.
+A pattern for file names, like `*.txt`, is called a **glob**. In module 4 you'll meet another kind of pattern, the **regular expression**, for finding things **in a text**. They look alike and use the same star, but it means something else there. You don't need to know more now. Only remember, when you get there, that they're two different things: globs for file names, regular expressions for text.
 
 @lab
 @setup

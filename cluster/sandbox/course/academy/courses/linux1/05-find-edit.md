@@ -19,21 +19,46 @@ xargs :: turns lines of input into arguments for a command
 null byte :: a byte with the value 0. It can't be in a file name, so it separates names safely
 
 @step By name and kind
-First the place to start, then the tests.
+"There's a log file somewhere on this server. Where?" With `ls` you could look into one folder after another, all day long. `find` does it for you. It starts in a folder, walks through everything below it, and checks each file against your questions. These questions are called **tests**.
+
+You write it in this order: first **where** to start, then the **tests**.
+
+Here are the first two. `-type f` means "is it a normal file?", and not a folder. `-name` means "does its name look like this?" It uses the star that you know from file names.
+
+One thing is important: put the name in quotes. Otherwise the shell sees the star first, and replaces it with files from the folder you're in. `find` should get the star itself.
 @run find /srv/class -type f -name '*.log'
-/srv/class :: where to start
--type f :: only normal files (d is for folders)
--name '*.log' :: this pattern. In quotes, so find gets it and not the shell
+find /srv/class :: start here, and go through everything below
+-type f :: only normal files. (With d in place of f you get only folders, d for directory)
+-name '*.log' :: only names that end in .log
 @see
-Three log files with their full paths.
+Three files with their whole path, such as `/srv/class/logs/app.log`. That's why it's handy: you see **where** each one is.
+
+A file is only shown if it passes all your tests.
+
+**Try it yourself:** list all the folders in `/srv/class`. (It's `find /srv/class -type d`.)
 
 @step By size and age
-Tests can be combined. All of them must be true.
+Two questions come up at work all the time. "The disk is full. What's so big?" And: "It worked this morning. **What was changed?**"
+
+`-size` asks for the size. `-mmin` asks how many **min**utes ago the file was changed, and `-mtime` does the same with days.
+
+The sign in front of the number is what matters:
+
+- `+` means **more** than
+- `-` means **less** than
+- no sign means exactly, which you rarely want
+
+So `-size +2M` is "larger than 2 megabytes", and `-mmin -600` is "changed less than 600 minutes ago", so within the last ten hours.
 @run find /usr/bin -type f -size +2M | head -5; echo ---; sudo find /etc -type f -mmin -600 | head -5
--size +2M :: larger than 2 MB
--mmin -600 :: changed less than 600 minutes ago (-mtime uses days)
+find /usr/bin -type f :: go through the folder with the programs, and only look at files
+-size +2M :: larger than 2 megabytes
+sudo find /etc :: go through the system's settings. Some folders there are closed to you, so do it as root
+-mmin -600 :: changed in the last 600 minutes
+| head -5 :: only the first five
 @see
-Some large programs. Then settings files that changed in the last ten hours. That second question is worth gold when something "suddenly" broke.
+Some large programs. Below the dashes, settings files that were changed in the last ten hours.
+
+Remember the second one. When something "suddenly" stops working, somebody usually changed something. This command shows you what. In the lab you'll hunt for such a file.
 @ask What does `-mtime +30` mean?
 * Changed more than 30 days ago
 - Changed in the last 30 days
@@ -41,46 +66,95 @@ Some large programs. Then settings files that changed in the last ten hours. Tha
 = Plus is more than, minus is less than, and no sign is exactly.
 
 @step Do something with each
-`-exec` runs a command. `{}` is replaced by the file, and `+` gives many files to one command.
+Finding files is only half of it. Often you want to **do** something with them: look into them, copy them, or change them.
+
+`-exec` runs a command on what was found (from *execute*, which means run). After it you write the command as usual. But where does the file's name go? You don't know it yet. So you write `{}` as a placeholder, and `find` puts the names there.
+
+At the very end comes a `+`. It says "the command ends here", and it means: give it all the names at once.
+
+Here every report for a first quarter is searched for its total.
 @run find /srv/class/reports -name 'q1.txt' -exec grep -H total {} +
--exec ... + :: run this command on the files found
-{} :: here come the names
-grep -H :: show the file name with each match
+find /srv/class/reports -name 'q1.txt' :: find every file with this name
+-exec ... + :: run a command on the files that were found
+grep -H total :: the command: show the line with total. -H puts the file's name in front
+{} :: this is where the names go
 @see
-The totals of all first quarters, with their paths.
+One line for each year: first the file, then its line with the total.
+
+If you forget the `+`, you get `missing argument to -exec`. It means that `find` is still waiting for the end of your command.
 
 @step Names with spaces
-Give each name a clear end with a null byte, and tell xargs to expect that.
+There's another way to use what was found: send the names through a pipe. But you know from the pipes lesson that commands like `ls` or `rm` don't look at what comes through a pipe. They want their names as **arguments**, behind the command. `xargs` is the translator between them: it reads names from the pipe, and writes them behind a command.
+
+There's one danger. By default `xargs` splits at every space. So a file called `new list.txt` becomes two names, `new` and `list.txt`. With `ls` that's only annoying. With `rm` it could delete the wrong file.
+
+The cure is to end each name with a sign that can never be in a name. That's the **null byte**, an invisible character with the value 0. `-print0` writes it, and `xargs -0` expects it. Use them together, always.
 @run mkdir -p ~/work/find/party && cd ~/work/find/party && touch "my song.mp3" "new list.txt" plain.txt && find . -name '*.txt' -print0 | xargs -0 ls -l
+mkdir -p ~/work/find/party && cd ~/work/find/party :: make a folder to practise in, and go there
+touch "my song.mp3" "new list.txt" plain.txt :: make three empty files. Two of them have a space in their name
+find . -name '*.txt' :: start in this folder (the dot), and find the .txt files
 -print0 :: end each name with a null byte
-xargs -0 :: split only at null bytes
+xargs -0 ls -l :: split only at null bytes, and run ls -l with the names
 @see
-Both text files, correctly. Without `-print0` and `-0`, `new list.txt` would become two names.
+Two files, and `new list.txt` is in one piece.
+
+**Try it yourself:** run it again without `-print0` and without the `-0`. Now `ls` complains that there's no `./new` and no `list.txt`.
 
 @step Look, then remove
-`-delete` removes what was found. So run it with `-print` first, and read the list. It's the same habit as `ls` before `rm`.
+`find` can also delete. You write `-delete` at the end, and everything that passed the tests is gone. There's no question, and no bin to get it back from.
+
+So make this your habit, without any exception:
+
+1. Write the command with `-print` at the end. It only shows the names.
+2. Read the list. Is there anything in it that you want to keep?
+3. Press the Up arrow, and replace `-print` with `-delete`.
+
+The order matters too. `find` works from left to right. If `-delete` comes before the tests, it deletes first and asks later.
 @run cd ~/work/find/party && touch "old one.tmp" b.tmp && find . -type f -name '*.tmp' -print; echo ---; find . -type f -name '*.tmp' -delete; ls
--print :: only show the paths
--delete :: remove them. It must come last, after all tests
+touch "old one.tmp" b.tmp :: make two files that we can throw away
+find . -type f -name '*.tmp' :: find files in this folder whose names end in .tmp
+-print :: only show them
+-delete :: remove them. It's always the last word
+ls :: what's left?
 @see
-The two `.tmp` files, then the folder without them. Another useful test is `-empty`: files with nothing in them.
+The two `.tmp` files. Below the dashes, the folder without them. The other three files are still there.
+
+Spaces in names are no problem here, because `find` deletes the files itself and no name has to travel through a pipe.
 
 @step Newer than another file, with a word in it
-What has changed since a certain moment, and which of those files mention something?
+"The last ten hours" isn't always exact enough. Sometimes you know one file that was made at just the right moment. Then you can ask: what's **newer than this file**? The test is called `-newer`.
+
+And you can put it together with what you learned two steps ago. First find the new files, and then look which of them have a certain word in them. `grep -l` prints only the names of such files.
+
+Here you build a small example: first a file called `start`, which marks the moment. A second later there are two new files, and one of them mentions a port.
 @run cd ~/work/find/party && touch start && sleep 1 && echo "port 80" > web.conf && echo "nothing" > notes.conf && find . -type f -newer start; echo ---; find . -type f -newer start -exec grep -l port {} +
--newer start :: changed later than the file start
-grep -l port {} + :: of the files found, print the names of those that have the word port in them
+touch start :: make the file that marks the moment
+sleep 1 :: wait one second, so that the next files are really newer
+find . -type f -newer start :: files that were changed after the file start
+-exec grep -l port {} + :: from those, show only the names of files that have port in them
 @see
-Two files, then only `./web.conf`.
+Two files, `web.conf` and `notes.conf`. Below the dashes only `./web.conf`.
+
+So you went from "all files" to "the new ones" to "the new one that mentions a port". That's how you narrow a search down. The last lab task is exactly this, in `/etc`.
 
 @step Choose what's printed
-`-printf` prints the facts you ask for. Then you can sort them.
+`find` prints paths. But you may want other facts too, such as the size, so that you can sort by it. With `-printf` you say what each line should look like. It's the same idea as `printf` in `awk`: a text with placeholders.
+
+- `%s` is the size in bytes
+- `%f` is the file's name without the folder
+- `%p` is the whole path
+
+And `-maxdepth 1` stops `find` from going deeper. It only looks at the folder itself.
 @run find /srv/class/logs -maxdepth 1 -type f -printf '%s %f\n' | sort -rn
--maxdepth 1 :: only this folder, and none below it
-%s %f :: the size in bytes, and the name without its folder. `%p` is the full path, and `%T@` the time of the last change as a number (larger is newer)
-\n :: a new line after each file
+find /srv/class/logs :: start here
+-maxdepth 1 :: only this folder, and not the ones inside it
+-type f :: only files
+-printf '%s %f\n' :: for each file, print its size, a space, its name, and then start a new line
+sort -rn :: in order by number, the largest first
 @see
-The three logs with their sizes, the largest first.
+The three logs, the largest at the top: `access.log` with more than 400,000 bytes.
+
+Here's a last placeholder for later. `%T@` is the time of the last change, written as one long number. A larger number is newer. So with `sort -n` you find the oldest or the newest file in a whole tree.
 
 @watch skTiK_6DdqU :: The find command :: Learn Linux TV :: 2:30-24:58
 Tests, and then actions, including fixing permissions on a whole tree.
@@ -107,7 +181,9 @@ find, fd, locate, and searching code.
 | `-empty` | are empty |
 | `-maxdepth 2` | aren't deeper than this (put it first) |
 
-Tests are joined with *and*. For *or*, use `-o` with brackets: `\( -name '*.jpg' -o -name '*.png' \)`. `!` turns a test around.
+You won't need all of these today. The first few are the ones you'll use every week. Some words in the table, such as the *group* of a file, come in module 7.
+
+If you give several tests, a file must pass **all** of them. If one **or** the other is enough, write `-o` between them, with brackets around: `\( -name '*.jpg' -o -name '*.png' \)`. The backslashes are there because brackets mean something to the shell too. And a `!` in front of a test turns it around: `! -name '*.log'` is every file that's not a log.
 
 ## Order matters
 find works from left to right and stops at the first test that fails. An action is also part of that line. So `find . -delete -name '*.tmp'` deletes **everything** first, and tests the names after that.
@@ -123,12 +199,12 @@ The rule: write the command with `-print`, read the list, and only then replace 
 
 `xargs -I{} mv {} {}.old` puts each name exactly where you want it.
 
-Note that plain `xargs` runs the command once even with no input. `xargs -r` doesn't. That matters for a command such as `ls` or `rm`, which act differently without arguments.
+One surprise: if nothing comes through the pipe, `xargs` still runs the command once, without any names. And `ls` without a name lists the folder you're in, which looks like a result. With `xargs -r` it does nothing in that case.
 
 ## Why names are dangerous
-A Linux file name may hold any character except `/` and the null byte. Spaces, quotes, even line breaks are allowed. A loop such as `for f in $(ls)` breaks on the first name with a space. That's not only ugly. Someone who can choose file names, such as a visitor who uploads a file, could make your cleanup script remove the wrong thing.
+A file name on Linux may hold any character except `/` and the null byte. Spaces, quotes and even line breaks are allowed. You'd never make such a name. But on many servers, **visitors** can upload files, and they choose the names. With a clever name, somebody could make your cleanup script remove the wrong file.
 
-So in scripts always: quotes around `"$file"`, and `-print0` with `-0`, or `-exec`.
+So whenever names go from one command to another, use `-print0` together with `xargs -0`, or use `-exec`.
 
 ## locate
 `locate name` answers at once, because it looks in a database that's built every night. So it doesn't know today's files, and may list files that are gone. It isn't installed on most servers. Use it on your own computer.
@@ -219,38 +295,64 @@ mode :: what the keys do right now. In Vim, letters are commands until you start
 normal mode :: Vim's resting state, for moving and changing
 insert mode :: the mode in which letters become text
 buffer :: the copy of the file in memory. It isn't on disk until you save
+editor :: a program for changing text files
 
 @step nano, in one minute
-Open a new file, type two lines, then press **Ctrl+O**, Enter to save, and **Ctrl+X** to leave.
+On your own computer you open a file with a double click. On a server there are no windows, and no mouse. You need an editor that works inside the terminal.
+
+The simplest is `nano`. You type, and the text appears, as you'd expect. The only new thing is how to save and leave, because there's no menu to click on. You use the **Ctrl** key: hold it down, and press a letter. On the screen that's written as `^O`, and it means Ctrl+O.
+
+Press Run. Type two lines of text. Then press **Ctrl+O** to save. It asks for the file's name, so press **Enter** to agree. Then press **Ctrl+X** to leave.
 @run mkdir -p ~/work/vim && nano ~/work/vim/first.txt
-nano FILE :: open this file in nano, a simple text editor
-Ctrl+O :: save (write out). Hold Ctrl and press O
-Ctrl+X :: leave
-Ctrl+W :: search
-Ctrl+K :: cut a line. Ctrl+U puts it back
+mkdir -p ~/work/vim :: make a folder for this lesson
+nano ~/work/vim/first.txt :: open this file in nano. It doesn't exist yet, so you start with an empty page
+Ctrl+O :: save. The letter O is for write Out
+Ctrl+X :: leave (eXit)
+Ctrl+W :: search for a word (Where is it?)
+Ctrl+K :: cut out a whole line. Ctrl+U puts it back
 @flags screen
 @see
-An empty editor with help at the bottom. `^O` on the screen means Ctrl+O.
+An empty page, with a short list of keys at the bottom. After Ctrl+X you're back at your prompt.
+
+Is your text in the file? Look with `cat ~/work/vim/first.txt`. If you leave without saving, nano asks you first: press **Y** to save, or **N** to throw it away.
 
 @step Vim: in and out
-Do this first, so you're never stuck. Open a file, then type `:q!` and Enter.
+The other editor is **Vim**. It has been around since 1991, and its parent `vi` since the 1970s. You'll find one of them on nearly every server in the world, even when nano isn't there.
+
+It's famous for one joke: people open it, and can't get out again. So you'll learn that first.
+
+Here's why it's odd. When Vim opens, the letters on your keyboard **don't write text**. They're commands. This is called **normal mode**. So if you just start typing, strange things happen.
+
+To leave, type a colon, `:`. Your cursor jumps to the bottom line. There you type `q!` and press Enter. `q` is quit, and the `!` means "really, and throw away my changes".
 @run cp /srv/class/text/unix.txt ~/work/vim/ && vim ~/work/vim/unix.txt
-vim FILE :: open this file in Vim, the editor you'll find on every server
-:q! :: quit, and throw changes away
-Esc :: go back to normal mode. When in doubt, press it twice
+cp /srv/class/text/unix.txt ~/work/vim/ :: make a copy, so that you can't break anything
+vim ~/work/vim/unix.txt :: open the copy in Vim
+Esc :: go back to normal mode, wherever you are. If you're lost, press it twice
+:q! :: quit, and throw away what you changed
 @flags screen
 @see
-The text in Vim. After `:q!` you're back at the prompt. Now you know more than most people who ever opened it.
+The text fills the screen. After `:q!` and Enter you're back at the prompt.
+
+Do it three times in a row, until your fingers know it: open, `:q!`, Enter. From now on you can never be trapped. If anything goes wrong in the next steps, press Esc twice, type `:q!`, and start the step again.
 
 @step Vim: change something
-Open it again. Press `i`, type a word, press **Esc**. Then type `:wq` and Enter.
+Now you'll write something. For that you have to leave normal mode, and go to **insert mode**. There, letters are text, as in any other editor.
+
+You get there with the key `i`, for *insert*. You get back with **Esc**. At the bottom left you can see where you are: in insert mode it says `-- INSERT --`.
+
+So every change in Vim goes like this: press `i`, type, press **Esc**. Then save and leave with `:wq`. That's `w` for write, and `q` for quit.
+
+Press Run. Press `i`, type a word and a space, press **Esc**. Then type `:wq` and press Enter.
 @run vim ~/work/vim/unix.txt
-i :: insert text here
-Esc :: stop inserting
+vim ~/work/vim/unix.txt :: open your copy again
+i :: start inserting, right where the cursor is
+Esc :: stop inserting. Letters are commands again
 :wq :: save and quit
 @flags screen
 @see
-Your word is in the file now. Look with `head -1 ~/work/vim/unix.txt`.
+Your word is at the start of the text. Check it from the shell, with `head -1 ~/work/vim/unix.txt`.
+
+That's already enough to edit any file on any server. Everything after this only makes you faster.
 @ask You typed `:wq` and those letters appeared in your text. What happened?
 * You were still in insert mode. Press Esc first
 - Vim is broken
@@ -258,40 +360,80 @@ Your word is in the file now. Look with `head -1 ~/work/vim/unix.txt`.
 = Letters are text in insert mode. Esc makes them commands again.
 
 @step Learn with the tutor
-Vim has its own teacher. Do lesson 1 now, and one more lesson a day this week.
+Nobody learns an editor by reading about it. Your fingers have to learn it. The people who made Vim knew that, so they built in a teacher. It's a long text that you open **in** Vim. Each part explains a key, and has some lines with mistakes that you repair right there.
+
+Press Run, and do lesson 1. It takes about ten minutes. Then do one more lesson on each of the next days. It sounds slow, but it's the best way.
+
+It works on a copy of the text, so you can't damage anything.
 @run vimtutor
-vimtutor :: opens a practice text that explains itself
+vimtutor :: open the practice text in Vim
+j and k :: move down and up. The arrow keys work too
+:q! :: leave, whenever you've had enough
 @flags screen
 @see
-A text that says *Welcome to the VIM Tutor*. Leave with `:q!` whenever you like.
+A page that begins with *Welcome to the VIM Tutor*. Read it from the top, and do what it says.
+
+When you've finished lesson 1, leave with `:q!`. Next time it starts from the beginning again, so remember which lesson you were in.
 
 @step Vim: words
-First make a small file to practise on. Open it, and stay in normal mode. Move with the arrow keys. Put the cursor on `blue`, type `cw`, type `green`, press **Esc**. Then put it between the quotes, type `ci"`, type a new title, and press **Esc**. Save with `:wq`.
+Now you'll see why people like Vim. To change a word in another editor, you go to its start, delete letter by letter, and type the new one. In Vim you say "change word": `cw`. It removes the word, and puts you in insert mode at the same time.
+
+`ci"` is even nicer. It means "change inside the quotes". It doesn't matter where exactly you are between them.
+
+These keys work in normal mode. First make a small file to practise on. Then:
+
+1. Move to the **b** of `blue` with the arrow keys. Type `cw`, then `green`, and press **Esc**.
+2. Move into the text between the quotes. Type `ci"`, then a new title, and press **Esc**.
+3. Save and leave with `:wq`.
 @run printf 'color = blue\ntitle = "old title"\nDELETE ME\nME TOO\nlast = 1\n' > ~/work/vim/practice.txt; vim ~/work/vim/practice.txt
-cw :: change this word, from the cursor to its end
-ci" :: change everything inside the quotes
-u :: undo. Press it in normal mode, as often as you need
+printf '...' > ~/work/vim/practice.txt :: make a practice file with five lines
+vim ~/work/vim/practice.txt :: open it
+cw :: change word: removes it from the cursor to its end, and starts inserting
+ci" :: change inside the quotes: the same, for everything between them
+u :: undo the last change. It works as often as you like, in normal mode
 @flags screen
 @see
-Line 1 says `green`, and line 2 has your title. Look with `cat ~/work/vim/practice.txt`.
+Look at the result with `cat ~/work/vim/practice.txt`. Line 1 says `color = green`, and line 2 has your new title between the quotes.
+
+Did something go wrong? Press **Esc**, and then `u` until it looks right again. Or run the step once more. It makes a fresh file each time.
 
 @step Vim: whole lines
-Open it again. Go to `DELETE ME` and type `2dd`. Two lines are gone. Go to the last line, type `yy` and then `p`, and there are two of them. Save with `:wq`.
+Settings files are made of lines. So the keys for whole lines are the ones you'll use most.
+
+`dd` deletes the line you're on. Put a number in front, and it does that many: `2dd` deletes two lines. `yy` copies a line. (The y is for *yank*, an old word for pull.) And `p` **p**uts the copy below the line you're on.
+
+Open the same file again. Then:
+
+1. Move to the line `DELETE ME`, and type `2dd`. Two lines are gone.
+2. Move to the last line. Type `yy`, and then `p`. Now it's there twice.
+3. Save and leave with `:wq`.
 @run vim ~/work/vim/practice.txt
-dd :: delete this line. 2dd deletes two
+vim ~/work/vim/practice.txt :: open the practice file again
+dd :: delete this line
+2dd :: delete this line and the next one
 yy :: copy this line
-p :: put it below the cursor
+p :: put the copy below
 @flags screen
 @see
-Four lines: `color`, `title`, and `last = 1` twice.
+Check it with `cat ~/work/vim/practice.txt`. There are four lines: `color`, `title`, and `last = 1` twice.
+
+In the lab you'll repair a settings file with just these keys: `cw`, `ci"`, `2dd`, `yy` and `p`. So if you're not sure about them yet, run the last two steps once more.
 
 @step Edit a file that belongs to root
-`sudoedit` gives you a copy to edit, and puts it back as root when you've saved it.
+Most settings of a server belong to root. With your own rights you can open them, but not save them.
+
+You could write `sudo nano`. But then the whole editor runs as root. If you press a wrong key, it can save over any file on the system. There's a safer way: `sudoedit`. It gives you a **copy** of the file, and opens it in an editor that runs as **you**. When you save and leave, it puts the copy back in its place as root.
+
+Press Run. Add a line, press **Ctrl+O** and Enter to save, and then **Ctrl+X** to leave.
 @run echo "a note" | sudo tee /etc/campus-note > /dev/null; sudoedit /etc/campus-note
-sudoedit FILE :: edit a system file safely
+echo "a note" | sudo tee /etc/campus-note :: make a file that belongs to root. You know this from the streams lesson
+> /dev/null :: and don't show what tee prints
+sudoedit /etc/campus-note :: edit it in the safe way
 @flags screen
 @see
-nano opens. Add a line, press **Ctrl+O** and Enter to save, and **Ctrl+X** to leave. Then `cat /etc/campus-note` shows your line.
+nano opens, because on this server it's set as your editor. Your change is only put in place when you leave.
+
+Look with `cat /etc/campus-note`: there's your line. You'll do the same in the lab, with a real system file.
 
 @watch ggSyF1SVFr4 :: Vim basics in 8 minutes :: tutoriaLinux
 Everything you need to survive.
@@ -308,9 +450,9 @@ If you prefer nano, learn it properly.
 ## Which one should you learn?
 Use nano whenever you like. It's a fine tool. But learn enough Vim to edit a file and leave, for three reasons:
 
-- Small systems and rescue disks often have only `vi`.
-- Some commands drop you into it: `git commit`, `crontab -e` and `visudo` open the editor in the variable `EDITOR`. If it isn't set, that's often vi.
-- Its keys work in `less`, in `man`, in many websites, and in VS Code with a plugin.
+- Small systems often have only `vi`.
+- Some commands open an editor for you, and you didn't ask for it. You'll meet a few later in this course. If nothing else is set, it's often `vi`. Then you have to know how to get out.
+- Many of its keys work in other places too. In `less` and in `man`, for example, `/` searches and `G` goes to the end.
 
 ## Modes, and why
 Most of the time in a file you're reading, moving and changing small things. You're not writing new text. So Vim gives the whole keyboard to that, and makes *inserting* a special mode.
@@ -346,12 +488,12 @@ A command is a verb with an object. `d` is delete, `c` is change (delete and sta
 You don't learn 100 commands. You learn a few verbs and a few movements, and combine them.
 
 ## Editing settings safely
-1. Copy the file first: `sudo cp -a file file.bak`.
-2. Edit it with `sudoedit file`. That opens a copy as **you**, and only the saving is done as root. An editor that runs as root can do anything, and it could even start a root shell.
-3. Test, if the program can test its settings.
-4. Reload the service, and look whether it still runs.
+1. Copy the file first: `sudo cp -a file file.bak`. Then you can always go back.
+2. Edit it with `sudoedit file`.
+3. If the program can test its settings, do that.
+4. Start the program again, or tell it to read its settings again. Then look whether it still runs. You'll learn how in module 10.
 
-If Vim says *swap file found*, someone has the file open, or an earlier session broke off. Read the message, and don't just press Enter.
+If Vim greets you with *swap file found*, then somebody else has the same file open right now, or an earlier Vim was cut off before it could finish. Read the message, and don't just press Enter. If you're not sure, press `q` to quit and ask your team.
 
 @lab
 @setup

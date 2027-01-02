@@ -19,58 +19,100 @@ dependency :: another package that this one needs
 upgrade :: replace installed packages by newer versions
 
 @step Get the newest list
-apt keeps a local copy of the lists. Refresh it first.
+On your own computer you get a program from a website or an app store. On a Linux server there's something better: the **package manager**. You say the name of a program, and it fetches it, installs it, and also brings everything else that the program needs.
+
+A program that's packed for this is called a **package**. The packages are kept on big servers, the **repositories**. On Debian and Ubuntu, the package manager is called **apt**.
+
+apt doesn't ask the repository each time. It keeps a **list** of all packages on your own server. This list gets old, so the first step is always: fetch the newest one. That's `update`. It installs nothing. It only brings you the new list.
 @run sudo apt-get update 2>&1 | tail -3
-apt-get update :: fetch the lists of what's available. Installs nothing
+sudo :: installing things is root's job
+apt-get update :: fetch the newest lists of packages
+2>&1 | tail -3 :: take the messages too, and only show the last three lines
 @flags wait=60
 @see
-*Reading package lists... Done*. In scripts use `apt-get`. When you type by hand, `apt` is nicer.
+`Reading package lists...` at the end, and no line that starts with `E:` (for error).
+
+You'll see both `apt` and `apt-get`. They do the same. `apt` looks nicer, and it's for people who type. `apt-get` never changes the way it prints, so it's for scripts.
 
 @step Look before you install
-What is it, how big, and what would come along?
+Before you put something on a server, you want to know: what is it, and what else comes with it? Many programs need others to work. Those are called **dependencies**. You ask for one small program, and sometimes you get fifty packages.
+
+As an example you'll install `cowsay`. It's a joke, a cow that says something. That makes it perfect for practice.
+
+`apt-cache show` prints the details of a package. And `install` has an option `-s`, for *simulate*: it tells you what **would** happen, and does nothing.
 @run apt-cache show cowsay | grep -e ^Package -e ^Version -e ^Depends -e ^Description-en; apt-get install -s cowsay | grep ^Inst
-apt-cache show :: details of a package
-apt-get install -s :: simulate: say what would happen, and do nothing
+apt-cache show cowsay :: everything that's known about this package
+grep -e ^Package -e ^Version ... :: only the lines that start with one of these words
+apt-get install -s cowsay :: pretend to install it (simulate)
+grep ^Inst :: only the lines about packages that would be installed
 @see
-The details, then the packages that would be installed. That's another dry run for your collection.
+First the name, the version, and what it depends on. Then one line for each package that would come along. cowsay is written in a language called Perl, so Perl comes too, if it isn't there yet.
+
+Did you notice that `install -s` needed no `sudo`? It doesn't change anything.
 
 @step Install, and see what you got
-Install it, and list its files.
+Now install it. Normally `apt-get` asks "Do you want to continue?", and you type `y`. In a script nobody is there to answer, so `-y` says yes in advance.
+
+You'll see a long word in front of some commands in scripts: `DEBIAN_FRONTEND=noninteractive`. It's a setting for just this command, as you learned in module 6. It means "never ask me anything".
+
+After that you look at what was put on your server. `dpkg` is apt's helper, which does the real unpacking. With `-L` it **l**ists all the files of a package.
 @run sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq cowsay >/dev/null 2>&1; dpkg -L cowsay | head -8; /usr/games/cowsay "installed"
-apt-get install cowsay :: install this package
--y :: say yes to the question
--qq :: print as little as possible
-DEBIAN_FRONTEND=noninteractive :: ask me nothing. For scripts
-dpkg -L :: which files belong to this package?
+sudo DEBIAN_FRONTEND=noninteractive :: as root, and without any questions
+apt-get install -y cowsay :: install it, and say yes to everything
+-qq >/dev/null 2>&1 :: as quietly as possible, and throw away what's still printed
+dpkg -L cowsay | head -8 :: which files does this package have? Only the first 8
+/usr/games/cowsay "installed" :: run the new program, with its full path
 @flags wait=90
 @see
-A list of files, and a cow. `/usr/games` isn't in your PATH, so you used the full path.
+Some paths, such as `/usr/games/cowsay`, and then a cow that says *installed*.
+
+Why the full path? Because the folder `/usr/games` isn't in your `PATH`. So the shell wouldn't find it by its name alone. You know that from module 6, and now you've met it in real life.
 
 @step Has anyone changed it?
-The package remembers the checksum of each file. Change one, and ask.
+The package manager remembers every file it installed, and its checksum. So it can answer an important question: "are these files still the way they came?" If somebody breaks into a server, they often change a program. And sometimes a colleague changed something by hand, and forgot to tell you.
+
+`dpkg -V` checks that (*verify*). To see it work, first change a file yourself: add a line to the cow.
 @run echo '# changed' | sudo tee -a /usr/games/cowsay > /dev/null; dpkg -V cowsay
-dpkg -V :: compare the files on the disk with what the package brought. No output means that all is as it was
+echo '# changed' | sudo tee -a /usr/games/cowsay :: add a line to the program's file, as root
+> /dev/null :: and don't show what tee prints
+dpkg -V cowsay :: compare the files with what the package brought
 @flags fails
 @see
-A line such as `??5?????? /usr/games/cowsay`. The `5` says that the contents differ. (It's named after MD5, a kind of checksum.)
+`??5?????? /usr/games/cowsay`. At the end is the file. In front there are nine places, one for each check. A `5` means that the contents are different. (It's called that after MD5, a kind of checksum.) A `?` means "I couldn't check this", and that's fine.
+
+If nothing has been changed, `dpkg -V` prints nothing at all. In the lab, somebody has changed a file, and you find out which one.
 
 @step Keep a version
-Sometimes a program must not be upgraded yet, because something else needs exactly this version. Put it on hold.
+Upgrades are good, because they repair mistakes. But now and then a program must **not** be upgraded. Maybe your shop only works with exactly this version of the database, and nobody has tested the next one yet.
+
+Then you put the package **on hold**. From now on, an upgrade of the whole system leaves it alone, until you take the hold away.
+
+You'll do it with `less`, which you know well, and then undo it right away.
 @run sudo apt-mark hold less; apt-mark showhold; sudo apt-mark unhold less
-apt-mark hold :: don't upgrade this package
-apt-mark showhold :: which ones are on hold?
-apt-mark unhold :: allow it again
+sudo apt-mark hold less :: don't upgrade the package less any more
+apt-mark showhold :: which packages are on hold?
+sudo apt-mark unhold less :: allow it again
 @see
-`less set on hold.`, the list with `less` in it, and then the hold is gone.
+`less set on hold.`, then the list, which has `less` in it, and then `Canceled hold on less.`
+
+Don't forget about a hold. A program that's never upgraded also never gets its security repairs. When you take over a server, `apt-mark showhold` is a good thing to look at.
 
 @step Remove it
-`remove` leaves the settings, `purge` takes them too.
+There are two ways to remove a package. `remove` takes away the program, but leaves its settings, in case you want it back. `purge` takes the settings too.
+
+And what about the other packages that came along with it? They're still there. `autoremove` removes those that nobody needs any more.
+
+Read the list that `autoremove` shows before you say yes, at least on a real server. Here `-y` says yes right away, because nothing can go wrong.
 @run sudo apt-get purge -y -qq cowsay >/dev/null 2>&1; sudo apt-get autoremove -y -qq >/dev/null 2>&1; dpkg -l cowsay 2>&1 | tail -1
-purge :: remove, with its settings
-autoremove :: remove packages that only came along, and that nobody needs now
+sudo apt-get purge -y -qq cowsay :: remove it, and its settings
+sudo apt-get autoremove -y -qq :: remove what only came along with it
+dpkg -l cowsay :: is this package still known here?
+2>&1 | tail -1 :: take the error message too, and only show the last line
 @flags wait=60 fails
 @see
-*no packages found*. Read the list that `autoremove` shows before you agree to it on a real server.
+`no packages found matching cowsay`. That's an error message, and this time it's what you want.
+
+So you've done the whole life of a package: fetch the list, look, install, check, and remove. In the lab you'll do it with another one.
 @ask What's the difference between `apt update` and `apt upgrade`?
 * update refreshes the lists, upgrade installs newer versions
 - They're the same
@@ -86,19 +128,19 @@ How options and arguments work for tools such as apt.
 
 @read
 ## What a package manager does for you
-Before package managers, you downloaded the source code, compiled it, and hunted for the missing pieces yourself. A package manager keeps a database of everything it installed. So it can upgrade, check and remove cleanly.
+Before there were package managers, people had to fetch each program by hand, build it, and hunt for all the missing pieces themselves. Removing it again was even harder, because nobody knew which files belonged to it. A package manager writes down everything it installs. So it can upgrade, check and remove it cleanly.
 
 Two tools share the work on Debian and Ubuntu:
 
 - **dpkg** installs one `.deb` file, and keeps the database.
 - **apt** finds packages in repositories, works out what else is needed, and calls dpkg.
 
-On Red Hat, Fedora and friends they're called **rpm** and **dnf**. On Alpine, which you'll meet inside containers, **apk**. The ideas are the same.
+Other Linux systems have their own. On Red Hat and Fedora they're called **rpm** and **dnf**. On Alpine, a tiny Linux that you'll meet later, it's **apk**. The names of the commands differ a bit, and the ideas are the same.
 
 ## Why can you trust it?
-Every repository signs its list with a private key. Your system has the public key. The list holds a checksum for each package. So apt can prove that a package is exactly what the maker published, even when it came over an insecure line.
+Each repository **signs** its list. In module 3 you read what that is: a code that only one person can make, and that everybody can check. And the list holds a checksum for each package. So apt can prove that a package is exactly what its makers published, and that nobody changed it on the way.
 
-That's a big difference to `curl https://some.site/install.sh | sudo bash`. There, you run whatever that server sends you today, as root. If you must, download it first, read it, then run it.
+On websites you'll often find another way to install something: `curl https://some.site/install.sh | sudo bash`. `curl` fetches a file from the web, and here it goes straight into a shell that runs as root. So you run whatever that website sends you today, without having seen it. If you have to, fetch the file first, read it, and then run it.
 
 Adding a repository means trusting its owner with **root on your machine**, because packages run scripts as root when they're installed. Add few.
 
@@ -120,7 +162,7 @@ Adding a repository means trusting its owner with **root on your machine**, beca
 ## Upgrades on servers
 Security fixes should arrive quickly. Debian and Ubuntu can install them by themselves with `unattended-upgrades`. For everything else: read what will change, try it on a test machine, and then upgrade in groups, not all servers at once.
 
-After an upgrade, running programs still use the **old** library in memory, until they're restarted. (You know why: the old file was removed, but it's still open.) `needrestart` lists them. A new kernel only counts after a restart of the machine.
+After an upgrade, a program that's already running doesn't change. It was read into memory when it started, and it stays like that until you restart it. So after a security repair, the old and broken version may still be running. `needrestart` lists such programs. A new kernel only counts after a restart of the whole machine.
 
 If your settings file changed and the new package also brings a new one, dpkg asks you. Keep yours, compare the two, and move over what's new.
 
@@ -346,28 +388,46 @@ service :: a program that runs in the background
 enable :: start it at each boot
 reload :: read the settings again without stopping
 drop-in :: a small file with your changes, next to the original
+unit file :: the text file that describes a service
+boot :: the server starting up after it was switched on
 
 @step Read a status
-Take the ssh service. Every line tells you something.
+You've met the word **service**: a program that runs all the time in the background, such as a web server. Somebody has to start it when the server is switched on, and start it again if it crashes. That somebody is **systemd**. It's process number 1, which you saw in module 8, and it's the manager of everything that runs here.
+
+You talk to it with `systemctl`. The most important question is: "how is this service doing?" Take `ssh`, the service that lets people log in from far away.
 @run systemctl status ssh --no-pager | head -14
 systemctl status ssh :: how is the service ssh doing?
---no-pager :: print it, and don't open it in less
-Loaded :: which file describes it, and whether it's enabled
-Active :: is it running, and since when
-Main PID :: its number
-the last lines :: its newest log entries
+--no-pager :: just print it, and don't open it in less
+| head -14 :: only the first 14 lines
 @see
-`active (running)`, green on your screen. The file is `/usr/lib/systemd/system/ssh.service`.
+A lot of text. These are the lines that matter:
+
+- `Loaded:` the file that describes the service. After it comes `enabled`, which means that it's started when the server starts
+- `Active:` the heart of it. `active (running)` is good. `failed` is bad. And you see since when
+- `Main PID:` its process number, as in module 8
+- Below that is how much memory it uses, and at the very end the last lines of its log
+
+Whenever somebody says "the service doesn't work", this is the first command you type.
 
 @step Now, and at each boot
-Two different switches. See both.
+Here are two things that beginners mix up. They're two different switches:
+
+- Is it running **now**? That's `active`. You change it with `start` and `stop`.
+- Will it start by itself when the server **boots**, so when it's switched on? That's `enabled`. You change it with `enable` and `disable`.
+
+Each one can be on or off without the other. A classic mistake: somebody starts a service by hand, and all is well. Three months later the server is restarted, and the service isn't there. It was active, but not enabled.
+
+You'll use `cron`, which runs commands at set times. Stop it, and watch which of the two switches changes.
 @run systemctl is-active cron; systemctl is-enabled cron; sudo systemctl stop cron; systemctl is-active cron; systemctl is-enabled cron; sudo systemctl start cron
-is-active :: is it running now?
-stop, start :: end it, and start it again. This needs sudo
-is-enabled :: will it start at the next boot?
+systemctl is-active cron :: is it running now?
+systemctl is-enabled cron :: will it start at the next boot?
+sudo systemctl stop cron :: stop it now
+sudo systemctl start cron :: start it again
 @flags fails
 @see
-`active`, `enabled`, then `inactive` and still `enabled`. Stopping doesn't change what happens at the next boot.
+`active` and `enabled`. After the stop: `inactive`, but still `enabled`. So it would be back after the next restart.
+
+Looking is allowed for everybody. For changing something you need `sudo`.
 @ask You want a service to run now and after each restart. Which command?
 * systemctl enable --now shop
 - systemctl start shop
@@ -375,48 +435,83 @@ is-enabled :: will it start at the next boot?
 = --now does both at once.
 
 @step Both at once
-`enable` only counts from the next boot. `--now` also does it right away.
+Nearly always you want both: run it now, and also after each restart. You could type two commands. But there's an option, `--now`, that does it in one.
+
+- `enable --now` switches both on
+- `disable --now` switches both off
+
+Get used to writing `enable --now` whenever you set up a service. Then the classic mistake can't happen to you.
 @run sudo systemctl disable --now cron 2>/dev/null; systemctl is-active cron; systemctl is-enabled cron; sudo systemctl enable --now cron 2>/dev/null; systemctl is-active cron; systemctl is-enabled cron
-systemctl disable --now :: don't start it at boot any more, and stop it now
-systemctl enable --now :: start it at each boot, and also now
+sudo systemctl disable --now cron :: don't start it at boot any more, and stop it now
+systemctl is-active cron; systemctl is-enabled cron :: look at both switches
+sudo systemctl enable --now cron :: start it at each boot, and also right now
+2>/dev/null :: hide the messages about what it changes
 @flags fails
 @see
-`inactive`, `disabled`, and then `active`, `enabled`.
+`inactive` and `disabled`, and then `active` and `enabled`. This time both of them changed. With `stop` in the last step, it was only the first.
 
 @step Read the recipe
-`cat` shows the unit, with all its changes.
+How does systemd know **how** to start a program? Each service has a small text file that describes it. It's called a **unit file**. It's like a recipe, and you'll write your own in the next lesson.
+
+`systemctl cat` shows it. You don't have to know where the file is.
+
+It has three parts, each with a heading in square brackets. Below the heading there are lines with a name, an equals sign, and a value.
 @run systemctl cat cron
 systemctl cat cron :: print the file that describes the service cron
-[Unit] :: what it is, and what it comes after
-[Service] :: how to run it
-[Install] :: which target wants it when it's enabled
 @see
-About ten lines, with `ExecStart=` in the middle: the command that's run.
+The first line shows where the file is. Then come the three parts:
+
+- `[Unit]` says what it is, and what has to be started before it
+- `[Service]` says how to run it. Look for `ExecStart=`. That's the command that's really run. And `Restart=on-failure` means: if it crashes, start it again
+- `[Install]` says when it should be started, if it's enabled
+
+You don't have to understand every line. Most unit files you'll ever see have only about ten.
 
 @step Change it, the right way
-Put your change in a drop-in. The original stays as the package made it.
+You want to change one setting of a service. The file is in `/usr/lib/systemd/system`. Could you just edit it there? You could, but that file belongs to the **package**. With the next upgrade, it's replaced, and your change is gone.
+
+The right way is to leave the original alone, and put your change into a small file of its own, next to it. That's called a **drop-in**. It goes into a folder in `/etc/systemd/system` that's named after the service, with `.d` at the end. systemd reads both, and yours wins.
+
+As an example, change `Nice`. That's how polite a process is: a higher number means that it lets others go first.
+
+Afterwards you have to tell systemd to read its files again, and then restart the service. If you forget one of the two, nothing changes.
 @run sudo mkdir -p /etc/systemd/system/cron.service.d && printf '[Service]\nNice=5\n' | sudo tee /etc/systemd/system/cron.service.d/nice.conf >/dev/null && sudo systemctl daemon-reload && sudo systemctl restart cron && systemctl show cron -p Nice; systemctl cat cron | tail -4
-cron.service.d/ :: the folder for changes to this unit
-sudo tee FILE :: write the lines from the pipe into this file, as root
-daemon-reload :: tell systemd to read the files again
-restart :: stop and start the service, so it gets the new settings
-show cron -p Nice :: print one setting that counts now
+sudo mkdir -p /etc/systemd/system/cron.service.d :: the folder for changes to this service
+printf '[Service]\nNice=5\n' | sudo tee .../nice.conf :: write two lines into a file in there: the heading, and the setting
+sudo systemctl daemon-reload :: tell systemd to read its files again
+sudo systemctl restart cron :: stop the service and start it, so that it gets the new setting
+systemctl show cron -p Nice :: which value counts now?
+systemctl cat cron | tail -4 :: the end of the recipe, with your change
 @see
-`Nice=5`, and your file at the end of the recipe. `sudo systemctl edit cron` does the same in an editor.
+`Nice=5`. And at the end of the recipe there's now your own file, with its path above it. So everybody can see what was changed, and where.
+
+There's also `sudo systemctl edit cron`, which opens an editor and puts the file into the right place for you.
 
 @step Read a failure
-Make a service with a mistake on purpose, start it, and find out what's wrong.
+Services fail. What matters is that you can find out **why** within a minute. So make one that can't work, on purpose. Its file says that it should run a program that doesn't exist.
+
+Then use the two commands that are always your first step:
+
+1. `systemctl status NAME`: what does systemd say about it?
+2. `journalctl -u NAME`: what's in its log? (`-u` is for *unit*.)
 @run
 printf '[Unit]\nDescription=A broken one\n[Service]\nExecStart=/usr/bin/no-such-program\n' | sudo tee /etc/systemd/system/broken.service > /dev/null
 sudo systemctl daemon-reload; sudo systemctl start broken; sleep 0.5
 systemctl status broken --no-pager; sudo journalctl -u broken -n 5 --no-pager
 ---
-/etc/systemd/system/broken.service :: a new service called broken. Its file is a **unit**
-ExecStart= :: the program it should run. This one doesn't exist
-journalctl -u broken -n 5 :: the last 5 log lines of this service
+printf '...' | sudo tee /etc/systemd/system/broken.service :: write a unit file for a new service called broken
+ExecStart=/usr/bin/no-such-program :: the program it should run. There's no such program
+sudo systemctl daemon-reload :: let systemd read the new file
+sudo systemctl start broken; sleep 0.5 :: start it, and wait half a second
+systemctl status broken :: how is it doing?
+sudo journalctl -u broken -n 5 :: the last 5 lines of its log
 @flags fails
 @see
-`Active: failed` and `status=203/EXEC`: the program wasn't found. The log says so in words: *No such file or directory*. These two commands are always the first step when a service doesn't run.
+`Active: failed` in the status. Next to it there's `status=203/EXEC`. The number 203 is systemd's own way of saying "I couldn't start that program".
+
+The log says it in words: `Unable to locate executable '/usr/bin/no-such-program'`.
+
+Now look back at the `start` command. It printed **nothing**, as if all were well. That's why you should always look at the status after you've started something.
 
 @watch 5JVBpXiYMKo :: systemd: using the systemctl command :: Learn Linux TV :: 2:24-26:31
 Installing, starting, enabling, reading unit files. Calm and complete.
@@ -427,7 +522,7 @@ Installing, starting, enabling, reading unit files. Calm and complete.
 ## Why something like systemd?
 You could start a web server by typing its name. Then who starts it after a restart? Who starts it again after a crash at night? Who keeps its messages, and limits its memory? Those are the jobs of an **init system**. On nearly all large distributions that's systemd.
 
-It works with **units**. The end of the name tells the kind: `.service`, `.timer`, `.mount`, `.socket`, `.target`.
+Everything that systemd looks after is called a **unit**. The end of the name tells you the kind. `.service` is a program. `.timer` starts something at set times, and you'll make one in the last lesson of this module. `.target` is a name for a whole group, such as `multi-user.target`: "everything that a normal server needs".
 
 ## Where unit files live
 | Folder | Who writes there |
@@ -436,9 +531,9 @@ It works with **units**. The end of the name tells the kind: `.service`, `.timer
 | `/etc/systemd/system` | you. Wins over the first |
 | `/run/systemd/system` | created while running. Gone after a restart |
 
-A drop-in, `/etc/systemd/system/NAME.service.d/anything.conf`, changes only some lines. To replace a list such as `ExecStart=`, first empty it with a line `ExecStart=`, and then set it.
+A drop-in, `/etc/systemd/system/NAME.service.d/anything.conf`, changes only some lines. One case is odd. To replace the command in `ExecStart=`, you need two lines: first an empty `ExecStart=`, which throws away the old one, and then the new one.
 
-After each change of a file: `sudo systemctl daemon-reload`. And then restart the service, since it doesn't notice by itself.
+After each change of a file: `sudo systemctl daemon-reload`. Then restart the service, because it doesn't notice by itself.
 
 ## The verbs
 | Command | Does |
@@ -451,7 +546,7 @@ After each change of a file: `sudo systemctl daemon-reload`. And then restart th
 | `status`, `cat`, `show` | look |
 | `list-units --type=service` | everything that's running |
 
-Prefer `reload` to `restart` if the service can do it: nobody's connection is cut. And test the settings first: `nginx -t && sudo systemctl reload nginx`.
+If a service can do it, use `reload` and not `restart`. Then it never stops, and no visitor is thrown out. And test the settings first, if the program has a command for that. For the web server nginx it's `nginx -t && sudo systemctl reload nginx`: only if the test is fine, reload.
 
 ## Reading a failure
 ```
@@ -459,7 +554,7 @@ Active: failed (Result: exit-code) since ...
 Process: 812 ExecStart=/usr/bin/shop (code=exited, status=203/EXEC)
 ```
 
-`status=` helps a lot. Below 200, it's the program's own exit code. These come from systemd:
+`status=` helps a lot. If the number is below 200, it's the exit code of the program itself. Then look into its log. These come from systemd:
 
 | Status | Meaning |
 | --- | --- |
@@ -554,9 +649,14 @@ unit file :: the text file that describes a service
 Type :: how systemd knows that the service has started
 Restart :: what to do when it ends
 sandboxing :: limits on what a program can see and touch
+port :: a number that says which program on a machine you want to talk to
 
 @step A program to run
-A tiny web server in Python that says hello.
+Until now you've looked at services that somebody else made. Now you'll make your own. In your job you'll do that often: the developers write a program, and you make sure that it runs, day and night.
+
+First you need a program. This is a tiny web server, written in Python. You don't have to understand the code. It does two things: when somebody asks it for a page, it says hi. And when somebody asks for the page `/crash`, it falls over on purpose. You'll need that in a moment.
+
+Programs that don't come from a package are usually put in `/opt`.
 @run
 sudo mkdir -p /opt/hi && sudo tee /opt/hi/app.py >/dev/null <<'X'
 import http.server, os
@@ -568,12 +668,27 @@ http.server.HTTPServer(("127.0.0.1", 8900), H).serve_forever()
 X
 echo written
 ---
-/opt/hi/app.py :: answers on port 8900, and crashes when you ask for /crash
+sudo mkdir -p /opt/hi :: a folder for the program
+sudo tee /opt/hi/app.py >/dev/null <<'X' :: write all the lines up to the X into this file, as root
+"/crash": os._exit(1) :: if somebody asks for /crash, end at once with the code 1
+os.getenv('NAME', 'nobody') :: read the variable NAME from the environment, or say nobody
+("127.0.0.1", 8900) :: listen on this machine only, at the port 8900
 @see
-`written`. It's not running yet.
+`written`. So far it's only a file, and nothing is running.
 
-@step The unit
-Each line answers one question. The first line makes a user for the program.
+A **port** is a number that belongs to one program. Many programs on a server talk to others, and the number says which one you mean, like a room number in a hotel. This one has 8900.
+
+@step Write the unit file
+Now the recipe. You've read one in the last lesson, and here you write one. Each line answers a question that systemd has:
+
+- What's this? `Description=`
+- Who should run it? `User=`. Never root, if you can avoid it. So you first make a user for it, as in module 7
+- Which settings does it need? `Environment=`
+- What's the command? `ExecStart=`, always with the **full path**
+- What if it crashes? `Restart=` and `RestartSec=`
+- When should it start? `WantedBy=multi-user.target` means: whenever the server boots normally
+
+Then you switch it on, and try it. `curl` asks a web server for a page, like a browser, and prints the answer.
 @run
 id hi >/dev/null 2>&1 || sudo useradd -r -s /usr/sbin/nologin hi
 sudo tee /etc/systemd/system/hi.service >/dev/null <<'X'
@@ -593,22 +708,38 @@ WantedBy=multi-user.target
 X
 sudo systemctl daemon-reload && sudo systemctl enable --now hi 2>/dev/null; sleep 1; curl -s localhost:8900
 ---
-[Unit], [Service], [Install] :: what it is, how to run it, and when to start it
-curl -s ADDRESS :: ask a web server for a page, as a browser would. localhost is this machine, and 8900 is the port
-User=hi :: run it as this user, not as root
-enable --now hi :: start it at each boot, and also right now
-Environment= :: settings from outside
-Restart=on-failure :: start it again if it crashes
-RestartSec=1 :: wait a second before that
+id hi >/dev/null 2>&1 || sudo useradd -r -s /usr/sbin/nologin hi :: make a system user called hi, if there's none yet
+sudo tee /etc/systemd/system/hi.service :: write the unit file. Its name is the name of the service
+After=network.target :: wait until the network is ready
+User=hi :: run it as this user
+Environment=NAME=campus :: give it the variable NAME, with the value campus
+ExecStart=/usr/bin/python3 /opt/hi/app.py :: the command
+Restart=on-failure :: if it crashes, start it again
+RestartSec=1 :: but wait one second before that
+sudo systemctl enable --now hi :: start it now, and at each boot
+curl -s localhost:8900 :: ask for its page. localhost is this machine, and 8900 is the port
+sleep 1 :: give it a second to start, before you ask
 @see
-`hi from campus`. It's a real service.
+`hi from campus`. The word `campus` came from your `Environment=` line.
+
+It's a real service now. Look at it with `systemctl status hi`. If you ever get no answer here, then that's the first command to type, and the second is `sudo journalctl -u hi -n 20`.
 
 @step Make it crash
-Ask for `/crash`, and wait two seconds.
+This is the best part. You'll make your service crash, and then watch what systemd does about it.
+
+Each time a program starts, it gets a new process number. So if the number is different afterwards, you know that it was started again. systemd also counts how often it had to do that.
+
+Ask for the page `/crash`, wait two and a half seconds, and look.
 @run systemctl show hi -p MainPID; curl -s localhost:8900/crash; sleep 2.5; systemctl show hi -p MainPID -p NRestarts; curl -s localhost:8900
-NRestarts :: how often systemd has restarted it
+systemctl show hi -p MainPID :: the process number of the service
+curl -s localhost:8900/crash :: ask for the page that makes it fall over
+sleep 2.5 :: wait. It's started again after one second
+systemctl show hi -p MainPID -p NRestarts :: the number now, and how often it was restarted
+curl -s localhost:8900 :: does it answer again?
 @see
-Another PID, `NRestarts=1`, and it answers again. Nobody had to get up at night.
+Two different numbers for `MainPID`, and `NRestarts=1`. Then `hi from campus`, as if nothing had happened.
+
+Think of what that means. It's three in the morning, the program crashes, and one second later it's back. Nobody had to get up. That's what one line in a text file does for you.
 @ask Why `Restart=on-failure` and not `always`, for a program that sometimes ends on purpose with code 0?
 * on-failure leaves a clean ending alone
 - always is slower
@@ -616,15 +747,28 @@ Another PID, `NRestarts=1`, and it answers again. Nobody had to get up at night.
 = For a server that should never end, always is a good choice too.
 
 @step How exposed is it?
-systemd gives each service a mark for safety. 10 is wide open, 0 is locked down.
+Suppose somebody finds a mistake in your program, and can make it do what they want. How much damage could they do? That depends on what the service **may** do. Can it read everybody's files? Can it write to the system?
+
+systemd can take many of these things away, and that's called **sandboxing**. Think of children in a sandbox: they can do what they like in there, but they can't get at anything outside.
+
+`systemd-analyze security` looks at a service, and gives it a mark. 10 means "may do nearly everything", and 0 means "locked in completely". So here a **low** number is good.
 @run systemd-analyze security hi --no-pager | tail -1; systemd-analyze security cron --no-pager | tail -1
-systemd-analyze security :: what may this service still do?
---no-pager | tail -1 :: print it, and keep only the last line, with the total
+systemd-analyze security hi :: go through everything that this service could still do
+--no-pager | tail -1 :: print it, and keep only the last line, with the mark
+systemd-analyze security cron :: the same for cron, to compare
 @see
-Two marks, and both are high. `cron` must be able to run anything as anyone. `hi` only says hi, so it could be locked down much more. You'll do that in the lab.
+Both are above 9, and it says `UNSAFE`. Don't be frightened. Most services look like that, because nobody has taken anything away from them yet.
+
+For `cron` it makes sense: it must be able to run any command. But `hi` only says hi. It could be locked in much more. That's the next step.
+
+**Try it yourself:** leave out the `| tail -1`, and you see the whole list.
 
 @step Its own folder, and some locks
-Add a folder that it may write to, and three limits, with a drop-in.
+Now take some things away from your service. You do that in a drop-in, as in the last lesson, so that the unit file itself stays short.
+
+And most programs need one place where they may **write**, such as for a small database. You don't make that folder by hand. With `StateDirectory=hi`, systemd makes `/var/lib/hi`, and gives it to the right user.
+
+In module 7 you read that root's power is divided into pieces, the capabilities. `CapabilityBoundingSet=` with nothing behind it means: this service gets **none** of them.
 @run
 sudo mkdir -p /etc/systemd/system/hi.service.d
 sudo tee /etc/systemd/system/hi.service.d/more.conf >/dev/null <<'X'
@@ -636,12 +780,21 @@ MemoryMax=100M
 X
 sudo systemctl daemon-reload; sudo systemctl restart hi; sleep 1; ls -ld /var/lib/hi; systemctl show hi -p NoNewPrivileges -p MemoryMax; curl -s localhost:8900
 ---
-StateDirectory=hi :: make the folder /var/lib/hi, and give it to the user of this service
-NoNewPrivileges=yes :: it can never get more rights than it has now
-CapabilityBoundingSet= :: with nothing behind the =, it has none of root's special rights
-MemoryMax=100M :: it may use no more memory than this
+sudo mkdir -p /etc/systemd/system/hi.service.d :: the folder for changes to hi
+sudo tee .../more.conf >/dev/null <<'X' :: write the lines up to the X into a file in there
+StateDirectory=hi :: make the folder /var/lib/hi, and give it to the service's user
+NoNewPrivileges=yes :: it can never get more rights than it has now. So sudo doesn't work in there
+CapabilityBoundingSet= :: none of root's special powers
+MemoryMax=100M :: no more memory than this
+sudo systemctl daemon-reload; sudo systemctl restart hi :: read the files again, and restart it
+ls -ld /var/lib/hi :: whose is the new folder?
+systemctl show hi -p NoNewPrivileges -p MemoryMax :: which values count now?
+curl -s localhost:8900 :: and does it still work?
+sleep 1 :: give it a second to start again
 @see
-A folder that belongs to `hi`, then `NoNewPrivileges=yes` and `MemoryMax=104857600` (that's 100 MB in bytes). And it still says hi.
+The folder belongs to `hi`. `MemoryMax=104857600` is 100 megabytes, written in bytes. And at the end `hi from campus`.
+
+That last line is the most important one. **After each lock, check that the program still works.** If you add ten at once and it breaks, you don't know which one it was.
 
 @watch N1vgvhiyq0E :: systemd: introduction and unit files :: tutoriaLinux :: 0:51-9:14
 Section by section, from the simplest unit to restart rules.
@@ -662,8 +815,8 @@ Reading the unit files that came with your system.
 
 | Line | Meaning |
 | --- | --- |
-| `Type=exec` | started as soon as the program runs. A good default |
-| `Type=notify` | the program tells systemd when it's really ready |
+| `Type=exec` | it counts as started as soon as the program runs. Good for most |
+| `Type=notify` | the program itself tells systemd when it's ready |
 | `Type=oneshot` | does one thing and ends, such as a backup |
 | `ExecStart=` | the command, with its **full path** |
 | `ExecStartPre=` | something to do first, such as a check of the settings |
@@ -679,7 +832,7 @@ Reading the unit files that came with your system.
 ## Don't run it as root
 If someone breaks into your program, they get what the program has. Give it its own user, made with `useradd -r`. If it must keep files, add `StateDirectory=shop`: systemd creates `/var/lib/shop`, and gives it to that user.
 
-On a full machine there's also `DynamicUser=yes`, which invents a user for the time the service runs. It needs powers that your campus server doesn't have.
+
 
 ## Lock it down
 A few lines remove most of what an attacker could use:
@@ -695,10 +848,10 @@ MemoryMax=300M
 
 Add them one at a time, and test after each. If something breaks, the journal says what was refused. This is **defence in depth**: each layer only helps when the one before it has failed, and one day it will.
 
-> **An honest note.** Your campus server is a container, so it can't build a private view of the disk. It accepts `ProtectSystem`, `ProtectHome` and `PrivateTmp`, and then quietly leaves them out. `systemctl show` lists what you asked for, not what you got. On your Pi they really work: put `ProtectHome=yes` on a service there, and let it try to read `/home`. Always test a protection by trying to break it.
+> **An honest note.** Your practice server is a container, and some of these locks can't work in there. It accepts `ProtectSystem`, `ProtectHome` and `PrivateTmp`, and then quietly leaves them out. `systemctl show` lists what you asked for, and not what you got. On a real machine they work. So always test a lock by trying to break it.
 
 ## Old habits to drop
-You'll find guides that start programs with `nohup ... &` in `/etc/rc.local`, or with a `while true` loop. Those have no restarts, no logs, no limits, and no clean stop. A unit file has 12 lines and does all of it.
+On the internet you'll find old guides that start a program with an `&` at the end, or in a loop that never ends. Then nobody restarts it properly, there's no log, no limit, and no clean way to stop it. A unit file has 12 lines and does all of that.
 
 ## A web server for a folder
 Python has a small web server built in. It shows the files of the folder it's started in:
@@ -827,29 +980,60 @@ log rotation :: put the old log aside and start a new one
 retention :: how long logs are kept
 
 @step One service
-`-u` is the option you'll use most.
-@run journalctl -u ssh -n 5 --no-pager
--u ssh :: only this unit
--n 5 :: the last five lines
---no-pager :: print, don't open less
+When something goes wrong, the answer is nearly always in a **log**. That's a file in which programs write down what they do, line by line, with the time. On this system, most of them go to one place: systemd's **journal**. You read it with `journalctl`.
+
+But the journal holds the messages of **all** services, and on a busy server there are thousands each hour. Nobody reads that from the top. The skill is to ask a narrow question.
+
+The first way to make it narrow is: only one service. `-u` stands for *unit*.
+@run sudo journalctl -u ssh -n 5 --no-pager
+sudo journalctl :: read the system's log. Without sudo you'd only see your own messages
+-u ssh :: only from the service ssh
+-n 5 :: only the last five lines
+--no-pager :: just print them, and don't open them in less
 @flags fails
 @see
-Time, machine, program with its PID, message. If it says that you can't see everything, add `sudo`.
+Each line has four parts: the time, the name of the server, the program with its process number in brackets, and then the message.
+
+It's also possible that there are fewer than five, or that it says `No entries`. That only means that this service hasn't said anything yet.
+
+**Try it yourself:** add `-f` in place of `-n 5`. It keeps watching, and shows each new line as it comes, like `tail -f`. You leave it with Ctrl+C.
 
 @step One time span
-Give it words that you'd say.
+"The shop was down at three last night." Then you only want the lines from around three. You can tell `journalctl` **from** when **until** when, and it understands quite normal words.
+
+- `"10 minutes ago"`, `"1 hour ago"`, `yesterday`, `today`, `now`
+- or an exact time, such as `"2026-12-29 02:55"`
+
+Put it in quotes, because there are spaces in it.
 @run sudo journalctl --since "10 minutes ago" --until now --no-pager | tail -5
---since, --until :: from and to. "yesterday" and "2026-12-29 03:00" also work
+sudo journalctl :: read the system's log
+--since "10 minutes ago" :: from this time on
+--until now :: up to this time
+--no-pager | tail -5 :: print it, and keep only the last five lines
 @see
-The last lines of the last ten minutes.
+The last five messages on this server. They're from different programs, because you didn't say which service you want. And the newest are about yourself: your own `sudo` was written down, as you saw in module 7.
+
+You can put the questions together, and that's where it gets powerful: `-u shop --since "02:55" --until "03:05"`. One service, and ten minutes.
 
 @step Only what's serious
-`-p` sets the level. `-b` means: since the last start.
+Not every line is equally important. Most only say "all is well". So each message has a **priority**, a number from 0 to 7. 0 is the worst. These are the ones you'll use:
+
+- 3 is `err`: an error
+- 4 is `warning`: something's odd
+- 6 is `info`: all is normal
+
+With `-p warning` you get warnings **and everything worse**. That's often a very short list, and a good start.
+
+And `-b` means "since the last boot". So you leave out everything that happened before the server was started.
 @run sudo journalctl -b -p warning --no-pager | tail -5
--p warning :: warnings and worse
--b :: this boot. -b -1 is the one before
+sudo journalctl :: read the system's log
+-b :: only since the last start of the server
+-p warning :: warnings, and everything that's worse
+| tail -5 :: the last five
 @see
-Perhaps a few lines, perhaps *No entries*. After a crash, `journalctl -b -1 -e` shows the last words before it.
+A few lines, perhaps about services that failed in your own exercises. Or `No entries`, and that's the best answer there is.
+
+Here's one to remember for later. After a server has crashed and is running again, `journalctl -b -1 -e` shows the messages from the time **before** the restart, and jumps to the end. Those are its last words.
 @ask A service failed at about 3 a.m. Which question is best?
 * That service, from 2:55 to 3:05
 - All logs of today
@@ -857,26 +1041,48 @@ Perhaps a few lines, perhaps *No entries*. After a crash, `journalctl -b -1 -e` 
 = One service and a small window. You can always widen it.
 
 @step Write something yourself
-`logger` puts a line into the journal. Handy for your scripts.
+Your own scripts can write into the journal too. That's much better than a text file somewhere that nobody finds. The command is `logger`. You give it a name for the sender, and how serious it is.
+
+Then you look for that sender with `-t` (for *tag*, which means label).
+
+The second part shows something interesting. Inside the journal, a message is more than one line of text. It has many **fields**. `-o json` prints them all, in a format for programs, and `jq` picks out three of them. (You'll learn `jq` properly in a later stage.)
 @run logger -t mybackup -p user.warning "disk almost full"; sleep 0.3; sudo journalctl -t mybackup -n 1 -o short-iso --no-pager; sudo journalctl -t mybackup -n 1 -o json | jq '{MESSAGE, PRIORITY, _UID}'
-logger -t mybackup :: with this name as the sender
--p user.warning :: how serious it is
--o short-iso :: exact times
--o json :: all fields, for programs
+logger -t mybackup :: write a line into the journal, with this name as the sender
+-p user.warning :: as a warning
+"disk almost full" :: the message
+sudo journalctl -t mybackup -n 1 :: the last line from this sender
+-o short-iso :: print it with the exact date and time
+-o json | jq '{MESSAGE, PRIORITY, _UID}' :: print it with all its fields, and keep these three
+sleep 0.3 :: a short wait, so that the message has really arrived
 @see
-Your line. In JSON you see that each entry has many fields, and `_UID` can't be faked: the kernel adds it.
+Your message with the full date. Below it are the three fields. `PRIORITY` is `4`, which is a warning. And `_UID` is `1000`. That's you.
+
+You never wrote that number. The system added it by itself, and a program can't fake it. So if a message is strange, you can always find out who really wrote it.
 
 @step Only the messages
-For counting and searching, the time and the name in front are in the way. `-o cat` prints only the message.
+Often you want to **count** something: how many times did this error come? Or compare two days. Then the time and the name at the front of each line are in the way, because they're always different.
+
+`-o cat` prints only the message itself. After that you can use everything you know from module 4: `grep`, `sort` and `uniq -c`.
+
+To have something to count, write three errors into the journal, in a loop.
 @run for i in 1 2 3; do logger -t mybackup -p user.err "cannot write part $i"; done; sleep 0.3; sudo journalctl -t mybackup -p err -o cat --no-pager | grep -c '^cannot'
--o cat :: only the text of each message
--p err :: errors and worse, so the warning from before is left out
-grep -c '^cannot' :: count the lines that start with this word
+for i in 1 2 3; do ...; done :: do this three times, with i as 1, then 2, then 3
+logger -t mybackup -p user.err "cannot write part $i" :: write an error, with the number in it
+sudo journalctl -t mybackup -p err :: only errors from this sender. So the warning from before isn't there
+-o cat :: only the text of the messages
+grep -c '^cannot' :: count the lines that start with cannot
+sleep 0.3 :: a short wait, so that the messages have really arrived
 @see
-`3`, or more if you've run it several times.
+`3`. If you've run the step more than once, it's more, because the old ones are still there.
+
+In the lab there's a service with dozens of errors. You'll count them like this. And you'll find the one line that came **before** them, and that's the real reason.
 
 @step Rotate a log
-Rules for `logrotate` are small files. Make a log and a rule for it, and force one rotation.
+Not everything goes into the journal. Many programs write a text file of their own, in `/var/log`. Such a file only ever grows. If nobody does anything, it fills the disk one day. You saw that in module 9.
+
+The answer is **rotation**. Once a day or a week, the log is put aside under another name, and a new, empty one is started. The old ones are compressed, and after a while the oldest is thrown away. A program called `logrotate` does that. You only write the rules, one small file for each log.
+
+Here you make a log and a rule for it. Then you don't wait for a week, but force it to happen now.
 @run
 echo "line one" | sudo tee /var/log/demo.log > /dev/null
 sudo tee /etc/logrotate.d/demo > /dev/null <<'X'
@@ -890,14 +1096,20 @@ sudo tee /etc/logrotate.d/demo > /dev/null <<'X'
 X
 sudo logrotate -f /etc/logrotate.d/demo; ls -l /var/log/demo.log*
 ---
-weekly :: how often. `daily` also works
-rotate 4 :: keep four old ones
+echo "line one" | sudo tee /var/log/demo.log :: a small log, to practise with
+sudo tee /etc/logrotate.d/demo > /dev/null <<'X' :: write the rule, up to the X
+/var/log/demo.log { ... } :: this rule is for that log
+weekly :: once a week. You could also write daily
+rotate 4 :: keep four old ones, and throw away the rest
 compress :: pack the old ones with gzip
-missingok :: no error if the log isn't there
-create 644 root root :: make a new, empty log with this mode and owner
-logrotate -f :: do it now, and don't wait for the week to end
+missingok :: if the log isn't there, that's no error
+create 644 root root :: make a new, empty log, with this mode, owner and group
+sudo logrotate -f /etc/logrotate.d/demo :: do it now (force)
+ls -l /var/log/demo.log* :: which files are there now?
 @see
-A new, empty `demo.log`, and the old one as `demo.log.1.gz`.
+`demo.log` is new and has the size 0. Next to it is `demo.log.1.gz`, the old one, compressed. Next week it would become number 2, and so on.
+
+You can still read it: `zcat /var/log/demo.log.1.gz`.
 
 @watch 0dG3vUYt7Uk :: journalctl basics :: Learn Linux TV :: 1:15-19:34
 All the filters, and a real SSH problem solved with them.
@@ -911,7 +1123,7 @@ Text logs, with the tools from module 4.
 - **The journal** holds everything services print, plus messages from the kernel. You read it with `journalctl`.
 - **Text files in `/var/log`**: many programs, such as nginx and databases, write their own.
 
-Look for both. `systemctl status` shows the first few lines, and the program's settings say whether it has its own file.
+Look for both. `systemctl status` shows the last few lines from the journal. Whether a program also has a file of its own is written in its settings.
 
 ## Filters
 | Question | Command |
@@ -943,9 +1155,9 @@ And never write passwords, tokens or personal data into logs. Logs are copied, c
 ## Keeping it small
 The journal limits itself, by default to 10% of the disk. `SystemMaxUse=500M` in `/etc/systemd/journald.conf` sets it. `journalctl --vacuum-time=14d` cleans up now.
 
-Text files are handled by **logrotate**, once a day: rename, start a new one, compress the old one, remove the oldest. The rules are in `/etc/logrotate.d/`. After renaming, the program has to be told to open the new file, or it goes on writing to the old one. You know why from module 3.
+Text files are handled by **logrotate**, which runs once a day. There's one catch. When a log gets a new name, the program that writes to it doesn't notice. It holds on to the file itself, and not to the name. (Remember the hard links in module 3.) So it goes on writing into the **old** one. That's why many rules also tell the program to open its log again.
 
-With more than a few servers, you send all logs to one place, such as Loki or Elasticsearch. You already run Loki at home. That's a course of its own, in year three.
+With more than a few servers, nobody wants to log in to each of them to read its logs. Then you send all logs to one place, and search there. You'll do that in a later stage.
 
 @lab
 @setup
@@ -1030,23 +1242,39 @@ OnCalendar :: the line in a timer that says when
 overlap :: a job starts while the last one is still running
 
 @step Five stars
-A crontab line has five times and a command. See yours.
+Many jobs on a server must be done again and again, without anybody thinking of them: a backup each night, a report each Monday. The oldest tool for that is **cron**. It's a service that looks at a table once a minute, and runs what's due.
+
+Each user has such a table, the **crontab**. Each line in it is a job, with five fields for the time, and then the command:
+
+minute, hour, day of the month, month, day of the week
+
+A star means "every". So five stars are "every minute of every hour of every day". And `30 3 * * 1` is minute 30, hour 3, any day, any month, and weekday 1, so Monday at 3:30.
+
+Normally you open your table with `crontab -e`, in an editor. Here a pipeline does it, so that you can run it more than once: it prints the old table, adds a line, and hands the result back to `crontab`.
 @run (crontab -l 2>/dev/null | grep -v cron-demo; echo '* * * * * date >> $HOME/work/cron-demo.txt') | crontab -; crontab -l
-* * * * * :: minute, hour, day of the month, month, day of the week. All stars: each minute
-crontab -l :: show your table
-grep -v cron-demo :: without the line from an earlier try
-crontab - :: read the new table from the pipe. Normally you use crontab -e, which opens it in an editor
+crontab -l :: print your table (list)
+grep -v cron-demo :: leave out the line from an earlier try
+echo '* * * * * date >> $HOME/work/cron-demo.txt' :: the new line: every minute, add the date to this file
+( ... ) | crontab - :: take both together as the new table. The - means: read it from the pipe
 @see
-Your line. In a minute at most, `cron-demo.txt` appears in `~/work`.
+Your table, with one line in it.
+
+Now wait for a minute, and then look with `cat ~/work/cron-demo.txt`. There's a date in it, and each minute there's one more. You did nothing. That's the point.
+
+When you've seen enough, open the table with `crontab -e`, and delete the line.
 
 @step Check a time before you use it
-systemd can work out when something would run.
+It's easy to get a time wrong. Then the backup runs at three in the afternoon, when everybody is working. Or it never runs, and nobody notices.
+
+systemd can also start things at set times. It writes them in another way, which is easier to read: `Mon..Fri 03:30` is Monday to Friday, at half past three. And it has a command that tells you **when that would be**. So you can check it before you use it.
 @run systemd-analyze calendar "Mon..Fri 03:30" --iterations=3 | grep -e Normal -e Next -e Iter
-systemd-analyze calendar "TIME" :: explain this time, and say when it comes next
-Mon..Fri 03:30 :: on weekdays at half past three
---iterations=3 :: show the next three times
+systemd-analyze calendar "Mon..Fri 03:30" :: explain this time
+--iterations=3 :: and show the next three times it comes
+grep -e Normal -e Next -e Iter :: only the lines that matter
 @see
-The next three dates. No guessing.
+`Normalized form` is the same time, written out in full: `Mon..Fri *-*-* 03:30:00`. The three parts with stars are the year, the month and the day. Then come the next three dates.
+
+**Try it yourself:** ask about `"*-*-01 02:00"`. Can you say what it means before you press Enter? (It's the first day of each month, at two in the morning.)
 @ask What does the cron time `30 3 * * 1` mean?
 * Mondays at 3:30
 - The 3rd of January at 1:30
@@ -1054,23 +1282,49 @@ The next three dates. No guessing.
 = Minute 30, hour 3, any day, any month, weekday 1.
 
 @step A timer has two files
-A service that does the work, and a timer that starts it.
+In systemd, a job that runs at set times is called a **timer**. It needs two files with the same name:
+
+- `stamp.service` says **what** is done. It's a unit file, as you know it. `Type=oneshot` means that it does its work once and ends, and doesn't keep running.
+- `stamp.timer` says **when**. The line for that is `OnCalendar=`.
+
+That's more to write than one line in a crontab. But you get a lot for it: a log, limits, its own user, and everything else that a service has.
+
+So that you don't have to wait, this one runs every 5 seconds. `*:*:0/5` is: any hour, any minute, and the seconds 0, 5, 10 and so on. The step takes about 11 seconds.
 @run printf '[Unit]\nDescription=Write a stamp\n[Service]\nType=oneshot\nExecStart=/usr/bin/logger -t stamp it-is-time\n' | sudo tee /etc/systemd/system/stamp.service >/dev/null; printf '[Unit]\nDescription=Stamp every 5 seconds\n[Timer]\nOnCalendar=*:*:0/5\nAccuracySec=1s\n[Install]\nWantedBy=timers.target\n' | sudo tee /etc/systemd/system/stamp.timer >/dev/null; sudo systemctl daemon-reload; sudo systemctl start stamp.timer; sleep 11; sudo journalctl -t stamp --no-pager -o short-iso | tail -3; sudo systemctl stop stamp.timer
-Type=oneshot :: it does its work and ends
-OnCalendar=*:*:0/5 :: every 5 seconds, from second 0
-AccuracySec=1s :: be exact. The default is one minute
+printf '...' | sudo tee /etc/systemd/system/stamp.service :: write the first file: what to do
+ExecStart=/usr/bin/logger -t stamp it-is-time :: the job: write a line into the journal
+printf '...' | sudo tee /etc/systemd/system/stamp.timer :: write the second file: when to do it
+OnCalendar=*:*:0/5 :: every 5 seconds
+AccuracySec=1s :: be exact. Without this line, systemd may be up to a minute late
+WantedBy=timers.target :: if it's enabled, start it together with all the other timers
+sudo systemctl start stamp.timer :: start the timer, and not the service
+sleep 11 :: wait, so that it runs a few times
+sudo journalctl -t stamp :: what did it write?
+sudo systemctl stop stamp.timer :: switch it off again
+tail -3 :: only the last three lines
 @see
-Two or three lines, 5 seconds apart. You can also run the job by hand, with `systemctl start stamp.service`. Try that with cron.
+Two or three lines with `it-is-time`, 5 seconds apart.
+
+There's one more thing that cron can't do. You can run the job **by hand**, at any time, exactly as the timer would: `sudo systemctl start stamp.service`. So you don't have to wait until three in the morning to find out whether your backup works.
 
 @step All timers at once
-What's planned on this machine?
+What's planned on this server? When you take over a machine, that's something you want to know on the first day. Maybe there's a backup, and maybe there's a job that restarts something every Sunday, and everybody has forgotten why.
+
+systemd shows you all its timers in one table. You didn't make these. They came with the system.
 @run systemctl list-timers --all --no-pager | head -8
 systemctl list-timers :: the plan of all timers
---all :: also those that are switched off
-NEXT, LEFT :: when it runs next, and how long until then
-LAST, PASSED :: when it ran last
+--all :: also those that are switched off right now
+--no-pager | head -8 :: print it, and only the first lines
 @see
-The system's own jobs, such as `logrotate.timer` and `apt-daily.timer`.
+Read it from the left:
+
+- `NEXT` and `LEFT`: when it runs next, and how long until then
+- `LAST` and `PASSED`: when it ran last, and how long ago that was
+- `UNIT`: the timer, and `ACTIVATES`: the service that it starts
+
+You'll recognise one: `logrotate.timer`. That's what rotates the logs each night.
+
+But this table only has the timers. For the jobs in cron you also have to look at `crontab -l` for each user, and into the folder `/etc/cron.d`. In the lab you'll make both: a line for cron, and a backup with a timer.
 
 @watch 7cbP7fzn0D8 :: Scheduling tasks with cron :: Learn Linux TV :: 1:00-19:25
 The five stars, and good habits.
@@ -1101,7 +1355,7 @@ Your own table: `crontab -e`. The system's: files in `/etc/cron.d/`, with an ext
 4. **The output disappears,** or goes to a mailbox nobody reads. Send it to a log.
 5. **Two runs overlap.** The backup takes 70 minutes and starts each hour. Use a lock: `flock -n /run/backup.lock /usr/local/bin/backup`.
 
-The best test is to run the job with cron's poor surroundings: `env -i HOME=$HOME PATH=/usr/bin:/bin sh -c '/usr/local/bin/backup'`.
+Number 1 is the most common. You test a script by hand, and it works. Then cron runs it, and it says `command not found`. Your own shell has a long `PATH`, and cron has a short one. To test it the way cron would run it, start it with an almost empty environment: `env -i HOME=$HOME PATH=/usr/bin:/bin sh -c '/usr/local/bin/backup'`.
 
 And choose an odd minute. Everyone's jobs start at 0:00, and databases and web services feel it. `17 3 * * *` is kinder.
 
@@ -1117,12 +1371,12 @@ And choose an odd minute. Everyone's jobs start at 0:00, and databases and web s
 
 Use cron for something small. Use timers for anything that matters.
 
-`RandomizedDelaySec=10min` spreads the start, when 500 servers have the same timer.
+`Persistent=true` is a good friend. If the server was switched off at the planned time, the job runs as soon as it's back. cron would just leave it out.
 
 ## The job that stopped
 A job that fails makes noise. A job that no longer **runs** is silent. The server was replaced, the timer was never enabled, and three months later you need the backup.
 
-The cure is to turn it around: the job reports each success, and something else raises an alarm **if the report doesn't come**. That's called a dead man's switch. Your homelab does this for its backups. A simple version is a file with the time of the last success, and a check of its age.
+The cure is to turn it around: the job reports each **success**, and something else raises an alarm if the report **doesn't come**. In its simplest form, the job writes the time into a file each time it has worked. And another job checks how old that file is.
 
 ## Keep only the last few
 A backup each night fills the disk one day. So the job also removes old ones. If the date is in the name (`notes-2026-12-29.tar.gz`), sorting by name also sorts by time:

@@ -4,7 +4,7 @@
 `modules/*.yaml`, one module per file, run in file-name order. Restart the pod to pick up changes
 (`bash ~/Portfolio/cluster/sandbox/deploy.sh` after CI has built the new image).
 
-The degree program (years, courses, exams, grades, quick study) has its own guide: [academy/README.md](academy/README.md).
+The plan (six stages, courses, exams, grades, quick study) has its own guide: [academy/README.md](academy/README.md).
 The rest of this file is about the shorter topic lessons.
 
 ## A module file

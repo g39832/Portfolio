@@ -19,27 +19,42 @@ gateway :: the machine that passes on everything for the outside
 listen :: wait for connections on a port
 DNS :: the system that turns names into addresses
 
-@step My address
-`-br` is the short form.
+@step What's my address?
+A server is there for others, so it has to be reachable. On a network, each machine has a number, its **IP address**. It looks like `192.168.1.39`: four numbers with dots between them. It's like the address of a house. Without it, nobody can send you anything.
+
+Your machine is connected to the network by a **network card**, and it can have more than one. `ip addr` shows each card with its address.
+
+And what if you want to send something to the outside, to the internet? Your machine can't do that directly. It hands it to another machine that knows the way, the **gateway**. At home that's your router. `ip route` shows who that is.
 @run ip -br addr; ip route
-ip -br addr :: the addresses of this machine, one line for each network card
-ip route :: where its traffic goes
-lo :: the machine itself, 127.0.0.1
-eth0 :: the network card
-default via :: the gateway: where everything goes that isn't local
+ip -br addr :: the addresses of this machine. -br is brief: one line for each network card
+ip route :: which way does the traffic go?
 @see
-`lo` with 127.0.0.1 and `eth0` with an address like `172.17.0.2/16`. Then the way out.
+In the first part there are two lines. `lo` isn't a real card. It's the machine talking to itself, and it always has the address `127.0.0.1`. That address has a name too: `localhost`. The other one, `eth0`, is the real card, with an address such as `172.17.0.7`.
+
+In the second part, look for `default via`. The address behind it is the gateway. "Default" means: everything that isn't for a neighbour goes there.
 
 @step Who's listening?
-One line for each open door.
+Many programs on one server wait for somebody to talk to them. So the address alone isn't enough. You also have to say **which program** you mean. That's what the **port** is for, a number from 1 to 65535. The address is the house, and the port is the door.
+
+Some doors are the same everywhere: 22 is for remote logins (SSH), 80 and 443 are for websites.
+
+A program that waits at a door is **listening**. `ss` shows you who listens where. That's one of the first questions on any server: which doors are open here?
 @run sudo ss -tlnp
-ss :: list network connections
--t :: TCP, the kind of connection that web and SSH use
--l :: only those that listen
--n :: numbers, not names
--p :: which program
+sudo ss -tlnp :: as root, show who's listening. Piece by piece:
+ss :: show network connections
+-t :: only TCP, the kind of connection that websites and logins use
+-l :: only those who listen
+-n :: show numbers, and not names
+-p :: show which program it is. For that you need sudo
 @see
-`0.0.0.0:22` with `sshd`. That address matters: `0.0.0.0` means "for everyone", and `127.0.0.1` means "only from this machine".
+Look at the column `Local Address:Port`. `0.0.0.0:22` is the address and the port, with a colon between them. At the end of the line is the program, `sshd`.
+
+The address in front matters a lot:
+
+- `0.0.0.0` means "anybody may knock", from everywhere
+- `127.0.0.1` means "only programs on this same machine"
+
+`[::]` is the same as `0.0.0.0`, for the newer kind of addresses (IPv6).
 @ask A database listens on 127.0.0.1:5432. Another server can't reach it. Is that a fault?
 * No, it's set up to talk only to its own machine
 - Yes, the firewall is broken
@@ -47,34 +62,73 @@ ss :: list network connections
 = It's often on purpose, and a good idea.
 
 @step From a name to an address
-Ask in two ways. The first also looks at `/etc/hosts`, the second only asks DNS.
+People use names, such as `debian.org`. Machines need numbers. So before anything else happens, the name has to be turned into an address. The system that does it is called **DNS**. It's like a phone book for the whole internet.
+
+But before your machine asks DNS, it looks into a small file of its own: `/etc/hosts`. What's in there wins.
+
+So there are two ways to ask. `getent hosts` asks as a program would: first the file, and then DNS. `dig` asks only DNS. If the two give different answers, you know where to look.
+
+And whom does it ask? The address of the DNS server is in the file `/etc/resolv.conf`.
 @run getent hosts deb.debian.org; dig +short deb.debian.org; cat /etc/resolv.conf | grep nameserver
-getent hosts :: ask the way programs do
-dig +short :: ask the DNS server directly
-nameserver :: the server that's asked
+getent hosts deb.debian.org :: ask in the same way as programs do
+dig +short deb.debian.org :: ask only the DNS server, and keep the answer short
+cat /etc/resolv.conf | grep nameserver :: which server is asked?
 @see
-One or more addresses. `getent` may show IPv6 addresses, which are long and have colons.
+One or more addresses. Big websites have several, so that they can share the work. Some may be long, with letters and colons. Those are the newer IPv6 addresses.
+
+The last line names the server that was asked.
+
+If a name can't be found, `getent` prints nothing at all. Then nothing else can work either, and so that's the first thing to check when a website doesn't answer.
 
 @step Knock on a door
-Is a port open? And what does a web server say?
+"Can't connect." Is the program down? Is the whole machine down? Is something in between? You can find out in a few seconds, by knocking on the door yourself.
+
+`nc` tries to connect to an address and a port. With `-z` it only knocks, and goes away again. There are three possible answers, and they mean very different things:
+
+- **succeeded:** somebody's listening there
+- **refused,** at once: the machine is there, but nobody is at this door
+- **nothing at all,** until the time is up: no machine there, or something in between swallows it
+
+The third command talks to a web server. `curl` does what a browser does, but in the terminal. With `-I` it only asks for the **headers**: facts about the page, and not the page itself.
 @run nc -zv -w2 127.0.0.1 22; nc -zv -w2 127.0.0.1 81; curl -sI -m 5 http://deb.debian.org | head -3
-nc -zv :: only try to connect, and tell me
+nc -zv 127.0.0.1 22 :: knock at port 22 on this machine, and tell me what happens (-v)
 -w2 :: give up after two seconds
-curl :: ask a web server, from the command line
--s :: quiet, without a progress bar
--I :: show only the headers: facts about the answer, not the page itself
+nc -zv 127.0.0.1 81 :: and now at port 81, where nobody is
+curl -I http://deb.debian.org :: ask this web server for its headers
+-s :: silently, without showing the progress
 -m 5 :: give up after 5 seconds
+head -3 :: only the first three lines
 @flags fails
 @see
-Port 22 *open* or *succeeded*, port 81 *refused*, and `HTTP/1.1 200 OK` or a redirect.
+Port 22: `succeeded!` Port 81: `Connection refused`.
+
+Then `HTTP/1.1 200 OK`. The number is the web server's answer, and you'll see these all the time:
+
+- `200`: here you are
+- `301` or `302`: it has moved, look over there
+- `404`: there's no such page
+- `500` and higher: something is broken on the server's side
 
 @step Headers and page together
-`-i` shows both. Look at your own little web server for a moment.
+An answer from a web server always has two parts. First come the **headers**, each with a name, a colon and a value. Then an empty line, and then the page itself. A browser only shows you the page. But for finding faults, the headers are often more interesting.
+
+With `curl -i` you see both. To try it, start a small web server of your own. Python has one built in, which shows the files of a folder. It runs in the background, because of the `&`, and you know `$!` and `kill` from module 8.
+
+While it's running, you can also see it in the list of open doors.
 @run cd /srv/class/site; python3 -m http.server 8901 --bind 127.0.0.1 > /dev/null 2>&1 & sleep 1; curl -si localhost:8901 | tr -d '\r'; sudo ss -tlnp | grep 8901; kill $!
-curl -i :: show the headers, an empty line, and then the page
-tr -d '\r' :: headers end in \r, so take it away
+cd /srv/class/site :: the folder with the page
+python3 -m http.server 8901 :: start Python's small web server, at port 8901
+--bind 127.0.0.1 :: only this machine may reach it
+> /dev/null 2>&1 & :: throw away its messages, and run it in the background
+sleep 1 :: give it a second to start
+curl -si localhost:8901 :: ask for the page, with the headers (-i), and silently (-s)
+tr -d '\r' :: each header ends with an invisible \r. Take it away
+sudo ss -tlnp | grep 8901 :: who's at this door?
+kill $! :: stop the small web server again
 @see
-First lines such as `Server:` and `Content-type:`, each with a name and a value. Then the page. The last line shows the program on port 8901, with its PID.
+Headers such as `Content-type: text/html`, then an empty line, and then the page.
+
+At the end is the line from `ss`, with `127.0.0.1:8901`, and `python3` with its process number. So from a port you can find the program, and from there its user, with `ps`. In the lab you go hunting for a hidden web server in this way.
 
 @watch wHfIFZlDxtU :: The ip command :: Learn Linux TV :: 2:38-16:43
 Addresses, links and routes with one tool.
@@ -85,16 +139,16 @@ What to do when the network is the suspect.
 
 @read
 ## Addresses in short
-An IPv4 address has four numbers. The `/16` or `/24` behind it says how many of its bits name the **network**. `192.168.1.39/24` means: everyone from 192.168.1.1 to 192.168.1.254 is my neighbour, and I can talk to them directly. Everything else goes to the gateway.
+The normal kind of address, IPv4, has four numbers, each from 0 to 255. Behind it there's often a slash and a number, such as `/24`. It says which part of the address is the **network**, like the name of a street. `192.168.1.39/24` means: everybody from 192.168.1.1 to 192.168.1.254 lives in my street, and I can talk to them directly. Everything else goes to the gateway.
 
-Addresses that start with `10.`, `172.16.` to `172.31.` and `192.168.` are private. They aren't reachable from the internet. Your router hides your home behind one public address.
+Addresses that start with `10.`, `172.16.` to `172.31.` and `192.168.` are **private**. They're for use at home and inside companies, and nobody on the internet can reach them directly. Your router at home has one public address, and all your devices share it.
 
-*Networking 1* takes all of this apart, down to single packets. Here you only need to read it.
+There'll be a whole stage about networks later. Here you only need to be able to read an address.
 
 ## Ports
 A connection has two ends, each with an address and a port. Servers listen on known ports: 22 SSH, 53 DNS, 80 HTTP, 443 HTTPS, 5432 PostgreSQL. Your side gets a random high number.
 
-Only root, or a program with the right capability, may listen below 1024.
+Ports below 1024 are special. Normally only root may open a door there.
 
 | `ss -tlnp` shows | Reachable from |
 | --- | --- |
@@ -103,7 +157,7 @@ Only root, or a program with the right capability, may listen below 1024.
 | `[::]:8080` | everywhere (IPv6, and usually IPv4 too) |
 | `192.168.1.39:8080` | through this address |
 
-A program in a container that listens on 127.0.0.1 is only reachable **inside** that container. This is the most common reason why "Docker shows the port, but nothing answers".
+If a service runs, and others still can't reach it, look at this table first. Very often it only listens on `127.0.0.1`.
 
 ## Three answers to a knock
 | What you see | Means | Look at |
@@ -115,9 +169,9 @@ A program in a container that listens on 127.0.0.1 is only reachable **inside** 
 Learn this table by heart. It tells you within seconds on which side of the network the fault is.
 
 ## Names
-A program that wants `shop.example` asks the system, which looks at `/etc/nsswitch.conf` for the order: usually first `/etc/hosts`, then DNS. That's why a line in `/etc/hosts` wins, and why `dig` and your program can disagree: dig skips `/etc/hosts`.
+A line in `/etc/hosts` has an address, a space, and a name. It wins over DNS, but only on this one machine. That's handy for testing. It's also a trap: years later, an old line in there sends you to the wrong server, and nobody remembers it.
 
-DNS answers are remembered for a while, the TTL. So after a change, some people see the old address for minutes or hours. It's nearly always DNS, engineers say, and they're only half joking.
+DNS answers are remembered for a while, so that nobody has to ask again each time. So if an address is changed, some people still get the old one for minutes or hours. "It's always DNS", engineers say, and they're only half joking.
 
 @lab
 @setup
@@ -206,31 +260,49 @@ passphrase :: a password for the key file itself
 known_hosts :: the list of servers you've met before
 tunnel :: carry other traffic through an SSH connection
 
-@step Make a pair
-Ed25519 is the modern kind. On your own computer, give it a passphrase. Here we leave it empty, for practice.
+@step Make a pair of keys
+Your servers aren't under your desk. They're in some building far away, and you work on them through the network. The tool for that is **SSH** (*secure shell*). You get a shell on the other machine, and everything that travels between you is scrambled, so that nobody can read it on the way.
+
+But how does the server know that it's really you? You could use a password. But passwords can be guessed, and on the internet somebody tries that all day long. There's something better: a pair of **keys**.
+
+Think of a lock and its key. The **public key** is the lock. You may give it to everybody, and put it on as many servers as you like. The **private key** is the key that opens it. It stays with you, and nobody else ever gets it.
+
+`ssh-keygen` makes both at once.
 @run mkdir -p ~/.ssh && chmod 700 ~/.ssh; [ -e ~/.ssh/id_ed25519 ] || ssh-keygen -q -t ed25519 -N '' -C 'campus practice' -f ~/.ssh/id_ed25519; ls -l ~/.ssh; cat ~/.ssh/id_ed25519.pub
--t ed25519 :: the kind of key
-ssh-keygen :: make a pair of keys
--N '' :: no passphrase. Only for this exercise
--C 'campus practice' :: a comment, so you know later which key it is
--f FILE :: where to save it
--q :: quiet
-[ -e FILE ] || :: only if there's no such file yet
-.pub :: the public half
+mkdir -p ~/.ssh && chmod 700 ~/.ssh :: the folder for your keys. Only you may go in
+[ -e ~/.ssh/id_ed25519 ] || :: if there's no key yet, then:
+ssh-keygen -q :: make a pair of keys, without much talk
+-t ed25519 :: the kind of key. This one is modern and short
+-N '' :: no password on the key. That's only for practice here
+-C 'campus practice' :: a comment, so that you know later which key it is
+-f ~/.ssh/id_ed25519 :: where to save it
+cat ~/.ssh/id_ed25519.pub :: look at the public half
 @see
-Two files. The private one is `-rw-------`. The public one is a single short line that anyone may see.
+Two files. `id_ed25519` is the private key. Its switches are `-rw-------`, so only you can read it. `id_ed25519.pub` is the public one (`pub` for public), and everybody may see that.
+
+The last line **is** your public key: the kind, a long row of characters, and your comment. It's just one line of text. You can put it into an e-mail without any worry.
+
+The other file must never leave your computer.
 
 @step Put the lock on the door
-The server is this same machine, for practice, with the user maria.
+Now you need a server to log in to. For practice it's this same machine, with another user: maria. For SSH that makes no difference. It goes out through the network and comes back in.
+
+Each user has a list of locks that fit their door. It's the file `~/.ssh/authorized_keys`. Whoever has a key that fits one of them can come in as that user. So you put **your public key** into **maria's** list.
+
+SSH is strict about that folder. It must belong to maria, and nobody else may write to it. `install` is a command that copies a file, or makes a folder, and sets the owner and the switches at the same time.
+
+When you connect to a server for the first time, SSH asks whether you really know it. The option `-o StrictHostKeyChecking=accept-new` says yes to new ones.
 @run id maria >/dev/null 2>&1 || sudo useradd -m -s /bin/bash maria; sudo install -d -m 700 -o maria -g maria /home/maria/.ssh; sudo install -m 600 -o maria -g maria ~/.ssh/id_ed25519.pub /home/maria/.ssh/authorized_keys; ssh -o StrictHostKeyChecking=accept-new maria@localhost 'whoami; hostname'
-install -d -m 700 -o maria -g maria :: make a folder with this mode, owner and group
-install -m 600 ... :: copy a file, with this mode, owner and group
-authorized_keys :: the locks that are on this account
--o ... :: set an option of ssh for this one time
-accept-new :: remember a server you've never met, but refuse one that changed
-ssh USER@HOST 'command' :: run one command there and come back
+id maria >/dev/null 2>&1 || sudo useradd -m -s /bin/bash maria :: make the user, if there's none yet
+sudo install -d -m 700 -o maria -g maria /home/maria/.ssh :: make a folder (-d) with the mode 700, which belongs to maria
+sudo install -m 600 -o maria -g maria ... authorized_keys :: copy your public key to there, with the mode 600
+ssh maria@localhost :: log in as maria on this machine. It's always USER@MACHINE
+-o StrictHostKeyChecking=accept-new :: say yes to a server that I've never met
+'whoami; hostname' :: don't open a shell. Only run these two commands there, and come back
 @see
-`maria` and `campus`. Without a password. Normally you'd use `ssh-copy-id maria@server`, which does all of that.
+`maria`, and then the name of the server, `campus`. So the command really ran as maria. And nobody asked for a password.
+
+On a real server there's a command that does all of this for you: `ssh-copy-id maria@server`. But now you know what it does. In the lab you'll do it for another user.
 @ask Someone gets a copy of your public key. How bad is that?
 * Not at all. It's meant to be shared
 - They can log in as you
@@ -238,7 +310,11 @@ ssh USER@HOST 'command' :: run one command there and come back
 = The private key is the one to protect.
 
 @step Give it a short name
-A config file saves you all the typing.
+Soon you'll have ten servers, each with another address, another user, and perhaps another key. Nobody wants to type `ssh -i ~/.ssh/id_ed25519 maria@server-12.example.com` all day.
+
+So you write it down once, in the file `~/.ssh/config`. For each server there's a block. It begins with `Host` and a short name of your choice. Below it is what the name stands for.
+
+After that, `ssh` and the short name are enough.
 @run
 cat >> ~/.ssh/config <<'X'
 Host campus-maria
@@ -248,27 +324,61 @@ Host campus-maria
 X
 chmod 600 ~/.ssh/config && ssh campus-maria uptime
 ---
-Host :: the short name you'll type
-HostName, User, IdentityFile :: what it stands for
+cat >> ~/.ssh/config <<'X' :: add the lines up to the X at the end of this file
+Host campus-maria :: the short name. You can choose any word
+HostName localhost :: the real address of the machine
+User maria :: log in as this user
+IdentityFile ~/.ssh/id_ed25519 :: use this private key
+chmod 600 ~/.ssh/config :: only you may read and change it
+ssh campus-maria uptime :: log in with the short name, and run one command
 @see
-The uptime. `scp`, `rsync` and `git` use the same short name.
+The output of `uptime`, from "the other" server.
+
+Without a command behind it, `ssh campus-maria` gives you a real shell there. Try it, and look at the prompt. You leave it with `exit`.
+
+Other tools use the same names. For example, `scp file campus-maria:` copies a file there, and so does `rsync`, a cleverer tool for copying.
 
 @step When it fails
-`-v` shows what's going on, step by step.
+"Permission denied (publickey)." Everybody gets this message sooner or later. SSH doesn't say why, and that's on purpose: a stranger shouldn't learn anything from it.
+
+But on your own side you can watch it at work. `-v` is for *verbose*, which means talkative. Then it tells you every single thing it does. That's a lot, so here you only keep the four lines that matter.
+
+Those messages come through the way out for errors. So you need `2>&1` before `grep` can see them.
 @run ssh -v campus-maria true 2>&1 | grep -e 'Connecting' -e 'Offering' -e 'accepts key' -e 'Authenticated'
--v :: tell me everything. -vvv tells even more
+ssh -v campus-maria :: log in, and tell me everything you do
+true :: the command to run there. It does nothing
+2>&1 :: send the messages through the pipe too
+grep -e '...' -e '...' :: only lines with one of these words
 @see
-Connecting, offering a key, server accepts, authenticated. If it fails, the last of these lines shows how far it got.
+Four steps, in this order:
+
+1. `Connecting to`: it has found the machine, and knocks on port 22
+2. `Offering public key`: "I've got this key. Do you know it?"
+3. `Server accepts key`: "yes, that one's on my list"
+4. `Authenticated`: you're in
+
+If it doesn't work, see how far it got. Stuck after number 1? Then it's the network. Number 2, but no number 3? Then your key isn't on that user's list, or the switches there are wrong.
 
 @step The server's own settings
-The server program is called `sshd`. It can check its settings, and tell you which ones count.
+Until now you've looked at your side. On the other side there's a program that waits at port 22 and lets people in. It's called `sshd`. (Many services have a `d` at the end. It stands for *daemon*, an old word for a program that works in the background.)
+
+Its settings are in `/etc/ssh/sshd_config`. For your own changes there's a folder next to it, `sshd_config.d`, just like the drop-ins from module 10.
+
+Be careful here. If you make a mistake in these settings, you can lock **yourself** out of a server that's far away. That's why `sshd` can check its settings before you use them.
 @run sudo sshd -t && echo "no mistakes"; sudo sshd -T | grep -e '^passwordauth' -e '^permitroot'; ls /etc/ssh/sshd_config.d; sudo journalctl -u ssh -n 3 --no-pager
-sshd -t :: test the settings. No output means that all is well
-sshd -T :: print every setting that really counts now
-/etc/ssh/sshd_config.d :: the folder for your own changes, as files that end in .conf
-journalctl -u ssh :: the server's log. It says why a login was refused
+sudo sshd -t && echo "no mistakes" :: test the settings. If that works, say so
+sudo sshd -T | grep ... :: print all the settings that really count now, and keep two of them
+ls /etc/ssh/sshd_config.d :: are there any changes in the folder for that?
+sudo journalctl -u ssh -n 3 :: the last three lines of the server's log
 @see
-`no mistakes`, two settings, perhaps an empty folder, and the last lines of the log.
+`no mistakes`. Then two settings:
+
+- `permitrootlogin`: may root log in directly?
+- `passwordauthentication`: may people use passwords?
+
+On a good server both of them say `no`. In the last lab task you'll do that.
+
+Below is the log. This is where the server says **why** it refused somebody. So if a login doesn't work, and you can get at the server in some other way, look here first.
 
 @watch YS5Zh7KExvE :: OpenSSH for absolute beginners :: Learn Linux TV :: 9:36-60:40
 The complete guide: connecting, the config file, keys, and agents. Long and worth it. Split it over two evenings.
@@ -282,20 +392,24 @@ Keys and config in five minutes.
 
 @read
 ## How a login works
-1. **The connection is encrypted** first. Both sides work out a shared secret, and someone listening can't calculate it.
+1. **The connection is scrambled** first (*encrypted*). Both sides agree on a secret, in such a way that somebody who's listening can't work it out.
 2. **The server proves who it is** with its own key. Your computer compares it with `~/.ssh/known_hosts`.
 3. **You prove who you are.** The server has your public key. Your computer **signs** a piece of data with the private key, and the server checks the signature. The private key is never sent.
 
-With a password, the server sees your secret. With a key, it doesn't. And nobody can guess a key, while passwords are guessed all day. Look at the auth log of any server on the internet: thousands of attempts.
+With a password, the server sees your secret. With a key, it doesn't. And nobody can guess a key, while passwords are guessed all day. You counted those attempts yourself in module 4, in `auth.log`.
 
 ## "REMOTE HOST IDENTIFICATION HAS CHANGED"
-The server has another key than last time. Either it was reinstalled, or someone is standing in between. Find out which. If you know that it was reinstalled, remove the old entry with `ssh-keygen -R name`. Don't just click it away.
+Servers have a key too. When you connect for the first time, your computer writes it down in `~/.ssh/known_hosts`. Each time after that, it compares. If you get this big warning, the server has **another** key than last time.
+
+Either the server was installed again, and so it has a new key. Or somebody is standing in between, and only pretends to be your server. Find out which one it is. If you know that it was installed again, remove the old entry with `ssh-keygen -R name`. Don't do that without thinking.
 
 ## Permissions
 SSH silently ignores keys if others could change them. `~/.ssh` must be `700`, and `authorized_keys` and private keys `600`. The **home folder** must not be writable for others either. This is the most common reason for "it still asks for a password". The server's log names it.
 
 ## Passphrase and agent
-A private key without a passphrase is a bare key under the doormat. Give it one, and let `ssh-agent` remember it for the session: `eval $(ssh-agent)` and `ssh-add`.
+What if somebody steals your laptop? Then they have your private key. That's why you can put a password on the key itself. It's called a **passphrase**. On your own computer, always use one.
+
+So that you don't have to type it each time, there's a helper that remembers it until you log out, the **ssh-agent**. On most computers it's already running, and you give it your key with `ssh-add`.
 
 ## More than a shell
 | You want | Use |
@@ -304,7 +418,7 @@ A private key without a passphrase is a bare key under the doormat. Give it one,
 | a remote port on your computer | `ssh -L 8080:localhost:80 server`, then open localhost:8080 |
 | your port on the server | `ssh -R 9000:localhost:3000 server` |
 
-With `-L` you can look at a database or an admin page that only listens on 127.0.0.1 over there, without opening it to the world.
+You don't need these now, but it's good to know that they exist. The second is the most useful. Suppose that there's a web page on the server that only listens on `127.0.0.1`. From outside you can't reach it, and that's a good thing. With `-L`, SSH makes a **tunnel**: you open `localhost:8080` on your own computer, and you see the page from over there.
 
 ## Harden the server
 In a drop-in, `/etc/ssh/sshd_config.d/10-local.conf`:
@@ -595,35 +709,74 @@ baseline :: how it looks when everything's fine
 postmortem :: a written account of a fault, without blame
 
 @step The first minute
-A small set of commands that you always run first, in the same order.
+This is the last lesson of Linux, and it puts everything together. Somebody calls: "The server doesn't work!" What do you do?
+
+Beginners start to guess. They restart things, change a setting, and hope. Experienced people do something else: they **look** first, and always in the same order. It takes one minute, and it shows you where to go on.
+
+You know all five of these commands already. They ask: how busy is it, how much memory is left, how full is the disk, which services have failed, and are there any new errors?
 @run uptime; free -h | sed -n 2p; df -h / | tail -1; systemctl --failed --no-pager | head -3; sudo journalctl -p err --since "15 min ago" --no-pager | tail -3
-uptime :: busy? restarted lately?
-sed -n 2p :: only line 2, so without the heading
-free, df :: memory, disk
---failed :: services that are down
--p err --since :: new errors
+uptime :: how busy is it? And was it restarted a short time ago?
+free -h | sed -n 2p :: the memory. Only line 2, without the heading
+df -h / | tail -1 :: how full is the disk?
+systemctl --failed :: which services have failed?
+sudo journalctl -p err --since "15 min ago" :: the errors of the last 15 minutes
+| head -3 and tail -3 :: only the first, or the last, three lines
 @see
-Five answers in five seconds. Most days one of them already points the way.
+Five answers in five seconds. Go through them:
+
+- the load, compared with the number of cores (module 9)
+- `available`, the last number in the memory line
+- the percentage of the disk
+- the list of failed services. `0 loaded units listed` means none
+- the last errors, or `No entries`
+
+Most days, one of these already points the way. Write this line down. Many engineers have it in a script of their own.
 
 @step Climb the layers
-For a website that doesn't answer, go from the bottom to the top.
+"The website doesn't answer." Between you and a page there are several things that all have to work, one on top of the other, like the floors of a house:
+
+1. the **name** has to lead to an address
+2. there has to be a **way** out to the network
+3. somebody has to be listening at the **port**
+4. the **program** there has to give a sensible answer
+
+If a lower floor is missing, the ones above it can't work either. So you climb from the bottom to the top, and the **first** one that fails is where you look.
+
+Each floor has its own command, and you learned them all in this module. The name of the server goes into a variable, so that you only have to change it in one place.
 @run h=deb.debian.org; getent hosts $h | head -1; ip route | head -1; nc -zv -w3 $h 80 2>&1 | tail -1; curl -s -o /dev/null -m 5 -w 'status %{http_code}, %{time_total}s\n' http://$h/
-getent :: does the name work?
-ip route :: is there a way out?
-nc -zv :: does the port answer?
+h=deb.debian.org :: the server to check
+getent hosts $h | head -1 :: floor 1: does the name lead to an address?
+ip route | head -1 :: floor 2: is there a way out?
+nc -zv -w3 $h 80 2>&1 | tail -1 :: floor 3: is anybody at port 80?
+curl -s -m 5 http://$h/ :: floor 4: ask for the page, and wait no longer than 5 seconds
 -o /dev/null :: throw the page itself away
-curl -w :: what does the program say, and how fast?
+-w 'status %{http_code}, %{time_total}s\n' :: print the number of the answer in its place, and how long it took
 @see
-A name, a route, an open port, a status. The first step that fails is where you look.
+An address, a line with `default via`, `succeeded!`, and something like `status 200, 0.19s`. All four floors are fine.
+
+**Try it yourself:** run it again with `h=no-such-name.example`. Now even the first floor gives you nothing. So you wouldn't waste any time on the web server.
 
 @step What has changed?
-Most faults start with a change. Look for what's new.
+It worked yesterday, and today it doesn't. Things rarely break by themselves. **Somebody, or something, has changed them.** So the best question of all is: what's new?
+
+There are three places where changes leave a trace:
+
+- **Settings:** which files in `/etc` were changed in the last two hours? `find` knows.
+- **Programs:** what was installed or upgraded? `dpkg` writes that into a log of its own.
+- **People:** who has logged in? `last` tells you.
+
+And don't forget to simply ask: "did anybody change something?" That's often the quickest way. Ask in a friendly way, because the person may be worried already.
 @run sudo find /etc -type f -mmin -120 2>/dev/null | head; grep -h ' install \| upgrade ' /var/log/dpkg.log 2>/dev/null | tail -3; last -n 3 2>/dev/null; true
-find /etc -mmin -120 :: settings changed in the last two hours
-dpkg.log :: packages installed or upgraded
-last :: who has logged in
+sudo find /etc -type f -mmin -120 :: settings files that were changed in the last 120 minutes
+grep -h ' install \| upgrade ' /var/log/dpkg.log :: lines about something that was installed or upgraded. \| means "or"
+tail -3 :: the last three of those
+last -n 3 :: the last three logins
+true :: does nothing. It's only here so that the whole line ends well
+| head :: only the first ten
 @see
-On your campus server, whatever you've done today. On a real one, often the answer.
+Here you see your own work: the files that you've changed today in your exercises. On a real server, the answer is often right there in this list.
+
+Look at the **time** too. Did the trouble begin at 14:10, and was a file changed at 14:08? Then you probably don't have to search any further.
 @ask A site is down, and you know that going back to yesterday's version works. The cause is unknown. What do you do?
 * Go back first, then look for the cause in peace
 - Find the cause first
@@ -631,12 +784,22 @@ On your campus server, whatever you've done today. On a real one, often the answ
 = Stop the pain first. But keep the logs of the broken version.
 
 @step Check a settings file
-Many programs keep their settings as **JSON**: names and values in quotes, inside braces. One comma too many, and the program won't start. Python can check it.
+Surprisingly often, the cause is one wrong character in a settings file. So it's good to have a tool that finds it for you.
+
+Many programs keep their settings in a format called **JSON**. You'll see it everywhere. It looks like this: `{"port": 80, "name": "shop"}`. There are curly braces around it, and inside are names and values. A colon is between a name and its value, and a comma between two pairs. Names and texts are in double quotes.
+
+It's very strict. After the **last** pair there must be **no** comma. People always get that wrong.
+
+Python can read JSON, and it tells you where the mistake is. First you check a broken file, and then the repaired one.
 @run echo '{"port": 80, "name": "shop",}' > ~/work/try.json; python3 -m json.tool ~/work/try.json; echo '{"port": 80, "name": "shop"}' > ~/work/try.json; python3 -m json.tool ~/work/try.json
-python3 -m json.tool FILE :: read this JSON file, print it nicely, or say where the mistake is
+echo '{...,}' > ~/work/try.json :: a file with a mistake in it: there's a comma before the last brace
+python3 -m json.tool ~/work/try.json :: read this JSON file. Print it nicely, or say what's wrong
+echo '{...}' > ~/work/try.json :: the same file, without that comma
 @flags fails
 @see
-First a complaint, with the line and the place of the mistake: there's a comma after the last item. Then the repaired one, neatly printed.
+First a complaint: `Illegal trailing comma before end of object: line 1 column 28`. It even tells you the line, and the place in the line. Then the repaired file, neatly printed, with one setting on each line.
+
+Now you have everything for the last lab. There's a service with three faults, one behind the other. When you've repaired the first, the next one shows up. That's just how it is in real life. Don't be discouraged: each new error message means that you got one step further.
 
 @watch KZ8oEh3dTfw :: Linux troubleshooting: network tools :: Red Hat Enterprise Linux :: 40:29-55:00
 Two Red Hat engineers work through real tools. The full video is four hours of cases, for later.
@@ -662,12 +825,12 @@ Google's engineers teach the same steps. They also name the traps: looking only 
 | Layer | Test | Typical fault |
 | --- | --- | --- |
 | name | `getent hosts NAME` | DNS, a line in /etc/hosts |
-| way | `ping`, `ip route get IP` | gateway, VPN |
+| way | `ip route` | no gateway, or the wrong one |
 | port | `nc -zv HOST PORT` | service down, wrong address, firewall |
 | program | `curl -v URL` | settings, a crash |
 | data | the program's log | database, disk full, permission |
 
-Start at the port. It's in the middle. If it answers, everything below is fine.
+If you're in a hurry, start with the port. It's in the middle. If somebody answers there, then the name and the way are fine too, and you can go straight to the program.
 
 ## A bench of causes
 When a service on Linux doesn't start or doesn't work, it's one of these surprisingly often:

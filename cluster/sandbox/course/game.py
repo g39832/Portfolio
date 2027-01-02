@@ -153,6 +153,7 @@ def mount(server):
         pool |= {("academy", f"{cid}/report/{r['id']}"): A.XP["report"] for r in c["reports"]}
         pool |= {("academy", f"{cid}/p#{t['id']}"): A.XP["project"] for t in c["project"]["tasks"]}
         pool |= {("academy", f"{cid}/exam/{e['id']}"): A.XP["exam"] for e in c["exams"]}
+        pool |= {("academy", f"{cid}/stage/{c['path']['test']['id']}"): A.XP["exam"]} if c["path"] else {}
         pool |= {("academy", f"{cid}/boss/{b['id']}"): A.XP["boss"] for b in c["bosses"]}
     POOL = {s: 0 for s in SKILL_NAME}
     for (kind, ref), xp in pool.items():
@@ -361,6 +362,7 @@ def _achievements(p, d, rows, skills, bosses, stats):
         ("acts", "Linux", "Nobody left to call", "Beat all four bosses of Linux 1.", len(beaten), max(1, len(linux_bosses))),
         ("midterm", "Linux", "Halfway", "Pass the midterm exam of Linux 1.", int("linux1/exam/midterm" in a), 1),
         ("final", "Linux", "Linux 1 complete", "Pass the final exam of Linux 1.", int("linux1/exam/final" in a), 1),
+        ("stage1", "Linux", "Stage 1 done", "Pass the Stage 1 test on your server.", int("linux1/stage/linux" in a), 1),
         ("linux", "Linux", "Linux mastery", "Bring the Linux skill to Mastered.", tier["linux"], len(TIERS)),
         ("containers", "Specialist", "Containerization specialist", "Finish both container courses and beat their bosses.", both("docker", "containers"), 4),
         ("cluster", "Specialist", "Cluster operator", "Finish the Kubernetes course and beat its boss.", both("k8s"), 2),
@@ -409,7 +411,7 @@ def course_bosses(d):
             rs = tries.get(b["id"], [])
             won = [r for r in rs if r["submitted"] and (r["score"] or 0) >= 1]
             out.append({"course": cid, "id": b["id"], "title": b["title"], "act": b["act"], "n": i + 1, "modules": b["modules"], "minutes": b["minutes"], "goals": len(b["tasks"]), "xp": A.XP["boss"],
-                        "done": sum(ms[m]["lessons"] for m in b["modules"]), "of": sum(ms[m]["of"] for m in b["modules"]),
+                        "done": sum(ms[m]["core"] for m in b["modules"]), "of": sum(ms[m]["core_of"] for m in b["modules"]),
                         "beaten": won[0]["submitted"] if won else None, "open": next((r["id"] for r in rs if not r["submitted"]), None),
                         "best": max((r["score"] for r in rs if r["score"] is not None), default=None)})
     return out

@@ -208,37 +208,68 @@ hard link :: another name for the same inode
 symbolic link (symlink) :: a tiny file that holds a path to something else
 target :: what a symlink points to
 dangling link :: a symlink whose target doesn't exist
+inode :: the record behind a file's number: size, owner, times, and where the contents are
 
-@step Make a hard link
-Give a file a second name, and look at the inode numbers.
+@step One file, two names
+In the last module you learned that a folder is like the index of a book: a list of names, and for each name, where the file is. Let's look at that more closely.
+
+Each file on a disk has a **number**. Behind that number the system keeps everything about the file: its size, its owner, and where its contents are. The name isn't there. The name is only in the folder, next to the number. So a name is a label that points to a number. (The record behind the number is called an **inode**. You'll see that word in manuals.)
+
+If a name is only a label, then a file can have **two** labels. That's called a **hard link**. You make one with `ln`, short for *link*. Then look at the numbers with `ls -li`. The `-i` adds the number in front.
 @run mkdir -p ~/work/links && cd ~/work/links && echo first > a.txt && ln -f a.txt b.txt && ls -li a.txt b.txt
-ln A B :: make B a second name for the file A
--f :: replace B if it's there already
+mkdir -p ~/work/links :: make a folder to work in
+cd ~/work/links :: go there
+echo first > a.txt :: make a file with one line
+ln -f a.txt b.txt :: give the file a.txt a second name, b.txt. With -f it also works if you run it twice
+ls -li a.txt b.txt :: a long list, with each file's number in front
 @see
-The same inode number twice, and a `2` after the permissions: this file has two names now.
+Two lines. The long number in front is **the same** in both. So these aren't two files. It's one file with two names.
 
-@step Two names, one file
-Change it through one name, read it through the other. Then remove the first name.
+After the letters with the dashes there's a `2`. You've seen that column before, and now you know what it is: how many names the file has.
+
+@step What happens when one name is removed
+This is easier to believe when you see it. First you add a line, using the name `a.txt`. Then you read the file under its other name, `b.txt`. Before you press Run, guess: is the new line there?
+
+After that you remove `a.txt`. Guess again: what's left in `b.txt`?
 @run cd ~/work/links && echo second >> a.txt && cat b.txt && rm a.txt && cat b.txt
->> :: add a line to the end
+echo second >> a.txt :: add a line at the end, using the first name
+cat b.txt :: read it, using the second name
+rm a.txt :: remove the first name
+cat b.txt :: read it again
 @see
-Both lines, both times. Removing `a.txt` only took away a name.
+`first` and `second`, and then the same two lines once more.
 
-@step Make a symbolic link
-`-s` makes the other kind.
+The new line was there, because it's the same file. And `rm a.txt` didn't destroy anything. It only took away one label. The contents are only given up when the **last** name is gone.
+
+@step A signpost to another place
+Hard links are good to understand, but you won't make them often. The kind you'll use all the time is the **symbolic link**, or **symlink**. It's like a shortcut on a desktop: a tiny file of its own that only says "the real thing is over there".
+
+It has two parts. The **target** is where it points to. The **name** is what the link itself is called. In the command the target comes first: `ln -s TARGET NAME`. Many people mix that up. It helps to remember that it's the same order as `cp`: first what exists, then what's new.
 @run cd ~/work/links && ln -sfn /srv/class/logs logs && ls -l logs && ls logs/
-ln -s TARGET NAME :: make NAME point to TARGET
--fn :: replace an older link with this name
+ln -s :: make a symbolic link
+-f and -n :: if there's already a link with this name, replace it. So you can run this twice
+/srv/class/logs :: the target: the folder that exists
+logs :: the name of the new link
+ls -l logs :: look at the link itself
+ls logs/ :: look through it, into the folder it points to
 @see
-The line starts with `l` and ends with `logs -> /srv/class/logs`. You can use it like the folder itself.
+The first line starts with an `l`, for link, and ends with `logs -> /srv/class/logs`. The arrow shows where it points.
 
-@step Break it
-A symlink only holds a path. Nobody checks whether it leads anywhere.
+Then the files of the real folder. You can use the link as if it were the folder itself: list it, `cd` into it, and read files through it.
+
+@step When the signpost leads nowhere
+A symlink only holds a path, written down as text. Nobody checks whether there's anything at that place. The target may be removed later, or there may have been a typing mistake from the start. Such a link is called **broken**, or *dangling*.
+
+Make one on purpose, so that you recognise it when it happens to you.
 @run cd ~/work/links && ln -sfn /no/such/place lost && ls -l lost; cat lost
-/no/such/place :: a target that doesn't exist
+ln -sfn /no/such/place lost :: make a link called lost that points to a place that doesn't exist
+ls -l lost :: look at the link
+cat lost :: try to read what it points to
 @flags fails
 @see
-The link is made without complaint. Reading it says *No such file or directory*, which confuses people: the link is there, the target isn't.
+`ln` says nothing, so it's content. `ls -l` shows the link with its arrow. But `cat` says `No such file or directory`.
+
+That message confuses people: "But I can see the file in the list!" What's missing isn't the link. It's the thing at the **other end**. So if a file is in the list and can't be opened, run `ls -l` and look for an arrow.
 @ask `ls` shows config.yml, but `cat config.yml` says "No such file or directory". What's your first guess?
 * config.yml is a symlink to something that's gone
 - The file is empty
@@ -246,13 +277,32 @@ The link is made without complaint. Reading it says *No such file or directory*,
 = Check with ls -l, and see where the arrow points.
 
 @step Follow links, and find broken ones
-`readlink` says where a link leads. `find` can list all links that lead nowhere.
+A link can point to another link, and that one to a third. `readlink -f` follows them all, and tells you where you end up.
+
+And if a big folder has many links, how do you find the broken ones? `find` walks through a folder and everything in it, and prints what fits a test. You'll learn it properly in module 5. Here you only need this one test: `-xtype l` means "links that lead nowhere".
 @run cd ~/work/links && readlink -f logs; find . -xtype l
-readlink -f :: follow the link, and all links behind it, to the final place
-find . :: go through this folder and everything below
--xtype l :: only links whose target is missing
+readlink -f logs :: follow the link logs to its end, and print the place
+find . :: go through this folder (the dot) and everything in it
+-xtype l :: only show links whose target is missing
 @see
-`/srv/class/logs`, then `./lost`, the link you broke on purpose.
+`/srv/class/logs`, the end of the first link. Then `./lost`, the one you broke on purpose. The `./` in front means "in this folder".
+
+You'll need the second command in the lab.
+
+@step Switch a link to something new
+Here's why engineers love symlinks. Imagine a website with two versions, each in a folder of its own. Visitors always get the one that `current` points to. To bring out the new version, you don't copy anything. You only turn the signpost.
+
+If the new version is bad, you turn it back. That takes a second, and nothing was lost.
+@run mkdir -p ~/work/links/demo/v1 ~/work/links/demo/v2 && cd ~/work/links/demo && ln -sfn v1 current && readlink current && ln -sfn v2 current && readlink current && ls
+mkdir -p ~/work/links/demo/v1 ~/work/links/demo/v2 :: make two folders, one for each version
+ln -sfn v1 current :: make a link called current that points to v1
+readlink current :: where does it point?
+ln -sfn v2 current :: turn it to v2. The -n matters here: without it, the new link would be made inside v1
+ls :: both versions are still there
+@see
+`v1`, then `v2`. And in the list: `current`, `v1` and `v2`. Nothing was copied or removed. Only the signpost was turned.
+
+Notice that the target is just `v1`, a relative path. It's read from the place where the **link** is. In the lab you'll do exactly this.
 
 @watch zfSa-PEU3h4 :: Symbolic links :: Learn Linux TV :: 3:37-19:23
 Inodes, both kinds of link, and what each does when a file is removed.
@@ -273,7 +323,9 @@ The same talk as last lesson, going on to links and loops.
 | If the original name is removed | nothing changes | it dangles |
 | In `ls -l` | a normal file, count above 1 | `l`, with an arrow |
 
-Hard links can't cross disks, because an inode number only means something within one filesystem. They aren't allowed for folders, because that would make loops in the tree, and every program that walks the tree would run in circles.
+Why can't a hard link go to another disk? Because it points to a file's number, and each disk has numbers of its own. Number 4711 on one disk has nothing to do with number 4711 on another.
+
+Why not for folders? You could put a folder inside itself. A program that walks through all folders would then go round and round, and never finish.
 
 In daily work, nearly every link you make will be symbolic. You can see where it points, and it works everywhere.
 
@@ -284,10 +336,12 @@ A relative target is worked out from the folder where the **link** is, not from 
 $ cd ~ && ln -s notes.txt /tmp/n
 ```
 
-This makes `/tmp/n` point to `/tmp/notes.txt`, which doesn't exist. Use an absolute path when in doubt, or `ln -sr`, which works out the right relative path for you.
+You're at home, and your `notes.txt` is there. So you'd expect it to work. But the link is in `/tmp`, and it only says "notes.txt". Whoever follows it looks **next to the link**, for `/tmp/notes.txt`. There's no such file.
+
+Use an absolute path when in doubt: `ln -s ~/notes.txt /tmp/n`. That means the same from everywhere.
 
 ## What links are used for
-**Switching versions.** Many companies deploy like this:
+**Switching versions.** Putting a new version of a program into use is called **deploying**. Many companies do it the way you just did in Start:
 
 ```
 releases/41/
@@ -297,17 +351,16 @@ current -> releases/42
 
 The web server always reads `current`. A new version is put beside the old one, and then the link is switched. Going back is switching it again. It takes one moment, and there's never a half-copied website.
 
-To make the switch without any gap, make a new link under another name and move it over the old one: `ln -s releases/43 next && mv -T next current`. A move within one folder is **atomic**: every visitor sees the old one or the new one, never nothing.
 
-**Choosing a default.** `/usr/bin/editor` leads to `/etc/alternatives/editor`, which leads to the editor you chose.
+**Choosing a default.** Some programs want to open "the editor", and don't care which. They start `/usr/bin/editor`. That's a link, and it leads to the editor that was chosen on this system.
 
 **Saving space.** Backup tools use hard links: a file that didn't change since yesterday gets one more name instead of a copy. Every day looks complete, and only changes take space.
 
 ## Tools and traps
 - `readlink -f name` follows every link and prints where you end up.
-- `find -L` follows links, and `find` without it doesn't.
-- `rm link` removes the link. `rm -r link/` with a slash at the end goes for what's **inside the target**. Leave the slash off.
-- `cp -r` copies the file a link points to in some cases. `cp -a` copies links as links.
+- `rm link` removes only the link. What it points to is safe.
+- But leave off the slash at the end. `link/` means "the folder that it points to", and with `rm -r link/` you'd be after the real files.
+- `cp -a` copies a link as a link.
 
 @lab
 @setup
@@ -580,67 +633,116 @@ compress :: write the same thing in fewer bytes
 checksum :: a short code worked out from a file. One changed byte gives a different code
 tarball :: a tar archive, usually compressed, like site.tar.gz
 
-@step Pack
-Read the letters as words: **c**reate, g**z**ip, **f**ile.
+@step Pack a folder into one file
+You want to send a folder with a hundred files to another server. Sending a hundred things one by one is slow, and something gets lost. It's like moving house: you put things into a box first.
+
+On Linux the box is made by `tar`. It packs many files into **one**, which is called an **archive**. At the same time it can **compress** it, which means: write the same in less space.
+
+`tar` uses letters as options, and they look like a secret code. Read them as words: `-c` **c**reate, `-z` g**z**ip (the tool that compresses), `-f` **f**ile. After the `f` comes the name of the archive, and that's why `f` is always last.
 @run mkdir -p ~/work/archives && cd ~/work/archives && tar -czf reports.tar.gz -C /srv/class reports && ls -lh reports.tar.gz
--c :: create an archive
+mkdir -p ~/work/archives :: make a folder to work in
+tar -c :: create an archive
 -z :: compress it with gzip
--f reports.tar.gz :: the archive's file name. f comes last, right before the name
--C /srv/class :: go to this folder first, so the paths inside start at reports/
+-f reports.tar.gz :: the name of the archive. People let it end in .tar.gz, so that others know how it was made
+-C /srv/class :: go to this folder first. So the archive holds reports/..., and not the whole way to it
+reports :: what to pack
+ls -lh reports.tar.gz :: look at the result, with a size that's easy to read
 @see
-One small file with three years of reports in it.
+One file of about 600 bytes. Three years of reports are in it. The originals are still where they were: `tar` only reads them.
 
 @step Look inside first
-Always list before you unpack. You see what's in it, and where it would put things.
+Somebody sends you an archive. Don't open the box in the middle of the living room before you know what's in it. An archive can hold thousands of files, and they'd land in the folder where you are.
+
+So list it first. Only one letter changes: in place of `-c` for create, write `-t`, for **t**able of contents.
 @run cd ~/work/archives && tar -tzf reports.tar.gz | head -5
--t :: list (table of contents)
+tar -t :: list what's in the archive, and unpack nothing
+-z :: it was compressed with gzip
+-f reports.tar.gz :: the archive to look at
+| head -5 :: only the first 5 lines
 @see
-`reports/`, then the files below it. All of them stay inside one folder, so it's safe to unpack here.
+Lines such as `reports/` and `reports/2026/q3.txt`.
+
+Look at how the lines **begin**. They all start with `reports/`. So if you unpack it, you get one tidy folder, and not a mess of loose files. That's what you want to know before you go on.
 @ask You list an archive and see `../../etc/passwd` in it. What do you do?
 * Don't unpack it. It tries to write outside your folder
 - Unpack it with sudo
 - Nothing, that's normal
-= GNU tar removes the ../ by itself, but other tools don't. An archive like that isn't friendly.
+= The .. means "one folder up". GNU tar, the one you have, refuses that by itself, but other tools don't. An archive like that isn't friendly.
 
 @step Unpack
-E**x**tract it into a folder of its own.
+Now take the things out. The letter for that is `-x`, for e**x**tract. Give it a folder of its own with `-C`, so nothing lands between your other files. The folder must exist already, because `tar` doesn't make it for you.
+
+So for the three jobs, only one letter changes: `-c` create, `-t` look, `-x` unpack. The rest stays the same.
 @run cd ~/work/archives && mkdir -p out && tar -xzf reports.tar.gz -C out && ls out/reports
--x :: extract (unpack)
--C out :: put it in the folder out
+mkdir -p out :: make a folder for the contents
+tar -x :: extract: take everything out of the archive
+-zf reports.tar.gz :: it's compressed, and this is the file
+-C out :: put it into the folder out
+ls out/reports :: what came out?
 @see
-2024, 2025 and 2026, with their files inside.
+`2024`, `2025` and `2026`. `tar` itself said nothing, so it worked.
+
+The archive is still there too. Unpacking doesn't empty the box. It makes copies.
 
 @step Seal it
-Make a checksum, and check it.
+You send a file to another server. Did it arrive complete, without a single letter changed? You can't see that by looking.
+
+For this there's the **checksum**. A program reads the whole file and works out a short code from it. The same file always gives the same code. If one letter is different, the code is completely different. So you work out the code **before** you send the file, and again **after**. If they're the same, the file is the same.
+
+`sha256sum` makes such a code. You save it in a small file, and with `-c`, for *check*, it compares by itself.
 @run cd ~/work/archives && sha256sum reports.tar.gz | tee reports.sha256 && sha256sum -c reports.sha256
-sha256sum :: work out the checksum
-tee :: show it, and also save it in a file
--c :: check the files named in this list
+sha256sum reports.tar.gz :: work out the code for this file
+| tee reports.sha256 :: show it on the screen, and also save it in this file. It's like > but you still see the text
+sha256sum -c reports.sha256 :: read the saved code, work it out again from the real file, and compare
 @see
-64 characters and the file's name, then `reports.tar.gz: OK`.
+A long row of 64 letters and digits with the file's name behind it. Then `reports.tar.gz: OK`.
 
-@step Leave something out
-`--exclude` skips a name. It goes in front of the folder you pack.
-@run cd ~/work/archives && tar -czf site.tar.gz -C /srv/class --exclude=css site && tar -tzf site.tar.gz
---exclude=css :: leave out everything called css, with its contents
-@see
-`site/` and `site/index.html`. The folder `css` isn't in it.
-
-@step Compare two folders
-Did everything arrive? `diff -r` compares two folders file by file.
-@run cd ~/work/archives && diff -r /srv/class/reports out/reports; echo "exit code: $?"
-diff -r A B :: show every difference between A and B
-@see
-Nothing, and `exit code: 0`. No output means no difference.
+You never have to read that long code yourself. `OK` is all you need.
 
 @step What a damaged file looks like
-Make a checksum, then change the file, then check it.
+You've seen `OK`. Now see the other case, so that you'll know it when it happens.
+
+You write a small bill, and save its code. Then somebody changes a single digit in it. Nobody would notice that just by looking, because the file has the same name and even the same size. Will the checksum notice?
 @run cd ~/work/archives; echo "pay 10" > bill; sha256sum bill > bill.sha256; echo "pay 90" > bill; sha256sum -c bill.sha256
-sha256sum bill > bill.sha256 :: save the checksum of the good file
-sha256sum -c :: work it out again and compare
+echo "pay 10" > bill :: the real bill
+sha256sum bill > bill.sha256 :: save the code of the real one
+echo "pay 90" > bill :: now it's changed
+sha256sum -c bill.sha256 :: does the file still fit the saved code?
 @flags fails
 @see
-`bill: FAILED`, and a warning. One changed character is enough.
+`bill: FAILED`, and a warning that one checksum *did NOT match*.
+
+It tells you **that** something is different, but not what. And it doesn't repair anything. In real life you'd now get the file again. In the lab, you'll use this to find out which of three files is damaged.
+
+@step Leave something out
+Often you don't want everything. A folder may hold a `cache`: copies that a program made to be quicker, and that it can make again. Packing those only makes the archive big.
+
+`--exclude` leaves out everything with a certain name. Put it **in front of** the folder you pack.
+@run cd ~/work/archives && tar -czf site.tar.gz -C /srv/class --exclude=css site && tar -tzf site.tar.gz
+tar -czf site.tar.gz :: create a compressed archive called site.tar.gz
+--exclude=css :: leave out everything called css, and what's in it
+site :: the folder to pack
+tar -tzf site.tar.gz :: then look at what's really in it
+@see
+`site/` and `site/index.html`. The folder `css` isn't there, so it worked.
+
+Always check with `-t`, like here. If the name after `--exclude` has a typing mistake, `tar` doesn't complain. It just packs everything.
+
+@step Compare two folders
+You've unpacked an archive. Is everything there, exactly as in the original? For a hundred files you can't check that by eye.
+
+`diff` compares two files and prints what's different. With `-r` (*recursive*) it compares two whole folders, with everything in them.
+
+As so often on Linux, silence is good news: if it prints nothing, there's no difference. To be sure that it did something, look at the exit code.
+@run cd ~/work/archives && diff -r /srv/class/reports out/reports; echo "exit code: $?"
+diff -r :: compare two folders, file by file
+/srv/class/reports :: the original
+out/reports :: what you unpacked a moment ago
+echo "exit code: $?" :: print the number that diff left behind. 0 means no difference
+@see
+Only `exit code: 0`. So the two folders are the same, down to the last letter.
+
+**Try it yourself:** change one file with `echo oops >> out/reports/2025/q1.txt`, and run the `diff` again. Now it names the file, and shows the extra line with a `>` in front. That means the line is only in the second folder.
 
 @watch 2iwumBcfd58 :: Archiving folders with tar and gzip :: Learn Linux TV :: 2:22-25:30
 Makes, lists and unpacks archives, with every letter explained.
@@ -656,7 +758,7 @@ On Windows a zip file does two jobs: it packs files together and makes them smal
 
 That split paid off. When better compression was invented, nobody had to change tar.
 
-tar also keeps things that zip often loses: owners, permissions, times and symbolic links. That's why it's used for backups, for source code, and inside every Docker image, whose layers are tar archives.
+tar also keeps the facts about each file: its owner, its dates, and who may read it. That's why it's used for backups. You'll meet it again in a later stage, too: Docker, a tool for packing up whole programs, uses tar inside.
 
 ## The letters
 | You want | Command |
@@ -666,11 +768,11 @@ tar also keeps things that zip often loses: owners, permissions, times and symbo
 | unpack | `tar -xzf site.tar.gz` |
 | unpack somewhere else | `tar -xzf site.tar.gz -C /srv` |
 | unpack one file | `tar -xzf site.tar.gz site/index.html` |
-| leave something out | `tar -czf site.tar.gz --exclude=node_modules site/` |
+| leave something out | `tar -czf site.tar.gz --exclude=cache site/` |
 
 When you unpack or list, you can leave out the `z`. tar sees for itself how it's compressed. `tar -xf` works on all of them.
 
-`-f` needs its value right after it. `tar -cfz site.tar.gz site` makes an archive called `z`. Everybody does this once.
+The name must come right after the `f`. If you write `tar -cfz site.tar.gz site`, then what comes right after the `f` is a `z`. So you get an archive that's called `z`. Everybody does this once.
 
 ## Which compression?
 | Tool | Ending | Speed | Size | Use it for |
@@ -681,14 +783,14 @@ When you unpack or list, you can leave out the `z`. tar sees for itself how it's
 
 Text and logs shrink to a tenth or less. Photos, videos and files that are already compressed hardly shrink at all, so don't waste time on them.
 
-You don't have to unpack a log to read it. `zcat`, `zless` and `zgrep` work on `.gz` files directly.
+You don't have to unpack a log to read it. You know `zcat`. There's also `zless` and `zgrep`, which do the same as `less` and `grep`, but on a `.gz` file.
 
 ## Proof
 A **checksum** is a short code worked out from every byte of a file. Change one letter, and you get a completely different code. If two files have the same SHA-256, they're the same, for all practical purposes.
 
-Download pages show a checksum so you can check the file. But think about who could change it: someone who can replace the file on a website can replace the checksum next to it too. A checksum protects you from **accidents**. Against attackers you need a **signature**, made with a private key. `apt` checks signatures for you every time.
+Download pages show a checksum so you can check the file. But think about who could change it: someone who can replace the file on a website can replace the checksum next to it too. A checksum protects you from **accidents**. Against attackers you need a **signature**. That's a code that only one person can make, because it needs a secret that only they have. Everybody else can check it, but nobody else can make it. You'll learn more about that in module 10.
 
-Avoid MD5 and SHA-1 for anything to do with security. People have made two different files with the same code. For "did my copy arrive complete", they're still fine.
+There are several kinds of checksums. SHA-256 is a good one. If you see MD5 or SHA-1, those are older, and people have found ways to cheat them. They still show whether a copy arrived complete, but don't trust them against an attacker.
 
 ## A backup isn't done until you've restored it
 An archive you've never unpacked is a hope, not a backup. The smallest honest test: unpack it in another folder and compare with `diff -r original copy`. No output means they're the same.

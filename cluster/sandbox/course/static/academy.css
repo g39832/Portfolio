@@ -43,6 +43,12 @@ body:has(.abar.only) .subnav { display: none; }
 .ccard b { font-size: 17.5px; font-weight: 620; } .ccard > .muted { font-size: 14.5px; line-height: 1.45; } .cfoot { margin-top: auto; padding-top: 8px; display: grid; gap: 6px; } .cfoot small { font-size: 13.5px; }
 
 /* program and course */
+.amile { display: grid; gap: 2px; margin: 0; padding: 14px 16px; border-top: 1px solid var(--line); border-left: 3px solid var(--accent); background: var(--panel-2); } .amile .muted { font-size: 14.5px; }
+.amilestone { margin: 28px 0; } .amilestone h2 { margin-bottom: 6px; } .akv { display: flex; justify-content: space-between; gap: 14px; margin: 14px 0 8px; }
+.aprojs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 14px; } .aproj { display: flex; flex-direction: column; } .aproj h3 { margin: 2px 0 6px; } .aproj > p { margin: 0 0 10px; }
+.arepo { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); } .arepo label { display: grid; gap: 6px; font-size: 14px; color: var(--ink-2); } .arepo .ain { width: 100%; } .arepo .row { margin-top: 10px; }
+.aextra { margin: 4px 0 0; } .aextra > summary { padding: 12px 2px; color: var(--ink-3); cursor: pointer; font-size: 14.5px; } .atracks li .arow > span { flex: 1; display: grid; gap: 2px; min-width: 0; white-space: normal; }
+.ahold { margin-top: 16px; } .ahold h2 { margin-top: 0; }
 .ayear { margin-top: 36px; } .ayear h2 { margin-bottom: 4px; } .ayear > p { margin-top: 0; }
 .acourse, .amod, .agr details { border-top: 1px solid var(--line); } .acourses, .agr { border-bottom: 1px solid var(--line); }
 .acourse summary, .amod summary, .agr summary { display: flex; gap: 14px; align-items: baseline; padding: 14px 2px; cursor: pointer; list-style: none; } .acourse summary::-webkit-details-marker, .amod summary::-webkit-details-marker, .agr summary::-webkit-details-marker { display: none; }

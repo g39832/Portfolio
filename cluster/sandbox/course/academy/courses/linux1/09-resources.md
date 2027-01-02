@@ -19,24 +19,42 @@ iowait :: time in which the processor had nothing to do, because everyone waited
 saturation :: more work than can be done now, so a queue builds up
 
 @step Three numbers and one more
-Get the load and the number of cores.
+"The server is slow." You'll hear that often. There are four things that can be too small for the work: the **processor**, the **memory**, the **disk** and the **network**. In this module you learn to check the first three, and not to guess. First the processor.
+
+A processor is made of **cores**. Think of a supermarket, where each core is an open checkout. Each one serves one customer at a time. The customers are your processes.
+
+The **load** is the number of customers: those being served, and those standing in line. `uptime` shows it, as an average over the last 1, 5 and 15 minutes. But the number alone says nothing. Four customers at four checkouts is fine. Four customers at one checkout is a queue. So you also need the number of cores, and `nproc` tells you that.
 @run uptime; nproc
-uptime :: how long the server has been on, and its load
-load average :: over the last 1, 5 and 15 minutes
+uptime :: how long the server has been running, and at the end its load
+load average :: three numbers: the last minute, the last 5 minutes, and the last 15
 nproc :: how many cores there are
 @see
-For example `load average: 3.02, 3.00, 3.20` and `8`. Three of eight checkouts are busy. That's fine. (Your campus server is a container, so these numbers are those of the whole mini PC.)
+For example `load average: 2.00, 0.59, 0.31`, and `16` cores. Now **divide**: 2 divided by 16 is about 0.1. So most of the checkouts are empty.
+
+- well below 1 for each core: there's room
+- about 1: all are busy, and nobody is waiting
+- above 1: there's a queue
+
+(Your practice server is only a part of a bigger computer. These numbers are those of the whole computer.)
 
 @step Make some load
-Keep one core busy for a few seconds, and watch the first number.
+Why are there three numbers? So that you can see **where it's going**. If the first is the highest, it's getting busier right now. If the last is the highest, the worst is over.
+
+You'll see that better if you make some load yourself. This command keeps one core busy for 12 seconds, with a loop that does nothing, as fast as it can. `timeout` stops it. Look at the three numbers before and after.
+
+It takes 12 seconds, so be patient.
 @run cat /proc/loadavg; timeout 12 sh -c 'while :; do :; done'; cat /proc/loadavg
-timeout 12 :: stop it after 12 seconds
-sh -c '...' :: run this in a new, simple shell
-while :; do :; done :: a loop that does nothing, as fast as it can
-/proc/loadavg :: the same three load numbers, straight from the kernel
+cat /proc/loadavg :: the same three numbers, straight from the kernel
+timeout 12 :: stop the following command after 12 seconds
+sh -c '...' :: run what's in the quotes in another shell. sh is a simple relative of bash
+while :; do :; done :: again and again: do nothing
 @flags wait=30 fails
 @see
-The first number has moved up a bit, and the third hardly at all. The 1-minute number reacts quickly, the 15-minute number shows the trend.
+Compare the first number in both lines. It went up a bit. The third number has hardly changed, because 12 seconds are little in 15 minutes.
+
+Ignore the last two things in each line.
+
+So the first number reacts quickly, and the third shows you what has been normal for a while.
 @ask Load is 9, 4, 2 on 4 cores. What's happening?
 * It has become busy in the last minutes, and it's too much
 - It was busy and is calming down
@@ -44,32 +62,51 @@ The first number has moved up a bit, and the third hardly at all. The 1-minute n
 = The newest number is the highest, and it's more than the cores can do.
 
 @step What are the cores doing?
-`vmstat` prints a line each second. Look at the last columns.
+A high load can have two very different reasons. Either the cores are really **working**. Or they have nothing to do, because all the processes are **waiting for the disk**. On Linux, those who wait for the disk are counted in the load too. A faster processor would help in the first case, and not at all in the second.
+
+`vmstat` shows you which one it is. It prints one line each second. There are many columns, and you only need a few of them for now.
 @run vmstat 1 4
-vmstat 1 4 :: every second, four times. The first line is the average since the start
-r :: processes waiting for a core
-b :: processes stuck waiting for the disk
-us sy id wa :: your programs, the kernel, idle, waiting for the disk
+vmstat 1 4 :: print a line every second, four times
+r :: how many processes want a core right now (running)
+b :: how many are stuck, waiting for the disk (blocked)
+us :: percent of the time spent on your programs (user)
+sy :: percent spent by the kernel (system)
+id :: percent with nothing to do (idle)
+wa :: percent waiting for the disk (wait)
 @see
-Four lines. `us + sy + id + wa` is about 100. A high `id` means the processor is bored.
+Four lines. Ignore the first one. It's the average since the server was started. The others are what's happening now.
+
+Look at the four columns `us`, `sy`, `id` and `wa`. Together they make about 100. If `id` is high, the processor is bored. If `us` is high, it's working hard. And if `wa` is high, the disk is the problem.
 
 @step How long does a command need?
-`time` splits it into three.
+You can ask the same question about one single command: is it working, or is it waiting? Put `time` in front of it.
+
+You get three times. `real` is what a clock on the wall would show. `user` is how long the processor really worked for your program. `sys` is how long the kernel worked for it.
+
+Compare two commands. `sleep 1` only waits. The second one counts from 0 to 300000, and never stops to rest. (`-lt` means "less than", and `$(( ))` calculates, as you know from module 6.)
 @run time sleep 1; time sh -c 'i=0; while [ $i -lt 300000 ]; do i=$((i+1)); done'
-the long loop :: it counts from 0 to 300000. -lt means less than, and $(( )) calculates
-real :: time on the clock
-user :: time the processor worked for the program
-sys :: time the kernel worked for it
+time sleep 1 :: how long does it take to do nothing for a second?
+time sh -c '...' :: and how long does this loop take?
+i=0 :: start at 0
+while [ $i -lt 300000 ] :: as long as i is less than 300000
+i=$((i+1)) :: add one
 @see
-`sleep` takes 1 second of real time and almost no user time: it waits. The loop's user time is close to its real time: it works. That difference tells you whether a faster processor would help.
+For `sleep`, `real` is one second, but `user` is almost zero. It was waiting. For the loop, `real` and `user` are nearly the same. It was working the whole time.
+
+So if somebody says "this job takes an hour", put `time` in front. If `user` is small, a faster processor won't help you. The job is waiting for something else, such as a disk or another server.
 
 @step Divide two numbers
-A lab in this lesson needs a division. The shell only knows whole numbers, but awk can do it.
+In the lab you'll need a division with a dot in the result, such as 1.5. The shell can calculate, but it only knows **whole numbers**. It simply throws away what's behind the dot, and doesn't tell you.
+
+`awk` can do it. You know it from module 4: it reads a line, and `$1` and `$2` are the first and the second column. So give it a line with two numbers, and let it divide them.
 @run echo $((3 / 2)); echo "3 2" | awk '{print $1 / $2}'
-$((3 / 2)) :: the shell throws away what's behind the dot
-$1 / $2 :: awk: the first number divided by the second
+echo $((3 / 2)) :: the shell calculates, with whole numbers only
+echo "3 2" | :: hand a line with two numbers to awk
+awk '{print $1 / $2}' :: divide the first by the second, and print the result
 @see
-`1`, then `1.5`.
+`1`, which is wrong, and then `1.5`.
+
+In the lab, the two numbers are in a file, on one line. Then you don't need the `echo`: `awk` can read the file itself.
 
 @watch 4bJmzHh4pg0 :: How to interpret load average :: Learn Linux TV :: 2:20-15:22
 Load, step by step, with the number of cores.
@@ -83,7 +120,7 @@ He applies the checklist to a real problem.
 
 @read
 ## What load really counts
-On Linux, load counts processes that are **running**, **ready to run**, and also those in state `D`, **waiting for the disk**. Other systems leave the last group out.
+On Linux, load counts the processes that are **running**, those that are **ready and waiting for a core**, and also those that are **waiting for the disk**. (In `ps`, the last ones have the letter `D`, as you saw in module 8.)
 
 So a high load has two very different causes:
 
@@ -97,10 +134,11 @@ Adding cores helps in the first case, and does nothing in the second. Always loo
 As a rule: load per core below 0.7 is comfortable, around 1 is full, above 1 means that work is waiting. But don't panic at a number. If users are happy, a load of 1.2 per core during a nightly job isn't a problem.
 
 ## us, sy, id, wa, st
-- **us:** your programs. High means: find the program with top.
-- **sy:** the kernel, on behalf of programs. High means very many small system calls, or processes starting all the time.
-- **wa:** waiting for storage.
-- **st:** stolen. On a virtual machine, the host gave your time to someone else. If it's often above a few percent, your cloud provider has put too many customers on one computer.
+- **us:** your programs. If it's high, find the program with `top`.
+- **sy:** the kernel, working for the programs. If it's high, somebody is asking the kernel for very many small things, or starting new processes all the time.
+- **id:** nothing to do.
+- **wa:** waiting for the disk.
+- **st:** *stolen*. Many servers in the cloud aren't real computers. They're parts of a big one, and several customers share it. If `st` is often above a few percent, the others are taking your share.
 
 ## A method, not a guess
 Brendan Gregg's **USE method** is a checklist. For every resource (processor, memory, disk, network) ask three things:
@@ -116,10 +154,12 @@ Brendan Gregg's **USE method** is a checklist. For every resource (processor, me
 | Disk | `df`, `iostat -x` %util | `aqu-sz`, state `D` | kernel log |
 | Network | `ip -s link` | `ss` queues | errors, dropped |
 
-It takes two minutes and stops you from staring at the one number you happen to know. That's the difference between an experienced engineer and a beginner: not more commands, but a fixed order.
+You don't know all of these commands yet, and you don't need to. What matters is the idea. Go through the four resources in a fixed order, and ask the same three questions each time. It takes two minutes, and it stops you from staring at the one number you happen to know.
 
 ## Limits in containers
-A container sees the numbers of the whole computer, but may only use its share. Your campus server sees all cores, and is limited to 1.5 of them. When a container is slow although the computer is idle, it may have used up its share and be paused many times per second. That's called **throttling**. `cat /sys/fs/cgroup/cpu.stat` counts it.
+Your practice server is a **container**: a part of a bigger computer that looks like a server of its own. You'll learn all about them in a later stage. One thing matters here. A container **sees** all the cores of the computer, but it may only **use** its share of them.
+
+The share is written in the file `/sys/fs/cgroup/cpu.max`, as two numbers. For example, `50000 100000` means: in every period of 100000, it may work for 50000. So that's half a core. If a program wants more, it's paused until the next period begins. That's called **throttling**. Then the program is slow, although the computer has nothing to do.
 
 @lab
 @setup
@@ -193,73 +233,116 @@ page :: a small piece of memory, 4 KB
 page cache :: copies of files in memory, so the disk is needed less
 swap :: space on the disk where rarely used memory is put
 OOM killer :: the part of the kernel that ends a process when no memory is left
+swap :: a place on the disk for things in memory that nobody has used for a long time
 
 @step How much is there?
-Look at the last column, not at `free`.
+**Memory** (RAM) is where programs keep what they're working with right now. It's very fast, and it's empty again after a restart. Think of it as your desk, and of the disk as the shelf at the wall.
+
+If the memory gets full, bad things happen, so you need to know how to check it. And here nearly every beginner makes the same mistake. `free` shows a column that's called `free`, and the number in it is often tiny. Is that bad?
+
+No. Linux uses spare memory for copies of files from the disk, so that it's faster the next time. As soon as a program needs the space, those copies are thrown away. An empty desk would be a waste.
+
+So the number that counts is in the **last** column, `available`: what a new program could really get.
 @run free -h
-total :: all memory
-free :: not used for anything at all
-buff/cache :: used to speed up files. Can be given back
-available :: what a new program could really get
+free -h :: show the memory, with sizes that are easy to read
+total :: all there is
+used :: what programs are using
+free :: what nobody uses at all. Don't worry if it's small
+buff/cache :: copies of files. This can be given back at any time
+available :: what programs can still get. Look at this one
 @see
-`free` is small and `available` is large. That's healthy.
+In the line `Mem:`, compare `total` with `available`. If a good part is still available, all is well.
+
+The second line, `Swap:`, is a place on the **disk**. Linux can put things there that nobody has used for a long time. The disk is much slower. So a little swap in use is fine, and a lot of moving in and out is bad.
 @ask `free` shows 200 MB free and 20 GB available. Is this server short of memory?
 * No
 - Yes, badly
 - You can't tell
-= Available counts. The cache gives way when needed.
+= Available counts. The copies give way when the space is needed.
 
-@step See the cache at work
-Read a file twice.
+@step See the copies at work
+The copies of files in memory are called the **page cache**. You can see that it's there. Make a big file, and then read it completely, twice. If it came from the disk each time, reading 300 MB would take a while.
+
+To read the whole file, use `md5sum`. It works out a checksum, as you did in module 3, and for that it has to read every byte. And `time`, from the last lesson, tells you how long it took.
 @run head -c 300M /dev/zero > /tmp/big; sync; time md5sum /tmp/big; time md5sum /tmp/big; rm /tmp/big
-head -c 300M /dev/zero > /tmp/big :: make a file of 300 MB
+head -c 300M /dev/zero > /tmp/big :: make a file of 300 MB. /dev/zero gives as many zeros as you like
 sync :: write everything to the disk now
-md5sum :: reads the whole file to work out a checksum
-time :: how long does it take?
+time md5sum /tmp/big :: read the whole file, and measure how long it takes
+rm /tmp/big :: remove it again
 @flags wait=60
 @see
-Both are quick, because the file is still in the cache from writing it. On your Pi, try it after a restart, and the first one is much slower.
+Look at `real`. Both take only a fraction of a second. Why was the first one so fast too? Because you've just written the file, so it was still in memory.
+
+On a real server you notice it after a restart. The memory is empty then, and everything is slow for the first few minutes. That's normal.
 
 @step Give a program a limit, and watch it die
-This runs a program that wants 200 MB, in a box of 50 MB.
+What happens when a program wants more memory than there is? The kernel can't make more. So it picks a process and **ends it by force**. The part that does this is called the **OOM killer**. OOM stands for *out of memory*.
+
+You don't want to fill up the whole server to see that. So give one program a small box: it may only use 50 MB. Then let it ask for 200 MB.
+
+`systemd-run` runs a command under the care of **systemd**, the manager of this server, which can set such limits. You'll get to know it in the next module. The program itself is one short line of Python, a language you'll learn in the next stage. It only takes memory.
 @run sudo systemd-run --wait --collect -p MemoryMax=50M -p MemorySwapMax=0 python3 -c 'x = bytearray(200*1024*1024)' 2>&1 | grep -e result -e code -e peak
-systemd-run --wait :: run a command as a small service, and wait for it
---collect :: forget the service afterwards
--p MemoryMax=50M :: it may use no more than this
--p MemorySwapMax=0 :: and it may not use swap instead
-python3 -c '...' :: a one-line Python program that takes 200 MB
+sudo systemd-run :: run this command under the care of systemd
+--wait --collect :: wait until it has ended, and then forget about it
+-p MemoryMax=50M :: it may use 50 MB, and no more
+-p MemorySwapMax=0 :: and it may not use the swap on the disk in its place
+python3 -c '...' :: a small program that takes 200 MB
+grep -e result -e code -e peak :: only show the lines we care about
 @flags fails
 @see
-`oom-kill`, and *status=9/KILL*. The program did nothing wrong in its code. It was stopped from outside, without a chance to write a message.
+`Finished with result: oom-kill`, and `status=9/KILL`. You know number 9 from module 8: the plug was pulled.
+
+Notice that the program had no mistake in it, and it left **no message**. It was ended from the outside, and had no time to say anything. That's why this problem is so puzzling when you don't know it: the program is simply gone.
 
 @step Find the victim afterwards
-The program's own log is silent. The system's isn't.
+So imagine that you come to work, and a program isn't running any more. Its own log just stops in the middle. Nothing about an error. What now?
+
+The program couldn't say anything, but the **system** did. It wrote down that it killed a process, and which one. You find that in the system's log, the journal. You used `journalctl` in module 7.
+
+Search in it for the letters `oom`.
 @run sudo journalctl --no-pager -n 200 | grep -i -e 'oom' | tail -3
-journalctl :: show the system's log, the journal
---no-pager :: print it, and don't open it in less
--n 200 :: the last 200 lines
--i oom :: out of memory
+sudo journalctl :: show the system's log
+--no-pager :: just print it, and don't open it in less
+-n 200 :: only the last 200 lines
+grep -i -e 'oom' :: lines with oom in them, in capital or small letters
+tail -3 :: only the last three of those
 @see
-Lines with *killed by the OOM killer* and *oom-kill*. When a program "just disappears", this is the first place to look.
+Lines such as *A process of this unit has been killed by the OOM killer* and *Failed with result 'oom-kill'*.
+
+Remember this for your job: **when a program has "just disappeared", search the system's log for `oom` first.** It's one of the most common reasons, and it takes ten seconds to check.
 
 @step Ask the service itself
-A program that runs in the background under the system's care is called a **service**. `systemctl show` tells you how one ended. This makes one that takes too much, and then asks.
+Many programs on a server run all the time in the background, under the care of systemd. Such a program is called a **service**. When a service ends, systemd remembers how. You don't even need the log. You can ask it directly.
+
+`systemctl` is the command for talking to systemd, and `show` prints the facts about a service. There are hundreds of them. With `-p Result` you only ask for one: how did it end?
+
+Here you start a service that takes too much memory again, and call it `greedy`. Then you ask what became of it.
 @run sudo systemd-run --quiet --unit=greedy -p MemoryMax=50M -p MemorySwapMax=0 python3 -c 'x = bytearray(200*1024*1024)'; sleep 2; systemctl show greedy -p Result; systemctl show greedy -p Result --value; sudo systemctl reset-failed greedy
-systemd-run --quiet :: start a service, and print nothing about it
---unit=greedy :: give the service this name
-show NAME -p Result :: print one property: how it ended
---value :: only the value, without the name
-reset-failed :: forget the failure, so you can do this again
+sudo systemd-run --quiet --unit=greedy :: start a service with the name greedy, and say nothing about it
+-p MemoryMax=50M -p MemorySwapMax=0 :: with the same limits as before
+python3 -c '...' :: the program that wants too much
+sleep 2 :: give it two seconds to fail
+systemctl show greedy -p Result :: how did it end?
+--value :: print only the answer, without the name in front
+sudo systemctl reset-failed greedy :: forget about it, so that you can run this step again
 @see
-`Result=oom-kill`, then only `oom-kill`.
+`Result=oom-kill`, and then only `oom-kill`.
+
+If the program had ended by itself, it would say `success`, or `exit-code` if it had failed. In the lab there's a service that disappeared, and you find out why in this way.
 
 @step One number from the table
-You know awk. Take one value out of what `free` prints.
+For a script, or for a small report, you often want just **one** number, and not a whole table. You have the tools for that.
+
+`free -m` prints whole megabytes, without any letters behind them. So you can calculate with them. Then `awk` picks the line and the column. A pattern between slashes in front of the braces means "only for lines that fit this", as in `grep`.
 @run free -m | awk '/^Swap/ {print $2}'
-free -m :: in whole megabytes, without letters behind the numbers
+free -m :: the memory in megabytes, as plain numbers
 /^Swap/ :: only the line that starts with Swap
+{print $2} :: print its second column
+awk :: picks the line and the column out of that table
 @see
-One number: the size of the swap space in megabytes.
+One number, such as `4096`. That's the size of the swap, in megabytes.
+
+In the lab you need another number from the same table: the available memory. Look at the output of `free -m` first, and count the columns. The word `Mem:` at the front is column 1.
 
 @watch _3AM9fY1Rjw :: Linux memory explained, animated :: Bit Byte Talks
 Virtual memory, cache, swap and the OOM killer, all drawn.
@@ -273,7 +356,7 @@ Three minutes. He makes it happen.
 
 @read
 ## Every program lives in its own world
-A program doesn't use real memory addresses. It uses **virtual** ones, starting from its own zero. The processor translates each access to a real place, in pages of 4 KB, with a table that the kernel keeps for each process.
+Each program thinks that it has the memory all to itself. It doesn't see the real places. It sees **virtual** ones, and the processor translates them into real ones, with a table that the kernel keeps for each process. It works with small pieces of 4 KB, which are called **pages**.
 
 That gives you three things:
 
@@ -281,7 +364,7 @@ That gives you three things:
 - **Sharing.** The same library is in memory once, and appears in a hundred processes.
 - **Promises.** When a program asks for 1 GB, it gets addresses, not memory. Real memory is only given at the first touch.
 
-The third is the difference between VSZ and RSS that you saw in ps. It also means that Linux can promise more than it has. That's called **overcommit**. It usually works, because programs ask for more than they use.
+The third is the difference between `VSZ` (asked for) and `RSS` (really used) that you saw in `ps`. It also means that Linux can promise more than it has. That usually works, because programs ask for more than they use. But if all of them want what they were promised at the same time, there isn't enough.
 
 ## The page cache
 Every file you read or write goes through memory, and stays there as long as there's room. The second reading comes from memory, a thousand times faster. That's why a database server with "no free memory" is just right.
@@ -302,9 +385,9 @@ What you see:
 - nothing in its own log
 - in the kernel log or journal: *Out of memory: Killed process ...*
 
-With **cgroups** you set limits for groups of processes. If a service goes over its limit, only it is killed, and the neighbours live. That's what `MemoryMax=` in systemd and `--memory` in Docker do. In Kubernetes the state is called *OOMKilled*, and you'll meet it often.
+That's why it's good to give each service a **limit**, as you did with `MemoryMax=`. If it goes over that, only this one is killed, and its neighbours live. Docker and Kubernetes, which you'll learn later, do the same. There it's called *OOMKilled*, and you'll see it often.
 
-What to do about it: first find out whether the limit is too low or the program leaks. Watch the memory over hours. If it only ever climbs, it's a leak, and a higher limit just moves the crash to next week.
+What do you do about it? First find out whether the limit is too low, or whether the program has a **leak**. That's a mistake in a program: it keeps taking memory, and never gives any back. Watch the memory for some hours. If it only ever climbs, it's a leak. Then a higher limit only moves the crash to next week.
 
 @lab
 @setup
@@ -389,56 +472,96 @@ block device :: a disk, or a part of one, that's read in blocks
 partition :: a part of a disk, treated like a disk of its own
 filesystem :: the structure on it: ext4, XFS, Btrfs
 journal :: a small diary in the filesystem, so it survives a power cut
+inode :: the record behind a file: its number, size and owner, and where its contents are
 
-@step How full?
-`df` asks each filesystem.
+@step How full is it?
+A full disk is one of the most common reasons why a server stops working. Databases can't write any more, logs can't be written, and sometimes you can't even log in. And it always happens at night.
+
+`df` shows how full the disks are (*disk free*). It prints one line for each **filesystem**. That's the structure on a disk which makes files and folders out of it. An empty disk is like an empty warehouse. The filesystem is the shelves, the labels, and the list of what's where. On Linux, the usual one is called **ext4**.
+
+There are two ways to run out. The space can be used up. But there's also a fixed number of files that a filesystem can hold, because each file needs an entry in that list, its inode. With millions of tiny files, those can run out first. `-i` shows that.
 @run df -hT -x tmpfs; df -i /
--hT :: readable sizes, and the type
--x tmpfs :: leave out those that only live in memory
--i :: the inodes, not the space
+df :: how full is each filesystem?
+-hT :: sizes that are easy to read (h), and the type (T)
+-x tmpfs :: leave out the ones that only live in memory
+df -i / :: how many files can / still hold?
 @see
-The disk behind `/`, how full it is, and then the same question about inodes.
+Look at the column `Use%`, in the line that ends with `/`. That's the disk your system is on. Above 80% you should think about it, and above 90% you should do something.
+
+In the second table it's `IUse%`. It's nearly always low. But if a server says *No space left on device*, and `df -h` shows lots of room, then look here.
 
 @step What fills it?
-`du` walks through the files and adds up. Go down one level at a time.
+`df` says **that** it's full. To find out **what** fills it, there's `du` (*disk usage*). It walks through a folder, and adds up the sizes of all the files in it.
+
+Don't look at everything at once. Work like a detective: look at the top level, and take the largest folder. Go into that one, and do the same again. After three or four times, you're standing in front of the culprit.
+
+For that you tell `du` to show only one level. And `sort` has an option for sizes such as `2K` and `5M`: with `-h` it knows that a megabyte is more than a kilobyte.
 @run sudo du -xh --max-depth=1 / 2>/dev/null | sort -rh | head -6
--x :: stay on this filesystem
---max-depth=1 :: only totals for the first level
-sort -rh :: largest first, and it understands M and G
+sudo du / :: add up the sizes, starting at the top. As root, so that no folder is closed
+-x :: stay on this one disk
+-h :: sizes that are easy to read
+--max-depth=1 :: only print the totals for the first level
+2>/dev/null :: throw away error messages
+sort -rh | head -6 :: the largest first, and only the top six
 @flags wait=60
 @see
-The largest folders. Pick the top one, run it again there, and in three steps you've found the culprit.
+The first line is the total. Below it are the largest folders. Here it's probably `/usr`, where the programs are.
+
+On a server with a problem, it's usually `/var`, where the logs and the data are. Then the next command would be the same with `/var` in place of `/`. You'll do that in the lab.
 @ask `df` says 95 GB used, `du` finds only 40 GB. What could be missing?
 * Files that were removed but are still open in some program
 - du can't count over 40 GB
 - The disk is broken
-= You know this from module 3. lsof +L1 shows them.
+= When you remove a file, only its name is gone at first. As long as a program still has it open, the contents stay on the disk. du can't see it, because it has no name any more. If you restart that program, the space is free again.
 
 @step Make a filesystem
-You don't need a real disk. A file will do, because everything's a file.
-@run mkdir -p ~/work/disk && cd ~/work/disk && truncate -s 50M disk.img && mkfs.ext4 -q -L practice disk.img && file disk.img
-truncate -s 50M :: a file of 50 MB
-mkfs.ext4 -L practice :: put an ext4 filesystem in it, with this label
--q :: quiet: don't print what it's doing
-@see
-*Linux ... ext4 filesystem data* and *volume name "practice"*.
+A new disk is empty. Before you can put files on it, somebody has to build the shelves: it needs a filesystem. The command for that is `mkfs` (*make filesystem*).
 
-@step Look inside, without mounting
-`debugfs` reads and writes the structure directly.
-@run cd ~/work/disk && echo "hello disk" > hello.txt && debugfs -w -R "write hello.txt hello.txt" disk.img 2>/dev/null; debugfs -R "ls -l" disk.img 2>/dev/null; dumpe2fs -h disk.img 2>/dev/null | grep -e 'Inode count' -e 'Block count' -e 'Block size' -e 'Free blocks'
-debugfs -R "..." :: run one command inside the filesystem
--w :: allow it to write
-"write A B" :: copy the file A into the filesystem, and call it B there
-dumpe2fs -h :: show its header, the superblock
+It wipes everything that was there before, so nobody practises it on a real disk. But there's a nice trick. On Linux, nearly everything can be treated like a file, and that works the other way round too: you can use a **file** as if it were a disk. So you make an empty file of 50 MB, and build a filesystem into it.
+
+You can also give it a name, called a **label**, so that you can tell your disks apart.
+@run mkdir -p ~/work/disk && cd ~/work/disk && truncate -s 50M disk.img && mkfs.ext4 -q -L practice disk.img && file disk.img
+mkdir -p ~/work/disk && cd ~/work/disk :: make a folder for this lesson, and go there
+truncate -s 50M disk.img :: make a file that's 50 MB big
+mkfs.ext4 :: build an ext4 filesystem
+-q :: quietly, without a long report
+-L practice :: with this label
+disk.img :: in this file. On a real server, this would be the name of a disk
+file disk.img :: what is it now?
 @see
-Your file, with its inode number. And the numbers from module 3: a fixed count of inodes, and blocks of 1024 or 4096 bytes.
+`Linux rev 1.0 ext4 filesystem data`, and near the end `volume name "practice"`.
+
+So `file` sees it as a disk now, and not as an ordinary file. Cloud servers and virtual machines are made in just this way: their "disks" are often only big files on a bigger computer.
+
+@step Look inside it
+Your small disk is ready, but how do you get a file onto it? Normally you'd **mount** it, which means that it's hung into the tree as a folder. Your practice server isn't allowed to do that. (Remember, it's a container.) But there's a tool that can look directly into a filesystem: `debugfs`.
+
+You don't have to learn this tool. You'll rarely need it. It's here so that you see with your own eyes that a filesystem really is a list of inodes, and blocks of data.
+@run cd ~/work/disk && echo "hello disk" > hello.txt && debugfs -w -R "write hello.txt hello.txt" disk.img 2>/dev/null; debugfs -R "ls -l" disk.img 2>/dev/null; dumpe2fs -h disk.img 2>/dev/null | grep -e 'Inode count' -e 'Block count' -e 'Block size' -e 'Free blocks'
+echo "hello disk" > hello.txt :: make a small file, here in the normal folder
+debugfs -w -R "write hello.txt hello.txt" disk.img :: copy it into the filesystem. -w allows writing, and -R runs one command
+debugfs -R "ls -l" disk.img :: list what's in there
+dumpe2fs -h disk.img :: show the facts about the whole filesystem
+grep -e '...' :: only four of the lines
+@see
+`hello.txt` is in the list. The number at the start of its line is its **inode**, which you know from module 3.
+
+Below it are the facts. `Inode count` is how many files this disk can ever hold. `Block size` is the size of one piece. A file always takes whole pieces, so even a tiny file uses a whole one. That's why `ls` and `du` sometimes show different sizes.
 
 @step Empty a file, and keep it
-A log that a program is writing to must not be removed. Set its size to 0 instead.
+You've found the culprit: a log of 20 GB. So you remove it with `rm`, and nothing happens. The disk is as full as before. Why?
+
+Because a program still has the file open, and is writing to it. `rm` only took away the name, as you saw with the hard links. As long as the program holds on to the file, the space isn't given back.
+
+The right way is to **empty** the file, and leave it where it is. `truncate` sets the size of a file. So you set it to 0. The program doesn't notice, and goes on writing.
 @run cd ~/work/disk && head -c 5M /dev/zero > old.log && ls -lh old.log && truncate -s 0 old.log && ls -lh old.log
-truncate -s 0 :: make this file 0 bytes long. The file itself stays, and programs can go on writing to it
+head -c 5M /dev/zero > old.log :: make a log of 5 MB, for practice
+ls -lh old.log :: look at its size
+truncate -s 0 old.log :: set its size to 0. The file itself stays
 @see
-`5.0M`, then `0`. For a log of root, put `sudo` in front.
+`5.0M`, and then `0`. It's still there, with the same owner and the same switches.
+
+What was in it is gone, of course. So before you empty a log on a real server, look at its last lines, or copy them somewhere else. Maybe they tell you why it got so big.
 
 @watch ZRs5zVv_1UU :: The df and du commands :: Learn Linux TV :: 2:14-20:27
 From the first look to the folder that's to blame.
@@ -462,7 +585,9 @@ From the bottom up:
 | filesystem: ext4, XFS | `lsblk -f`, `blkid` |
 | mount point: `/srv/data` | `findmnt` |
 
-A Pi's SD card is `/dev/mmcblk0`. On many Ubuntu servers, your mini PC included, there's LVM in between, which makes it possible to grow a filesystem while it's in use.
+Read it from the top down. A disk shows up as a file in `/dev`. It can be cut into parts, the **partitions**. On a partition there's a filesystem. And the filesystem is hung into the tree at some folder, its **mount point**. `lsblk` shows all of that in one picture.
+
+Many servers have one more layer in between, called LVM. It makes it possible to join disks, and to make a filesystem bigger while it's in use.
 
 ## Where does the space go?
 The usual suspects, in order: logs in `/var/log`, old container images, a cache of packages, a forgotten backup, a program that writes a crash file every minute.
@@ -471,7 +596,7 @@ Quick tools: `du -xh --max-depth=1 | sort -rh`, `ncdu` (the same, but you can wa
 
 **When df and du disagree:**
 
-- A removed file is still open. `sudo lsof +L1`. Restart the program, or empty the file through `/proc/PID/fd/N`.
+- A removed file is still open. `sudo lsof +L1` lists such files, and the program that holds them. Restart that program.
 - Something is mounted **over** a folder that has files in it. They still take space, and nobody sees them.
 - ext4 keeps 5% for root. At 95% normal users are out of space, while root still can work.
 
@@ -480,16 +605,18 @@ At 100%, databases stop and logins fail. Win some room first, then look for the 
 
 - `sudo journalctl --vacuum-size=200M`
 - `sudo apt clean`
-- `docker system df`, and then prune with care
+- old backups and copies that nobody needs. Ask before you delete them
 
 **Don't remove an active log with rm.** The program keeps it open, and you win nothing. Empty it instead: `sudo truncate -s 0 /var/log/big.log`.
 
 ## Which filesystem?
 **ext4** is a safe choice for nearly everything. **XFS** is made for large files and many processes writing at once, and it can't be made smaller. **Btrfs** and **ZFS** add snapshots, and checksums for all data, so they notice when a disk returns wrong bytes.
 
-All of them keep a **journal**: they write down what they're about to do, then do it. After a power cut they read the diary and finish or undo the last step. This protects the **structure**. It doesn't promise that the last seconds of your data are there. A program that must be sure, such as a database, calls `fsync` and waits.
+What happens if the power goes off in the middle of writing? Most of them keep a **journal**, a small diary. They write down what they're about to do, and then they do it. After a power cut they read the diary, and finish or undo the last step. So the structure stays intact. (It has the same name as the system's log, but it's something else.)
 
-> A journal isn't a backup. Neither is RAID. Both protect you from a power cut or a dead disk, and neither from `rm`.
+It doesn't promise that the last few seconds of your data are there.
+
+> A journal isn't a backup. It protects you from a power cut, and not from `rm`.
 
 ## Only the number, for a script
 `df -h /` prints a table for people. In a script you often need one value:

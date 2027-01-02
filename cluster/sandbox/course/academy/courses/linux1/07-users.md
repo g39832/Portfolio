@@ -19,22 +19,39 @@ primary group :: the group your new files belong to
 system user :: an account for a program, not for a person
 
 @step Who are you?
-`id` shows your numbers and names.
+Many people and programs use the same server. They shouldn't be able to read each other's private files, or break each other's work. So Linux has to know, for every file and every running program: **whose is it?**
+
+That's what **users** are for. You are one. Your name here is `student`. Users can also be put into **groups**, such as "everybody who works on the website". Then you can allow something to the whole group at once.
+
+The names are only for people. Inside, Linux works with numbers. Each user has a number, the **UID** (user ID), and each group has one too, the **GID** (group ID). `id` shows you yours.
 @run id; whoami; groups
-uid :: your user number
-gid :: your primary group
-groups= :: all groups you're in
+id :: show your numbers and names
+whoami :: only your name
+groups :: only the names of your groups
 @see
-`uid=1000(student)`, and a list of groups. `sudo` is one of them, and that's why you may use sudo.
+`uid=1000(student)` is you: the number, and the name in brackets. `gid=` is your main group, which has the same name as you. `groups=` lists all the groups you're in.
+
+One of them is `sudo`. On this server, whoever is in that group may use `sudo`. That's the only reason why it works for you.
 
 @step The list of users
-One line per account, with seven fields.
+Where does Linux keep its users? In a plain text file, as so often: `/etc/passwd`. There's one line for each user, with seven parts and a colon between them. You took columns out of it in module 4. Now you'll learn what they are.
+
+You'll look at three lines, one for each **kind** of user. `root` is the administrator, and may do everything. `www-data` isn't a person: it's the user under which a web server runs. And `student` is you.
 @run grep -e '^root' -e '^student' -e '^www-data' /etc/passwd
-name:x :: the name. The x says the password is kept elsewhere
-1000:1000 :: user number, primary group number
-home and shell :: where they land, and what runs when they log in
+grep -e '^root' -e '^student' -e '^www-data' :: the lines that start with one of these three names
+/etc/passwd :: the list of all users
 @see
-Three lines. `www-data` has `/usr/sbin/nologin` as its shell: nobody can log in with it.
+Take your own line apart, from left to right: `student:x:1000:1000::/home/student:/bin/bash`
+
+1. `student`: the name
+2. `x`: the password isn't here. It's kept in another file, which only root may read
+3. `1000`: the user's number
+4. `1000`: the number of the main group
+5. a comment, such as the full name. Here it's empty
+6. `/home/student`: the home folder
+7. `/bin/bash`: the program that starts when you log in, so your shell
+
+For `www-data`, number 7 is `/usr/sbin/nologin`. That's a program that only says "no". So nobody can log in as the web server.
 @ask Why would a web server have a user of its own?
 * If someone breaks into it, they can only touch what that user can touch
 - So it can log in at night
@@ -42,41 +59,71 @@ Three lines. `www-data` has `/usr/sbin/nologin` as its shell: nobody can log in 
 = This is the main safety net of a Linux server. A broken web server shouldn't mean a broken system.
 
 @step Make a user and a group
-Add a group, and a user who is in it.
+Somebody new joins your team, and needs an account on the server. Let's call the person maria. You also want a group for everybody who works on the website, called `web`.
+
+Only root may do this, so each command needs `sudo`. `groupadd` makes a group, and `useradd` makes a user. By itself, `useradd` does very little. It doesn't even make a home folder. So you need a few options.
+
+One part of the line looks odd: `id maria 2>/dev/null ||`. It asks "is there a maria already?", and `||` means "or else". So the user is only made if there's none yet, and you can run the step twice.
 @run sudo groupadd -f web; id maria 2>/dev/null || sudo useradd -m -s /bin/bash -G web maria; id maria
-groupadd -f :: add a group. No complaint if it exists
-useradd -m :: add a user, and make a home folder
--s /bin/bash :: the shell they get
--G web :: extra groups. Several with commas and no spaces: -G web,adm
-id maria 2>/dev/null || :: only if there's no maria yet
+sudo groupadd -f web :: make the group web. With -f it doesn't complain if it's there already
+id maria 2>/dev/null || :: if there's no maria yet, then:
+sudo useradd maria :: make the user maria
+-m :: also make a home folder (/home/maria)
+-s /bin/bash :: this is the shell they get
+-G web :: put them into this group. For several, write commas without spaces: -G web,adm
+id maria :: look at the result
 @see
-`uid=1001(maria)` or so, with the group `web`.
+`uid=1001(maria)`, or a number close to it. People start at 1000, and each new one gets the next number. At the end there's `web`.
+
+The account has no password yet, so nobody can log in with one. An administrator would set it with `sudo passwd maria`.
 
 @step Change, and lock
-Add her to one more group, then lock the password.
+People change teams. `usermod` changes an account (*user modify*). Here maria also gets into the group `adm`, whose members may read the system's logs.
+
+Look closely at the options `-aG`. `-G` sets the list of extra groups, and the `a` means **add**. If you forget the `a`, the new list **replaces** the old one, and the person is thrown out of all the other groups. People have locked themselves out of `sudo` that way.
+
+Sometimes an account has to be closed for a while. `passwd -l` **l**ocks the password, so that it no longer works.
 @run sudo usermod -aG adm maria && id maria && sudo passwd -l maria && sudo passwd -S maria
-usermod -aG :: **a**dd to a group. Without the a, she'd lose all others
-passwd -l :: lock the password
-passwd -S :: show the state. L means locked
+sudo usermod -aG adm maria :: add maria to the group adm, and keep the other groups
+id maria :: check it
+sudo passwd -l maria :: lock the password
+sudo passwd -S maria :: show the state of the password (status)
 @see
-`adm` in her list, and a line with an `L`.
+`adm` and `web` are both in the list. In the last line, the second word is `L`, for locked. (A `P` would mean that there's a password that works.)
+
+To open it again, there's `sudo passwd -u maria`, for unlock. That only works if a password was set before.
 
 @step A user for a program
-A service gets a user of its own too. It has no home folder, and nobody can log in with it.
+Programs that run all the time, such as a web server or a database, should get a user of their own too. You saw why: if somebody breaks into the program, they only get what this one user has.
+
+Such a user is called a **system user**. It's different from a person in three ways. It has a number below 1000. It needs no home folder. And nobody should ever log in with it, so instead of a shell it gets `nologin`.
 @run id robot 2>/dev/null || sudo useradd -r -s /usr/sbin/nologin robot; id robot; grep ^robot /etc/passwd
-useradd -r :: a system user, with a number below 1000
--s /usr/sbin/nologin :: in place of a shell: a program that only says no
+id robot 2>/dev/null || :: if there's no robot yet, then:
+sudo useradd -r :: make a system user, with a number below 1000
+-s /usr/sbin/nologin :: in place of a shell, a program that only says no
+id robot :: look at the numbers
+grep ^robot /etc/passwd :: look at its line in the list of users
 @see
-A `uid` below 1000, and a line that ends in `/usr/sbin/nologin`.
+A number below 1000. The line ends with `/usr/sbin/nologin`.
+
+It does name a folder, `/home/robot`, but that was never made. You can check with `ls /home`.
 
 @step Someone leaves
-Locking the password isn't enough, because there are other ways to log in. Set a date in the past on which the account ended.
+When somebody leaves the company, their account has to be closed on the same day. Locking the password isn't enough. There are other ways to log in, for example with a **key**, a file that takes the place of a password. (That's in module 12.)
+
+So you also make the account **expire**: you give it a last day, and that day is in the past. Then no way of logging in works any more. Linux counts the days from 1 January 1970. So day 1 is long ago.
+
+Why not simply delete the account? Because its files may still be needed, and then they'd belong to nobody.
 @run sudo usermod -L -e 1 robot; sudo chage -l robot | head -4
-usermod -L :: lock the password, like passwd -l
--e 1 :: the account ends on day 1, counted from 1 January 1970
-chage -l :: list the dates of an account
+sudo usermod robot :: change the account robot
+-L :: lock the password, the same as passwd -l
+-e 1 :: the account ends on day 1 (expire)
+sudo chage -l robot :: list the dates of this account
+| head -4 :: only the first four lines
 @see
-*Account expires: Jan 02, 1970*. The account and its files are still there, but nobody can use it.
+In the last line: `Account expires : Jan 02, 1970`. Nobody can use this account any more, but it's still there, and so are its files.
+
+In the lab you'll do all three: a new colleague, a user for a program, and someone who leaves.
 
 @watch 19WOD84JFxA :: Managing users :: Learn Linux TV :: 1:58-31:10
 Making, changing and removing users, and what's in the two files.
@@ -95,16 +142,16 @@ Primary and extra groups, and the mistake with -G.
 
 Passwords used to be in `passwd`, scrambled but readable for all. Computers got fast enough to guess them, so they moved to `shadow`.
 
-Linux doesn't store your password. It stores a **hash**: the result of a one-way calculation. When you log in, it does the calculation again and compares. A **salt**, some random text mixed in, makes sure that two people with the same password don't have the same hash.
+Linux doesn't even store your password. It stores a **hash**. That's a code that's worked out from the password, like the checksums from module 3. You can go from the password to the code, but not back. When you log in, it works out the code again, and compares the two. So even somebody who steals the file doesn't have your password.
 
-In `shadow`, a `!` in front of the hash means locked. `*` means no password can ever fit.
+When a password is locked, a `!` is put in front of that code. Then nothing fits any more.
 
 ## Kinds of accounts
 - **root**, number 0. The name isn't special. The number is.
 - **System users,** 1 to 999, for programs.
 - **People,** from 1000.
 
-Two accounts with the same number are the same user, to the kernel. And when you copy files to another machine, the **numbers** travel, not the names. User 1001 may be maria here and tom there. In containers this causes a lot of confusion: files made by a container belong to a number that has no name on your server.
+For a file, Linux only remembers the **number** of its owner. The name is looked up in `/etc/passwd` when you list it. That has a strange effect. If you copy files to another server, the numbers travel with them, but not the names. Number 1001 may be maria here, and tom there. And if there's no user with that number, `ls -l` just shows the number.
 
 ## Locking isn't enough
 `passwd -l` only blocks the password. If maria has an SSH key, she can still get in. To really close an account when someone leaves:
@@ -117,9 +164,9 @@ Two accounts with the same number are the same user, to the kernel. And when you
 Don't remove an account in a hurry. Its files stay behind with a number and no name, and the next new user may get that number, and the files with it.
 
 ## You must log in again
-Groups are read at login. After `usermod -aG docker you`, nothing changes in the shells that are open. Log out and in, or use `newgrp docker` for one shell. This costs every beginner an hour, once.
+Your groups are read when you log in. If somebody puts you into a new group, nothing changes in the terminals that are open. Log out, and in again. This costs every beginner an hour, once: "I added the group, and it still says Permission denied!"
 
-> Some groups are as strong as root: `sudo`, `docker` (they can start a container that sees the whole disk) and `disk`. Think before you add someone.
+> Some groups are as strong as root. `sudo` is one of them, and so is `docker`, which you'll meet later. Think before you put someone in there.
 
 @lab
 @setup mk $W/users; groupadd -f web
@@ -206,32 +253,66 @@ octal :: counting with the digits 0 to 7. One digit for each set of three
 execute on a folder :: the right to pass through it
 
 @step Read the switches
-Three files, three modes.
-@run ls -l /etc/shadow /etc/hostname /usr/bin/passwd; stat -c '%a %A %n' /etc/hostname
-rw- :: first three: the owner
-r-- :: next three: the group
-r-- :: last three: everyone else
-%a :: the same as a number
-@see
-`/etc/shadow` gives nothing to others. `/etc/hostname` is `644`. (`passwd` has an `s` in it. That's for lesson 5.)
+You've seen `ls -l` many times, and at the start of each line there are ten characters such as `-rw-r--r--`. Now you'll learn to read them. They say who may do what with this file.
 
-@step Letters
-Say who (`u`, `g`, `o`, `a`), then `+`, `-` or `=`, then what.
+The first character is the kind: `-` is a file, `d` a folder, and `l` a link. Then come **nine switches**, in three groups of three:
+
+- the first three are for the **owner** of the file
+- the next three are for the **group** it belongs to
+- the last three are for everybody else, the **others**
+
+In each group the order is always the same: `r` for **r**ead, `w` for **w**rite (change), and `x` for e**x**ecute (run it as a program). A dash means: that one is off.
+@run ls -l /etc/hostname /etc/shadow; stat -c '%a %A %n' /etc/hostname
+ls -l /etc/hostname /etc/shadow :: two files, with their switches
+stat -c '%a %A %n' /etc/hostname :: the same switches as a number, then as letters, and the name
+@see
+`/etc/hostname` has `-rw-r--r--`. The owner may read and write, the group may read, and others may read.
+
+`/etc/shadow` holds the passwords in scrambled form: `-rw-r-----`. Others get three dashes, so nothing at all. That's why `cat /etc/shadow` tells you *Permission denied*.
+
+After the switches and the number of names come the owner and the group. For `shadow` that's `root` and `shadow`.
+
+The last line says `644`. That's another way to write the same switches. You'll learn it in a moment.
+
+@step Change them with letters
+`chmod` changes the switches (*change mode*. **Mode** is the name for all nine together). You say three things in one short word:
+
+- **who:** `u` is the owner (*user*), `g` the group, `o` the others, and `a` all of them
+- **what to do:** `+` switches on, `-` switches off, and `=` sets exactly this
+- **which:** `r`, `w` or `x`
+
+So `g+r` means: for the group, switch on reading. And `go=` with nothing behind it means: group and others get nothing.
 @run mkdir -p ~/work/perm && cd ~/work/perm && echo data > f && chmod u=rw,go= f && ls -l f && chmod g+r f && ls -l f
-u=rw,go= :: owner reads and writes. Group and others get nothing
-g+r :: also let the group read
+mkdir -p ~/work/perm && cd ~/work/perm :: make a folder for this lesson, and go there
+echo data > f :: make a file called f
+chmod u=rw,go= f :: the owner may read and write. Group and others get nothing
+chmod g+r f :: then also let the group read
+ls -l f :: look at the switches
 @see
-`-rw-------`, then `-rw-r-----`.
+`-rw-------`, and then `-rw-r-----`. Find the one character that changed: it's the fifth, the `r` of the group.
 
-@step Numbers
-Read is 4, write is 2, run is 1. Add them up for each set.
+You've used `chmod +x` for scripts. Without a letter in front it means "for everybody".
+
+@step Change them with numbers
+Most people write the switches as a number, such as `chmod 750`. It's quicker once you know how it works, and it sets all nine at once.
+
+Each switch is worth something: **read is 4, write is 2, run is 1**. For each of the three groups, add up what's switched on:
+
+- `rwx` is 4+2+1 = **7**
+- `rw-` is 4+2 = **6**
+- `r-x` is 4+1 = **5**
+- `r--` is **4**
+- `---` is **0**
+
+So you get three digits: owner, group, others. `750` means: the owner may do everything, the group may read and run, and the others get nothing.
 @run cd ~/work/perm && chmod 750 f && ls -l f && chmod 644 f && ls -l f
-7 :: 4+2+1, everything
-5 :: 4+1, read and run
-4 :: read only
-0 :: nothing
+chmod 750 f :: owner 7 (rwx), group 5 (r-x), others 0 (---)
+chmod 644 f :: owner 6 (rw-), group 4 (r--), others 4 (r--)
+ls -l f :: check it
 @see
-`-rwxr-x---`, then `-rw-r--r--`.
+`-rwxr-x---`, and then `-rw-r--r--`.
+
+Why 4, 2 and 1? Because every sum is different. A 5 can only be 4+1. So from the number you can always tell which switches are on.
 @ask Which number is rw-r-----?
 * 640
 - 620
@@ -239,28 +320,56 @@ Read is 4, write is 2, run is 1. Add them up for each set.
 = 4+2 is 6, 4 is 4, and nothing is 0.
 
 @step Folders are different
-On a folder, `x` means "may pass through", and `r` means "may see the list". Take the `x` away.
+A folder has the same nine switches, but they mean something else. Think of a folder as a room with a list of its contents at the door:
+
+- `r` means: you may read the **list**
+- `w` means: you may change the list, so add, rename and remove things
+- `x` means: you may **go in**, and reach what's inside
+
+You can't "run" a folder, so the `x` got this other job. And it's the one that matters most. Without `x`, you can't get at anything in there, even if the file itself allows it.
+
+Try it. You make a folder with a note in it, and then take its `x` away.
 @run cd ~/work/perm && mkdir -p room && echo hi > room/note && chmod 600 room && cat room/note; ls room; chmod 700 room && cat room/note
-600 on a folder :: you may read the list, but not go in
+mkdir -p room && echo hi > room/note :: a folder with a file in it
+chmod 600 room :: 6 is rw-. So you may read the list, but not go in
+cat room/note :: try to read the note
+ls room :: try to read the list
+chmod 700 room :: switch the x on again, and then try once more
 @flags fails
 @see
-*Permission denied* for the note. You may still see its name, but nothing about it. With `700` it works again.
+First *Permission denied* for the note, although it's your own file. `ls` can still read the list and shows its name. It may complain too, because it can't get any details. At the end, with `700`, you get `hi`.
+
+So remember for folders: **without x, nothing in it can be reached.** That's why normal folders are `755`, and not `644`.
 
 @step Every folder on the way
-To reach a file, you need `x` on **each** folder above it. `namei -l` lists them all.
+Here's a question that comes up at work all the time. "The file is `644`, everybody may read it. Why do I get *Permission denied*?"
+
+The answer is usually not the file. To reach `/home/student/work/perm/room/note`, you have to go through `/`, then `home`, then `student`, and so on. You need the `x` on **every single one** of them. If only one of them is closed to you, you can't get through.
+
+You could check each folder with `ls -ld`. `namei -l` does it for you, and shows the whole way at once.
 @run namei -l ~/work/perm/room/note
-namei -l PATH :: show every part of this path, with its permissions and owner
+namei -l :: show each part of this path, with its switches, its owner and its group
+~/work/perm/room/note :: the file you want to reach
 @see
-One line for each part, from `/` down to `note`. `room` is `drwx------`: only you can pass. To let others pass through, and nothing more, you'd use `chmod o+x room`.
+One line for each part of the path, from `/` at the top down to `note`.
+
+Read the last three switches of each line, the ones for others. Nearly all of them have an `x` there. But `room` is `drwx------`. So for anybody else, the way ends there.
+
+To let others pass **through**, and nothing more, you'd use `chmod o+x room`. In the lab, somebody can't read a file, and you have to find the one folder that's in the way.
 
 @step Folders and files, each their own
-In a whole tree, folders need `x` and most files don't. Let `find` pick the kind.
+A website is a whole tree of folders and files. Folders need the `x`, and normal files shouldn't have it. So you can't use the same number for everything.
+
+There's an option for a whole tree, `chmod -R`. But it sets the same number on folders **and** files. It's better to let `find` pick them out: first all folders, and then all files. You know `-exec ... {} +` from module 5: run this command on everything that was found.
 @run cd ~/work/perm && mkdir -p tree/sub && touch tree/a tree/sub/b && find tree -type d -exec chmod 750 {} + && find tree -type f -exec chmod 640 {} + && ls -lR tree
--type d -exec chmod 750 {} + :: all folders get 750
--type f -exec chmod 640 {} + :: all normal files get 640
-ls -lR :: list this folder and all folders in it
+mkdir -p tree/sub && touch tree/a tree/sub/b :: make a small tree: two folders, and two empty files
+find tree -type d -exec chmod 750 {} + :: all folders get 750
+find tree -type f -exec chmod 640 {} + :: all files get 640
+ls -lR tree :: list the folder, and everything below it (recursive)
 @see
-`sub` is `drwxr-x---`, and both files are `-rw-r-----`.
+`sub` is a folder and has `drwxr-x---`. The files `a` and `b` have `-rw-r-----`, without an `x`.
+
+Many people are in a hurry and write `chmod -R 777`, so that "everything works". It means that anybody on the server may change everything. In the lab you'll clean up after somebody who did that.
 
 @watch 4e669hSjaX8 :: File and directory permissions :: Learn Linux TV :: 0:00-30:38
 Letters, numbers and folders, one after the other.
@@ -271,14 +380,14 @@ Two minutes that explain why the execute bit on a folder matters.
 
 @read
 ## How the kernel decides
-It asks, in this order, and **stops at the first yes**:
+When you open a file, the kernel checks the switches. It asks these questions, in this order, and **stops at the first yes**:
 
 1. Are you root? Then nearly everything is allowed.
 2. Are you the owner? Then the **owner's** switches count, and nothing else.
 3. Are you in the group? Then the group's switches count.
 4. Otherwise, the switches for others.
 
-Note what that means. If the owner has fewer rights than the group, the owner really has fewer. A file with mode `070` can't be read by its owner, even if they're in the group.
+Look at number 2 again: if you're the owner, **only** the owner's switches count. Suppose a file has the mode `070`. The group may do everything, and the owner nothing. Then the owner can't read it, even as a member of that group. It's a strange case, but it shows how the rule works.
 
 ## What the letters mean
 | | On a file | On a folder |
@@ -310,8 +419,8 @@ Two surprises follow from the right column:
 chmod -R u=rwX,go=rX site
 ```
 
-## A way to think
-In computer science this is called **discretionary access control**: the owner decides. The other kind is **mandatory** access control, where the system has rules that even an owner can't change. AppArmor and SELinux add that to Linux. If the permissions look perfect and access is still denied, one of those is often the reason. You'll meet them in the security courses.
+## When everything looks right, and it still says no
+Some systems have a second guard on top of the switches. On Ubuntu and Debian it's called **AppArmor**, and on Red Hat it's **SELinux**. It has rules for each program: "the web server may only read these folders". Even root's programs must obey it. So if the switches look perfect and access is still denied, ask whether one of these is running. For now it's enough to know that they exist.
 
 @lab
 @setup
@@ -399,20 +508,40 @@ umask :: the switches that are turned **off** for new files
 setgid :: a bit on a folder: new files in it get the folder's group
 
 @step Give a file away
-Only root may change an owner. Otherwise you could make files in someone else's name.
-@run mkdir -p ~/work/own && cd ~/work/own && touch a && sudo chown www-data:web a && ls -l a
-chown USER:GROUP :: change both at once
-@see
-The file belongs to `www-data` and the group `web` now.
+Every file has an owner and a group. When you make a file, it belongs to you. But sometimes it should belong to somebody else. For example, you copy a picture to a website, and the web server, which runs as `www-data`, should be allowed to change it.
 
-@step What the umask takes away
-Programs ask for 666 for files and 777 for folders. The umask switches off some of it.
-@run cd ~/work/own && umask && rm -f n1 n2 && touch n1 && (umask 077; touch n2) && ls -l n1 n2
-umask :: show the bits that are turned off
-umask 077 :: turn off everything for group and others
-( ... ) :: only in here, not in your shell
+`chown` changes the owner (*change owner*). You write the new owner, a colon, and the new group. Both change at once.
+
+Only root may do that, so you need `sudo`. Why can't you give your own file away? Because then you could make a bad file and say that it was somebody else's.
+@run sudo groupadd -f web; mkdir -p ~/work/own && cd ~/work/own && touch a && sudo chown www-data:web a && ls -l a
+sudo groupadd -f web :: make sure that there's a group called web
+mkdir -p ~/work/own && cd ~/work/own :: make a folder for this lesson, and go there
+touch a :: make an empty file. It belongs to you
+sudo chown www-data:web a :: now it belongs to the user www-data and the group web
+ls -l a :: look at the owner and the group
 @see
-`0022`, then `-rw-r--r--` for the first and `-rw-------` for the second.
+`www-data web` in the middle of the line, where your own name used to be.
+
+Now look at the switches: `-rw-r--r--`. You aren't the owner any more, and not in the group. So for you, only the last three count. You may read this file, but not write to it.
+
+@step Who decides the switches of a new file?
+You make a file, and it has `-rw-r--r--`. Who chose that? You didn't say anything.
+
+A program asks for as much as makes sense: `666` for a file, and `777` for a folder. But then your shell's **umask** takes some of it away. Think of it as a mask that covers some of the switches. What's covered stays off.
+
+The usual umask is `022`. The first digit is for the owner: 0, nothing is covered. The second and the third cover the 2, so writing, for the group and others. 666 without those is `644`.
+
+If you set it to `077`, everything for the group and others is covered. So each new file is private. You'll write that in round brackets, `( )`. What's in there happens in a second shell, and your own isn't changed.
+@run cd ~/work/own && umask && rm -f n1 n2 && touch n1 && (umask 077; touch n2) && ls -l n1 n2
+umask :: show the mask as it is now
+rm -f n1 n2 :: remove these two, in case they're left from before
+touch n1 :: make a file with the normal mask
+(umask 077; touch n2) :: only within these brackets: cover everything for the group and others, and make a file
+ls -l n1 n2 :: compare the two
+@see
+`0022`. (The first 0 is for the special bits. You'll meet them in lesson 5.) Then `n1` with `-rw-r--r--`, and `n2` with `-rw-------`.
+
+Same command, `touch`, and a different result. Nobody had to use `chmod`.
 @ask With umask 027, what mode does a new folder get?
 * 750
 - 640
@@ -420,21 +549,48 @@ umask 077 :: turn off everything for group and others
 = 777 without the bits of 027. A new file would get 640.
 
 @step A folder for a team
-Three things make sharing work: the group, write for the group, and the setgid bit.
+Three people work on one project, and want to share a folder. It sounds simple, but usually it goes wrong like this: ada makes a file, it belongs to **ada's own** group, and the others can't change it. Then somebody gets annoyed and types `chmod 777`.
+
+Here's how to do it properly:
+
+1. There's a group for the team. All of them are in it.
+2. The folder belongs to this group, and the group may write.
+3. New files in it should get the **team's** group by themselves.
+
+For the third one there's a special switch on the folder, called **setgid**. You set it with an extra digit in front of the other three: a **2**. So `775` becomes `2775`.
 @run sudo groupadd -f web; sudo mkdir -p /srv/team && sudo chgrp web /srv/team && sudo chmod 2775 /srv/team && ls -ld /srv/team && sudo touch /srv/team/test && ls -l /srv/team/test
-chgrp web :: change only the group
-2775 :: 775, with a 2 in front for setgid. 2770 would shut out everyone else
+sudo groupadd -f web :: the group for the team
+sudo mkdir -p /srv/team :: the folder. /srv is the place for shared things
+sudo chgrp web /srv/team :: give it to the group (change group)
+sudo chmod 2775 /srv/team :: 775 as usual, and the 2 in front is setgid
+ls -ld /srv/team :: look at the folder itself. Without the d, you'd see what's in it
+sudo touch /srv/team/test :: make a file in it, as root
+ls -l /srv/team/test :: which group did it get?
 @see
-`drwxrwsr-x`, with an `s` where the group's x was. The new file has the group `web`, although root made it.
+`drwxrwsr-x`. There's an `s` where you'd expect the group's `x`. That's setgid.
+
+Then the new file: the owner is `root`, but the group is `web`. Without the `s`, its group would be `root` too.
+
+With `2770`, everybody who isn't in the group would be shut out completely. That's a task in the lab.
 
 @step Private from the start
-If you make a file first and use `chmod` after, it's open for a moment. Set the umask first, and it never is.
+Programs often need a secret, such as a password or a key. It goes into a file that only you may read, so `600`.
+
+You could make the file first, and use `chmod 600` afterwards. But between these two commands there's a moment in which everybody can read it. It's short, but a program that's waiting for it can be fast enough.
+
+So do it the other way round. Set the umask **first**. Then the file is private from its very first moment.
+
+And where does a good secret come from? Not from your head. `/dev/urandom` gives you random bytes, as many as you like. They aren't readable, so `xxd -p` writes each one as two characters.
 @run cd ~/work/own && rm -f secret && (umask 077; head -c 4 /dev/urandom | xxd -p > secret); ls -l secret; cat secret
-rm -f :: remove it, and don't complain if it isn't there
-head -c 4 /dev/urandom :: 4 random bytes
-xxd -p :: write each byte as two readable characters
+rm -f secret :: remove an old one. A file that exists would keep its old switches
+(umask 077; ...) :: only within these brackets: new files are private
+head -c 4 /dev/urandom :: take 4 random bytes (-c counts bytes, and not lines)
+xxd -p > secret :: write them as readable characters into the file
+ls -l secret; cat secret :: look at the switches, and at the secret
 @see
-`-rw-------` right away, and 8 random characters.
+`-rw-------`, without any `chmod`. Then 8 characters, such as `0d567b98`. Yours are different, and they change each time.
+
+4 bytes give 8 characters. So how many bytes do you need for 32 characters? You'll need that in the lab.
 
 @watch 4e669hSjaX8 :: File and directory permissions: changing ownership :: Learn Linux TV :: 27:17-35:48
 chown on a file and on a whole tree.
@@ -455,7 +611,7 @@ How the default mode comes about, with the binary numbers on screen, and the set
 
 You may change the **group** of your own file yourself, if you're a member of the new group. Everything else needs root.
 
-Be careful with `-R`. `chown -R ada /` or `chown -R ada .*` (which includes `..`) breaks a system in seconds: programs such as sudo refuse to work if their files don't belong to root.
+Be careful with `-R`, which goes through everything below. If you run `chown -R ada /` by mistake, the whole system belongs to ada, and it's broken within seconds. `sudo` for example refuses to work if its files don't belong to root. So you can't even use it to repair things.
 
 ## umask
 The program asks for a mode, and the kernel switches off the bits in the umask.
@@ -467,9 +623,9 @@ The program asks for a mode, and the kernel switches off the bits in the umask.
 | `027` | 640 | 750 | servers with several people |
 | `077` | 600 | 700 | secrets |
 
-It isn't really a subtraction, although it looks like one. Bits are switched off. With umask 033, a file asked for as 666 becomes 644, because there was no x to switch off.
+It looks like a subtraction, and for the masks in this table you can work with it like that. What really happens is that switches are turned off. A switch that wasn't on can't be turned off twice.
 
-It belongs to each process and is passed on to its children. For a service, you set it in the unit file. When you make a secret in a script, set `umask 077` **before** you create the file. If you create it first and run `chmod` afterwards, there's a moment in which others can open it.
+Each program has its own umask, and it passes it on to the programs it starts, just like the environment from module 6.
 
 ## Sharing a folder properly
 The usual way goes wrong like this: ada makes a file in the shared folder, it belongs to ada's own group, and tom can't change it. Someone gets annoyed and runs `chmod 777`.
@@ -479,10 +635,10 @@ The right way:
 1. A group for the team, with everybody in it.
 2. The folder belongs to that group, with `rwx` for the group.
 3. **setgid** on the folder, so that new files and folders get the team's group.
-4. `umask 002` for the members, or an ACL (lesson 5), so new files are writable for the group.
+4. New files must be writable for the group. With the usual umask `022` they aren't. So the members use `umask 002`. Or you set up the folder with an ACL, which you'll learn in lesson 5.
 
 ## Files of a service
-A clean server follows one pattern: the program's files belong to **root**, and the service can only read them. It may write only where it must, such as `/var/lib/shop`. Then a person who breaks into the web server can't change the program itself.
+A **service** is a program that runs all the time, such as a web server. On a clean server they all follow one pattern. The program's own files belong to **root**, and the service can only read them. It may write only where it has to, for example in `/var/lib/shop`. Then a person who breaks into the service can't change the program itself.
 
 @lab
 @setup
@@ -567,31 +723,56 @@ sudoers :: the file that says who may do what
 least privilege :: give exactly the power that's needed, and no more
 
 @step Who does it run as?
-See the difference one word makes.
+**root** is the administrator of a Linux system. For root, the switches from the last lessons don't count. root may read every file, change everything, and delete the whole system. That's why you don't work as root all day. One wrong key would be enough.
+
+You work as a normal user, and borrow root's power for one single command. That's what `sudo` does. Each command runs as somebody, and with `sudo` in front, that somebody is root.
+
+With `-u` you can choose any other user. That's very handy for a question such as: "can the web server read this file?"
 @run whoami; sudo whoami; sudo -u www-data whoami
-sudo :: as root
-sudo -u www-data :: as this user
+whoami :: who is this command running as?
+sudo whoami :: the same command, as root
+sudo -u www-data whoami :: and now as the user www-data
 @see
-`student`, `root`, `www-data`. The last form is handy to test what a service may do.
+`student`, `root`, `www-data`. Three times the same command, and each time it was somebody else who ran it.
+
+On most systems, `sudo` asks for **your** password, not for root's. Here it doesn't ask, because this is a server for practice.
 
 @step What may I do?
-Ask sudo itself.
+Not everybody may use `sudo`, and not everybody may use it for everything. On a real server, somebody decides: this person may restart the web server, and nothing else.
+
+You can ask what you yourself are allowed to do, with `-l` for *list*. It's the first thing to do on a server that's new to you.
 @run sudo -l
--l :: list what I may run
+sudo -l :: list what I may run with sudo
 @see
-Near the end: `(ALL) NOPASSWD: ALL`. You may run everything, as anyone, without a password. Fine for a practice server. Not for a real one.
+The interesting part is at the end: `(ALL) NOPASSWD: ALL`. Read it like this:
+
+- `(ALL)`: you may run commands as any user
+- `NOPASSWD`: you aren't asked for a password
+- `ALL`: any command
+
+So you may do everything, as anybody, without being asked. That's fine for a server you practise on. On a real one, hardly anybody should have a line like that.
 
 @step Give one right
-A file in `/etc/sudoers.d` gives maria exactly one command. `visudo -c` checks the grammar before it counts.
+maria looks after one program, and has to restart it now and then. Should maria get all of root's power for that? No. You allow exactly this one command.
+
+The rules for `sudo` are in files. Your own rules go into the folder `/etc/sudoers.d`, one file for each purpose. A rule reads like this:
+
+`maria ALL=(root) NOPASSWD: /usr/bin/systemctl restart cron`
+
+That's: **who**, on which computers (`ALL`), as whom (`root`), without a password, and the exact command. (`systemctl restart` restarts a program. You'll learn it in module 10.)
+
+One thing is dangerous here. If there's a mistake in such a file, `sudo` refuses to work at all, for everybody. So first write the rule somewhere else, let `visudo -c` **check** it, and only then put it in place.
 @run id maria >/dev/null 2>&1 || sudo useradd -m maria; echo 'maria ALL=(root) NOPASSWD: /usr/bin/systemctl restart cron' > /tmp/maria && sudo visudo -cf /tmp/maria && sudo install -m 440 /tmp/maria /etc/sudoers.d/maria && sudo -l -U maria | tail -2
-maria ALL= :: this person, on every machine
-(root) :: may act as root
-/usr/bin/systemctl restart cron :: only this, with exactly these words
-visudo -cf :: check this file, change nothing
-install -m 440 A B :: copy A to B, with the mode 440, in one step
-sudo -l -U maria :: list what maria may do
+id maria >/dev/null 2>&1 || sudo useradd -m maria :: make the user, if there's none yet
+echo '...' > /tmp/maria :: write the rule into a file in /tmp, where it has no effect
+/usr/bin/systemctl restart cron :: the command that's allowed, with its full path and exactly these words
+sudo visudo -cf /tmp/maria :: check this file, and change nothing
+sudo install -m 440 /tmp/maria /etc/sudoers.d/maria :: copy it into place, with the mode 440, in one go
+sudo -l -U maria | tail -2 :: list what maria may do now
 @see
-`parsed OK`, then the one command that maria may use.
+`/tmp/maria: parsed OK` means that the rule is written correctly. Then the one command that maria may run as root.
+
+Because every part is joined with `&&`, a rule with a mistake would never have been copied.
 @ask Why check with `visudo` first?
 * A mistake in sudoers can lock everyone out of sudo
 - It makes sudo faster
@@ -599,27 +780,45 @@ sudo -l -U maria :: list what maria may do
 = A broken file makes sudo refuse to work at all. And then you can't use sudo to fix it.
 
 @step It's written down
-sudo keeps a record of each use.
+There's another reason to use `sudo`, and not to share root's password in the team. It writes down every use: who, when, and which command. If something breaks at night, you can see in the morning what was done.
+
+Linux keeps its messages in a big log, called the **journal**. `journalctl` shows it. There's a whole lesson about it in module 10. Here you only ask for the lines that came from `sudo`.
 @run sudo journalctl -t sudo --no-pager | tail -4
-journalctl :: show the system's log
--t sudo :: only lines from sudo
---no-pager :: print them, and don't open them in less
+sudo journalctl :: show the system's log
+-t sudo :: only the lines that come from sudo
+--no-pager :: just print them, and don't open them in less
+| tail -4 :: the last four
 @see
-Who, from which folder, as whom, and which command. When you share one root password, you lose this.
+Look for a line with `COMMAND=`. It has everything in it: `student` is who it was, `PWD=` is the folder they were in, `USER=root` is whom they ran it as, and then comes the full command.
+
+If everybody logged in as root, it would only say "root did it". And nobody would know who that was.
 
 @step Read the rules that are there
-Each file in this folder holds rules. Normal users can't read them.
+When you take over a server, one of the first questions is: **who has power here?** You need to know all the rules that somebody made before you.
+
+They're in the folder from before. Normal users can't look into it, so you need `sudo` for both commands.
 @run sudo ls /etc/sudoers.d; sudo cat /etc/sudoers.d/student
-/etc/sudoers.d :: the folder with extra rules, one file for each purpose
+sudo ls /etc/sudoers.d :: which files with rules are there?
+sudo cat /etc/sudoers.d/student :: read the one that's about you
 @see
-The names of the files, and the rule that gives you all your rights on this server. A name with a `%` in front, such as `%support`, stands for a group.
+A few names. `README` is only an explanation. Then the rule that gives you your power here: `student ALL=(ALL) NOPASSWD: ALL`. Now you know where the answer of `sudo -l` came from.
+
+Some rules begin with a percent sign, such as `%support`. That's not a user, but a **group**: the rule counts for everybody who's in it. In the lab you'll read such rules, and one of them is dangerous.
 
 @step How a small right becomes a big one
-Some programs can start **other** programs. Whoever may run one of those as root, may run anything.
+"Let them use `find` as root. It only searches for files. What could happen?"
+
+Everything could happen. You know `-exec` from module 5: `find` can start **other** programs. And if `find` runs as root, then the programs it starts also run as root. So whoever may run `find` as root may run **anything** as root.
+
+See for yourself. You let `find` start `whoami`. At the end there's `\;` this time. It marks the end of the command, like the `+` that you know. The difference is that the command is run once for each file.
 @run sudo find /etc/hostname -exec whoami \;
--exec whoami \; :: for each file found, run this command. \; marks its end
+sudo find /etc/hostname :: run find as root, and let it find one file
+-exec whoami :: for that file, start this command
+\; :: here the command ends
 @see
-`root`. If a rule allowed only `find`, you could still run every command as root this way. `less` and `vim` can do it as well. Such a rule gives away the whole server.
+`root`. In place of `whoami`, it could have been a command that reads all passwords, or opens a shell.
+
+`less` and `vim` can also start programs, and so can many others. So before you allow a command with `sudo`, ask yourself: **can it start another program, or change any file?** If so, you're giving away the whole server.
 
 @watch 07JOqKOBRnU :: The sudo command and visudo :: Learn Linux TV :: 2:44-22:32
 From the basics to single commands in the sudoers file.
@@ -631,7 +830,7 @@ A second view on the same topic.
 
 @read
 ## What root is
-For the kernel, root is user number 0, and permission checks mostly don't apply. root can read every file, stop every process, load code into the kernel and wipe the disk.
+For the kernel, root is simply the user with the number 0. The checks that stop everybody else mostly don't apply. root can read every file, stop every program, and wipe the disk.
 
 That's why you don't work as root all day:
 
@@ -659,7 +858,7 @@ On most cloud servers root has no password at all, and `sudo` is the only way.
 deploy    ALL=(root)         NOPASSWD: /usr/bin/systemctl restart shop
 ```
 
-`%` means a group. Put your own rules in `/etc/sudoers.d/`, one file for each purpose, with mode 440. Names with a dot in them are ignored, so `maria.conf` does nothing!
+`%` means a group. Put your own rules in `/etc/sudoers.d/`, one file for each purpose, with mode 440. And here's a trap: files with a dot in their name are ignored. So a rule in `maria.conf` does nothing at all, and nobody tells you.
 
 ## Rules that give away everything
 It's easy to give more than you meant:
@@ -672,7 +871,7 @@ It's easy to give more than you meant:
 Before you allow a program, ask: can it open a shell, write a file, or be changed by that user? The usual ones to refuse: `find` (with `-exec`), `less`, `more` and `man` (type `!sh` inside), `vim` and `nano` (they can start commands and write any file), `awk`, `python3`, `perl`, `tar`, `env`, and of course every shell. `cp`, `tee` and `chmod` don't start a shell, but they can change `/etc/sudoers`, which is just as good.
 
 ## Smaller pieces of root
-Since 1999 root's power is also divided into about 40 **capabilities**. A web server only needs `CAP_NET_BIND_SERVICE` to use port 80, so it can have that one, and run as a normal user for everything else. `getcap /usr/bin/ping` shows an example. Containers use the same idea: root in a container has only some of them. That's why you can't mount disks on this campus server, even with sudo.
+root's power can also be divided into pieces, called **capabilities**. There are about 40 of them. One allows a program to change the clock, another to restart the machine, and so on. So a program can get the one piece it needs, and nothing else. You don't have to learn them now. But it explains something you may notice: on this practice server, even `sudo` can't do everything. Your root here only has some of the pieces.
 
 @lab
 @setup mk $W/sudo; id tom >/dev/null 2>&1 || useradd -m -s /bin/bash tom
@@ -749,60 +948,120 @@ setuid :: a program that runs with the rights of its **owner**, whoever starts i
 sticky bit :: in this folder, you may only remove your own files
 ACL :: access control list: extra permissions for named people and groups
 default ACL :: the ACL that new files in a folder get
+special bits :: three extra switches in front of the usual nine: setuid (4), setgid (2) and sticky (1)
 
 @step A program that borrows root
-You can change your password, although only root may write to `/etc/shadow`. How?
+Here's a riddle. The passwords are in `/etc/shadow`, and only root may write to it. But you can change your own password with `passwd`, without `sudo`. How's that possible?
+
+Normally a program runs as the person who starts it. But there's an extra switch, called **setuid**. A program with this switch runs as the **owner of the file**, whoever starts it. `passwd` belongs to root, and has the switch. So for a moment it runs as root, and can write to that file. And it's made in such a way that it only changes your own password.
+
+In the listing you see an `s` where the owner's `x` would be.
+
+A second special switch is on the folder `/tmp`. It's called the **sticky bit**, and you see it as a `t` at the end.
 @run ls -l /usr/bin/passwd /etc/shadow; ls -ld /tmp
-rws :: an s in place of the owner's x: setuid
-rwt :: a t at the end: the sticky bit
+ls -l /usr/bin/passwd :: the program for changing a password
+/etc/shadow :: the file with the scrambled passwords
+ls -ld /tmp :: the folder itself. Without the d, you'd see what's in it
 @see
-`passwd` belongs to root and has the `s`, so it runs as root, for you. `/tmp` ends in `t`: everyone may write there, but nobody can remove the files of others.
+`/usr/bin/passwd` has `-rwsr-xr-x`, with an `s`, and it belongs to `root`.
+
+`/tmp` has `drwxrwxrwt`. Everybody may write there: that's the three times `rwx`. But normally, whoever may write to a folder may also **remove** everything in it. The `t` forbids that. In a folder with a sticky bit, you can only remove your own files.
 
 @step Find them all
-Each setuid program is a door to root. You should know which ones you have.
+Every program with setuid is a door to root. If there's a mistake in such a program, anybody on the server may be able to use it to become root. So there should only be a few, and you should know which ones.
+
+`find` can look for the switches, with `-perm`. Setuid is an extra digit in front of the other three, like the 2 that you used for a team's folder. This one is a **4**. So `-perm -4000` means: "the 4 in front is set, and I don't care about the rest".
 @run sudo find / -xdev -perm -4000 -type f 2>/dev/null
--perm -4000 :: the setuid bit is on
--xdev :: stay on this filesystem
+sudo find / :: search the whole system, as root, so that no folder is closed
+-xdev :: stay on this disk, and leave out /proc and the like
+-perm -4000 :: only files with the setuid switch
+-type f :: only files
+2>/dev/null :: throw away error messages
 @see
-A short list, such as `su`, `sudo`, `passwd` and `mount`. If something unknown shows up here on a real server, that's an alarm.
+About ten programs, such as `passwd`, `su`, `sudo` and `mount`. All of them need root's power for a good reason.
+
+Notice **where** they are: in `/usr/bin` and `/usr/lib`, where the system puts its programs. On a real server, people save this list and compare it now and then. If there's suddenly a new one in an odd place, that's an alarm. In the lab, there is one.
 @ask Why is a setuid copy of bash so dangerous?
 * Everyone who starts it gets a root shell
 - It uses a lot of memory
 - It can't be removed
-= It's a classic way for attackers to keep the door open. (bash drops the rights unless you add -p, but the attacker knows that.)
+= It's a classic way for attackers to keep the door open. (bash protects itself a little, but an attacker knows the option that gets around it.)
 
 @step One extra person
-maria should read this one file. She isn't the owner or in the group, and others must not read it.
+Owner, group, others: that's enough for most things. But here's a case where it isn't. A file belongs to root. Others mustn't read it. maria should be able to read it, and only maria. For one person you don't want to make a whole group.
+
+For that there's an **ACL**, an *access control list*. It's a list of extra names for one file. `setfacl` changes it, and `getfacl` shows it.
+
+`-m u:maria:r` is: **m**odify the list, for the **u**ser maria, allow **r**ead.
+
+The line is long, because it first builds the file. At the end you try it out as maria, with `sudo -u`.
 @run id maria >/dev/null 2>&1 || sudo useradd -m maria; sudo mkdir -p /srv/acl && echo numbers | sudo tee /srv/acl/budget >/dev/null; sudo chmod 640 /srv/acl/budget && sudo setfacl -m u:maria:r /srv/acl/budget && ls -l /srv/acl/budget && getfacl -p /srv/acl/budget && sudo -u maria cat /srv/acl/budget
-setfacl -m u:maria:r :: modify the ACL: user maria may read
-getfacl :: show all permissions, also the extra ones
+id maria >/dev/null 2>&1 || sudo useradd -m maria :: make the user, if there's none yet
+sudo mkdir -p /srv/acl :: a folder for the example
+echo numbers | sudo tee /srv/acl/budget >/dev/null :: write a file that belongs to root
+sudo chmod 640 /srv/acl/budget :: others get nothing
+sudo setfacl -m u:maria:r /srv/acl/budget :: but the user maria may read
+ls -l /srv/acl/budget :: how does it look from the outside?
+getfacl -p /srv/acl/budget :: show the whole list
+sudo -u maria cat /srv/acl/budget :: read it as maria
 @see
-A `+` at the end of the mode says "there's more". The list shows `user:maria:r--`. And she can read it.
+In the listing there's now a **`+`** at the end of the switches. It says: "there's more here than you see". When access works, or doesn't work, and you can't explain it, look for that plus.
+
+`getfacl` shows the rest: a line `user:maria:r--` between the usual ones. And the last line, `numbers`, proves that maria can read it.
 
 @step A folder everyone may write to
-The sticky bit is a `1` in front of the mode. Everyone may add files, but only remove their own.
+You want a folder where everybody can put files, like a box for letters. With `777` everybody may write. But then everybody can also take out and throw away the letters of others.
+
+`/tmp` has the answer: the sticky bit. It's again an extra digit in front, this time a **1**. So now you know all three: **4** is setuid, **2** is setgid, and **1** is sticky.
 @run mkdir -p ~/work/special/box && cd ~/work/special && chmod 777 box && ls -ld box && chmod 1777 box && ls -ld box
-1777 :: 777, with a 1 in front for the sticky bit
+mkdir -p ~/work/special/box && cd ~/work/special :: make a folder called box, and go to the one above it
+chmod 777 box :: everybody may do everything
+chmod 1777 box :: the same, and with the 1 in front also the sticky bit
+ls -ld box :: look at the folder itself
 @see
-`drwxrwxrwx`, then `drwxrwxrwt`, with a `t` at the end, like `/tmp`.
+`drwxrwxrwx`, and then `drwxrwxrwt`. The last letter is now a `t`, as it is for `/tmp`.
+
+From now on, everybody can still add files to the box. But only the owner of a file (or root) can remove it. In the lab you'll repair a shared folder in this way.
 
 @step Take a setuid bit away
-Make a harmless program with the bit, and remove it again.
+You've found a program with setuid that shouldn't be there. What now? You don't delete it right away, because somebody may have to look into it. You take away its power.
+
+With letters, that's easy: `u+s` switches setuid on, and `u-s` switches it off. Here you make a harmless program to practise with. It's a copy of `true`, which does nothing.
+
+You'd also like to know where a program came from. Nearly everything on a system was installed as a **package**. That's a bundle with a program and all its files. `dpkg -S` tells you which package a file belongs to.
 @run cd ~/work/special && cp /usr/bin/true mine && chmod u+s mine && ls -l mine && chmod u-s mine && ls -l mine; dpkg -S ~/work/special/mine
-u+s and u-s :: switch the setuid bit on and off
-dpkg -S FILE :: which package is this file from?
+cp /usr/bin/true mine :: a harmless copy, called mine
+chmod u+s mine :: switch setuid on
+chmod u-s mine :: switch it off again
+ls -l mine :: look for the s
+dpkg -S ~/work/special/mine :: which package is this file from?
 @flags fails
 @see
-An `s` in the first line, an `x` in the second. Then *no path found*: your program isn't from any package. For a setuid program, that's suspicious.
+First `-rwsr-xr-x`, with an `s`, and then `-rwxr-xr-x`, with a normal `x`.
+
+And `dpkg-query: no path found` means: this file isn't from any package. Of course not, you've just made it. But if a setuid program on a server isn't from any package, then **somebody put it there by hand**. That's suspicious. Compare it with `dpkg -S /usr/bin/passwd`, which does name one.
 
 @step One person, a whole folder
-Let maria read a folder with everything in it, and also what's added later.
+Now give maria a whole folder to read, with everything in it. There are two things to think about.
+
+**Folders need `x`, files don't.** So you can't use the same letters for both. But there's a capital **`X`**. It means: "give `x` to folders only, and to files that already have it". So `rX` is right for both.
+
+**What about files that are made tomorrow?** They wouldn't have maria in their list. So you set a second list, the **default**, with `-d`. It's only on folders, and each new file in there gets a copy of it.
+
+So you need two commands: one for what's there now, and one for what comes later.
 @run mkdir -p ~/work/special/shared && cd ~/work/special && echo 1 > shared/one && setfacl -R -m u:maria:rX shared && setfacl -d -m u:maria:rX shared && echo 2 > shared/two && getfacl shared shared/two
--R :: this folder and everything below it
-rX :: read, and a capital X: pass through folders, but don't make files executable
--d :: the default, for everything that's made here later
+mkdir -p ~/work/special/shared && cd ~/work/special :: a folder to share
+echo 1 > shared/one :: a file that's already there
+setfacl -R -m u:maria:rX shared :: for the folder and everything in it: maria may read, and go into folders
+setfacl -d -m u:maria:rX shared :: and the same as the default, for everything that's made later
+echo 2 > shared/two :: now make a new file
+getfacl shared shared/two :: look at the lists of the folder and of the new file
 @see
-For the folder: `user:maria:r-x`, and the same again as `default:user:maria:r-x`. The file `two`, made afterwards, has a line for maria as well.
+For the folder there's `user:maria:r-x`. Below it are lines that start with `default:`, and that's what new files will get.
+
+Then the file `two`. You never mentioned it in any `setfacl`, and still there's a line for maria. So the default works.
+
+You may see `#effective:r--` behind a line. It means: the list says one thing, but this is what's really allowed. Here it's right, because a text file doesn't need an `x`.
 
 @watch uF1V8dNr06w :: SUID, SGID and the sticky bit :: Deep Developer
 What each one is for, and how they're abused.
@@ -825,9 +1084,9 @@ A quieter second explanation, with finding them at the end.
 `chmod 4755` sets setuid, `2775` setgid, `1777` sticky. In the listing they take the place of an `x`. A capital `S` or `T` means that the bit is set but the `x` below it isn't. That's nearly always a mistake.
 
 ## Why setuid is feared
-A setuid program is started by a stranger and runs as root. Every mistake in it can be used by that stranger. So there should be few of them, small and well checked. Linux ignores the bit on **scripts** altogether, because they're too easy to trick. Many systems are now replacing setuid with capabilities.
+Think about what setuid means: **anybody** can start the program, and it runs as root. Every mistake in it can be used by the person who starts it. So there should be few such programs, and they should be small and well checked.
 
-Disks for users' files are often mounted with `nosuid`, so nobody can bring their own.
+On **scripts**, Linux ignores the switch altogether. They'd be too easy to trick.
 
 ## ACLs
 Owner, group and others are enough for most things. When they aren't, use an ACL:
@@ -841,18 +1100,22 @@ Owner, group and others are enough for most things. When they aren't, use an ACL
 | `setfacl -x u:maria f` | take it away again |
 | `setfacl -b f` | remove all of it |
 
-There's also a **mask**, the most that any named person or group can get. `chmod g=r` changes the mask, so it can silently cut off someone who has `rw` in the list. `getfacl` marks it with `#effective:`.
+In the output of `getfacl` there's also a line with `mask`. It's the **most** that any extra person can get. And here's a trap: on a file with an ACL, `chmod` changes this mask. So `chmod g=r` can take away maria's right to write, although her line still says `rw`. `getfacl` then shows `#effective:r--` behind it. If somebody in the list "suddenly" can't write any more, look there.
 
 Don't use ACLs for everything. They're easy to overlook. If five people need access, make a group.
 
 ## "Permission denied", step by step
-1. **Which user** is it really? `ps -o user= -p PID` for a service.
-2. **Which file?** The log or `strace` (module 8) gives the full path.
-3. **The whole path:** `namei -l /full/path`.
-4. **ACLs?** A `+` in the listing. `getfacl`.
-5. **The mount:** `findmnt -T file` shows `ro`, `noexec` or `nosuid`.
-6. **Special flags:** `lsattr file`. An `i` means immutable: even root can't change it, until `chattr -i`.
-7. **AppArmor or SELinux:** look in the journal for *DENIED*.
+This is one of the most common problems you'll ever have to solve. Go through it in this order, and don't guess:
+
+1. **Which user** is it really? Not you, but the user that the program runs as. You'll learn in the next module how to see that.
+2. **Which file** is it? The program's log usually gives the full path.
+3. **The whole way:** `namei -l /full/path`. Is there an `x` for this user on every folder?
+4. **Is there an ACL?** Look for the `+` in the listing, and then use `getfacl`.
+5. **Is the whole disk read-only?** Then nobody can write to it. `findmnt -T file` shows `ro` in that case.
+6. **Is the file frozen?** `lsattr file` shows an `i` (for *immutable*) if even root can't change it. `chattr -i` takes that away.
+7. **Is there a second guard?** That's AppArmor or SELinux. Look for the word *DENIED* in the journal.
+
+Numbers 1 to 3 solve nearly every case.
 
 Try it as that user: `sudo -u www-data cat /full/path`. Change one thing at a time. And if you tried `777` to test, take it back.
 

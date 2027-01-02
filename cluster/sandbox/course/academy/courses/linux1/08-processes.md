@@ -185,53 +185,94 @@ VSZ :: the memory it has asked for. Often huge, and mostly unimportant
 daemon :: a program that runs in the background as a service
 
 @step A photo of everything
-Two styles of options do the same. Learn this one.
+A program that's running is called a **process**. The same program can run several times, and each one is a process of its own. Right now there are dozens on this server, and on a big one there are hundreds.
+
+When a server is slow or acts strangely, the first question is always: **what's running here?** `ps` answers it (*process status*). It's like a photo: it shows all processes at this one moment.
+
+On its own, `ps` only shows your own, in this terminal. With the letters `aux` it shows everything. They're written without a dash, for reasons that go back to the 1980s.
 @run ps aux | head -5
-a u x :: everyone's processes, with details, also those without a terminal
-STAT :: the state
-START, TIME :: when it began, and how much processor time it has used
+ps :: show processes
+a u x :: everybody's (a), with details such as the user (u), also those that run without a terminal (x)
+| head -5 :: only the first five lines, because the list is long
 @see
-The first process is number 1. Names in `[square brackets]` would be parts of the kernel. You don't see those here, because this server is a container.
+One process per line. The header tells you what the columns are. These matter most:
+
+- `USER`: whom it runs as
+- `PID`: its number. Each process has its own, and you need it to talk about one
+- `%CPU` and `%MEM`: how much of the processor and of the memory it uses
+- `STAT`: what it's doing. `S` means that it's sleeping, so waiting for something. That's normal
+- `COMMAND`: which command started it
+
+The first one always has the number **1**. It's the process that started all the others.
 
 @step Your own columns, sorted
-Choose what you want to know, and put the biggest on top.
+`ps aux` shows a lot, in an order that doesn't help you much. Usually you have a precise question, such as "who uses the most memory?" Then it's better to choose your own columns, and your own order.
+
+`-e` means every process. After `-o` you list the columns you want, with commas and no spaces. And `--sort=-rss` sorts them. The `-` in front of the name means: the largest first.
+
+What's `rss`? It's the memory that a process **really** uses right now, in kilobytes. So 12672 is about 12 megabytes.
 @run ps -eo pid,user,stat,%cpu,%mem,rss,etime,comm --sort=-rss | head -6
--e :: every process
--o :: these columns
-etime :: how long it has been running
---sort=-rss :: most memory first
+ps -e :: every process
+-o pid,user,stat,%cpu,%mem,rss,etime,comm :: with these columns, in this order
+etime :: one of the columns: how long it has been running (elapsed time)
+comm :: another one: the name of the program
+--sort=-rss :: the one with the most memory at the top
+| head -6 :: the header, and the top five
 @see
-A tidy table with the most memory-hungry process on top. `rss` is in kilobytes.
+A tidy table. The process at the top uses the most memory. On this small server nobody uses much.
+
+`etime` of `00:04` means that it has been running for four seconds. On a real server you'll see days, such as `12-03:22:10`. If a process that should run for weeks has only been there for two minutes, then somebody, or something, has restarted it.
 @ask Which column says how much real memory a process uses?
 * RSS
 - VSZ
 - TIME
-= VSZ counts memory that was only asked for, and may never be used.
+= VSZ, which ps aux shows as well, counts memory that was only asked for. Much of it may never be used.
 
 @step The film
-Look for a few seconds, then press **q**. Press **M** to sort by memory, **P** by processor, **1** to see each core.
+A photo doesn't show movement. For that there's `top`. It shows the processes too, but it **refreshes itself** every few seconds, and the busiest is always on top. People on a server usually type it first when something is slow.
+
+It fills the whole screen, like `less`. So first learn how to get out: press **q**.
+
+Press Run, and watch it for a few seconds. Then try these keys: a capital **M** sorts by memory, a capital **P** sorts by processor again, and **c** shows the full commands. At the end press **q**.
 @run top
+top :: a list of processes that refreshes itself
+M and P :: sort by memory, or by processor. Use capital letters
+c :: switch between the program's name and its whole command
 q :: leave
 @flags screen
 @see
-At the top a summary of the machine, and below it a list that changes. The next module explains the summary.
+At the top there are five lines about the whole machine. Ignore them for now. They're the subject of the next module. Below them is the list, and it changes while you look.
+
+`%CPU` in `top` is how busy a process is **now**. In `ps`, it's the average over its whole life. So if you want to know who's busy at this moment, use `top`.
 
 @step Find by name
-You'll need the number of a process all the time.
+For nearly everything you do with a process, you need its number, the **PID**. You could search for it in `ps aux`, but there's a tool that does just that: `pgrep`. You know `grep`, which finds lines. `pgrep` finds **processes**, by their name, and prints their numbers.
+
+With `-a` you also see the whole command, so that you can check whether it's the right one. With `-u` it only looks at one user's processes, and `-c` counts them.
 @run pgrep -a systemd; pgrep -u root -c
-pgrep -a :: numbers and full commands of processes with this name
--u root -c :: count those of one user
+pgrep systemd :: the numbers of all processes with systemd in their name
+-a :: also show the whole command
+pgrep -u root -c :: how many processes does root have?
 @see
-A few parts of systemd, then a number.
+One or more lines such as `19 /usr/lib/systemd/systemd-journald`: first the number, then the command. Below it there's a single number, the count.
+
+If nothing is found, `pgrep` prints nothing and ends with the code 1. So in a script you can ask: "is it running?" The answer is `pgrep -x nginx > /dev/null || echo "it's not running"`.
 
 @step One user, with the full command
-`comm` shows only the program's name. For a script, that's just `python3` or `bash`. `args` shows the whole command line.
+There's a problem with names. Many programs aren't started directly. They're scripts that are read by another program, such as `bash` or `python3`. Then the list only says `python3`, maybe five times, and you don't know which is which.
+
+The column `comm` is only the name. The column **`args`** is the whole command, with everything that was written behind it (the arguments). There you can see the script.
+
+And with `-u` in place of `-e`, you only see one user's processes.
 @run ps -u root -o pid,rss,args --sort=-rss | head -4; ps -o args -p 1
--u root :: only processes of this user
-args :: the full command, with its arguments
--p 1 :: only process number 1
+ps -u root :: only root's processes
+-o pid,rss,args :: the number, the memory, and the whole command
+--sort=-rss | head -4 :: the largest at the top, and only the first lines
+ps -o args -p 1 :: the whole command of one process, number 1
 @see
-root's three largest processes with their commands. Then the command of process 1. In `top`, press **c** to switch between the name and the full command.
+Three processes with their full commands. One of them may say `python3 /usr/local/bin/...`: now you know which script it is. Then the command of process 1, which is `/sbin/init`.
+
+In the lab there's one process that uses a lot of memory, and one that keeps the processor busy. For the second, the name alone won't help you.
 
 @watch wYwGNgsfN3I :: The ps command :: Learn Linux TV :: 0:45-15:18
 Column by column, and how processes are related.
@@ -244,7 +285,9 @@ A working administrator's short summary.
 - Which fields does he look at first?
 
 @read
-## States
+## What a process is doing
+The column `STAT` has a letter for each process:
+
 | Letter | Means |
 | --- | --- |
 | `R` | running, or ready to run |
@@ -255,19 +298,23 @@ A working administrator's short summary.
 
 Nearly everything on a healthy server is in `S`. That's normal: a web server sleeps until someone visits.
 
-`D` deserves attention. A process in `D` waits inside the kernel for a disk or a network drive. You can't kill it, not even with `-9`, until the kernel gets its answer. Many processes in `D` mean a storage problem.
+`D` deserves attention. Such a process is waiting for a disk, and nobody can interrupt it, not even root. If you see many of them, something is wrong with the disk.
 
-After the letter there can be more: `s` leads a session, `l` has threads, `+` is in the foreground, `<` and `N` have a higher or lower priority.
+A **zombie** sounds worse than it is. It has already ended, and uses nothing. Only its line in the list is left, until the process that started it has read its exit code.
+
+There can be more small letters behind the first one. You can look them up in `man ps`, but you rarely need them.
 
 ## What %CPU means
-In `ps`, `%CPU` is the average over the process's **whole life**. A process that slept for a week and now uses a full core shows almost 0. In `top`, it's the use since the last refresh. So for "what's busy **now**", use top. `top -bn1 | head -15` gives you one screen of it, for a script or a report.
+In `ps`, `%CPU` is the average over the process's **whole life**. If a process has slept for a week, and is now very busy, `ps` still shows almost 0. `top` shows what was used since it last refreshed. So for "what's busy **now**", use `top`.
 
-100% means one core. On a machine with 8 cores, a program can reach 800%.
+For a script or a report you can't use a program that fills the screen. `top -bn1 | head -15` prints it just once, as plain text.
+
+A processor today has several **cores**. That's as if there were several processors in one. 100% means that **one** core is fully busy. So on a machine with 8 cores, one program can reach 800%.
 
 ## How much memory, really?
-Processes share memory, for example the C library. RSS counts the shared part for each of them, so if you add up all RSS values you get more than there is. **PSS** divides the shared part fairly. `smem`, or `/proc/PID/smaps_rollup`, shows it.
+Many programs use the same helper files, and the kernel keeps only one copy of them in memory. But `RSS` counts that copy for **each** of them. So if you add up all the numbers, you get more than there really is. To compare processes with each other, RSS is good enough.
 
-VSZ is what the program asked for. Many programs ask for gigabytes and never touch them. Don't worry about a large VSZ.
+`VSZ` is what a program has asked for. Many ask for gigabytes, and never use them. So don't worry if it's huge.
 
 ## Searching safely
 `ps aux | grep nginx` also finds itself, because the word nginx is in grep's own command. Use `pgrep -a nginx`.
@@ -362,16 +409,32 @@ SIGHUP (1) :: the terminal is gone. Many services take it as "read your settings
 trap :: the shell command that says what to do with a signal
 
 @step Ask politely
-`kill` sends a signal. Without a number it's 15, the polite one.
+How do you stop a program that has no window to close? In the terminal you press Ctrl+C. But most programs on a server run in the background, and no terminal belongs to them.
+
+You send them a **signal**. That's a very short message from the system to a process. It has a number and a name, and no more. The usual one is number 15, called **SIGTERM** (from *terminate*, which means end). It says: "please stop".
+
+The command for it is called `kill`. The name sounds brutal, but by default it only asks politely. You give it the number of the process.
+
+Start something harmless in the background with `&`, and keep its number in a variable. You know `$!` from module 6. Then ask it to stop.
 @run sleep 300 & p=$!; sleep 0.2; kill $p; wait $p; echo "exit code: $?"
-kill $p :: send SIGTERM to that process
-wait :: wait until it has ended, and take its exit code
+sleep 300 & :: start a program that waits 5 minutes, in the background
+p=$! :: keep its number in the variable p
+sleep 0.2 :: give it a moment to start
+kill $p :: send it SIGTERM: please stop
+wait $p :: wait until it has ended, and take over its exit code
+echo "exit code: $?" :: print that code
 @flags fails
 @see
-`exit code: 143`, which is 128 + 15. You know that number from module 6.
+`exit code: 143`. You saw this number in the table in module 6, and now you can see where it comes from. A process that was ended by a signal leaves **128 plus the number of the signal**. 128 + 15 is 143.
+
+So when you find 143 in a log, you know: nobody crashed. Something asked it to stop.
 
 @step A program that tidies up
-This little script makes a file called `lock`. When it's asked to stop, it removes the file first.
+Why is asking better than forcing? Because the program can **finish its work first**. A database writes down what's still in memory. A web server answers the visitors that are still waiting.
+
+A program decides for itself what it does when a signal comes. In a script you use `trap` for that: you write what should be done, and for which signal.
+
+This little script makes a file called `lock` while it's running. Many programs do that, as a sign for "I'm busy here". When it's asked to stop, it removes the file first.
 @run
 mkdir -p ~/work/signals; cd ~/work/signals
 cat > tidy.sh <<'X'
@@ -382,18 +445,36 @@ while :; do sleep 0.2; done
 X
 bash tidy.sh & sleep 0.5; ls; kill $!; sleep 0.6; ls
 ---
-trap '...' TERM :: when SIGTERM comes, run this
-while :; do ...; done :: a loop without an end: do this again and again. `:` always says yes
-kill $! :: ask the program you just started to stop
+mkdir -p ~/work/signals; cd ~/work/signals :: make a folder for this lesson, and go there
+cat > tidy.sh <<'X' :: write the lines up to the X into a file
+touch lock :: make the file that says "I'm running"
+trap '...' TERM :: when SIGTERM comes, do what's in the quotes
+while :; do ...; done :: do this again and again, without an end
+bash tidy.sh & :: start the script in the background
+kill $! :: ask it to stop
+rm -f lock :: this is in the trap: remove the file
+sleep 0.5; ls :: wait half a second, and then look at the files
 @see
-First `lock` and `tidy.sh`. Then *tidied up*, and `lock` is gone.
+The first list shows `lock` and `tidy.sh`. Then `tidied up`, which the script says itself. In the second list, `lock` is gone.
+
+Nobody removed that file from the outside. The program got the message, and cleaned up behind itself.
 
 @step Pull the plug
-Now the same with `-9`. The program gets no chance.
+What if a program doesn't react? It may be stuck, and then it can't hear you. For that there's signal number **9**, called **SIGKILL**. It isn't a request. The program never even sees it. The kernel simply ends it, at once.
+
+It always works, and that's the problem. The program has no chance to save or tidy up anything. It's like pulling the plug out of the wall.
+
+Take the same script, and stop it with `-9`. What do you think happens to the file `lock`?
 @run cd ~/work/signals; bash tidy.sh & sleep 0.5; kill -9 $!; sleep 0.4; ls ~/work/signals; rm -f ~/work/signals/lock
-kill -9 :: SIGKILL. The kernel ends it at once
+bash tidy.sh & :: start the script again, in the background
+sleep 0.5 :: give it time to make the file
+kill -9 $! :: end it at once, by force
+ls ~/work/signals :: what did it leave behind?
+rm -f ~/work/signals/lock :: clean up by hand
 @see
-`lock` is still there. A database that's stopped like this may leave half-written data.
+`lock` is still there, and there's no `tidied up`. The trap was never run.
+
+Imagine a database in its place, in the middle of writing. The file would be half old and half new. And many programs refuse to start the next time, because they find the `lock` and think that they're already running.
 @ask A service doesn't stop with `kill PID`. What do you do next?
 * Wait some seconds and look why, and only then use -9
 - Use -9 right away next time
@@ -401,7 +482,11 @@ kill -9 :: SIGKILL. The kernel ends it at once
 = It may be finishing requests. -9 is the last step, not the first.
 
 @step Other signals, by name
-A program can react to each signal in its own way. This one has two traps.
+There are about 30 signals, and not all of them mean "stop". A very useful one is number 1, called **HUP**. Long ago it meant "the telephone line was hung up". Today many services use it for something else: "read your settings again". So you can change a setting without stopping the program.
+
+Then there's **USR1**, which has no fixed meaning at all. Each program decides what to do with it.
+
+`kill` takes the name too, and that's easier to read than a number. This script has one trap for each of the two.
 @run
 cat > ~/work/signals/radio.sh <<'X'
 #!/bin/bash
@@ -411,14 +496,24 @@ while :; do sleep 0.2; done
 X
 bash ~/work/signals/radio.sh & sleep 0.5; kill -HUP $!; sleep 0.5; kill -USR1 $!; sleep 0.5
 ---
-HUP :: many services read their settings again when they get it
-USR1 :: a signal without a fixed meaning. Each program decides
-kill -HUP $! :: send this signal, by name
+cat > ~/work/signals/radio.sh <<'X' :: write the script, up to the X
+trap '...' HUP :: when HUP comes, print this line, and go on
+trap '...' USR1 :: when USR1 comes, say goodbye, and end
+bash ~/work/signals/radio.sh & :: start it in the background
+kill -HUP $! :: send it the signal HUP
+kill -USR1 $! :: and then the signal USR1
+sleep 0.5 :: wait half a second in between, so that you see one after the other
 @see
-*reading my settings again*, then *bye*. If you know only the program's name, use `pkill -USR1 -f radio.sh`. Before that, check with `pgrep -af radio.sh` whom you'd hit. For a program of root, put `sudo` in front.
+`reading my settings again`, and the script goes on. Then `bye`, and it ends.
+
+What if you don't have the number, but only the name? `pkill -USR1 -f radio.sh` sends the signal by name. The `-f` makes it look at the whole command, because otherwise it would only see `bash`. But first look whom you'd hit: `pgrep -af radio.sh`. And for a program that belongs to root, you need `sudo`.
 
 @step Tidy up, however it ends
-`EXIT` in a trap means: whenever this script ends. `mktemp -d` makes a temporary folder with a random name.
+Your own scripts will often need a place for temporary files. When the script is done, they should disappear. But what if it stops in the middle, because of a mistake, or because somebody presses Ctrl+C?
+
+`trap` has a special word for that: **EXIT**. It isn't a real signal. It means "whenever this script ends, for whatever reason". (Only after a `-9` it doesn't work, because then nothing works.)
+
+And `mktemp -d` makes a new, empty folder in `/tmp` with a name that nobody else has. It prints the name, and you catch it with `$( )`.
 @run
 cat > ~/work/signals/temp.sh <<'X'
 #!/bin/bash
@@ -430,12 +525,19 @@ for i in {1..5}; do sleep 0.2; done
 X
 d=$(bash ~/work/signals/temp.sh); echo "it was $d"; ls -d "$d"
 ---
-trap '...' EXIT :: run this at the end, whatever the reason
-trap 'exit 143' TERM :: end the script when it's asked to stop, so that EXIT runs too
-for i in {1..5}; do ...; done :: do this 5 times
+cat > ~/work/signals/temp.sh <<'X' :: write the script, up to the X
+tmp=$(mktemp -d) :: make a temporary folder, and keep its name in tmp
+trap 'rm -rf "$tmp"' EXIT :: when the script ends, remove that folder
+trap 'exit 143' TERM :: when somebody asks it to stop, end. Then the line above is done too
+echo "$tmp" :: print the name, so that we can check later
+for i in {1..5}; do sleep 0.2; done :: do this 5 times: wait a little. It stands for real work
+d=$(bash ~/work/signals/temp.sh) :: run the script, and keep what it printed
+ls -d "$d" :: is the folder still there?
 @flags fails
 @see
-A path such as `/tmp/tmp.Xy12`, and then *No such file or directory*: the folder is gone again.
+`it was /tmp/tmp.iCLyNKFx9Z`, or some other random name. Then `No such file or directory`. That's an error, and here it's just what you want: the folder is gone.
+
+Make it a habit. Whenever a script makes something temporary, the **very next line** is the trap that removes it. In the lab you'll write one yourself.
 
 @watch lP7xoqkqDZQ :: Process signals :: tutoriaLinux
 The signals you'll use, and how to send them.
@@ -458,12 +560,14 @@ With a small Python program that refuses to stop.
 | 19 | STOP | pause | **no** |
 | 20 | TSTP | Ctrl+Z | yes |
 
-`kill -l` lists them all. Use names in scripts: `kill -TERM` is easier to read than `kill -15`.
+The last column says whether a program can have a trap for it. For 9 and 19 it can't. The kernel does those itself.
+
+You only need to remember four: **1** (HUP), **2** (INT, that's Ctrl+C), **9** (KILL) and **15** (TERM). `kill -l` lists them all.
 
 ## A clean stop
 When a good service gets TERM, it does three things: it stops taking new requests, finishes the ones it has, and closes its files. That's called a **graceful shutdown**, and it's how you update a website without a single visitor noticing.
 
-systemd, Docker and Kubernetes all work the same way: they send TERM, wait a while (90, 10 and 30 seconds), and then send KILL. If your program ignores TERM, every restart takes that long, and every stop is a crash.
+Most programs on a server are started and stopped by another program, a manager. In module 10 you'll meet **systemd**, which does that here. Later there'll be Docker and Kubernetes. All of them work in the same way: they send TERM, wait for a while, and if the program is still there, they send KILL. So if a program ignores TERM, each stop takes very long, and ends with the plug being pulled.
 
 So the order is always:
 
@@ -472,7 +576,7 @@ So the order is always:
 3. only then `kill -9 PID`, and write down that you did
 
 ## Who may send?
-You may signal your own processes. root may signal all of them. `kill -0 PID` sends nothing, and only tests whether the process exists and you may signal it.
+You may send signals to your own processes. root may send them to all.
 
 `pkill name` and `killall name` go by name. Be careful with `pkill -f`: it compares the whole command, and may hit more than you meant. Look first with `pgrep -af` and the same pattern. It's the `ls` before the `rm`.
 
@@ -484,7 +588,7 @@ trap 'rm -rf "$tmp"' EXIT
 
 `EXIT` isn't a real signal. Bash runs it whenever the script ends, for whatever reason, except `-9`. This is the right way to tidy up temporary files.
 
-A script with a long `sleep` or a child program in the foreground handles a signal only when that child has ended. If your script starts a server, use `exec`, so the server gets the signal itself.
+One surprise: if your script is in the middle of a command, such as a `sleep 30`, it only looks at the signal when **that command has ended**. So it seems not to react for up to 30 seconds. That's why the scripts here sleep in many short steps, and not in one long one.
 
 @lab
 @setup

@@ -274,6 +274,17 @@ def videos(cid, module=None):
 def coming(d, cid):
     """What's open to hand in now, and the next tests and exams, with how many lessons are left before each."""
     c = A.COURSES[cid]
+    if c["path"]:
+        ps = {}
+        for r in d.execute("select lesson, part from part where course=?", (cid,)):
+            ps.setdefault(r["lesson"], []).append(r["part"])
+        left, out = 0, []
+        for x in A.path_items(d, cid, ps):
+            if x["kind"] == "lesson":
+                left += not x["done"]
+            elif not x["done"]:
+                out.append({k: x[k] for k in ("kind", "ref", "title")} | {"left": left})
+        return {"now": [x for x in out if not x["left"]], "next": [x for x in out if x["left"]][:3]}
     tasks = {r["ref"] for r in d.execute("select ref from task where course=?", (cid,))}
     handed = {r["ref"] for r in d.execute("select ref from report where course=? and handed is not null", (cid,))}
     best = {}

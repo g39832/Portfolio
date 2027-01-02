@@ -1,7 +1,8 @@
-"""The degree program: programs -> years -> courses -> modules -> lessons -> activities.
+"""The program: stages -> courses -> modules -> lessons -> activities.
 
-  course/academy/programs/*.yaml          a program: years, and the courses in each (open or planned)
+  course/academy/programs/*.yaml          the plan: stages with their hours, milestones, projects, optional tracks
   course/academy/courses/<id>/course.yaml the syllabus: objectives, grading
+  course/academy/courses/<id>/path.yaml   the part of the course that its stage asks for; the rest is optional
   course/academy/courses/<id>/NN-*.md     one file per module, with its lessons (format: lessonfile.py)
   course/academy/courses/<id>/assignments.md  homework, lab reports, exams and the final project
   course/academy/courses/<id>/bosses.md   optional: boss challenges, each at the end of a few modules (an act)
@@ -27,6 +28,7 @@ PARTS = ("start", "watch", "read", "do", "prove")
 MAX_STEPS = 8
 QUIZ_PASS, TEST_PASS = 0.8, 0.8
 MASTERY_WAIT = 7 * 86400          # mastery is checked a week after the module test, so it's memory and not luck
+RETRY_WAIT = (120, 600)           # seconds before a failed quiz opens again: after the first try, and after every later one
 GRACE = 120                       # seconds after time's up that a submission still counts
 # Looking pays a little, showing that you can do it pays the most.
 XP = {"part": 5, "quiz": 20, "lab": 15, "homework": 40, "report": 30, "test": 50, "mastery": 75, "exam": 150, "project": 200, "boss": 200}
@@ -123,6 +125,7 @@ def load():
                         problems.append(f"{where}: video {v['yt']} ends before it starts")
                 l["pages"] = _pages(l.get("read") or "")
                 lab = l.get("lab") or {}
+                l["base"] = _base(l) if all(l.get(k) for k in ("steps", "read", "lab", "quiz")) else l.get("minutes")
                 for i, t in enumerate(lab.get("tasks") or []):
                     t["id"] = str(i)
                     _prep_task(f"{where} lab task {i + 1}", t, problems)
@@ -171,22 +174,62 @@ def load():
         for i, t in enumerate((c.get("project") or {}).get("tasks") or []):
             t["id"] = str(i)
             _prep_task(f"{cid} project goal {i + 1}", t, problems)
+        _load_path(c, os.path.dirname(d), problems)
         if sum(g["weight"] for g in c["grading"]) != 100:
             problems.append(f"{cid}: the grading weights must add up to 100")
         courses[cid] = c
     for path in sorted(glob.glob(os.path.join(ROOT, "programs", "*.yaml"))):
         p = yaml.safe_load(open(path, encoding="utf-8"))
-        ids = [c["id"] for y in p["years"] for c in y["courses"]]
-        if len(ids) != len(set(ids)):
-            problems.append(f"program {p['id']}: repeated course")
-        for y in p["years"]:
-            for c in y["courses"]:
-                for n in c.get("needs") or []:
-                    if n not in ids or ids.index(n) >= ids.index(c["id"]):
-                        problems.append(f"program {p['id']}: {c['id']} needs {n}, which must come earlier")
-                c["open"] = c["id"] in courses
+        problems += [f"program {p['id']}: {x}" for x in _plan_problems(p, courses)]
         programs.append(p)
     return programs, courses, problems
+
+
+def _load_path(c, folder, problems):
+    """path.yaml: which part of the course its stage asks for. Without one, all of it counts."""
+    f = os.path.join(folder, "path.yaml")
+    c["path"] = None
+    if not os.path.exists(f):
+        return
+    p, cid = yaml.safe_load(open(f, encoding="utf-8")), c["id"]
+    have = {"optional": {l["id"] for m in c["modules"] for l in m["lessons"]}, "homework": {h["id"] for h in c["homework"]}, "bosses": {b["id"] for b in c["bosses"]}}
+    for k, ids in have.items():
+        problems.extend(f"{cid} path: no {k} {x}" for x in p.get(k) or [] if x not in ids)
+    t = p["test"]
+    e = next((e for e in c["exams"] if e["id"] == t["from"]), None)
+    if not e or any(not 0 <= i < len(e["practical"]["tasks"]) for i in t["goals"]):
+        problems.append(f"{cid} path: the test takes its goals from an exam of this course")
+        return
+    p["core"] = have["optional"] - set(p["optional"])
+    c["path"] = p
+
+
+def _base(l):
+    """Minutes for a lesson without its videos: reading, doing the steps, the lab and the quiz."""
+    words = sum(len(x.split()) for s in l["steps"] for x in (s.get("say", ""), s.get("see", ""), *(m for _, m in s.get("parts") or [])))
+    words += len(l["read"].split()) + sum(len(t["text"].split()) for t in l["lab"]["tasks"])
+    return 5 * max(1, round((words / 130 + 0.75 * len(l["steps"]) + 5 * len(l["lab"]["tasks"]) + 0.8 * len(l["quiz"])) / 5))
+
+
+def _plan_problems(p, courses):
+    """The plan promises hours and stages. What it says has to add up."""
+    out, at, total = [], {}, 0
+    for s in p["stages"]:
+        total += sum(s["hours"].values())
+        at[s["id"]] = total
+        if s.get("course") and (s["course"] not in courses or not courses[s["course"]]["path"]):
+            out.append(f"stage {s['id']}: {s['course']} has no path")
+    if total != p["hours"]:
+        out.append(f"the stages take {total} hours, and the plan says {p['hours']}")
+    for m in p["milestones"]:
+        if at.get(m["after"]) != m["hours"]:
+            out.append(f"milestone {m['title']}: {m['hours']} hours isn't the end of stage {m['after']}")
+    for kind in ("stages", "projects", "tracks"):
+        ids = [x["id"] for x in p[kind]]
+        if len(ids) != len(set(ids)):
+            out.append(f"{kind}: repeated id")
+    out += [f"project {x['id']}: unknown stage" for x in p["projects"] if x["stage"] not in at]
+    return out
 
 
 def _pages(text):
@@ -217,14 +260,18 @@ def _pub_t(t, hints=True):
 
 
 def public_programs():
-    return [p | {"years": [y | {"courses": [c | {"title": c["title"]} for c in y["courses"]]} for y in p["years"]]} for p in PROGRAMS]
+    return PROGRAMS
 
 
 def public_course(cid):
     c = COURSES[cid]
-    out = {k: v for k, v in c.items() if k not in ("modules", "homework", "reports", "exams", "project", "bosses")}
+    out = {k: v for k, v in c.items() if k not in ("modules", "homework", "reports", "exams", "project", "bosses", "path")}
+    if c["path"]:
+        p, t = c["path"], c["path"]["test"]
+        out["path"] = {k: p[k] for k in ("stage", "optional", "homework", "bosses")} | {
+            "test": {k: t[k] for k in ("id", "title", "about", "minutes", "pass")} | {"goals": len(t["goals"])}}
     out["modules"] = [{k: m.get(k) for k in ("id", "title", "about", "goals")} |
-                      {"lessons": [{"id": l["id"], "title": l["title"], "minutes": l["minutes"], "goals": l["goals"],
+                      {"lessons": [{"id": l["id"], "title": l["title"], "minutes": l["minutes"], "base": l["base"], "goals": l["goals"],
                                     "watch": [{"title": v["title"], "by": v["by"]} for v in l["watch"]], "tasks": len(l["lab"]["tasks"])}
                                    for l in m["lessons"]]} for m in c["modules"]]
     out["homework"] = [{k: h.get(k) for k in ("id", "title", "after", "about", "minutes")} | {"tasks": [_pub_t(t, False) for t in h["tasks"]]} for h in c["homework"]]
@@ -239,7 +286,7 @@ def public_course(cid):
 
 def public_lesson(cid, lid):
     m, l = LESSON[(cid, lid)]
-    out = {k: l[k] for k in ("id", "title", "minutes", "goals", "big", "like", "words", "remember", "watch", "pages", "module")}
+    out = {k: l[k] for k in ("id", "title", "minutes", "base", "goals", "big", "like", "words", "remember", "watch", "pages", "module")}
     out["needs"] = l.get("needs", "")
     out["steps"] = [s | ({"ask": s["ask"]} if s.get("ask") else {}) for s in l["steps"]]
     out["lab"] = {"about": l["lab"].get("about", ""), "tasks": [_pub_t(t) for t in l["lab"]["tasks"]]}
@@ -258,6 +305,8 @@ create table if not exists attempt(id integer primary key, course text, kind tex
   submitted integer, questions text, vars text, answers text, goals text default '{}', score real, detail text);
 create index if not exists attempt_by on attempt(course, kind, ref);
 create table if not exists flag(course text, lesson text, yt text, at integer, primary key(course, yt));
+create table if not exists reread(course text, lesson text, at integer, primary key(course, lesson));
+create table if not exists repo(project text primary key, url text, at integer);
 create table if not exists report(course text, ref text, text text, marks text, at integer, handed integer, primary key(course, ref));
 """
 
@@ -455,9 +504,10 @@ def module_state(d, cid):
     out = {}
     for m in COURSES[cid]["modules"]:
         ls = [parts.get(l["id"], set()) for l in m["lessons"]]
+        need = [parts.get(l["id"], set()) for l in m["lessons"] if _core(cid, l["id"])]
         t = tests.get(m["id"])
-        out[m["id"]] = {"lessons": sum(not _left(p) for p in ls), "of": len(ls),
-                        "studied": all({"watch", "read", "prove"} <= p for p in ls), "practiced": all("do" in p for p in ls),
+        out[m["id"]] = {"core": sum(not _left(p) for p in need), "core_of": len(need), "lessons": sum(not _left(p) for p in ls), "of": len(ls),
+                        "studied": all({"read", "prove"} <= p for p in need), "practiced": all("do" in p for p in need),
                         "test": t, "mastered": masters.get(m["id"]), "mastery_from": t + MASTERY_WAIT if t else None}
     return out
 
@@ -481,13 +531,66 @@ def course_state(cid):
                          for r in atts if r["kind"] != "quiz"],
             "quiz": {l["id"]: max((r["score"] for r in atts if r["kind"] == "quiz" and r["ref"] == l["id"]), default=None)
                      for m in c["modules"] for l in m["lessons"]},
-            "modules": module_state(d, cid), "grades": grades(d, cid), "next": _next(d, cid, parts), "now": int(time.time())}
+            "modules": module_state(d, cid), "grades": grades(d, cid), "next": _next(d, cid, parts), "now": int(time.time()),
+            "path": path_state(d, cid, parts) if c["path"] else None,
+            "hold": {lid: h for lid in {r["ref"] for r in atts if r["kind"] == "quiz"} if (cid, lid) in LESSON for h in [_hold(d, cid, lid)] if h}}
 
 
 def _left(have, place=None):
     """The parts still to do, in order. A video you've gone past is skipped, not in the way: it waits in the catch-up list."""
     past = any(p in have for p in PARTS[2:]) or place in PARTS[2:]
     return [p for p in PARTS if p not in have and not (p == "watch" and past)]
+
+
+def _core(cid, lid):
+    p = COURSES[cid]["path"]
+    return not p or lid not in p["optional"]
+
+
+def path_items(d, cid, parts):
+    """What the stage asks for, in order: lessons, homework and bosses where they fit, and the stage test at the end."""
+    c, p = COURSES[cid], COURSES[cid]["path"]
+    refs = {r["ref"] for r in d.execute("select ref from task where course=?", (cid,))}
+    won = {(r["kind"], r["ref"]) for r in _attempts(d, cid) if r["submitted"] and r["kind"] in ("boss", "stage") and (r["score"] or 0) >= (1 if r["kind"] == "boss" else p["test"]["pass"] / 100)}
+    out = []
+    for m in c["modules"]:
+        out += [{"kind": "lesson", "ref": l["id"], "title": l["title"], "module": m["title"], "minutes": l["base"], "done": not _left(parts.get(l["id"], []))}
+                for l in m["lessons"] if l["id"] in p["core"]]
+        out += [{"kind": "homework", "ref": h["id"], "title": f"Homework: {h['title']}", "module": m["title"], "minutes": h["minutes"],
+                 "done": all(f"h:{h['id']}#{t['id']}" in refs for t in h["tasks"])} for h in c["homework"] if h["after"] == m["id"] and h["id"] in p["homework"]]
+        out += [{"kind": "boss", "ref": b["id"], "title": f"Boss: {b['title']}", "module": m["title"], "minutes": b["minutes"], "done": ("boss", b["id"]) in won}
+                for b in c["bosses"] if b["after"] == m["id"] and b["id"] in p["bosses"]]
+    t = p["test"]
+    return out + [{"kind": "stage", "ref": t["id"], "title": t["title"], "module": "The end of the stage", "minutes": t["minutes"], "done": ("stage", t["id"]) in won}]
+
+
+def path_state(d, cid, parts):
+    """How far you are in the stage. Passing its test finishes it, also when you skipped ahead."""
+    its = path_items(d, cid, parts)
+    ls, passed = [i for i in its if i["kind"] == "lesson"], its[-1]["done"]
+    return {"lessons": len(ls), "lessons_done": sum(i["done"] for i in ls), "items": len(its), "items_done": sum(i["done"] for i in its), "passed": passed,
+            "share": 1 if passed else sum(i["minutes"] for i in its if i["done"]) / sum(i["minutes"] for i in its)}
+
+
+def _next_on_path(d, cid, parts):
+    place = d.execute("select * from place where course=?", (cid,)).fetchone()
+    here, its = _last_lesson(d, cid, parts, place), path_items(d, cid, parts)
+    if its[-1]["done"]:
+        return None
+    # An optional lesson you're in the middle of may be finished first. It never comes up by itself.
+    if here and not _core(cid, here) and _left(parts.get(here, [])) and place and place["lesson"] == here:
+        m, l = LESSON[(cid, here)]
+        left = _left(parts.get(here, []), place["part"])
+        return {"kind": "lesson", "ref": here, "part": place["part"] if place["part"] in left else left[0], "title": l["title"], "module": m["title"], "started": True}
+    at = next((i for i, x in enumerate(its) if x["kind"] == "lesson" and x["ref"] == here), 0)
+    x = next((x for x in its[at:-1] if not x["done"]), None) or next((x for x in its if not x["done"]), None)
+    if x["kind"] == "lesson":
+        have, spot = parts.get(x["ref"], []), place["part"] if place and place["lesson"] == x["ref"] else None
+        left = _left(have, spot)
+        if not left:                                            # only its video is open, and that never holds you back
+            left = _left(have)
+        return {k: x[k] for k in ("kind", "ref", "title", "module")} | {"part": spot if spot in left else left[0], "started": bool(have) or x["ref"] == here}
+    return {k: x[k] for k in ("kind", "ref", "title", "module")}
 
 
 def _last_lesson(d, cid, parts, place):
@@ -505,6 +608,8 @@ def _next(d, cid, parts):
     """The one thing to do next: on from the lesson you worked on last, with the test, homework, report and exam in
     their places. What you left out before that comes back at the end, before the final project."""
     c = COURSES[cid]
+    if c["path"]:
+        return _next_on_path(d, cid, parts)
     best, refs = {}, {r["ref"] for r in d.execute("select ref from task where course=?", (cid,))}
     for r in _attempts(d, cid):
         if r["submitted"] and r["score"] is not None:
@@ -555,6 +660,7 @@ def summary():
             n = sum(len(m["lessons"]) for m in c["modules"])
             out[cid] = {"title": c["title"], "code": c["code"], "credits": c["credits"], "lessons": n,
                         "done": sum(not _left(p) for p in parts.values()), "started": bool(parts), "last": place["at"] if place else None,
+                        "path": path_state(d, cid, parts) if c["path"] else None,
                         "parts": sum(len(p) for p in parts.values()), "now": g["now"], "letter_now": g["letter_now"], "passed": g["passed"], "letter": g["letter"],
                         "tested_out": g["tested_out"], "next": _next(d, cid, parts),
                         "modules": [{"id": m["id"], "title": m["title"]} | ms[m["id"]] for m in c["modules"]]}
@@ -586,6 +692,8 @@ def act_place(b):
     with Store() as d:
         d.execute("insert into place values(?,?,?,?) on conflict(course) do update set lesson=excluded.lesson, part=excluded.part, at=excluded.at",
                   (cid, lid, part, int(time.time())))
+        if part in ("start", "read"):            # opens a quiz again after a failed try
+            d.execute("insert or replace into reread values(?,?,?)", (cid, lid, int(time.time())))
     return {"ok": True}
 
 
@@ -659,9 +767,29 @@ def act_check(b):
     return {"ok": code == 0, "new": new, "part": part, "out": "" if code == 0 else out.strip()[-400:]}
 
 
+def _hold(d, cid, lid):
+    """After a failed quiz: look at the lesson again first, and give it a moment. Trying answers until one fits teaches
+    nothing. -> None when the quiz is open, or {until, reread, missed, tries}. A quiz you've passed is always open."""
+    if d.execute("select 1 from part where course=? and lesson=? and part='prove'", (cid, lid)).fetchone():
+        return None
+    rows = d.execute("select * from attempt where course=? and kind='quiz' and ref=? order by id desc", (cid, lid)).fetchall()
+    if not rows or rows[0]["score"] >= QUIZ_PASS:
+        return None
+    last, qs = rows[0], LESSON[(cid, lid)][1]["quiz"]
+    look = d.execute("select at from reread where course=? and lesson=?", (cid, lid)).fetchone()
+    given = json.loads(last["answers"] or "[]")
+    out = {"until": last["submitted"] + RETRY_WAIT[min(len(rows), len(RETRY_WAIT)) - 1], "reread": bool(look and look["at"] >= last["submitted"]),
+           "missed": [i for i, q in enumerate(qs) if not _mark(q, given[i] if i < len(given) else None)], "tries": len(rows)}
+    return None if out["reread"] and time.time() >= out["until"] else out
+
+
 def act_quiz(b):
     cid, lid = b["course"], b["lesson"]
     qs = LESSON[(cid, lid)][1]["quiz"]
+    with Store() as d:
+        held = _hold(d, cid, lid)
+    if held:
+        return {"held": held, "now": int(time.time())}
     answers = list(b["answers"])[:len(qs)] + [None] * (len(qs) - len(b["answers"]))
     res = [_reveal(q, a) for q, a in zip(qs, answers)]
     score, now, new = sum(r["right"] for r in res) / len(qs), int(time.time()), False
@@ -676,7 +804,9 @@ def act_quiz(b):
         MISSED(cid, [q for q, a in zip(qs, answers) if not _mark(q, a)])
     if score < QUIZ_PASS:                 # say which are wrong, not what's right: look it up, then try again
         res = [r if r["right"] else {"right": False} for r in res]
-    return {"results": res, "score": score, "passed": score >= QUIZ_PASS}
+    with Store() as d:
+        held = _hold(d, cid, lid)
+    return {"results": res, "score": score, "passed": score >= QUIZ_PASS, "hold": held, "now": int(time.time())}
 
 
 # ---- tests and exams: drawn questions, sometimes goals on the server, sometimes a clock ----
@@ -690,6 +820,13 @@ def _spec(cid, kind, ref):
     if kind == "boss":
         b = next(b for b in c["bosses"] if b["id"] == ref)
         return {"mods": [], "n": 0, "minutes": None, "tasks": b["tasks"], "setup": b["setup"], "split": 0, "pass": 1, "title": b["title"], "xp": XP["boss"]}
+    if kind == "stage":
+        t = c["path"]["test"]
+        if ref != t["id"]:
+            raise KeyError(ref)
+        e = _exam(cid, t["from"])["practical"]
+        return {"mods": [], "n": 0, "minutes": t["minutes"], "tasks": [e["tasks"][i] for i in t["goals"]], "setup": e["setup"], "split": 0, "pass": t["pass"] / 100,
+                "title": t["title"], "xp": XP["exam"]}
     MODULE[(cid, ref)]
     ids = [m["id"] for m in c["modules"]]
     if kind == "test":
@@ -848,7 +985,27 @@ def sample(cid, ref):
     return {"sample": next(r for r in COURSES[cid]["reports"] if r["id"] == ref)["sample"]}
 
 
-ACTIONS = {"academy-" + k: f for k, f in {"place": act_place, "step": act_step, "part": act_part, "flag": act_flag, "setup": act_setup, "check": act_check, "quiz": act_quiz,
+def act_repo(b):
+    """The GitHub repository of a portfolio project. It's a link for you, and it doesn't mark the project as done."""
+    pid, url = b["project"], str(b.get("url") or "").strip().rstrip("/")
+    if not any(x["id"] == pid for p in PROGRAMS for x in p["projects"]):
+        raise KeyError(pid)
+    if url and not re.fullmatch(r"https://github\.com/[\w.-]+/[\w.-]+", url):
+        return {"ok": False, "error": "It should look like https://github.com/you/project"}
+    with Store() as d:
+        if url:
+            d.execute("insert or replace into repo values(?,?,?)", (pid, url, int(time.time())))
+        else:
+            d.execute("delete from repo where project=?", (pid,))
+    return {"ok": True, "url": url}
+
+
+def repos():
+    with Store() as d:
+        return {r["project"]: r["url"] for r in d.execute("select * from repo")}
+
+
+ACTIONS = {"academy-" + k: f for k, f in {"repo": act_repo, "place": act_place, "step": act_step, "part": act_part, "flag": act_flag, "setup": act_setup, "check": act_check, "quiz": act_quiz,
                                           "begin": act_begin, "goal": act_goal, "submit": act_submit, "report": act_report}.items()}
 
 
@@ -856,7 +1013,7 @@ def get(path):
     """GET /api/academy[/course/<id> | /state/<id> | /lesson/<id>/<lesson> | /attempt/<n> | /sample/<id>/<report>]"""
     p = [x for x in path.split("/") if x]
     if not p:
-        return {"programs": public_programs(), "courses": summary()}
+        return {"programs": public_programs(), "courses": summary(), "repos": repos()}
     if p[0] == "course":
         return public_course(p[1])
     if p[0] == "state":

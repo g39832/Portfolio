@@ -23,38 +23,57 @@ source code :: the text a programmer writes, before it becomes a program
 open source :: software whose source code anyone may read, change and share
 
 @step What you're looking at
-You don't need to know anything yet. Next to this text is a black window, the **terminal**. You type a line of text there and press **Enter**, and the computer answers with text. Such a line is called a **command**.
+You don't need to know anything yet. Let's start with what's on your screen.
 
-The computer that answers isn't the one in front of you. It's a **server** made for this course, called **campus**, and it's all yours.
+Next to this text is a black window, the **terminal**. It has no buttons and no menus. You type a line of text and press **Enter**, and the computer answers with text. A line like that is called a **command**. It's like sending messages to a computer.
 
-Click into the terminal, type `date` and press Enter. Or press **Run** here, which types it for you.
+The computer that answers isn't the one in front of you. It's a **server**: a computer that has no screen of its own, and that people use from somewhere else. This one was made for this course. It's called **campus**, and it's all yours.
+
+Your first command asks for the date. Click into the black window, type `date` and press Enter. Or press **Run** here, and it's typed for you.
 @run date
-date :: print the date and time
+date :: print today's date and the time
 @see
-A line with today's date and the time. Below it, the terminal waits for your next command. The time may be off by some hours, because servers often use the world's standard time (UTC).
+A line with the date and the time. Below it, the terminal waits for your next command.
 
-@step Meet your server
-Your server runs a system called Linux. You can't hurt anything outside of it, so try things out. If a command goes wrong or never ends, hold the **Ctrl** key and press **C**. That stops it.
+The time may be off by some hours. Servers often use one time for the whole world, called UTC, so that computers in different countries agree.
 
-A **file** is a piece of saved text or data with a name. This one says which Linux your server runs.
-@run cat /etc/os-release | head -4
+**If nothing happened:** click once into the black window, and press Enter. The terminal only listens when you've clicked into it.
+
+@step Read your first file
+Everything a computer remembers is in **files**. A file is a piece of saved text or data with a name. Files are in **folders**, which are like drawers with labels.
+
+To say which file you mean, you write the way to it. In `/etc/os-release`, the last part, `os-release`, is the file. `/etc/` in front of it is the folder it's in.
+
+To read a file, use `cat`. It prints the whole file on your screen. Leave a space between `cat` and the name, because the space tells the computer where one word ends and the next begins.
+
+This file says which system your server runs.
+@run cat /etc/os-release
 cat :: print a file on the screen
-/etc/os-release :: a file. The part in front of the last `/` is the folder it's in
-| :: a pipe. It hands the text on to the next command
-head -4 :: only show the first 4 lines
+/etc/os-release :: the file you want: os-release, in the folder etc
 @see
-The name **Debian GNU/Linux** and a version number. Debian is one kind of Linux.
+Several lines. Look for the one that starts with `PRETTY_NAME`. It says **Debian GNU/Linux** and a number.
 
-@step Where the name comes from
-Now ask for the name of the system's core.
+So your server runs Linux, and Debian is one kind of it. What those words mean comes in the next steps.
+
+**You can't break anything that matters.** This server is for practice. If a command never ends, hold the **Ctrl** key, at the bottom left of your keyboard, and press **C**. That stops it.
+
+@step Ask for more than one thing
+Each computer has an **operating system**. That's the main software, which starts first and runs all the other programs. On your own computer it's probably Windows or macOS. On this server it's **Linux**.
+
+`uname` prints the name of the system's core. The commands below show two new ideas.
+
+First, an **option**. That's a word with a dash in front, and it says *how* you want the command to work. `-s` asks for the name, and `-r` asks for the version.
+
+Second, `&&`. It joins two commands on one line: do the first one, and if it worked, do the second.
 @run uname -s && uname -r
-uname :: print the system's name
--s and -r :: a word with a dash is an **option**: it says how you want the command to work
--s :: the name of the core
--r :: its version (release)
-&& :: then do the next one, if the first worked
+uname :: print facts about the core of the system
+-s :: an option: show its name
+&& :: if that worked, do the next command too
+-r :: another option: show its version (release)
 @see
-`Linux`, then a version such as `7.0.0`. This number is the core's version, not Debian's.
+`Linux`, and on the next line a version such as `7.0.0`.
+
+You saw another number a moment ago, next to Debian. They're different on purpose, and the question below is about that.
 @ask Debian has a version number and so does the core. Why two numbers?
 * They are two different things: the core, and the whole system built around it
 - One of them is out of date
@@ -62,49 +81,79 @@ uname :: print the system's name
 = The core (the kernel) is made by one project. Debian packs it together with thousands of other programs. The next lesson is about this.
 
 @step Old ideas, still here
-The class folder has a short text about the people who made Unix. Read it.
+Linux copies its ideas from an older system called **Unix**, made in 1969. Most commands you'll learn are from that time, and so is their way of working: many small tools, each good at one thing.
+
+There's a short text about it on your server. All the practice files of this course are in the folder `/srv/class`. Read the way to this file from left to right: the folder `srv`, in it the folder `class`, in it the folder `text`, and in it the file `unix.txt`.
 @run cat /srv/class/text/unix.txt
-/srv/class :: a folder of files made for this course
+cat :: print a file, as before
+/srv/class :: the folder with the practice files of this course
+text/unix.txt :: in there: the folder text, and in it the file unix.txt
 @see
-Three short paragraphs. Look for the line about garden hose. You'll use that idea every day.
+Three short paragraphs. Read them, and look for the line about a garden hose. You connect one hose to the next, and the water runs through. In the same way, you'll soon connect one command to the next.
+
+If you get `No such file or directory`, there's a typing mistake in the name. That's the most common error there is, and it does no harm. Press the **Up arrow** to get your line back, correct it, and press Enter.
 
 @step Ask for your server's name
-Every Linux system has a name on the network. It's called its **hostname**.
+People give computers names, because a company may have hundreds of them. When you work on several servers, you must know which one you're on. Restarting the wrong one is a mistake that people remember for years.
+
+A computer's name is called its **hostname**. (*Host* is another word for a computer on a network.) The command has the same name.
 @run hostname
-hostname :: print the name of this machine
+hostname :: print the name of the computer you're working on
 @see
-One word: `campus`. You also see it in front of your cursor, after the `@`.
+One word: `campus`.
+
+Now look at the text in front of your cursor: `student@campus`. That's your user name, then `@` ("at"), and then the same hostname. So it's always in front of you, and you only have to look.
 
 @step Print a word yourself
-`echo` prints whatever you write after it. It looks useless. In the next step it isn't.
+`echo` prints back whatever you write after it, just like an echo in the mountains.
+
+That looks useless. Why would you want the computer to repeat what you said? On its own you don't. But it's the simplest way to *make* some text, and in the next step you'll put that text into a file.
 @run echo hello
 echo :: print the words that come after it
+hello :: the word to print
 @see
 `hello`
 
+**Try it yourself:** let it print your own name, or a whole sentence. Press the Up arrow to get the last command back, change it, and press Enter.
+
 @step Save it in a file
-The sign `>` sends the text into a file, and not to the screen. If the file isn't there yet, it's made. If it's there already, its old contents are replaced.
+Until now, every answer went to your screen and was gone. To keep something, put it into a file.
+
+The sign for that is `>`. Think of it as an arrow: what the command prints goes **into** the file on the right. If there's no such file yet, it's made. If there is one, its old contents are **replaced**, without a question.
+
+Where do you put the file? You have a folder of your own on this server, your **home folder**. Its full name is `/home/student`, and the short way to write it is `~`. That sign is called a tilde. On a US keyboard it's at the top left, with Shift.
 @run echo hello > ~/hello.txt && cat ~/hello.txt
-> :: put what the command prints into this file
-~ :: short for your own folder, your home folder. Here it's /home/student
+echo hello :: make the text
+> :: don't show it on the screen, but put it into this file
 ~/hello.txt :: the file hello.txt in your home folder
-cat ~/hello.txt :: print the file, to see that it worked
+&& :: if that worked, do the next command
+cat ~/hello.txt :: print the file, to check that it's there
 @see
-`hello`. It comes from `cat`. The first command printed nothing, because its text went into the file.
+`hello`, once. It comes from `cat`, and not from `echo`. The `echo` printed nothing on your screen, because its text went into the file.
+
+**Try it yourself:** run `echo goodbye > ~/hello.txt`, and then `cat ~/hello.txt`. The word *hello* is gone. That's what "replaced" means, so be careful with `>` and a file you need.
 @ask What does `hostname > ~/me.txt` do?
 * It puts the server's name into the file me.txt in your home folder
 - It gives the server the name me.txt
 - It prints the name on the screen
 = Anything a command prints can go into a file this way, not only the words of echo.
 
-@step Look into a folder
-The labs keep their files in folders inside `~/work`. A `/` stands between a folder and what's in it.
+@step Make a folder and look into it
+In each lab of this course you save answers in a folder inside `~/work`. So let's practise that once.
+
+`mkdir` makes a folder. The name is short for *make directory*, and **directory** is only another word for folder. With the option `-p` it makes all the folders on the way, and doesn't mind if they're already there.
+
+`ls` lists what's in a folder. It's short for *list*.
+
+Below are three commands on one line, and you know nearly everything in them. Read it slowly, one piece at a time.
 @run mkdir -p ~/work/story && date > ~/work/story/today.txt && ls ~/work/story
-mkdir -p :: make this folder, if it isn't there yet
-~/work/story/today.txt :: in your home folder: the folder work, in it the folder story, in it the file today.txt
-ls :: list what's in a folder
+mkdir -p ~/work/story :: in your home folder, make the folder work, and in it the folder story
+date > ~/work/story/today.txt :: print the date, but into the file today.txt in that folder
+ls ~/work/story :: list what's in the folder now
 @see
-`today.txt`. If you ever wonder whether a lab file is in the right place, look with `ls` and `cat`, just like this.
+`today.txt`. There may be other files too, if you've already done the lab.
+
+These are your two tools for checking your own work. `ls` tells you whether the file is in the right place, and `cat` tells you what's in it. Use both before you press **Check my work** in a lab.
 
 @watch tc4ROCJYbm0 :: AT&T Archives: The UNIX Operating System (1982) :: Bell Labs, with Ken Thompson, Dennis Ritchie and Brian Kernighan :: 0:00-17:12
 The people who made Unix explain it themselves. Everything they show still works on your server today.
@@ -120,11 +169,13 @@ How a student's hobby project became the system most servers run.
 
 @read
 ## Before Unix
-In the 1960s a computer filled a room and cost more than a house. Many people shared one. Bell Labs, MIT and General Electric worked on a big shared system called **Multics**. It was very ambitious and very late, so Bell Labs left the project in 1969.
+In the 1960s a computer filled a room and cost more than a house. So many people shared one. Three organisations, Bell Labs (the research centre of a telephone company), the university MIT, and General Electric, worked on a big shared system called **Multics**. It was meant to do everything, and it was very late. Bell Labs left the project in 1969.
 
 Two of the researchers there, **Ken Thompson** and **Dennis Ritchie**, missed having a good system to work on. Thompson found a little-used small computer and wrote a much simpler system for it. A colleague made a joke on the name Multics, and it became **Unix**.
 
-At first Unix was written in assembly language, which only fits one kind of computer. In 1973 it was rewritten in a new language, **C**, that Ritchie had made. That changed everything: to move Unix to a new computer, you now mostly had to translate C for it, instead of starting over. An operating system that could move was a new idea.
+Then came the step that made Unix famous. Programmers write instructions in a **programming language**. At that time, an operating system was written in a language that only worked on **one** kind of computer. If you bought another kind, you had to write the whole system again.
+
+In 1973 Unix was rewritten in a new language, **C**, which Ritchie had made. A program in C can be translated for many kinds of computers. So Unix could move to a new machine with a little work, and not with years of it. That was a new idea, and it's why Unix spread.
 
 ## The Unix way of thinking
 Unix had little memory to work with, so its programs had to be small. The team turned that limit into a style:
@@ -136,14 +187,18 @@ Unix had little memory to work with, so its programs had to be small. The team t
 You'll see why this matters in module 4. With ten small tools you can answer thousands of questions nobody planned for. One big program can only answer what its author thought of.
 
 ## From Unix to Linux
-Unix belonged to a company, AT&T. Universities could get the code cheaply, and Berkeley made a famous version of it. But through the 1980s companies sold their own versions, each a little different, and closed the code.
+What a programmer writes is called the **source code**. With it, you can see how a program works, and change it. Without it, you can only use the program as it is.
 
-In 1983 **Richard Stallman** started the **GNU** project, to write a complete system like Unix that everyone may use, study, change and share. By 1991 GNU had nearly everything: a shell, a compiler, and commands such as `ls` and `cp`. The core was missing.
+Unix belonged to a company, AT&T. At first, universities could get its source code cheaply, and learned a lot from it. But in the 1980s companies sold their own versions, each a little different, and kept the source code secret.
+
+In 1983 **Richard Stallman** started the **GNU** project, to write a complete system like Unix that everyone may use, study, change and share. By 1991 GNU had nearly everything, including commands you've just used, such as `ls` and `cat`. Only the core was missing: the part that controls the computer itself.
 
 That year **Linus Torvalds**, a student in Finland, wrote a core for his own PC, called it a hobby, and put it on the internet. People joined in. The Linux core and the GNU tools fit together, and there was a complete free system. That's why your server calls itself *GNU/Linux*.
 
 ## Free, and who pays
-"Free" here is about what you're allowed to do. The Linux core uses a licence called the **GPL**. It says: you may use, read, change and share this. If you share your changed version, you must share its source code too.
+"Free" here isn't mainly about the price. It's about what you're **allowed** to do. Every program comes with a **licence**, a text that says what you may do with it. The Linux core uses one called the **GPL**. It says: you may use, read, change and share this. But if you give your changed version to others, you must give them its source code too. That way it stays open for everybody.
+
+Software like this is also called **open source**.
 
 So who writes it? Mostly people paid by companies that need it to be good: chip makers, cloud companies, phone makers. Thousands of people change it every year. Sharing the work is cheaper than each company writing its own.
 
@@ -232,53 +287,90 @@ user space :: everything that runs outside the kernel: your shell, your web serv
 package :: one program packed up so it can be installed, updated and removed cleanly
 
 @step See the kernel's work
-The kernel shares out the processor and the memory. Ask it how much of each there is.
+In the last lesson you met "the core of the system". Its real name is the **kernel**. (A kernel is the seed inside a nut.)
+
+Many programs run on a computer at the same time, and they all want the same two things. One is the **processor**, the part that does the calculating. A processor has several **cores**, and each one can work on something different. The other is **memory**, the fast place where running programs keep what they're working on. It's empty when the power goes off.
+
+The kernel shares these out. Ask how much there is.
+
+There's also a new sign, the **pipe**: `|`. Remember the garden hose? The pipe connects two commands. What the left one prints isn't shown, but goes to the right one. Here `head -2` gets the text, and only lets the first 2 lines through.
 @run nproc && free -h | head -2
-nproc :: the number of processor cores
-free -h :: memory, in sizes a human can read
-| head -2 :: only the first 2 lines
+nproc :: how many processor cores are there?
+free -h :: how much memory is there, and how much is in use? -h means sizes that are easy to read for humans
+| :: give what it prints to the next command, and don't show it
+head -2 :: show only the first 2 lines
 @see
-A number of cores, then a line starting with `Mem:`. The kernel hands this memory out to programs as they ask for it.
+A number, which is the cores. Then a line with titles, and one that starts with `Mem:` (memory). In that line, the first number is how much there is in total, and the second how much is used. `Gi` means gigabytes.
+
+The `|` is called a pipe or a vertical bar. On a US keyboard it's above Enter, with Shift.
 
 @step Count the programs around it
-Everything else is a program. Debian installs them as packages. Count how many this server has.
+The kernel alone can't do much for you. Everything you've used so far, such as `cat` and `ls`, is an ordinary program.
+
+How do programs get onto a server? On Debian they come as **packages**. A package is one program, packed up with everything that belongs to it. `dpkg` keeps the list of them, and `dpkg -l` prints that list, one line for each package.
+
+It's a long list, so don't read it. Count it. `grep` looks for text, and lets through only the lines that have it. With `-c` it only tells you **how many** lines there were.
+
+In `^ii`, the `^` means "at the start of the line". In the list, a line that starts with `ii` is a package that's installed.
 @run dpkg -l | grep -c ^ii
-dpkg -l :: list every installed package, one per line
-| :: hand that list on to the next command
-grep -c ^ii :: count the lines that start with ii, which means installed
+dpkg -l :: list all packages, one on each line
+| :: give that list to the next command
+grep -c :: count the lines that have this text
+^ii :: the text to look for: ii, at the start of a line
 @see
-A few hundred. That's a small server. A desktop has a few thousand.
+One number, a few hundred. That's a small server. A computer with windows and a mouse pointer has a few thousand.
+
+**Try it yourself:** run `dpkg -l | head -10` to see what the list looks like. The names in the second column are the packages.
 @ask The kernel is one of those packages on a normal server. What are the others?
 * Ordinary programs that run in user space
 - More kernels
 - Drivers for the screen
-= Shells, editors, web servers and commands such as ls are all ordinary programs. They ask the kernel when they need hardware.
+= Shells, editors, web servers and commands such as ls are all ordinary programs. They ask the kernel when they need hardware. "User space" is the name for everything outside the kernel.
 
 @step Watch a program ask the kernel
-`strace` shows every request a program makes to the kernel. Watch a tiny program say hello, but only its writing requests.
+Here's the most important idea of this lesson. An ordinary program **may not touch the hardware**: not the disk, not the screen, not the network. Only the kernel may. So whenever a program wants to print a letter or read a file, it has to ask the kernel to do it. Such a request is called a **system call**.
+
+Normally you don't see that. But there's a tool that shows it. `strace` runs a program for you, and writes down each request it makes.
+
+Take the simplest program you know, `echo hello`. It makes dozens of requests just to get started, so ask only for the ones called `write`.
 @run strace -e trace=write echo hello
-strace :: run a program and print its system calls
--e trace=write :: only show requests to write something
+strace :: run a program, and show its system calls
+-e trace=write :: only show the requests to write something
 echo hello :: the program to watch
 @see
-`write(1, "hello\n", 6)`. The program can't touch the screen itself. It asks the kernel: write these 6 bytes to output number 1.
+A line that says `write(1, "hello\n", 6)`, mixed with the word `hello`.
+
+Read it as a sentence: "Kernel, please write, to place number 1, the text hello, which is 6 characters long." Place number 1 is your screen. And why 6, when *hello* has 5 letters? The `\n` at the end is the line break, and that counts as one.
+
+You don't have to remember this. Just keep the picture: programs ask, and the kernel does.
 
 @step Count the requests
-A program makes many requests. `-c` counts them for you, and `-o` puts the report into a file.
+How often does a tiny program ask? `strace` can count for you. That's useful at work: when a program is slow, the count shows what it's busy with.
+
+There are two new options. `-c` means *count*. And `-o` (for *output*) says which file the report should go into. This time you don't use `>`, because the report would get mixed with what the program itself prints. Many programs have an option like that.
 @run strace -c -o ~/count.txt echo hello && head -5 ~/count.txt
--c :: count the requests, and don't print each one
+strace -c :: count the requests, and don't show each one
 -o ~/count.txt :: write the report into this file
-echo hello :: the program to watch, as before
+echo hello :: the program to watch
+head -5 ~/count.txt :: show the first 5 lines of the report. head can read a file by itself
 @see
-`hello`, then the first lines of a table: one line for each kind of request, with how often it was made.
+`hello`, which comes from the program. Then the top of a table. Each line is one kind of request. The column `calls` says how often it was made, and the last column, `syscall`, is its name.
+
+You'll do this again in the lab, with another program. All you need are the two options `-c` and `-o`.
 
 @step Add a line to a file
-You know that `>` starts a file from the beginning. `>>` adds to the end.
+You know that `>` puts text into a file, and that the old contents are gone. But often you want to **add** something, and keep what's there. For that you write the arrow twice: `>>`.
+
+There's also a third way to put commands on one line, the semicolon `;`. It only means "this command ends here, now do the next one". It's different from `&&`, which goes on only if the first one worked.
 @run echo one > ~/list.txt; echo two >> ~/list.txt; cat ~/list.txt
->> :: add this at the end of the file, and keep what's there
-; :: end of one command. The next one starts after it
+echo one > ~/list.txt :: start the file with one line. If it was there, its old contents are gone
+; :: the end of this command. Go on with the next one, whatever happened
+echo two >> ~/list.txt :: add a second line at the end
+cat ~/list.txt :: print the file
 @see
-`one`, then `two`. With `>` twice, only `two` would be left.
+`one`, and below it `two`.
+
+**Try it yourself:** run `echo three >> ~/list.txt` and look at the file again. Then run `echo four > ~/list.txt`, with one arrow. Now only `four` is left. Do it once on purpose here, and you won't do it by accident with a file you need.
 @ask You use `>` on a file that already has 100 lines. What happens?
 * The old lines are gone, and only the new text is in it
 - The new text is added at the end
@@ -286,11 +378,19 @@ You know that `>` starts a file from the beginning. `>>` adds to the end.
 = Nobody asks. If you want to add, use >>.
 
 @step Find one line in a file
-You used `grep` to count lines. Without `-c` it prints them.
+You used `grep` to count lines. Without `-c` it does what it's really made for: it **shows** the lines that have your word in them, and hides the rest.
+
+It needs to know two things, in this order: the word, and then the file. So you can read it as "look for VERSION in the file os-release".
+
+You'll use `grep` nearly every day. Files on a server can have thousands of lines, and you only want one of them.
 @run grep VERSION /etc/os-release
-grep WORD FILE :: print the lines of the file that have this word in them
+grep :: show only the lines that have this text
+VERSION :: the text to look for. Capitals matter: version in small letters is something else
+/etc/os-release :: the file to look in. You read it in the last lesson
 @see
-A few lines, such as `VERSION_ID=` and `VERSION_CODENAME=`. Each Debian version has a number, and also a codename: a name from the film Toy Story.
+A few lines that all have `VERSION` in them. One is `VERSION_CODENAME=`, and the word after the `=` is the **codename**. Each Debian version has a number and also a name, taken from the film Toy Story.
+
+If `grep` shows nothing at all, that's an answer too: the word isn't in the file. Check your capitals first.
 
 @watch 2beOYY4S0B8 :: How operating systems actually work (kernel mode and user mode) :: Ben Dicken :: 0:00-17:25
 The clearest short explanation of why programs aren't allowed to touch hardware, and what they do instead.
@@ -307,30 +407,35 @@ Kernel engineers show how the kernel is built and changed. Come back to this one
 ## What the kernel does
 The kernel is one program that starts when the computer starts, and never stops. It has four main jobs:
 
-- **Processes:** decide which program runs on which core, thousands of times a second.
+- **Processes:** a **process** is a program that's running. There are many more of them than cores. So the kernel lets one work for a moment, then the next, thousands of times a second. It changes so quickly that they all seem to run at the same time.
 - **Memory:** give each program its own memory, and keep programs out of each other's.
-- **Files and devices:** turn blocks on a disk into files and folders, and talk to the hardware through drivers.
+- **Files and devices:** a disk itself knows nothing of files. The kernel turns what's on it into files and folders. It also talks to the hardware, and for each kind it has a **driver**, a piece of software that knows how that device works.
 - **Network:** move data between programs and the network card.
 
 Notice what's not on the list. There's no text editor, no desktop, not even a command to list files. Those are ordinary programs.
 
 ## Two modes
-The processor itself knows two modes. In **kernel mode**, code can do anything: read all memory, talk to any device. In **user mode**, the processor refuses those actions.
+What stops a program from touching the disk anyway? It's not only a rule. The processor itself enforces it.
 
-Only the kernel runs in kernel mode. Your programs run in user mode. If a program needs something it can't do itself, such as opening a file, it makes a **system call**. The processor switches to kernel mode, the kernel checks whether this program is allowed to do that, does the work, and switches back.
+A processor has two ways of working. In **kernel mode** everything is allowed: reading all the memory, and talking to every device. In **user mode** the processor refuses to do those things. Only the kernel runs in kernel mode. All other programs, including yours, run in user mode.
+
+It's like a bank. Customers stay on their side of the counter, and only the staff can go to the safe. If you want money, you ask. The staff check who you are and whether the money is yours. Then they go and get it.
+
+That's a system call. Your program asks the kernel to open a file. The kernel checks whether this program may do that. If so, it does the work and hands over the result.
 
 This wall is the reason one crashing program doesn't take the whole server down. The worst a normal program can do is ask, and the kernel can say no. When you read "Permission denied" later, that's the kernel saying no.
 
-> The switch isn't free. It takes a small amount of time, so fast programs try to ask for more at once and less often. You'll measure this in the processes module.
 
 ## What a distribution adds
-The kernel alone would start, find nothing to run, and stop. A distribution adds the rest:
+A kernel alone is like an engine without a car. It would start, find no program to run, and stop. Somebody has to put a complete system together around it. Such a complete system is called a **distribution**, or **distro**. Debian is one. It adds the rest:
 
 - the **GNU tools**, such as `ls`, `cp` and the shell
-- an **init system** that starts everything else (module 10)
-- a **package manager** and a big library of tested packages
+- an **init system**: the first program that runs, which then starts all the others (module 10)
+- a **package manager**: the tool that installs and removes programs, with a big library to choose from
 - **security updates**, for a promised number of years
 - choices: default settings, where things go, how fast new versions arrive
+
+There are hundreds of distributions, but most belong to a few families. You don't need to learn this table. It's here so that you recognise the names when you hear them at work.
 
 | Family | Members | Packages | Often used for |
 | --- | --- | --- | --- |
@@ -423,75 +528,138 @@ option :: changes how a command works. Usually starts with a dash, like -l
 argument :: what the command should work on, like a file name
 
 @step Read the prompt
-Look at the text before your cursor: `student@campus:~$`. It tells you four things: who you are, which machine this is, which folder you're in, and that you're a normal user (`$`).
+Before each command, the computer prints a short text, and then waits for you: `student@campus:~$`. That's called the **prompt**. It's its way of saying "I'm ready".
 
-Ask the same things with commands.
+It looks like a code, but it's four facts in a row:
+
+- `student` is who you are
+- `campus`, after the `@`, is the computer you're on
+- `~`, after the colon, is the folder you're in. `~` is your home folder
+- `$` at the end means that you're an ordinary user
+
+You can ask for the same facts with commands. Compare the answers with your prompt.
 @run whoami; hostname; pwd
-whoami :: your user name
-hostname :: the machine's name
-pwd :: the folder you're in (print working directory)
-; :: end of one command, start of the next
+whoami :: who am I? It prints your user name
+; :: the end of this command. Go on with the next
+hostname :: the name of the computer
+pwd :: the folder you're in. It's short for print working directory
 @see
-`student`, `campus` and `/home/student`. The prompt writes `/home/student` as `~`.
+`student`, `campus` and `/home/student`. That last one is the full name of your home folder. The prompt writes `~` because it's shorter.
+
+Make it a habit to glance at the prompt before you press Enter. It answers "am I on the right computer, and in the right folder?"
 @ask One day your prompt ends in a hash sign (`#`), and not in `$`. What does it mean?
 * You are root, the user who may do anything. Be careful
 - The server is busy
 - Your command had a mistake
-= Many people check that sign before every risky command.
+= Many people check that sign before every risky command. Root is the administrator: nothing stops root from removing something important.
 
 @step Take a command apart
-A command is words with spaces between them. The first word is the program. Words with a dash are options. The rest are arguments.
+Every command you'll ever type is built the same way. If you can see its parts, you can read commands that you've never met.
+
+1. The **first word** is the program.
+2. Words that start with a **dash** are **options**. They change *how* it works.
+3. The other words are **arguments**. They say *what* it should work on.
+
+It's like an order in a restaurant: "pizza" (what), "without onions" (how).
+
+Spaces separate the parts. So `ls -l` is two words, and `ls-l` is one word that doesn't exist.
 @run ls -l -h /srv/class/logs
-ls :: the program: list files
--l :: an option: long list, with details
--h :: an option: sizes for humans, like 12K
-/srv/class/logs :: the argument: which folder to list
+ls :: the program: list what's in a folder
+-l :: an option: a long list, with details for each file
+-h :: an option: show sizes that are easy to read, such as 12K
+/srv/class/logs :: the argument: the folder to list
 @see
-Three log files with their sizes. Short options can share a dash, so `ls -lh` does the same.
+A line for each log file. In the middle is the size, and at the end the name. The rest of the columns come in module 2.
+
+Options with one letter can share a dash: `ls -lh` does exactly the same as `ls -l -h`.
+
+**Try it yourself:** leave out both options: `ls /srv/class/logs`. You get only the names. Same program, same argument, but without the "how".
 
 @step Let the shell type for you
-Type `cat /srv/cl` and press **Tab**. The shell fills in the rest. Then type `da`, press Tab, then `fr` and Tab again. Press Enter.
+Long names are slow to type, and one wrong letter gives an error. The **Tab** key solves both. (It's at the left, above Caps Lock.) You type the beginning of a name and press Tab, and the rest is filled in.
 
-Use Tab all the time. It's faster, and it proves the file exists.
+Try it by hand this time:
+
+1. Type `cat /srv/cl` and press **Tab**. It becomes `cat /srv/class/`.
+2. Type `da` and press Tab. It becomes `/srv/class/data/`.
+3. Type `fr` and press Tab. There's the file. Press Enter.
+
+Nothing happened when you pressed Tab? Then several names fit, or none does. Press Tab a **second** time. If there are several, you get a list. If there's no list, there's no such name, and you've found your mistake before pressing Enter.
 @run cat /srv/class/data/fruit.txt
-Tab :: fill in the rest of a name. Press it twice to see the choices
-Up arrow :: the command before this one
-Ctrl+C :: stop what's running
+cat :: print a file
+Tab :: fill in the rest of a name. Twice: show the choices
+Up arrow :: bring back the command before this one
+Ctrl+C :: hold Ctrl and press C: stop what's running, or throw away the line you're typing
 @see
-A list of fruit, some of them more than once.
+A list of fruit, and some of them appear more than once.
+
+People who are quick in a terminal don't type faster than you. They press Tab all the time.
 
 @step Look back
-The shell remembers what you typed. Press **Ctrl+R** and type `fruit` to search it. Press Ctrl+C to leave the search.
+You'll often need a command again that you typed ten minutes ago. Don't type it again. Who read your commands? Not the window itself, but a program inside it that's called the **shell**. And the shell remembers every line.
 
-You can also print the list. (`Ctrl` is the key at the bottom left of your keyboard. Hold it, and press the other one.)
+There are three ways to get a line back:
+
+- The **Up arrow** goes back one command at a time.
+- **Ctrl+R** searches. Press it, type `fruit`, and the last command with that word appears. Enter runs it, and Ctrl+C leaves the search.
+- `history` prints the whole list, oldest first.
+
+The list can be long, so give it to `tail`. You know `head`, which shows the first lines. `tail` shows the **last** ones.
 @run history | tail -5
-history :: every command you've typed
-| tail -5 :: only the last 5. `head` takes the first lines, `tail` the last ones
+history :: print every command you've typed
+| :: give that list to the next command
+tail -5 :: show only the last 5 lines
 @see
-Your last five commands, each with a number.
+Your last five commands, each with a number in front. The newest one, at the bottom, is the command you just ran.
 
 @step Keep a name together
-The shell splits your line at the spaces. If a file's name has a space in it, put quotes around the name. Go to a folder first, so you can use short names.
+The shell splits your line at the spaces, and that's how it finds the words. But what if a file's name has a space **in** it, such as `shopping list.txt`? The shell sees two words, and looks for two files.
+
+The answer is quotes. Everything between `"` and `"` stays together as one word.
+
+There's another new command here, `cd`, short for *change directory*. It takes you into a folder. Once you're in it, you can write only the file's name, without the folders in front.
 @run mkdir -p ~/work/shell && cd ~/work/shell && echo tea > "shopping list.txt" && cat "shopping list.txt"
-cd :: go to this folder
-"shopping list.txt" :: the quotes make one word out of two
+mkdir -p ~/work/shell :: make the folder, if it isn't there
+cd ~/work/shell :: go into it
+echo tea > "shopping list.txt" :: put the word tea into a file with a space in its name
+cat "shopping list.txt" :: print that file. The quotes are needed again
 @see
-`tea`. Without the quotes, `cat` would look for two files, `shopping` and `list.txt`, and find neither.
+`tea`. And your prompt has changed: it now ends in `~/work/shell$`, because you're in that folder.
+
+**Try it yourself:** leave out the quotes: `cat shopping list.txt`. You get **two** errors, one about `shopping` and one about `list.txt`. When an error shows only half of a name, think of quotes.
+
+That's also why people on servers write `shopping-list.txt`, without spaces.
 
 @step A name with a dash in front
-A word that starts with a dash looks like an option. `--` says: no more options from here on.
+Here's a small trap. Somebody has made a file whose name starts with a dash, such as `-list.txt`. You type `cat -list.txt`. But to `cat`, a word with a dash is an **option**, and it doesn't have options like that. So it complains.
+
+You need a way to say "from here on there are no more options, only names". That's what two dashes on their own mean: `--`.
+
+It won't happen often. But it happens in the lab, and one day on a server, when somebody makes such a file by accident.
 @run cd ~/work/shell && echo milk > -list.txt && cat -- -list.txt
--- :: what comes after this is a name, even if it starts with a dash
+cd ~/work/shell :: go to the folder
+echo milk > -list.txt :: make the awkward file. After > the shell always expects a name, so there's no problem here
+cat -- :: no more options after this
+-list.txt :: so this is a file's name, although it starts with a dash
 @see
-`milk`. Without the `--`, `cat` would complain about an *invalid option*. (In front of `>`, no `--` is needed: the shell itself makes that file.)
+`milk`.
+
+**Try it yourself:** run `cat -list.txt`, without the `--`. The answer is `cat: invalid option -- 'l'`. So now you know what *invalid option* means: the program took something for an option, and doesn't know it.
 
 @step Did it work?
-Each command leaves a number behind, its **exit code**: 0 for yes, anything else for a problem. The shell keeps the last one in `$?`.
+When a command works, it often says nothing. So how do you know for sure? And how could another program know?
+
+Every command leaves a number behind when it ends, its **exit code**. `0` means "it worked". Any other number means "there was a problem". That seems the wrong way round, but there's a reason: there's only one way to succeed, and there are many ways to fail. So each kind of failure can have its own number.
+
+The shell keeps the number of the last command in `$?`. To see it, print it with `echo`.
 @run ls /srv; echo $?; ls /not-there; echo $?
-$? :: the exit code of the command right before
-/not-there :: a folder that doesn't exist, so ls fails
+ls /srv :: list a folder that exists
+echo $? :: print the exit code of the command right before it
+ls /not-there :: list a folder that doesn't exist. This fails on purpose
 @see
-The folder's contents and `0`. Then an error and `2`. The number belongs to the command **right before** it, so ask at once.
+What's in `/srv`, and then `0`: it worked. Then an error, `No such file or directory`, and a `2`: it didn't.
+
+It's always about the command **right before** it. If you run anything in between, even another `echo`, you get the number of that one.
 
 @watch MSgoeuMqUmU :: The Missing Semester, lecture 1: Introduction to the shell :: MIT :: 7:06-28:02
 This is the lecture MIT gives to its own new students. It covers this lesson, and looks ahead to the next modules.
@@ -503,13 +671,17 @@ A second explanation, from Berkeley's student-run Linux course.
 
 @read
 ## Terminal and shell are two things
-A **terminal** used to be a real machine: a keyboard and a screen, wired to a computer in another room. Today it's a window that pretends to be one. It draws characters and passes on your key presses, and that's all it does.
+People use the two words as if they were the same. They aren't, and knowing the difference helps when something goes wrong.
 
-The **shell** is a program running on the server. It prints the prompt, reads your line, and works out what to do. It's called a shell because it's the layer around the kernel.
+A **terminal** used to be a real machine: a keyboard and a screen, with a wire to a computer in another room. Today it's a window that does the same job. It shows letters, and passes on the keys you press. It doesn't understand a word of it.
 
-The difference matters when something goes wrong. Strange colours or broken line wrapping is the terminal. "Command not found" is the shell.
+The **shell** is a program that runs on the server. It prints the prompt, reads your line, and works out what to do. It's called a shell because it's the layer around the kernel, like the shell around a nut.
 
-Yours is **bash**. Others are `zsh` (on Macs), `dash` (small and fast, used by system scripts) and `fish`. What you learn here works in nearly all of them.
+So when you type `date`, the terminal sends the letters, the shell understands them and starts the program, and the terminal shows the answer.
+
+Now you can tell whose fault something is. Strange colours or lines in the wrong place come from the terminal. `command not found` comes from the shell: it looked for a program with that name, and there isn't one. Usually that's a typing mistake.
+
+There are several shells, like there are several web browsers. Yours is **bash**, the most common one on servers. A Mac uses `zsh`. Nearly everything you learn here works in both.
 
 ## What happens when you press Enter
 Take `ls -lh /srv`:
@@ -534,7 +706,7 @@ Most commands accept two styles:
 
 A lone `--` means "no more options after this". That's how you handle a file whose name starts with a dash: `cat -- -notes.txt`.
 
-Linux is case sensitive. `-r` and `-R` are different options, and `Notes.txt` and `notes.txt` are two different files.
+Capital and small letters are different things on Linux. `-r` and `-R` are two options, and `Notes.txt` and `notes.txt` are two files. If a name isn't found although you're sure it's there, check the capitals.
 
 ## Did it work?
 In Unix, success is quiet. Copy a file and you get nothing back but a new prompt. No message means it worked.
@@ -546,7 +718,7 @@ $ ls /srv
 $ echo $?
 ```
 
-Scripts and automation depend on that number, so you'll meet it again and again.
+Why does it matter? Later you'll let commands run without you, at night for example. Nobody is there to read the screen. But a program can look at the number and decide: go on, or stop and call for help. All of automation is built on this.
 
 ## The keys worth learning today
 | Keys | What they do |
@@ -647,23 +819,44 @@ builtin :: a command that is part of the shell, not a separate program
 section :: the manual is split in numbered parts: 1 is commands, 5 is file formats, 8 is admin commands
 
 @step Open a manual page
-Open the manual for `ls`. Move with the **Space** bar and the arrow keys. Type `/size` and Enter to search for a word, `n` for the next match, and `q` to leave.
+Nobody knows all the options of all the commands. What experienced people know is **where to look**. And the best place is on the server itself: nearly every command comes with its own manual. You open it with `man`, short for *manual*.
+
+The page fills the whole window, and your prompt is gone for a while. These keys work in it:
+
+- **Space** goes one screen down, and the arrow keys go one line
+- **/** and a word and Enter searches for the word
+- **n** goes to the next place where the word is found
+- **q** leaves the manual (*quit*)
+
+Open the one for `ls`, look around, and leave it with `q`.
 @run man ls
 man :: open the manual
 ls :: the command you want to read about
 @see
-A page that starts with NAME and SYNOPSIS. Press `q` when you're done, or the terminal stays inside the manual.
+A page that starts with `NAME`, then `SYNOPSIS`, and then `DESCRIPTION`.
+
+It looks dry, and nobody reads such a page from top to bottom. In the next steps you'll learn to find the one line you need.
+
+**Stuck?** If your commands don't seem to do anything, you're probably still in the manual. Press `q`.
 
 @step Read the synopsis
-The synopsis is a small code. Square brackets mean **you may leave this out**. Three dots mean **you may give more than one**. Capital words are for you to fill in.
+Near the top of each page is the **synopsis**. It shows how to write the command, in a kind of code. It's worth learning, because it's the same for every command:
 
-Print the one for `cp`.
+- a word in **CAPITALS** is for you to fill in, for example with the name of a file
+- **[square brackets]** mean: you may leave this out
+- **three dots** `...` mean: you may give more than one
+
+Print the one for `cp`, the command that copies a file. You only want the top of the page, so give it to `head`.
 @run man cp | head -12
-[OPTION]... :: zero or more options
-SOURCE :: fill in what to copy. No brackets, so you must give it
-DEST :: fill in where to
+man cp :: the manual of cp
+| head -12 :: only the first 12 lines, printed on your screen
+[OPTION]... :: options. In brackets, so you don't need any. With dots, so you may give several
+SOURCE :: fill in the file you want to copy. No brackets, so you must give it
+DEST :: short for destination. Fill in where the copy should go
 @see
-`cp [OPTION]... [-T] SOURCE DEST`. So the shortest possible copy is `cp SOURCE DEST`.
+The line `cp [OPTION]... [-T] SOURCE DEST`, and a few others.
+
+Now leave out everything in brackets. What's left is the shortest way to use it: `cp SOURCE DEST`. So to copy a file, you'd write something like `cp notes.txt copy.txt`. You've just learned a command only from its manual.
 @ask What does `mkdir [OPTION]... DIRECTORY...` tell you?
 * You must give at least one folder name, and may give several
 - You must give an option
@@ -671,46 +864,90 @@ DEST :: fill in where to
 = DIRECTORY has no brackets, so it's needed. The dots after it mean more than one is fine.
 
 @step Search inside a manual
-In a long page, searching is quicker than reading. You want `ls` to show the newest file first. Open the manual, type `/newest` and press Enter.
+Here's how you'd use it at work. You have a folder full of logs, and you want the **newest** one at the top. `ls` can probably do that, but which option is it?
+
+Don't read the page. Search it:
+
+1. Open the manual with the command below.
+2. Type `/newest` and press Enter. You jump to the first place with that word.
+3. If that's not the right one, press `n` for the next.
+4. Press `q` when you've found it.
+
+If a word isn't found, try another one. `sort` or `time` would lead you there too.
 @run man ls
-/newest :: search for this word in the page
+man ls :: open the manual of ls
+/newest :: type this in the manual: search for the word newest
 n :: go to the next place where it's found
-q :: leave the manual
+q :: leave
 @flags screen
 @see
-You land on the line `-t   sort by time, newest first`. That's your option. Press `q`, and try it: `ls -t /srv/class/logs`.
+You land on a line like `-t   sort by time, newest first`. So the option is `-t`.
+
+**Try it yourself:** leave the manual and use what you found: `ls -t /srv/class/logs`. In the lab you'll look for another option in exactly this way.
 
 @step Search when you don't know the name
-You want to count words, but which command does that? Search the short descriptions of every manual page.
+Sometimes you know what you want to do, but not which command does it. Each manual page has a short description of one line. `apropos` searches all of those. (It's an old word for "about".)
+
+Say you want to count the words in a text. Search for *count*.
+
+The manual is split into numbered **sections**. Section 1 has the ordinary commands. With `-s 1` you only search there, and the list stays short.
 @run apropos -s 1 count
-apropos :: search the manual's descriptions
--s 1 :: only section 1, ordinary commands
+apropos :: search the short descriptions of all manual pages
+-s 1 :: only in section 1, the ordinary commands
 count :: the word to look for
 @see
-A short list. One of them is `wc`: *print newline, word, and byte counts for each file*. Now you can use it: `wc /etc/hostname`.
+A list with a name and a description on each line. One of them is `wc`: *print newline, word, and byte counts for each file*. That's the one. The name is short for *word count*.
+
+**Try it yourself:** run `wc /etc/hostname`. You get three numbers and the file's name: lines, words, and bytes (about the number of letters).
+
+If you get *nothing appropriate*, nothing was found. Try a simpler word, or one that means the same.
 
 @step What kind of command is it?
-Some commands are programs in a file. Some are part of the shell. `type` tells you which.
+You type a word, and something happens. But what did you start? Usually it's a program, which is a file on the disk. But some commands are a part of the shell itself. Those are called **builtins**. And some are only a nickname for a longer command, called an **alias**.
+
+Why should you care? Because it tells you where the manual is, and because a nickname can surprise you: it may add options that you didn't type.
+
+`type` tells you. Ask it about four words at once.
 @run type ls cd grep ll
-type :: say what the shell would run for each name
+type :: say what the shell would run for each of these words
+ls cd grep ll :: four words to ask about
 @see
-`cd` is a **shell builtin**. `ll` is an **alias**, a nickname for a longer command. For builtins the manual is `help cd`, not `man cd`.
+One answer for each word:
+
+- `ls is aliased to 'ls --color=auto'`. So `ls` is a nickname here. Each time you type it, the option for colours is added.
+- `cd is a shell builtin`. It's a part of the shell.
+- `grep is /usr/bin/grep`. That's a program, and this is its file.
+- `ll: not found`. There's nothing with that name on this server. On some other systems there is, as a nickname for a long list.
+
+For a builtin, `man cd` doesn't help. Type `help cd` and you get the shell's own explanation.
 
 @step Sort some lines
-Here's one more command to look up. `sort` puts lines in order.
+Here's one more command that you'll use a lot. `sort` puts the lines of a file in order. It doesn't change the file. It only prints the lines in another order.
+
+It has many options, and you may only want to know one thing: can it sort **numbers**? You don't have to open the manual for that. Give the whole page to `grep`, and only look at the lines that have your word.
 @run sort /srv/class/data/fruit.txt; man sort | grep numeric
-sort FILE :: print the lines of the file in order
-man sort | grep numeric :: only the lines of the manual that have the word numeric in them
+sort /srv/class/data/fruit.txt :: print the lines of this file in the order of the alphabet
+; :: then the next command
+man sort | grep numeric :: take the manual of sort, and show only the lines with the word numeric in them
 @see
-The fruit in the order of the alphabet, and then the lines about sorting numbers, such as `-n`. Searching a manual with `grep` is quick when you already know which word you need.
+The fruit, in order, with the same kinds next to each other. Then a few lines from the manual. One has `-n`, which sorts by number.
+
+Is that needed? Yes, because in the order of the alphabet, 10 comes before 9: the 1 is before the 9. With `-n`, 9 comes first.
 
 @step The manual of a settings file
-The manual also explains files. Those pages are in **section 5**, so you write a 5 in front of the name. This is the one for `/etc/hosts`, a small list of machines.
+The manual also has pages about **files**. That's the part that most beginners never find, and it's very useful: you open a settings file on a server, and have no idea what the columns mean.
+
+Those pages are in **section 5**. To ask for a page from a certain section, write its number in front of the name.
+
+Here it's about `/etc/hosts`, a small address book. Computers on a network have a number as their address, and this file gives names to some of them. Look at the explanation, and then at a line from the real file.
 @run man 5 hosts | head -20; grep localhost /etc/hosts
-man 5 hosts :: the page about the file hosts, in section 5
-grep localhost /etc/hosts :: a line from the real file, to compare
+man 5 hosts :: from section 5, the page about the file hosts
+| head -20 :: only the first 20 lines
+grep localhost /etc/hosts :: show the lines of the real file that have the word localhost
 @see
-The page says how a line is built: an address, then a name. The line from the file looks just like that.
+The page says how a line is built: first an address, then a name, and then maybe more names. The line from the file is exactly that: `127.0.0.1`, and then `localhost`. That's the address by which every computer calls **itself**.
+
+In the lab you'll do the same with another file, `/etc/passwd`.
 
 @watch RzAkjX_9B7E :: Mastering Linux man pages, a definitive guide :: Linux Training Academy :: 0:00-28:24
 A slow, complete walk through one manual page. After this, no manual page looks strange.
@@ -729,7 +966,7 @@ Three minutes on where the lecturers themselves look things up.
 | Help with something built into the shell | `help cd` |
 | The name of a command you don't know | `apropos word` |
 
-Start with `--help`. It's short, and you can filter it: `ls --help | grep size`.
+Start with `--help`. It's an option that nearly every command has, and it prints a short summary. If that's still too long, let `grep` find the right line for you: `ls --help | grep size`.
 
 ## How a manual page is built
 Every page has the same parts in the same order, so you can jump straight to the part you need:
@@ -738,7 +975,7 @@ Every page has the same parts in the same order, so you can jump straight to the
 - **SYNOPSIS:** how to write the command.
 - **DESCRIPTION:** the details, and each option.
 - **EXAMPLES:** not always there. When it is, read it first.
-- **EXIT STATUS:** what its exit codes mean.
+- **EXIT STATUS:** what its exit codes mean. (That's the number in `$?`, from the last lesson.)
 - **FILES:** files it reads or writes. Useful when you're looking for its settings.
 - **SEE ALSO:** related commands. A good way to discover new ones.
 
@@ -751,17 +988,17 @@ Sometimes a name means two things. `passwd` is a command that changes a password
 | --- | --- |
 | 1 | Commands |
 | 2 | System calls (asking the kernel) |
-| 3 | Library functions for programmers |
-| 4 | Devices |
+| 3 | Ready-made pieces of code for programmers |
+| 4 | Devices, such as disks |
 | 5 | File formats and settings files |
 | 7 | Overviews and background |
 | 8 | Commands for administrators |
 
-`man passwd` gives section 1. `man 5 passwd` gives the file. When you see `crontab(5)` in a text, the number in brackets is the section.
+You only need to remember 1, 5 and 8. `man passwd` gives you the command, from section 1. `man 5 passwd` gives you the file. And when you read something like `passwd(5)` in a text, the number in brackets is the section.
 
 Section 5 is the one beginners miss. When you need to edit a settings file on a server without internet, `man 5 name-of-the-file` often explains every line.
 
-Section 7 has some of the best writing in Linux. Try `man 7 signal` or `man 7 hier` later in this course.
+Section 7 explains bigger subjects. In the next module you'll learn which folder is for what, and `man 7 hier` has that on one page.
 
 ## Reading well is a skill
 Senior engineers don't know every option. They know how to find one in thirty seconds. A good habit for this course: when a lesson shows an option you haven't seen, look it up with `man`, even if the lesson explains it.

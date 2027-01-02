@@ -1,0 +1,30 @@
+# The part of this course that the 236-hour plan asks for (Stage 1). Everything else stays open, as an extra.
+# A lesson isn't named here: every lesson is in the path unless it's under `optional`, with the reason.
+# test-taught.py walks this path too: nothing in it may need something that only an optional lesson shows.
+stage: linux
+optional:
+  inodes: How the disk keeps files. Good to know, and links work without it.
+  devices: What's behind /dev and /proc.
+  startup: Aliases and your own shell settings.
+  birth: How the kernel starts a process, and what a zombie is.
+  jobs: tmux, and giving a program less priority.
+  syscalls: Watching a program talk to the kernel with strace.
+  mounting: Adding a disk. In the cloud you'll meet it again.
+  boot: What happens between power and login.
+  debug: More ways to find a mistake in a script.
+  transfer: rsync and scp in depth.
+homework: [hw2, hw5]
+bosses: [handover, night, waiting, paged]
+test:
+  id: linux
+  title: "Stage 1 test: run a server alone"
+  about: |
+    Seven goals on your server, with new values each time. Some ask you to build something. Others give you something broken, and one sentence from an unhappy user. It's the kind of work you'd get in your first months.
+
+    You may use the terminal, man pages and your own notes. When you've passed, explain two of your repairs out loud, as if someone had asked in an interview: what you saw, what you checked first, and why.
+
+    Already know Linux? Take it now. If you pass, the stage is done.
+  from: final                # the goals and the setup come from this exam
+  goals: [0, 2, 3, 4, 5, 6, 7]
+  minutes: 120
+  pass: 80

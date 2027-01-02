@@ -1,4 +1,4 @@
-# The degree program
+# The plan and its courses
 
 Program, year, course, module, lesson. A program is a list of years with courses. A course knows nothing
 about programs, so a second program (computer science, security, cloud) can use the same courses.
@@ -15,11 +15,30 @@ Code: `../academy.py` (loading, progress, grades, tests), `../quick.py` (quick s
 (the `@block` format; the comments there list every block), `../static/academy.js` and `.css` (all pages).
 Your record is `/work/.course/academy.db` (SQLite). It's separate from the topic lessons' `progress.json`.
 
+## The plan (`programs/devops.yaml`)
+236 hours in six `stages`. Each has `hours` (learn, project, test), what you `can` do afterwards, and `topics`: short lessons
+to look at until the stage is written. A stage with a `course` is written. `milestones` say after which stage something
+starts, `projects` is one app that grows, and `tracks` are optional. Loading reports hours that don't add up and names that don't
+exist. A stage counts when its test is passed. A saved GitHub link marks nothing as done. Why, and what's next: [PLAN.md](PLAN.md).
+
+## The path through a course (`courses/<id>/path.yaml`)
+Which part of the course its stage asks for. Every lesson is in it unless it's under `optional`, with the reason. Also
+the homework, the bosses and the stage `test`, which takes goals from an exam. "Next", the counts, and what's coming up
+follow the path. The rest stays open and keeps paying XP. `test-taught.py` walks the path without the optional lessons, and
+`test-academy.py stage` does the stage test on a server.
+
+## A failed quiz
+It says which questions were wrong, not the answers. It opens again after you've opened Start or Read and waited 2 minutes, or 10
+from the second failed try on (`RETRY_WAIT`). A quiz you've passed is always open. Topic lessons work the same way.
+
 ## A lesson
 Five parts on the same idea: **Start** (small steps), **Watch** (lectures), **Read** (short
-pages), **Do** (a lab the server checks), **Prove** (a quiz). `linux1/04-text.md` is a good one to copy.
+pages), **Do** (a lab the server checks), **Prove** (a quiz). `linux1/02-files.md` is the one to copy.
 - Assume the reader knows nothing. Explain every new word and every piece of a command before it's used. Plain words, short sentences.
 - Everything is inside the course. Only the videos come from outside: no books, no links to read, no "look it up online".
+- A step has: why you'd want this at work, the idea, the command, every piece of it, how to read the result, and what the usual
+  mistake looks like. Add a **Try it yourself** with the answer. `linux1/02-files.md` is the one to copy. Modules in `DEEP` in
+  `test-taught.py` are held to this. Say what a word means even when a later module explains it in full.
 - A lab, quiz, homework or exam only needs what a step or a page showed before. `test-taught.py` checks that.
 - At most 8 steps. Give a video a start and an end if only a part is about the lesson.
 - Each lab task has a `@check` that fails before the work and says what's missing, and a `@solve` for the tests.
@@ -35,7 +54,7 @@ pages), **Do** (a lab the server checks), **Prove** (a quiz). `linux1/04-text.md
 
 One at the end of each act: `@boss id :: title :: after module :: minutes :: act`, then the story, `@setup`, and goals like in a lab
 (`@task`, `@check`, `@solve`) plus `@why`, which shows after handing in. A check prints what it still sees wrong. All goals have to
-be met. A boss is optional, pays 200 XP, counts for the rank, shows on the record, and doesn't change the grade.
+be met. A boss pays 200 XP, counts for the rank, shows on the record, and doesn't change the grade.
 Only use what was taught up to that module: `test-taught.py` checks it. Test one with `test-academy.py <id> --seed N`, and try
 several seeds, because the faults change with the seed.
 

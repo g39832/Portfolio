@@ -4,7 +4,8 @@
   python3 test-taught.py [--course linux1] [module ids...]
 Walks through a course in the order a student sees it. Every command, option and shell sign that a lab, homework,
 exam or project needs must have been shown in a step (with its parts explained) or in a reading page before it.
-A step may only run what it explains itself or what came earlier.
+A step may only run what it explains itself or what came earlier. A course with a path.yaml is walked twice: as a whole,
+and as the plan asks for it, without its optional lessons.
 """
 import argparse, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -22,7 +23,10 @@ SUB = {"kill": "", "systemctl": "start stop restart reload enable disable mask s
 # Looked up on purpose: the manual lesson teaches how to find these, and the hints name them.
 LOOKUP = {("help", "ls -S"), ("help", "tac"), ("what", "sort -h")}
 # Before the text tools are taught, a solution may use these to pick one word out of what the student reads on the screen.
-PICK, EARLY = {"awk", "cut", "sed", "find -printf", "$( )", "xargs"}, {"what", "files", "inside"}
+PICK, EARLY = {"awk", "awk -F", "cut", "sed", "find -printf", "$( )", "xargs"}, {"what", "files", "inside"}
+# Modules written to the full standard: each step says why, explains every command in it, and says how to read the result.
+# Add a module here when its core lessons are rewritten, so that they stay that way. PLAIN ones were shown many times.
+DEEP, SHORT, PLAIN = {"what", "files", "inside", "text", "edit", "shell", "users", "processes", "resources", "services", "scripting", "network"}, (45, 20), {"cd", "ls", "pwd", "echo", "cat", "true"}
 # The test's own way to do something a person does by hand (keys in an editor, words in a text).
 ASKED = {"make", "job", "a1"}                    # the question itself names these
 BYHAND = {"vim -e", "seq", "rsync --out-format"}
@@ -207,7 +211,14 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("only", nargs="*"); ap.add_argument("--course", default="linux1")
     ap.add_argument("--topics", action="store_true", help="check the topic lessons instead"); a = ap.parse_args()
     if a.topics: return topics(a.only)
-    c = A.COURSES[a.course]; have, bad = set(), []
+    c = A.COURSES[a.course]
+    bad = walk(a, c, None)
+    return bool(walk(a, c, c["path"]) or bad) if c["path"] else bad
+
+
+def walk(a, c, path):
+    """path: only what the plan asks for. Then an optional lesson teaches nothing, and optional work isn't checked."""
+    have, bad = set(), []
     made = {}                                        # programs that a setup puts on the server: the task names them
     def need(where, cmd, extra=(), lesson="", hand=False):
         extra = set(extra) | BYHAND if hand else set(extra)
@@ -215,17 +226,22 @@ def main():
         miss = sorted(x for x in uses(cmd) if not known(x, have | extra) and (lesson, x) not in LOOKUP and x.split()[0] not in made.get(mod, ()))
         if miss and (not a.only or mod in a.only): bad.append(f"{where}: {', '.join('`%s`' % m for m in miss)}")
     late = {}
-    for h in c["homework"]: late.setdefault(h["after"], []).append((f"homework {h['id']}", h["tasks"]))
-    for e in c["exams"]: late.setdefault(e["after"], []).append((f"exam {e['id']}", e["practical"]["tasks"]))
-    for b in c["bosses"]: late.setdefault(b["after"], []).append((f"boss {b['id']}", b["tasks"]))
-    late.setdefault(c["modules"][-1]["id"], []).append(("project", c["project"]["tasks"]))
+    for h in [h for h in c["homework"] if not path or h["id"] in path["homework"]]: late.setdefault(h["after"], []).append((f"homework {h['id']}", h["tasks"]))
+    for e in [] if path else c["exams"]: late.setdefault(e["after"], []).append((f"exam {e['id']}", e["practical"]["tasks"]))
+    for b in [b for b in c["bosses"] if not path or b["id"] in path["bosses"]]: late.setdefault(b["after"], []).append((f"boss {b['id']}", b["tasks"]))
+    late.setdefault(c["modules"][-1]["id"], []).append(("stage test", A._spec(c["id"], "stage", path["test"]["id"])["tasks"]) if path else ("project", c["project"]["tasks"]))
     for m in c["modules"]:
         mod = m["id"]
         made[mod] = set(re.findall(r"/usr/local/bin/([\w-]+)", " ".join(t.get("setup") or "" for l in m["lessons"] for t in [l["lab"], *l["lab"]["tasks"]])))
-        for l in m["lessons"]:
+        for l in [l for l in m["lessons"] if not path or l["id"] in path["core"]]:
             for i, s in enumerate(l["steps"]):
                 have |= taught_by(s["say"])
                 parts = " ".join(k for k, _ in s.get("parts") or [])
+                if mod in DEEP and not path and (not c["path"] or l["id"] in c["path"]["core"]) and (not a.only or mod in a.only):
+                    n, k = len(s["say"].split()), len((s.get("see") or "").split())
+                    if n < SHORT[0] or k < SHORT[1]: bad.append(f"{l['id']} step {i + 1}: too thin ({n} words before the command, {k} after)")
+                    for x in sorted(uses(s.get("run") or "")):
+                        if re.fullmatch(r"[a-z][\w-]*", x) and x not in PLAIN and not re.search(rf"\b{re.escape(x)}\b", parts): bad.append(f"{l['id']} step {i + 1}: `{x}` isn't explained in this step")
                 if s.get("run"):
                     u = uses(s["run"])
                     need(f"{l['id']} step {i + 1}", s["run"], {x for x in u if any(t.strip("-") and t in parts for t in ([x.split(" ")[1]] if " -" in x else [x, x.split()[-1]])) or (re.search(r" -\w$", x) and re.search(r"(^|\s)-\w*" + x[-1], parts))
@@ -236,12 +252,12 @@ def main():
             for t in l["lab"]["tasks"]: need(f"{l['id']} lab / {t['title']}", t["solve"], (), l["id"], True)
             for q in l["quiz"]:
                 if q.get("show"): need(f"{l['id']} quiz / {q['q'][:50]}", q["show"], ASKED)
-        need(f"{mod} solo", m["solo"]["solve"], (), mod, True)
-        for q in m.get("exam") or []:
+        if not path: need(f"{mod} solo", m["solo"]["solve"], (), mod, True)
+        for q in [] if path else m.get("exam") or []:
             if q.get("show"): need(f"{mod} exam pool / {q['q'][:50]}", q["show"], ASKED)
         for name, tasks in late.get(mod, []):
             for t in tasks: need(f"{name} / {t['title']}", t["solve"], (), "", True)
-    print(f"{a.course}: {len(bad)} places ask for something that wasn't taught yet"); [print(" -", b) for b in bad]
+    print(f"{a.course}{' (the plan)' if path else ''}: {len(bad)} places ask for something that wasn't taught yet"); [print(" -", b) for b in bad]
     return bool(bad)
 
 

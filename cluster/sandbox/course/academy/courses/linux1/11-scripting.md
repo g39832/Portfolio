@@ -17,9 +17,17 @@ shebang :: the first line, #!/bin/bash, which says what program reads the script
 argument :: a word after the script's name. Inside it's $1, $2 and so on
 usage message :: one line that says how to call it
 standard library :: here: the small tools you already know
+default :: the value that's used if you don't give one
+loop :: a part of a script that's repeated
 
 @step Write one
-Make a script that greets.
+You've already written a few small scripts. In this module you learn to do it properly, so that you can rely on them.
+
+A **script** is a text file with commands in it, one below the other. You run the file, and bash does them all from top to bottom. Whenever you've typed the same commands three times, it's time for a script.
+
+What makes a script really useful is a **blank** in it, like in a recipe: "take ___ eggs". You fill in the blank when you run it. What you write behind the script's name is called an **argument**. Inside the script, `$1` stands for the first one.
+
+This one greets somebody. You say whom.
 @run
 mkdir -p ~/work/first && cd ~/work/first
 cat > greet.sh <<'X'
@@ -29,13 +37,24 @@ echo "Hello, $name. You are in $(pwd)."
 X
 chmod +x greet.sh && ./greet.sh Ada
 ---
-#!/bin/bash :: run this file with bash
-$1 :: the first word after the script's name
+mkdir -p ~/work/first && cd ~/work/first :: make a folder for this lesson, and go there
+cat > greet.sh <<'X' :: write the lines up to the X into the file greet.sh
+#!/bin/bash :: always the first line: run this file with bash
+name="$1" :: take the first argument, and give it a better name
+$(pwd) :: the output of pwd, so the folder you're in
+chmod +x greet.sh :: allow the file to be run as a program
+./greet.sh Ada :: run it, with Ada as the argument. The ./ means: it's here, in this folder
 @see
 `Hello, Ada. You are in /home/student/work/first.`
 
+**Try it yourself:** run `./greet.sh` with your own name. Then without any name at all. It says `Hello, .` and doesn't complain. In a moment you'll make a script that does.
+
 @step What else comes in
-There are names for all arguments, and for their number.
+`$1` is the first argument, `$2` is the second, and so on. But what if you don't know how many there will be? Maybe somebody gives your script three files, and somebody else gives it twenty.
+
+There are special names for that. `$#` is **how many** there are. And `"$@"` is **all of them**. You can go through them with a loop: `for a in "$@"` means "for each argument, call it `a`, and do the following". What's between `do` and `done` is repeated each time.
+
+This script just shows what it was given. The square brackets in the output are only there so that you can see where each one begins and ends.
 @run
 cat > ~/work/first/args.sh <<'X'
 #!/bin/bash
@@ -44,11 +63,17 @@ for a in "$@"; do echo "got: [$a]"; done
 X
 bash ~/work/first/args.sh one "two words" three
 ---
-$0 :: the script's own name
-$# :: how many arguments
-"$@" :: all of them, each kept whole
+cat > ~/work/first/args.sh <<'X' :: write the script, up to the X
+$0 :: the name of the script itself
+$# :: how many arguments there are
+for a in "$@"; do ...; done :: for each argument: call it a, and do this
+bash ~/work/first/args.sh one "two words" three :: run it with three arguments. The second has a space in it, so it's in quotes
 @see
-Three arguments. `two words` stayed together, because of the quotes around `$@`.
+`how many: 3`, and then `[one]`, `[two words]` and `[three]`.
+
+`two words` stayed in one piece. That's because there are quotes around `$@`. You know this from module 6: without the quotes, it would be cut at the space.
+
+Here you ran the script with `bash` in front. Then it doesn't need `chmod +x`.
 @ask What happens without the quotes, with $@ alone?
 * "two words" would be split into two
 - Nothing changes
@@ -56,7 +81,13 @@ Three arguments. `two words` stayed together, because of the quotes around `$@`.
 = "$@" is nearly always what you want.
 
 @step Say how to use it
-A script that's called wrongly should say so, and end with code 2.
+In three months you'll have forgotten what your script wants. And your colleague never knew it. So a good script **checks** what it was given. If something is missing, it says how it should be used, and stops.
+
+Such a line is called a **usage message**. It's a problem, so it goes to the way out for errors, `>&2`. And the script ends with the code **2**, which means "you called me in the wrong way". Many programs do it like that.
+
+To compare numbers in square brackets, you use letters: `-eq` is equal, `-ne` is not equal, `-gt` is greater than, and `-lt` is less than.
+
+This script shows how big a folder is. It wants exactly one argument.
 @run
 cat > ~/work/first/size.sh <<'X'
 #!/bin/bash
@@ -68,23 +99,43 @@ du -sh -- "$1"
 X
 bash ~/work/first/size.sh; echo "code $?"; bash ~/work/first/size.sh /srv/class
 ---
-$# -ne 1 :: the number of arguments is not equal to 1
->&2 :: a message about a problem goes to stream 2
--- :: from here on no more options. Safe for names with a dash
+if [ $# -ne 1 ]; then ... fi :: if the number of arguments isn't 1, then do this
+echo "usage: size.sh FOLDER" >&2 :: say how it should be called, as an error message
+exit 2 :: stop here, with the code 2
+du -sh -- "$1" :: the size of this folder: only the sum (-s), easy to read (-h)
+the -- :: after this there are no more options. So a folder whose name begins with a dash works too
+bash ~/work/first/size.sh :: run it without an argument, and then with one
 @see
-The usage line and `code 2`. Then the size of the folder.
+The first run had no argument: you get the usage line and `code 2`. The second run shows the size of `/srv/class`.
+
+The lines inside the `if` are moved in by two spaces. bash doesn't care, but people do. You can see at once what belongs together.
 
 @step Read line by line
-This is the correct way to go through a file.
+Scripts often have to go through a file, one line after the other: a list of servers, a table of users. For that there's a second kind of loop, `while`. It repeats **as long as** something works.
+
+`read` takes one line, and puts it into variables. As long as there's a line, it succeeds. At the end of the file it fails, and the loop is over. So together: `while read ...; do ...; done`.
+
+If you give `read` several names, it cuts the line into pieces. Normally it cuts at spaces. `IFS=,` tells it to cut at commas. The last name gets everything that's left over.
+
+And where do the lines come from? From `<( )`, which you know from module 4: the output of a command, as if it were a file. The `<` in front feeds it into the loop.
 @run while IFS=, read -r id name dept rest; do echo "$name works in $dept"; done < <(tail -n +2 /srv/class/data/staff.csv | head -3)
-IFS=, :: split at commas, only for this read
-read -r :: read one line into variables. -r keeps backslashes
-rest :: takes everything that's left
+while ...; do ...; done :: repeat this as long as read gets a line
+IFS=, :: cut the line at commas
+read -r id name dept rest :: read one line into these four variables. With -r, a backslash stays a backslash
+echo "$name works in $dept" :: use two of them
+< <( ... ) :: feed the output of this command into the loop
+tail -n +2 /srv/class/data/staff.csv | head -3 :: the table without its header, and only three people
 @see
-Three people with their departments.
+Three lines, such as `Karen K. works in web`.
+
+The city, the salary and the date are all in `rest`. You didn't need them. If you leave out `rest`, they all end up in `dept`, because the last name always gets what's left. Try it, if you like.
 
 @step A value if none is given
-`${2:-3}` means: the second argument, or 3 if there's none. So the number can be left out.
+Some arguments should be **optional**. "Show me the top 3, unless I say another number." So you need a value that's used if none is given. It's called a **default**.
+
+You write it like this: `${2:-3}`. Read it as "the second argument, or else 3". The curly braces hold it together, and `:-` is the "or else".
+
+This script shows the people with the highest salaries. The first argument is the file, and the second is how many.
 @run
 cat > ~/work/first/longest.sh <<'X'
 #!/bin/bash
@@ -94,10 +145,16 @@ sort -t, -k5,5nr "$file" | head -n "$n" | cut -d, -f2,5
 X
 bash ~/work/first/longest.sh /srv/class/data/staff.csv; echo ---; bash ~/work/first/longest.sh /srv/class/data/staff.csv 1
 ---
-"${2:-3}" :: argument 2, or 3 if it's missing
-head -n "$n" :: as many lines as the variable says
+file="$1" :: the first argument: which file
+n="${2:-3}" :: the second argument, or 3 if there's none
+sort -t, -k5,5nr "$file" :: sort by column 5, the salary, the highest first
+head -n "$n" :: as many lines as n says
+cut -d, -f2,5 :: only the name and the salary
+bash ~/work/first/longest.sh ... 1 :: run it again, and this time ask for only one
 @see
-Three names with their salaries, then only one. Everything you know about pipes also works in a script.
+Three people, and then only one.
+
+Look at the line with the pipes. It's what you learned in module 4, and it works in a script just the same. So a script is often just a good pipeline with two blanks in it. In the lab you'll write one yourself, for the busiest visitors of a website.
 
 @watch kgII-YWo3Zw :: The Missing Semester, lecture 2: shell scripts :: MIT :: 0:00-17:12
 From a one-liner to a script with arguments.
@@ -108,9 +165,9 @@ Slow and clear, with small scripts.
 
 @read
 ## The first line
-`#!/bin/bash` tells the kernel which program reads this file. Without it, the result depends on who starts it. `#!/usr/bin/env bash` looks for bash in PATH, which is better if your script should also run on a Mac.
+`#!/bin/bash` tells the kernel which program should read this file. It's called the **shebang**. Without it, it depends on who starts the script, and that leads to strange surprises.
 
-`/bin/sh` isn't bash. On Debian it's **dash**: smaller, quicker, and without arrays, `[[ ]]` and `<( )`. If you write `#!/bin/sh`, use only what `sh` knows. In small containers, that's often all there is.
+In many scripts you'll see `#!/bin/sh`. That's **not** bash. It's a smaller and simpler shell, and it doesn't know everything that bash knows. `<( )` for example doesn't work there. So write `#!/bin/bash`, unless you have a reason not to.
 
 ## Arguments
 | Write | It is |
@@ -120,13 +177,13 @@ Slow and clear, with small scripts.
 | `$#` | how many |
 | `"$@"` | all, each kept whole |
 | `$?` | the last exit code |
-| `$$`, `$!` | own PID, PID of the last background job |
+| `$!` | the process number of the last thing you started with `&` |
 
 Give them names at the top: `src="$1"`. After ten lines nobody remembers what `$3` was.
 
 Defaults: `port="${2:-8080}"`. Required: `src="${1:?usage: copy.sh SOURCE}"`.
 
-For options such as `-v` and `-o file`, use the builtin `getopts`:
+Some scripts also have real options, such as `-v` and `-o file`. bash has a helper for that, called `getopts`. You don't need it yet. When you see something like this in somebody's script, you'll know what it is: it goes through the options one by one, and `case` decides what to do with each.
 
 ```
 while getopts "vo:" opt; do
@@ -146,14 +203,14 @@ shift $((OPTIND - 1))
 
 Don't write `for line in $(cat file)`. It goes word by word, not line by line, and turns stars into file names.
 
-A trap: a pipe into `while` runs the loop in a **child** shell, so variables you change in there are gone afterwards. `done < <(command)` avoids that.
+There's one more trap. If you write `command | while read ...`, then the loop runs in a second shell. Variables that you change in there are gone when the loop is over. With `done < <(command)`, as in Start, that doesn't happen.
 
 ## Good manners
 - A comment at the top: what it does, and how to call it.
-- Results to stream 1, everything else to stream 2.
+- Results go out through number 1, and everything else through number 2 (`>&2`).
 - 0 for success, something else for failure, and 2 for wrong use.
 - Quiet when all is well.
-- No colours or questions if nobody's watching. `[ -t 1 ]` tells you if the output is a terminal.
+- No questions, if it should also run at night. Nobody is there to answer.
 
 Then your script behaves like `grep` and `sort`, and others can put it in a pipeline.
 
@@ -244,32 +301,58 @@ condition :: a command whose exit code decides
 case :: compare one value with several patterns
 function :: a named piece of the script, with its own arguments
 local :: a variable that only exists inside its function
+loop :: a part of a script that's repeated
+continue, break :: go on with the next round, or leave the loop
 
 @step if looks at an exit code
-Any command can be a condition.
+A script that can only go straight on isn't very clever. It should be able to **decide**: if the file is there, do this, otherwise do that. You know `if` from module 6. Let's look at it more closely.
+
+After `if` comes a **command**. bash runs it, and looks at its exit code. 0 means yes, and anything else means no. So you can put any command there, also `grep`.
+
+For questions about files and texts, you've used `[ ... ]`. bash also has **two** brackets, `[[ ... ]]`. They do the same, but they're kinder. They don't stumble over empty variables or spaces. And you can write `&&` for "and" inside them. In your own bash scripts, use these.
 @run if grep -q '^student:' /etc/passwd; then echo "exists"; else echo "no such user"; fi; if [[ -d /srv/class && ! -e /nope ]]; then echo "both true"; fi
-grep -q :: quiet: only the exit code
--d :: is it a folder?
-! -e :: it does not exist
+grep -q '^student:' /etc/passwd :: is there a line that starts with student: ? With -q it prints nothing, and only answers
+then ... else ... fi :: what to do for yes, what to do for no, and the end
+[[ ... && ... ]] :: are both of these true?
+-d /srv/class :: is this a folder?
+! -e /nope :: -e asks "does it exist?", and ! turns it around: it does not exist
 @see
-`exists`, `both true`. `[[` is also just a command, with 0 or 1 as its answer.
+`exists`, and `both true`.
+
+The spaces inside the brackets are needed, as before: `[[ -d ...` and not `[[-d ...`.
 
 @step Compare numbers and text
-They're compared in different ways.
+Is 10 more than 9? Of course. But is the **text** "10" after the text "9"? No: in a dictionary, 1 comes before 9. You've seen this with `sort` in module 4, and here it comes again.
+
+In `[[ ]]`, the signs `<` and `>` compare **as text**. For numbers, there are two round brackets: `(( ))`. In there, everything is a number, and you don't even need the `$`.
+
+If you mix them up, there's no error. You only get the wrong answer now and then, and that's the worst kind of mistake.
+
+Look at the same question, asked in both ways.
 @run a=10; b=9; [[ $a > $b ]] && echo "text: 10 is after 9" || echo "text: 10 comes before 9"; (( a > b )) && echo "number: 10 is larger"
-[[ a > b ]] :: compares as **text**, letter by letter
-(( a > b )) :: compares as numbers
+a=10; b=9 :: two variables
+[[ $a > $b ]] :: compare them as text, letter by letter
+&& echo "..." || echo "..." :: if yes, print the first. Or else print the second
+(( a > b )) :: compare them as numbers
 @see
-Two different answers for the same question. For numbers use `(( ))`, or `-gt` and `-lt`.
+`text: 10 comes before 9`, and then `number: 10 is larger`. So the two don't agree.
+
+Remember: **`[[ ]]` for texts and files, `(( ))` for numbers.** You'll also see `-gt` and `-lt` in square brackets, which compare numbers too.
 
 @step Choose between several
-`case` is easier to read than five `if`s.
+In module 6 you met `case`: it compares a word with one pattern after the other, and the first that fits wins. Now put it **inside a loop**, and you have something powerful. It goes through many things, and does the right thing with each.
+
+Here are three file names. Which program would you need to open each of them? Two patterns can share one answer, with a `|` between them.
 @run for f in a.tar.gz b.zip notes.txt; do case "$f" in *.tar.gz|*.tgz) echo "$f: tar";; *.zip) echo "$f: unzip";; *) echo "$f: leave it";; esac; done
-*.tar.gz|*.tgz) :: one of these patterns
-;; :: end of this choice
-*) :: everything else
+for f in a.tar.gz b.zip notes.txt; do ...; done :: for each of these three names, call it f, and do this
+case "$f" in ... esac :: compare the name with the patterns
+*.tar.gz|*.tgz) :: if it ends in one or the other
+;; :: the end of this choice
+*) :: everything else. It has to come last
 @see
-Three files, three answers.
+Three names, and three different answers.
+
+On one line that's hard to read. In a script you'd write each choice on a line of its own. You'll see that two steps further on.
 @ask In what order does case try the patterns?
 * From top to bottom, and the first that fits wins
 - The longest first
@@ -277,7 +360,13 @@ Three files, three answers.
 = That's why the * comes last.
 
 @step A function
-Give a piece of work a name, and use it again and again.
+Sometimes you need the same few lines in several places. Don't copy them. Put them into a **function**: you give them a name, and then you use that name like a command of your own.
+
+A function has its own arguments, `$1`, `$2` and so on, just like a script. And it answers with an exit code. In a script that's `exit`, and in a function it's `return`.
+
+`local` makes a variable that only exists inside the function. Without it, the function could change a variable of the same name somewhere else in your script.
+
+This one checks whether a program is listening at a port. bash has a small trick for that: if you read from `/dev/tcp/ADDRESS/PORT`, it tries to make a connection. That isn't a real file. bash does it by itself. And `127.0.0.1` always means "this machine".
 @run
 check_port() {
   local name="$1" port="$2"
@@ -285,14 +374,26 @@ check_port() {
 }
 check_port ssh 22; check_port shop 9999 || echo "code was $?"
 ---
-local :: only known inside this function
-/dev/tcp/HOST/PORT :: bash can open a network connection by itself
-return 1 :: the exit code of the function
+check_port() { ... } :: make a function with this name. What's in the braces is done when you use it
+local name="$1" port="$2" :: its two arguments, with names that only count in here
+timeout 1 :: give up after one second
+bash -c "</dev/tcp/127.0.0.1/$port" :: try to connect to this port on this machine
+return 1 :: end the function, with the exit code 1
+check_port ssh 22 :: use it, like any command
+|| echo "code was $?" :: if it failed, print its code
 @see
-`ssh: up`, `shop: down`, `code was 1`. A function behaves like a small command.
+`ssh: up`. Then `shop: down` and `code was 1`, because nobody is listening at port 9999.
+
+You wrote the work once, and used it twice. And if you find a mistake in it, you only have to repair it in one place.
 
 @step Go through a folder
-A loop over all files in a folder, whatever they're called.
+Here's a pattern that you'll use in many scripts: go through all the files in a folder, and do something with some of them.
+
+`for f in ./*` gives you one name after the other. Then there are three things to think of:
+
+- There may be folders among them. So you check whether it's a normal file, and if not, `continue` skips to the next one.
+- Some endings are written in capitals, such as `.JPG`. `${f,,}` is the name in small letters. So you only need one pattern.
+- Names may have spaces. So there are quotes around `"$f"`, everywhere.
 @run
 mkdir -p ~/work/decisions/mix && cd ~/work/decisions/mix && touch A.JPG "b c.jpg" d.txt
 for f in ./*; do
@@ -303,29 +404,51 @@ for f in ./*; do
   esac
 done
 ---
-for f in ./* :: once for each name here. f holds the name
-[[ -f "$f" ]] || continue :: if it isn't a normal file, go on with the next one
-"${f,,}" :: the name in small letters, so .JPG and .jpg are the same
-continue :: skip the rest, and go on with the next one
+mkdir -p ~/work/decisions/mix && cd ~/work/decisions/mix :: make a folder to practise in, and go there
+touch A.JPG "b c.jpg" d.txt :: three empty files. One is in capitals, and one has a space in it
+for f in ./* :: for each thing in this folder, call it f
+[[ -f "$f" ]] || continue :: if it isn't a normal file, go on with the next
+"${f,,}" :: the name in small letters. The file itself isn't renamed
+*.jpg) echo "picture: $f" :: if it ends in .jpg, print it
+*) continue :: everything else: go on with the next
 @see
-`picture: ./A.JPG` and `picture: ./b c.jpg`. The quotes kept the name with the space together.
+`picture: ./A.JPG` and `picture: ./b c.jpg`. The text file was skipped.
+
+This is almost the whole solution of the first lab task. There you don't print the name, but move the file into a folder.
 
 @step Wait, with an end
-bash counts the seconds in the variable `SECONDS`. Use it, so a loop can't wait forever.
+A script often has to **wait** for something: until a file appears, or until a service answers. So you look, and if it isn't there yet, you wait a moment and look again. That's a loop.
+
+But what if it never comes? Then your script waits forever. And if it's a nightly job, it's still standing there in the morning. So a loop that waits always needs an **end**.
+
+bash counts the seconds since it was started, in the variable `SECONDS`. So you work out when to stop: now, plus two seconds. The loop goes on as long as that time isn't reached. `break` leaves it earlier, if the file is there.
 @run end=$((SECONDS + 2)); while (( SECONDS < end )); do [[ -e /tmp/never ]] && break; sleep 0.5; done; [[ -e /tmp/never ]] || echo "it didn't come"
-end=$((SECONDS + 2)) :: two seconds from now
-while (( SECONDS < end )) :: as long as that time isn't reached
-[[ -e FILE ]] && break :: if the file exists, leave the loop
+end=$((SECONDS + 2)) :: the time to stop: two seconds from now
+while (( SECONDS < end )); do ...; done :: as long as that time isn't reached, repeat
+[[ -e /tmp/never ]] && break :: is the file there? Then leave the loop
+sleep 0.5 :: wait half a second before you look again
+[[ -e /tmp/never ]] || echo "it didn't come" :: afterwards: if it still isn't there, say so
 @see
-After two seconds: `it didn't come`. In a script, you'd use `exit 0` in place of `break`, and `exit 1` after the loop.
+For two seconds nothing happens, and then `it didn't come`.
+
+Don't forget the `sleep` in such a loop. Without it, the script would look a million times a second, and keep a whole core busy with waiting.
+
+In a script of your own, you can write `exit 0` in place of `break`, and `exit 1` after the loop. Then the answer is in the exit code. That's the second lab task.
 
 @step Is it a number?
-`=~` compares a text with a regular expression from module 4.
+People give your script all kinds of things. You ask for a number, and get "five", or nothing at all. If you calculate with that, you get a strange error, or worse, a wrong result. So **check first**.
+
+You know how to describe what a text looks like: with a regular expression, from module 4. In `[[ ]]` there's a sign for it, `=~`. It asks "does this text fit that pattern?"
+
+What's the pattern for a whole number? From the start to the end, only digits, and at least one: `^[0-9]+$`. Write it **without** quotes here. With quotes, bash would take it as plain text.
 @run for x in 42 4x2 ""; do if [[ "$x" =~ ^[0-9]+$ ]]; then echo "[$x] is a number"; else echo "[$x] isn't"; fi; done
-=~ :: does it fit this pattern? Don't put the pattern in quotes
-^[0-9]+$ :: from start to end only digits, and at least one
+for x in 42 4x2 "" :: three values to test. The last one is empty
+[[ "$x" =~ ^[0-9]+$ ]] :: does x consist of digits only, and at least one?
+^ and $ :: the start and the end. Without them, 4x2 would fit too, because it has digits in it
 @see
-Only `42` is a number. Check what people give to your script before you calculate with it.
+`[42] is a number`. The other two aren't, not even the empty one.
+
+Now you can write at the top of a script: `[[ "$1" =~ ^[0-9]+$ ]] || { echo "usage: ..." >&2; exit 2; }`. Read it aloud: it's a number, **or else** print how to use it, and stop.
 
 @watch YrE1Qg-Aw0Q :: If statements :: Learn Linux TV :: 1:13-22:00
 Conditions, step by step, in useful scripts.
@@ -374,7 +497,9 @@ for ((i = 1; i <= 5; i++)); do echo "$i"; done
 until curl -fs localhost:8080/health; do sleep 1; done
 ```
 
-The `-e` line handles the case that no file fits: then the loop runs once, with the pattern itself. `shopt -s nullglob` is another cure.
+These are the three other kinds of loops you'll see. The second one counts from 1 to 5. The third is the opposite of `while`: it repeats **until** the command works.
+
+Look at the line with `-e` in the first one. What if there's no `.log` file at all? Then the star isn't replaced, and the loop runs once, with the text `/var/log/*.log` itself. There's no such file, so the line skips it.
 
 `continue` goes to the next round, `break` leaves the loop.
 
@@ -387,14 +512,16 @@ for try in {1..30}; do
 done || exit 1
 ```
 
-Hmm, is that right? If the loop runs out, its last command was `sleep`, which succeeded. So `|| exit 1` never fires. It's an easy mistake, and an instructive one. Write a function that does `return 0` on success, and `return 1` after the loop.
+This looks right, and it has a mistake in it. Can you find it? If all 30 tries fail, the last command in the loop was `sleep`, and that one **worked**. So the loop counts as a success, and `|| exit 1` is never used. The script goes on as if the service had answered.
+
+The cure is a function: `return 0` as soon as it works, and `return 1` after the loop.
 
 ## Functions
 A function has its own `$1`, `$2` and `$#`. It gives back an exit code with `return`, and text by printing it: `now=$(timestamp)`.
 
-Use `local` for all variables inside. Without it they're global, and two functions that both use `i` will disturb each other.
+Use `local` for all variables inside. Without it, they count for the whole script, and two functions that both use `i` will disturb each other.
 
-A good layout for anything longer than a screen: settings at the top, then functions, then a short `main "$@"` at the end that reads like a summary.
+If a script gets longer than a screen, this order is good: settings at the top, then the functions, and at the end a few short lines that use them. Then the end reads like a summary.
 
 ## Lists
 A variable can hold a list of values, called an **array**:
@@ -513,53 +640,107 @@ atomic :: happens completely or not at all
 race condition :: the result depends on who's faster
 
 @step What goes wrong by itself
-Without protection, a script just carries on.
+When you type commands by hand, you see at once if one of them fails, and you stop. A script doesn't. bash simply goes on with the next line, whatever happened before. Most people don't know that, and it's the reason for the worst accidents.
+
+Look at this script. It wants to go into a folder, and then clean up there. But the folder doesn't exist. So `cd` fails. And what does the next line do?
+
+`printf` writes the script into a file. Each `\n` is a new line.
 @run printf '#!/bin/bash\ncd /nope\necho "now cleaning $(pwd)"\n' > ~/work/bad.sh; bash ~/work/bad.sh; echo "code: $?"
-cd /nope :: fails, but the script goes on
+printf '...' > ~/work/bad.sh :: write a script with three lines
+cd /nope :: its second line: go into a folder that doesn't exist
+echo "now cleaning $(pwd)" :: its third line: say where we are
+bash ~/work/bad.sh; echo "code: $?" :: run it, and look at its exit code
 @flags fails
 @see
-An error, then *now cleaning* some other folder, and `code: 0`. If the next line were `rm`, you'd have a very bad day.
+An error from `cd`. Then `now cleaning /home/student`. That's **your home folder**! And at the end `code: 0`, so it even says that all went well.
+
+Here it's only an `echo`. Now imagine `rm -rf *` in its place.
 
 @step Strict mode
-One line at the top changes that.
+One line at the top of the script changes all that. Many people write it into every script they make, and you should too:
+
+`set -euo pipefail`
+
+It's three switches in one:
+
+- `-e` (*error*): stop as soon as a command fails
+- `-u` (*unset*): stop if a variable is used that was never set. That finds typing mistakes
+- `-o pipefail`: if any part of a pipeline fails, the whole pipeline fails. You know this one from module 4
+
+Here's the same script once more, with this line. Then there's a second, very short one with a typing mistake in the name of a variable.
 @run printf '#!/bin/bash\nset -euo pipefail\ncd /nope\necho "now cleaning"\n' > ~/work/good.sh; bash ~/work/good.sh; echo "code: $?"; bash -c 'set -u; echo "hello $nmae"'
--e :: stop when a command fails
--u :: stop when a variable was never set. Finds typos
--o pipefail :: a pipeline fails if any part fails
+printf '...' > ~/work/good.sh :: the same script, with the line for strict mode
+bash ~/work/good.sh; echo "code: $?" :: run it, and look at its exit code
+bash -c 'set -u; echo "hello $nmae"' :: a tiny script with a typing mistake: nmae, and not name
 @flags fails
 @see
-It stops at `cd`, with code 1. And the typo is found: *nmae: unbound variable*.
+This time there's only the error, and `code: 1`. It never got to the cleaning.
+
+Then `nmae: unbound variable`. Unbound means: nobody ever gave it a value. Without `-u`, it would have said `hello ` with nothing behind it, and you'd have searched for an hour.
 
 @step Never half a file
-Write to a temporary file first, and then move it into place. A move within one folder is atomic.
+Your script writes a report, and that takes ten seconds. What if somebody reads the file after five? They get half of it. And what if the script crashes in the middle? Then the good report from yesterday is gone, and there's only half of a new one.
+
+The trick is to write into a **temporary** file first. When it's finished, you move it into place. A move within one folder happens in a single step: either it's done, or it isn't. So everybody sees the old report or the new one, and never half. The word for that is **atomic**.
+
+`mktemp` makes an empty file with a random name. The `X`s are replaced by random characters.
 @run cd ~/work && tmp=$(mktemp ./report.XXXXXX) && { date; df -h /; } > "$tmp" && mv "$tmp" report.txt && head -2 report.txt
-mktemp ./report.XXXXXX :: make a new file with a random name, right here
-mv :: put it in place, all at once
+tmp=$(mktemp ./report.XXXXXX) :: make a temporary file, right here in this folder, and keep its name in tmp
+{ date; df -h /; } > "$tmp" :: run two commands, and write the output of both into that file
+mv "$tmp" report.txt :: only when it's finished: put it in place, in one step
+head -2 report.txt :: look at the first two lines
 @see
-The report. Anyone who reads `report.txt` sees the old one or the new one, never half.
+The date, and the first line of the table from `df`.
+
+All the parts are joined with `&&`. So if anything fails on the way, the `mv` never happens, and the old report stays.
 @ask Why is the temporary file in the same folder, and not in /tmp?
 * /tmp may be another disk, and then mv is a copy, not one step
 - /tmp is too small
 - It's easier to find
-= You learned in module 2 when mv is instant.
+= Within one disk, mv only changes the name. To another disk, it has to copy all the contents first.
 
 @step Safe to run twice
-Compare two ways to add a line.
+A script stops in the middle, because the network was gone. You repair that, and run it again. What happens with the things it had already done the first time? `mkdir` fails, because the folder is there. And `echo ... >> file` adds the same line a second time.
+
+A good script doesn't mind. You can run it as often as you like, and the result is always the same. You've met the word for that: **idempotent**.
+
+The trick is to think in another way. Don't say what should be **done**. Say how it should **be**. So not "add this line", but "this line should be in there". If it's there already, there's nothing to do.
+
+This loop wants to add the same line three times.
 @run cd ~/work && rm -f conf && for i in 1 2 3; do grep -qxF 'port=80' conf 2>/dev/null || echo 'port=80' >> conf; done; cat conf; mkdir -p data; mkdir -p data; ln -sfn data current; ln -sfn data current; echo "code: $?"
-grep -qxF X || echo X >> :: only add the line if it isn't there. -x whole line, -F plain text
-mkdir -p, ln -sfn :: these don't mind if it's done already
+rm -f conf :: start without the file
+for i in 1 2 3; do ...; done :: do this three times
+grep -qxF 'port=80' conf 2>/dev/null :: is there a line that's exactly this? -x is the whole line, and -F is plain text
+|| echo 'port=80' >> conf :: or else: add it
+mkdir -p data; mkdir -p data :: make a folder, twice. With -p that's no error
+ln -sfn data current; ln -sfn data current :: make a link, twice. With -sfn it's simply replaced
 @see
-One line after three rounds, and no errors.
+`port=80`, only once, although the loop ran three times. And `code: 0`: none of the repeated commands has failed.
+
+`grep -qxF LINE FILE || echo LINE >> FILE` is worth remembering. You'll need it in the second lab task.
 
 @step Take a path apart
-A script is often given a full path, and needs only a part of it.
+Scripts often get a whole path, such as `/srv/class/reports/2026`, and need only a **part** of it: just the name at the end, or just the folder before it.
+
+There are two commands for that. `dirname` gives you the folder, and `basename` gives you the last part.
+
+bash can also do it by itself, and cut something off a variable:
+
+- `${p##*/}` cuts from the **front**, up to the last `/`
+- `${x%...}` cuts something off the **end**
+
+To remember which is which: on an English keyboard, `#` is to the left of `$`, and `%` is to the right of it. So `#` cuts on the left, and `%` on the right.
 @run p="/srv/class/reports/2026 final"; dirname "$p"; basename "$p"; echo "${p##*/}"; echo "${p##* }"; x="91%"; echo "${x%\%}"
-dirname, basename :: the folder part, and the last part
-${p##*/} :: cut everything up to the last / from the front
-${p##* } :: cut everything up to the last space from the front
-${x%\%} :: cut one percent sign from the end
+p="/srv/class/reports/2026 final" :: a path with a space in it
+dirname "$p" :: the folder it's in
+basename "$p" :: the last part
+"${p##*/}" :: cut off everything up to the last slash. It's the same as basename
+"${p##* }" :: cut off everything up to the last space
+"${x%\%}" :: cut off one percent sign at the end. The backslash says that it's a real one
 @see
-`/srv/class/reports`, `2026 final`, the same again, then `final`, and `91`. With these you can pack a folder from its parent: `tar -czf out.tar.gz -C "$(dirname "$p")" "$(basename "$p")"`.
+`/srv/class/reports`, then `2026 final` twice, then `final`, and `91`.
+
+Here's what you need it for. In module 3 you packed a folder with `tar -C`, which goes to the folder **above** it first. In a script you only have the whole path. So you write: `tar -czf out.tar.gz -C "$(dirname "$p")" "$(basename "$p")"`. The lab begins with just that.
 
 @watch kgII-YWo3Zw :: The Missing Semester, lecture 2: a script with errors, and how to find them :: MIT :: 12:23-17:12
 A script that handles files that might not have what it looks for.
@@ -583,7 +764,9 @@ pg_dump shop > "$tmp" || { echo "dump failed" >&2; exit 1; }
 [[ -s "$tmp" ]] || { echo "dump is empty" >&2; exit 1; }
 ```
 
-And some failures are fine: `grep -c x file || true`.
+Here `pg_dump` stands for any command that reads out a database. What matters is the third line: even if it reports no error, look whether the file really has something in it.
+
+And some failures are fine. `grep` ends with 1 if it finds nothing, and with `-e` that would stop your script. Then write `grep -c x file || true`. It means "or else, never mind".
 
 ## Tidy up
 ```
@@ -593,7 +776,7 @@ trap 'rm -rf "$tmp"' EXIT
 
 This comes right after making it. Then you can't forget it, wherever the script ends.
 
-Never use a fixed name such as `/tmp/backup`. Two runs would disturb each other, and an attacker could put a symlink there before you.
+Never use a fixed name such as `/tmp/backup`. If the script runs twice at the same time, the two would write into the same file. And everybody may write to `/tmp`, so somebody else could have put something there before you.
 
 ## Idempotent
 Scripts get run twice: after an error, by a colleague, by a tool that isn't sure. Describe the **state** you want, not the **action**:
@@ -605,7 +788,7 @@ Scripts get run twice: after an error, by a colleague, by a tool that isn't sure
 | `useradd shop` | `id shop &>/dev/null \|\| useradd shop` |
 | `echo line >> f` | `grep -qxF line f \|\| echo line >> f` |
 
-You'll meet this idea again in Ansible, Terraform and Kubernetes. They're built on nothing else. If you understand it here, you've understood the heart of those tools.
+Keep this idea in mind. In later stages you'll learn tools that set up whole servers, such as Ansible, Terraform and Kubernetes. All of them are built on it: you describe how things should be, and the tool works out what's still to be done.
 
 ## Only one at a time
 ```
@@ -613,7 +796,9 @@ exec 9>/run/lock/backup.lock
 flock -n 9 || { echo "already running" >&2; exit 1; }
 ```
 
-The kernel releases the lock when the script ends, even after `kill -9`. A lock you make yourself with `touch` stays behind after a crash.
+What if the backup from last night is still running when the next one starts? This prevents it. The first line opens a file, and gives it the number 9. (You know 0, 1 and 2. Your script may open more.) Then `flock` puts a lock on it. If somebody else already has the lock, it fails, and the script ends.
+
+When the script is over, the kernel takes the lock away by itself, even after a `kill -9`. That's better than a lock file that you make with `touch`. You saw in module 8 how that one stays behind.
 
 ## Check before you change
 A good order for any script that changes a system: check the arguments, check that everything needed is there, make a backup, change, **test the result**, and go back if the test fails. A `--dry-run` option that only says what would happen is worth its ten lines.
