@@ -1,5 +1,5 @@
 # Practice terminals: a web terminal with a lab per learning topic, for phone or PC.
-#   http://100.120.223.33:30410   (Tailscale, from anywhere)   http://192.168.1.35:30410 at home
+#   http://100.65.25.77:30410   (Tailscale, from anywhere)   http://192.168.1.39:30410 at home
 #   Open a lab straight away with ?arg=git (linux bash git k8s net containers docker security backups ci iac pi).
 # Image: cluster/sandbox.Dockerfile -> ghcr.io/g39832/portfolio-sandbox. Labs: cluster/sandbox/envs/.
 # Put it up or update it with:  bash ~/Portfolio/cluster/sandbox/deploy.sh

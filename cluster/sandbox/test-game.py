@@ -231,6 +231,24 @@ with A.Store() as q:
 ok("the level is made of exactly what's in the ledger", tot == xp(), tot)
 ok("reading the page changes nothing", json.dumps(S.state()["stats"], sort_keys=True) == json.dumps(S.state()["stats"], sort_keys=True))
 
+# a reply that gets lost on weak Wi-Fi: the page sends the same request again, and it only counts once
+import threading, urllib.error, urllib.request                # noqa: E402
+ran = []
+same = [S.once("r1", lambda b: ran.append(b) or {"n": len(ran)}, 1) for _ in range(3)]
+ok("a request that's sent again runs once and gets the same reply", ran == [1] and same == [{"n": 1}] * 3)
+web = S.ThreadingHTTPServer(("127.0.0.1", 0), S.Handler); threading.Thread(target=web.serve_forever, daemon=True).start()
+def post(name, body, **h):
+    try:
+        with urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{web.server_port}/api/{name}", json.dumps(body).encode(), h)) as r: return r.status
+    except urllib.error.HTTPError as e: return e.code
+def tries():
+    with A.Store() as d: return d.execute("select count(*) from attempt where kind='quiz'").fetchone()[0]
+n0, quiz = tries(), {"course": "linux1", "lesson": "make", "answers": [0]}
+codes = [post("academy-quiz", quiz, **{"X-Request": "q1", "X-Course": S.VERSION}) for _ in range(2)]
+ok("a quiz that's sent twice is one attempt", codes == [200, 200] and tries() == n0 + 1, codes)
+ok("answers to questions from before an update aren't graded", post("academy-quiz", quiz, **{"X-Request": "q2", "X-Course": "old"}) == 409 and tries() == n0 + 1)
+web.shutdown()
+
 shutil.rmtree(WORK, ignore_errors=True)
 print(f"\n{len(bad)} problems")
 sys.exit(bool(bad))

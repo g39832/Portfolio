@@ -147,7 +147,7 @@
       frame(head + body + `<div class="kwhy" role="status"></div>` + learn(false));
       const why = $(".kwhy"), lock = (x) => $$("[data-a], .qtype button, .qtype .ain").forEach((z) => { z.disabled = x; });
       const go = async (a, el) => {
-        lock(true); let r; try { r = await D.api("drill-step", { id, step: i, answer: a }); } catch (_) { lock(false); D.toast("Couldn't reach the server. Try again?"); return; }
+        lock(true); let r; try { r = await D.api("drill-step", { id, step: i, answer: a }); } catch (_) { lock(false); D.toast(D.why()); return; }
         $$(".wrong").forEach((z) => z.classList.remove("wrong")); if (el) el.classList.add(r.ok ? "right" : "wrong");
         if (!r.ok) { why.innerHTML = `<div class="aq-why bad"><b>Not quite.</b> ${t(r.why || "Look at the explanation below, and try again.")}</div>`; lock(false); return; }
         answers[i] = a; if ($(".qtype .row")) $(".qtype .row").remove();

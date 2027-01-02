@@ -15,7 +15,7 @@ Checks and "on your cluster" panels only run commands written in the course file
 anything sent by the browser. They run as the terminal's own user with the lab's environment,
 so they can't do anything you couldn't do in that lab's terminal.
 """
-import glob, hashlib, json, os, random, shutil, subprocess, sys, threading, time
+import collections, glob, hashlib, json, os, random, shutil, subprocess, sys, threading, time
 import academy  # the degree program (course/academy.py)
 import quick  # short study on a phone, from the same courses (course/quick.py)
 import game  # XP, levels, missions, skills, achievements (course/game.py)
@@ -1714,6 +1714,37 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
          ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json"}
 
 
+def _version():
+    """Changes when the pages or the lessons do, so a tab that's still open from before can tell."""
+    h = hashlib.sha256()
+    for root, dirs, files in os.walk(HERE):
+        dirs[:] = sorted(d for d in dirs if d != "__pycache__")
+        for f in sorted(files):
+            if f.endswith((".js", ".html", ".css", ".md", ".yaml", ".txt", ".py")):
+                with open(os.path.join(root, f), "rb") as fh:
+                    h.update(f.encode() + b"\0" + fh.read())
+    return h.hexdigest()[:12]
+
+
+VERSION = _version()
+BY_POSITION = {"quiz", "academy-quiz"}       # answers are matched by place in the list, so they only fit the questions you were shown
+_SEEN, _SEEN_LOCK = collections.OrderedDict(), threading.Lock()
+
+
+def once(rid, fn, body):
+    """Runs a request once. When the page sends the same one again (the reply got lost on the way), it gets the first reply."""
+    if not rid:
+        return fn(body)
+    with _SEEN_LOCK:
+        box = _SEEN.setdefault(rid, {"lock": threading.Lock()})
+        while len(_SEEN) > 300:
+            _SEEN.popitem(last=False)
+    with box["lock"]:                        # a second copy waits here until the first one is done
+        if "out" not in box:
+            box["out"] = fn(body)            # an error isn't kept: the next copy may try for real
+        return box["out"]
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "course"
 
@@ -1726,6 +1757,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Course", VERSION)
         self.end_headers()
         self.wfile.write(data)
 
@@ -1787,7 +1819,10 @@ class Handler(BaseHTTPRequestHandler):
         try:
             n = int(self.headers.get("Content-Length") or 0)
             body = json.loads(self.rfile.read(min(n, 65536)) or b"{}")
-            return self.send(200, fn(body))
+            seen = self.headers.get("X-Course")
+            if name in BY_POSITION and seen and seen != VERSION:
+                return self.send(409, {"error": "the course was updated"})
+            return self.send(200, once(self.headers.get("X-Request", "")[:64], fn, body))
         except (KeyError, IndexError, ValueError, StopIteration, TypeError):
             return self.send(400, {"error": "bad request"})
 

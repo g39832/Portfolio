@@ -148,7 +148,7 @@ docker run -d --name pfweb --network pftest -p 18080:8080 -e BLOG_UPSTREAM=http:
 | Pi-hole backup | `k8s/51-pihole-pi5.yaml` | http://100.120.223.33:30881/admin | Second Pi-hole on the Pi 5 (`192.168.1.35`). See **Pi-hole for the whole house** below. |
 | IT-Tools | `k8s/48-it-tools.yaml` | http://100.120.223.33:30481 | ~80 developer/IT tools. Private on purpose (no Cloudflare route). |
 | Network Labs | `k8s/49-labs.yaml` + `labs/` | http://100.120.223.33:30403 | Guide for the router labs. Page update: `bash labs/deploy.sh`. The labs run in Docker on the Pi 5 via Containerlab (`labs/lab.sh`), not in k3s. |
-| Course + practice labs | `k8s/55-sandbox.yaml` + `sandbox/` | http://100.120.223.33:30410 | The DevOps Path course (lessons, quizzes, auto-checked tasks, progress) and web terminals (phone friendly) with missions for Linux, Bash, Git & GitHub, Kubernetes, Networking, Containers, Security, Backups, CI/CD, IaC, plus an SSH jump to the Pis. See **Practice labs** below. |
+| Course + practice labs | `k8s/55-sandbox.yaml` + `sandbox/` | http://100.65.25.77:30410 | The DevOps Path course (lessons, quizzes, auto-checked tasks, progress) and web terminals (phone friendly) with missions for Linux, Bash, Git & GitHub, Kubernetes, Networking, Containers, Security, Backups, CI/CD, IaC, plus an SSH jump to the Pis. See **Practice labs** below. |
 | Project Binder | private repo `g39832/project-binder` | http://100.120.223.33:30430 | One binder per GitHub project (how it works, files, code, Linux & servers, run it, cheat sheet). Kept private because it describes private projects; only its start-page tile is here. Setup and updates: that repo's README (`cd ~/project-binder && git pull && bash deploy.sh`). |
 | Jellyfin | `k8s/60-jellyfin.yaml` | http://100.65.25.77:8096 | Media server on the mini PC (moved 2026-12-04). Full guide: `media/README.md` |
 | CrowdSec | `k8s/80-crowdsec.yaml` | (no web page) | Watches the public site's logs for attackers; `81-crowdsec-cloudflare.yaml` blocks them at Cloudflare. See **Security (CrowdSec)** below. |
@@ -165,7 +165,7 @@ Get-Content -Raw "$HOME\Desktop\Portfolio\cluster\inspect-pi.sh" | ssh grayson@r
 
 ## The course (DevOps Path)
 
-http://100.120.223.33:30410 opens the course: 13 modules in order (Linux → Bash → Git → Networking →
+http://100.65.25.77:30410 opens the course: 13 modules in order (Linux → Bash → Git → Networking →
 Docker → images → Kubernetes → Observability → CI/CD → IaC → Security → Backups → a capstone on the real
 cluster). Each lesson has a short read, "on your cluster, right now" panels (read-only commands run live
 against the Pis), links to the docs it's based on, a quiz, and hands-on tasks with a **Check my work**

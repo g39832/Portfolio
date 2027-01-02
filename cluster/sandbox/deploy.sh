@@ -42,4 +42,4 @@ elif [ "${1:-}" = "--new-password" ] || ! kubectl -n sandbox get secret sandbox-
 fi
 kubectl -n sandbox rollout restart deployment sandbox
 kubectl -n sandbox rollout status deployment sandbox --timeout=300s
-echo "Practice terminals are up: http://100.120.223.33:30410   (or http://192.168.1.35:30410 at home)"
+echo "Practice terminals are up: http://100.65.25.77:30410   (or http://192.168.1.39:30410 at home)"

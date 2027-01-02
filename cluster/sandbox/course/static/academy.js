@@ -16,7 +16,7 @@
   const day = (ts) => new Date(ts * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
   const on = (sel, ev, fn, el) => $$(sel, el).forEach((x) => x.addEventListener(ev, (z) => fn(x, z)));
   const bar = (f, ok) => `<div class="bar ${ok ? "ok" : ""}"><i style="width:${Math.round(100 * Math.min(1, f || 0))}%"></i></div>`;
-  const fail = () => D.toast("Couldn't reach the server. Try again?");
+  const fail = () => D.toast(D.why());
 
   const load = async () => { A = await D.api("academy"); return A; };
   const course = async (c) => C[c] || (C[c] = await D.api(`academy/course/${c}`));

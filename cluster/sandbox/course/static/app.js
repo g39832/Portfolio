@@ -12,11 +12,32 @@
     iac: "Ansible & OpenTofu", projects: "Projects", pi: "Real Pi (SSH)" };
 
   // ---------- data ----------
+  /* One lost request on weak Wi-Fi shouldn't cost you an answer: what didn't arrive is sent again. Every POST has an id, and the
+     server runs each id once (see once() in server.py), so an answer is never counted twice. */
+  const SLOW = /^(academy-(setup|check|goal|begin|submit)|live\/|gym|check|walk|challenge|boss|drill|quest|video-check)/;   // may work in the lab for a while: no time limit
+  const WAITS = [500, 1500, 4000];
+  let version = null, updated = false, trouble = null;       // trouble: why the last request failed, or null
+  const why = () => trouble || "Something broke on this page. Reload it and try again.";
+  const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
   const api = async (path, body) => {
-    const r = await fetch("/api/" + path, body === undefined ? { cache: "no-store" } :
-      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    if (!r.ok) throw new Error(path + " " + r.status);
-    return r.json();
+    const headers = body === undefined ? {} : { "Content-Type": "application/json", "X-Request": rid(), "X-Course": version || "" };
+    for (let n = 0; ; n++) {
+      let r = null, data, got = false;
+      const stop = new AbortController(), timer = SLOW.test(path) ? 0 : setTimeout(() => stop.abort(), 10000);
+      try {
+        r = await fetch("/api/" + path, body === undefined ? { cache: "no-store", signal: stop.signal } : { method: "POST", headers, body: JSON.stringify(body), signal: stop.signal });
+        if (r.ok) { data = await r.json(); got = true; }
+      } catch (_) { r = null; } finally { clearTimeout(timer); }
+      if (got) {
+        const v = r.headers.get("X-Course"); if (v) { if (version && v !== version) updated = true; else version = v; }
+        trouble = null; return data;
+      }
+      if ((!r || [502, 503, 504].includes(r.status)) && n < WAITS.length) { await new Promise((z) => setTimeout(z, WAITS[n])); continue; }
+      trouble = !r ? "Couldn't reach the server after 4 tries. Check your Wi-Fi or Tailscale." : r.status === 401 ? "You've been signed out. Reload the page to sign in."
+        : r.status === 409 ? "The course was updated. Loading the new questions…" : r.status >= 502 ? "The course is restarting. Try again in a minute." : `The server couldn't use that (error ${r.status}). Reload the page and try again.`;
+      if (r && r.status === 409) setTimeout(() => location.reload(), 2000);
+      throw new Error(path + " " + (r ? r.status : "no answer"));
+    }
   };
   const refresh = async () => { const old = S; S = await api("state"); paintDue(); if (COURSE) window.Career.changed(old); };
   const lessonState = (key) => (S.progress.lessons[key] || { tasks: {} });
@@ -866,7 +887,7 @@
     if (/^(feed|saved\/[^/]+\/)/.test(h)) { const r = document.getElementById("reel"); if (r) r.focus({ preventScroll: true }); }
   };
 
-  window.addEventListener("hashchange", async () => { await refresh().catch(() => {}); route(); });
+  window.addEventListener("hashchange", async () => { await refresh().catch(() => {}); if (updated) return location.reload(); route(); });   // a tab from before an update: take the new pages
   wide.addEventListener("change", () => { if (!isPhone()) showTab("lesson"); });
 
   (async () => {
@@ -876,8 +897,8 @@
       window.Play.mount({ api, refresh, toast, esc, inline, md, setNav, lessonPage, view, state: () => S, course: () => COURSE,
         setTerm, showTab, isPhone, notFound, labName: (lab) => LAB_NAMES[lab] || lab });
       window.Reps.mount({ api, refresh, toast, esc, inline, md, setNav, lessonPage, view, notFound, state: () => S, course: () => COURSE });
-      window.Career.mount({ api, refresh, toast, esc, inline, md, setNav, lessonPage, view, notFound, isPhone, describe, state: () => S, course: () => COURSE });
-      window.Academy.mount({ api, refresh, toast, esc, inline, md, setNav, lessonPage, view, notFound, setTerm, showTab, isPhone, state: () => S, course: () => COURSE });
+      window.Career.mount({ api, why, refresh, toast, esc, inline, md, setNav, lessonPage, view, notFound, isPhone, describe, state: () => S, course: () => COURSE });
+      window.Academy.mount({ api, why, refresh, toast, esc, inline, md, setNav, lessonPage, view, notFound, setTerm, showTab, isPhone, state: () => S, course: () => COURSE });
       if (COURSE.problems && COURSE.problems.length) console.warn("course problems:", COURSE.problems);
       route(); window.Career.changed(null);
     } catch (e) {
