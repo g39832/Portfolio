@@ -1831,6 +1831,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(400, {"error": "bad request"})
 
 
+class Server(ThreadingHTTPServer):
+    request_queue_size = 64      # a page asks for many files at once, and with the usual 5 some of them are turned away
+
+
 if __name__ == "__main__":
     for msg in PROBLEMS:
         print("course problem:", msg, flush=True)
@@ -1839,4 +1843,4 @@ if __name__ == "__main__":
     print(f"course on {addr}:{port}: {len(COURSE)} modules, {len(LESSONS)} lessons, {len(FEED)} feed cards, "
           f"{len(VIDEOS)} videos, {len(ROADMAP)} roadmap stages, {len(CHALLENGES)} challenges, "
           f"{len(RESOURCE_URLS)} resources, {len(REPS)} reps", flush=True)
-    ThreadingHTTPServer((addr, port), Handler).serve_forever()
+    Server((addr, port), Handler).serve_forever()

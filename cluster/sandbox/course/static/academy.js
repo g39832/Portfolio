@@ -1,7 +1,7 @@
 /* The plan and its courses: stages, finish line, course, lesson, homework, reports, tests and exams, grades, and quick study.
    Talks to course/academy.py (/api/academy...) and course/quick.py (/api/quick...). Mounted by app.js.
    Pages: #/program  #/graduation  #/record  #/course/<c>[/modules|work|grades]  #/a/<c>/<lesson>[/<part>]  #/hw/<c>/<id>  #/project/<c>
-          #/report/<c>/<id>  #/test/<c>/<kind>/<ref>  #/attempt/<n>  #/quick[/<mode>[/<module>]] */
+          #/report/<c>/<id>  #/test/<c>/<kind>/<ref>  #/attempt/<n>  #/quick... (see quick.js) */
 (() => {
   "use strict";
   let D = null, A = null, clock = null, keyFn = null, saver = null;
@@ -456,66 +456,19 @@
   };
 
   // ---------- quick study ----------
-  const KIND = { card: "Flashcard", piece: "Command", quiz: "Question", command: "Type it", scenario: "What would you do?", idea: "Quick lesson" };
-  const MENU = [["daily", "Today's question", "1 question"], ["ideas", "Quick lessons", "one idea at a time"], ["cards", "Flashcards", "words and what they mean"], ["quiz", "Mini quiz", "6 questions"], ["commands", "Command practice", "read them, type them"], ["scenarios", "What would you do?", "real situations"], ["listen", "Listen", "short explanations, read aloud"], ["videos", "Short videos", "under 11 minutes"]];
-  const menu = (q, mod) => `<div class="qmenu">${MENU.map(([k, n, s]) => `<a href="#/quick/${k}${mod && k !== "daily" ? "/" + mod : ""}"><b>${n}</b><small>${k === "daily" && q.daily_done ? "done for today" : s}</small></a>`).join("")}</div>`;
-  const olds = `<h2>From before</h2><div class="qmenu"><a href="#/feed"><b>Feed</b><small>cards to scroll, all of DevOps</small></a><a href="#/reps"><b>Easy reps</b><small>one tap each, while music's on</small></a><a href="#/review"><b>Quiz review</b><small>from the topic lessons</small></a></div>`;
-  const hardList = (c, q) => q.hard.length ? `<h2>Still hard for you</h2><ul class="alessons">${q.hard.map((h) => `<li><a href="#/a/${c}/${h.lesson}/read"><span><b>${e(h.title)}</b><small class="muted">${plural(h.n, "thing")} you've missed more than once. Read it again?</small></span></a></li>`).join("")}</ul>` : "";
   const coming = (c, q) => { const xs = q.coming.now.map((z) => [z, z.part && z.part[0] ? `${z.part[0]} of ${z.part[1]} done` : "ready for you"]).concat(q.coming.next.map((z) => [z, `after ${plural(z.left, "more lesson")}`])).slice(0, 4);
     return xs.length ? `<ul class="alessons">${xs.map(([z, s]) => `<li><a href="${hrefOf(c, z)}"><span><b>${e(z.title)}</b><small class="muted">${s}</small></span></a></li>`).join("")}</ul>` : '<p class="muted">Nothing left to hand in.</p>'; };
-  const suggest = (q) => `<a class="anext" href="#/quick/${q.suggest.mode}"><span><small>About 5 minutes</small><b>${e(q.suggest.title)}</b><span class="muted">${e(q.suggest.about)}</span></span><span class="btn">Start</span></a>`;
-
-  const quickHome = async () => {
-    page("quick"); await load(); const c = current(), [q, co] = await Promise.all([D.api(`quick/${c}`), course(c)]);
-    view().innerHTML = `<h1 class="page-title">Quick study</h1><p class="sub">For the bus, the sofa and the queue. It follows you through ${e(co.title)}, and brings back what you got wrong.</p>
-      ${suggest(q)}${q.due && q.suggest.mode !== "review" ? `<p><a class="btn ghost" href="#/quick/review">Review ${plural(q.due, "thing")} that ${q.due === 1 ? "is" : "are"} due</a></p>` : ""}
-      <p class="muted">${q.today ? `${q.today} answered today, ${q.today_ok} right.` : "Nothing yet today."} ${q.today < q.streak_at ? `${q.streak_at - q.today} more keep${q.streak_at - q.today === 1 ? "s" : ""} your streak going.` : "Today counts for your streak."}</p>
-      <h2>Pick one yourself</h2>${menu(q)}
-      <label class="apick">About one module only <select id="qmod"><option value="">Where I am now</option>${co.modules.map((m) => `<option value="${m.id}">${e(m.title)}</option>`).join("")}</select></label>
-      ${hardList(c, q)}${olds}`;
-    $("#qmod").addEventListener("change", (ev) => { $(".qmenu").outerHTML = menu(q, ev.target.value); });
-  };
-
-  const session = async (mode, mod) => {
-    page("quick"); await load(); const c = current();
-    if (mode === "listen") return listen(c, mod); if (mode === "videos") return shorts(c, mod);
-    const name = mode === "five" ? "Five minutes" : mode === "review" ? "Review" : (MENU.find((m) => m[0] === mode) || [])[1]; if (!name) return D.notFound();
-    const r = await D.api(`quick/${c}/session?mode=${mode}${mod ? `&module=${encodeURIComponent(mod)}` : ""}`), items = r.items, n = items.length, got = []; let i = 0, streak = false;
-    if (!n) { view().innerHTML = `<h1 class="page-title alt">${name}</h1><p>${mode === "daily" ? "You've answered today's question. There's a new one tomorrow." : mode === "review" ? "Nothing is due right now. Things come back when you're about to forget them." : "Nothing here yet. Start the next lesson, and this fills up."}</p><p><a class="btn" href="#/quick">Back to quick study</a></p>`; return; }
-    const box = view();
-    const answer = async (it, body) => { try { return await D.api("quick-answer", { course: c, item: it.id, mode, ...body }); } catch (_) { fail(); return null; } };
-    const frame = (it, inner) => { box.innerHTML = `<div class="qtop"><a href="#/quick" aria-label="Stop and go back">Stop</a>${bar(i / n, true)}<span class="mono">${i + 1}/${n}</span></div><div class="qcard"><p class="muted fine">${KIND[it.kind]} · ${e(it.from)}${it.struggling ? " · you've missed this before" : ""}${it.ahead ? " · from later on, so a guess is fine" : ""}</p>${inner}</div>`; window.scrollTo(0, 0); };
-    const step = (ok) => { got.push([items[i], ok]); i++; i < n ? show() : end(); };
-    const after = (it, r) => { streak = streak || r.streak_now; const w = document.createElement("div"); w.className = "qafter " + (r.ok ? "ok" : "bad"); w.setAttribute("role", "status");
-      w.innerHTML = `<p><b>${r.ok ? "Right." : "Not quite."}</b> ${!r.ok && r.show ? `One good answer: <code>${e(r.show)}</code>. ` : ""}${t(r.why)}</p>${r.steps ? `<p class="walk-label">How it goes on from there</p><ol class="alist">${r.steps.map((s) => `<li>${t(s)}</li>`).join("")}</ol>` : ""}<div class="row"><button type="button" class="btn" data-go>Next</button>${!r.ok ? `<a class="fine" href="#/a/${c}/${it.lesson}/read">Read about it</a>` : ""}</div>`;
-      $(".qcard").append(w); $("[data-go]", w).addEventListener("click", () => step(r.ok)); $("[data-go]", w).focus({ preventScroll: true }); w.scrollIntoView({ behavior: "smooth", block: "nearest" }); };
-    const self = (it, a, b) => `<div class="qtwo"><button type="button" class="btn ghost" data-k="0">${a}</button><button type="button" class="btn" data-k="1">${b}</button></div>`;
-    const selfOn = (it) => on("[data-k]", "click", async (b) => { $$("[data-k]").forEach((z) => { z.disabled = true; }); const r = await answer(it, { known: b.dataset.k === "1" }); if (!r) { $$("[data-k]").forEach((z) => { z.disabled = false; }); return; } streak = streak || r.streak_now; step(r.ok); });
-    const show = () => {
-      const it = items[i];
-      if (it.kind === "card") { frame(it, `<p class="qfront">${t(it.front)}</p><p>Say what it means, in your own words. Then look.</p><button type="button" class="btn" data-flip>Show me</button>`);
-        $("[data-flip]").addEventListener("click", (ev) => { ev.target.previousElementSibling.remove(); ev.target.outerHTML = `<p class="qback">${t(it.back)}</p>${self(it, "Didn't know it", "I knew it")}`; selfOn(it); }); $("[data-flip]").focus({ preventScroll: true }); return; }
-      if (it.kind === "idea") { frame(it, `<h2 class="qh">${e(it.title)}</h2><p class="qbig">${t(it.big)}</p><p>${t(it.like)}</p><ul class="alist">${it.remember.map((z) => `<li>${t(z)}</li>`).join("")}</ul><p class="muted">Could you explain this to a friend?</p>${self(it, "Not yet", "Yes")}`); selfOn(it); return; }
-      const pre = it.kind === "scenario" ? `<h2 class="qh">${e(it.title)}</h2><p>${t(it.setup)}</p>` : it.kind === "piece" ? `<div class="qcmd"><code>${e(it.cmd)}</code></div>` : "";
-      if (it.typed) { frame(it, `${pre}<div class="qq">${md(it.q)}</div><form class="qtype"><input class="ain mono" aria-label="Your answer" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"><div class="row"><button class="btn">Check</button><button type="button" class="btn ghost" data-dunno>I don't know</button></div></form>`);
-        const f = $(".qtype"), go = async (v) => { $$("button,input", f).forEach((z) => { z.disabled = true; }); const r = await answer(it, { answer: v }); if (!r) { $$("button,input", f).forEach((z) => { z.disabled = false; }); return; } $(".row", f).remove(); after(it, r); };
-        f.addEventListener("submit", (ev) => { ev.preventDefault(); const v = $("input", f).value.trim(); if (v) go(v); }); $("[data-dunno]", f).addEventListener("click", () => go("")); if (!D.isPhone()) $("input", f).focus(); return; }
-      frame(it, `${pre}<div class="qq">${md(it.q)}</div>${it.choices.map((z, j) => `<button type="button" class="choice abtn" data-pick="${j}"><span>${t(z)}</span></button>`).join("")}`);
-      on("[data-pick]", "click", async (b) => { $$("[data-pick]").forEach((z) => { z.disabled = true; }); const r = await answer(it, { answer: +b.dataset.pick }); if (!r) { $$("[data-pick]").forEach((z) => { z.disabled = false; }); return; } $$("[data-pick]").forEach((z, j) => { z.classList.toggle("right", j === r.answer); z.classList.toggle("wrong", z === b && !r.ok); }); after(it, r); });
-    };
-    const end = async () => { const ok = got.filter((g) => g[1]).length, miss = got.filter((g) => !g[1]).map((g) => g[0]); await D.refresh().catch(() => {});
-      box.innerHTML = `<h1 class="page-title alt">${ok} of ${n}</h1><p class="sub">${miss.length ? "What you missed comes back soon. What you knew waits longer each time." : "All of them. They'll come back in a few days, to see if they stayed."}${streak ? " Today now counts for your streak." : ""}</p>
-        ${miss.length ? `<h2>To look at again</h2><ul class="alessons">${miss.map((m) => `<li><a href="#/a/${c}/${m.lesson}/read"><span><b>${t(m.front || m.title || (m.kind === "piece" ? "`" + m.piece + "`" : m.q))}</b><small class="muted">${e(m.from)}</small></span></a></li>`).join("")}</ul>` : ""}
-        <div class="row adone">${mode === "daily" ? "" : `<button type="button" class="btn" data-more>Another round</button>`}<a class="btn ghost" href="#/quick">Done</a></div>`;
-      const b = $("[data-more]"); if (b) b.addEventListener("click", () => session(mode, mod)); };
-    keyFn = (ev) => { if (ev.ctrlKey || ev.metaKey || ev.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)) return; const b = $$("[data-pick]:not(:disabled)")[+ev.key - 1]; if (b) b.click(); };
-    show();
+  // The path, the practice page and the player are in quick.js. Listen and Short videos are here, next to the lessons' video player.
+  const quickPage = async (a, b) => {
+    await load(); const c = current();
+    if (a === "listen") { page("quick"); return listen(c, b); } if (a === "videos") { page("quick"); return shorts(c, b); }
+    return window.Quick.route(c, course, a, b);
   };
 
   const say = (s) => String(s).replace(/`([^`]*)`/g, " $1 ").replace(/\*+/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/~\//g, "home slash ").replace(/\s+/g, " ");
   const listen = async (c, mod) => {
     const { items } = await D.api(`quick/${c}/listen${mod ? `?module=${encodeURIComponent(mod)}` : ""}`), S = window.speechSynthesis; let i = 0, run = 0, on_ = false, rate = +(localStorage.getItem("sayRate") || 1);
-    view().innerHTML = `${crumbs(["Quick study", "#/quick"], ["Listen"])}<h1 class="page-title alt">Listen</h1><p class="sub">The idea of each lesson, read aloud by your ${D.isPhone() ? "phone" : "computer"}. ${mod ? "" : "The newest is first."}</p>
+    view().innerHTML = `${crumbs(["Practice", "#/quick/practice"], ["Listen"])}<h1 class="page-title alt">Listen</h1><p class="sub">The idea of each lesson, read aloud by your ${D.isPhone() ? "phone" : "computer"}. ${mod ? "" : "The newest is first."}</p>
       ${S ? `<div class="qlisten"><b data-now></b><div class="row"><button type="button" class="btn" data-play>Play</button><button type="button" class="btn ghost" data-skip>Skip</button><label class="fine">Speed <select data-rate>${[0.8, 1, 1.2, 1.5].map((r) => `<option ${r === rate ? "selected" : ""}>${r}</option>`).join("")}</select></label></div><p class="muted fine">Keep the screen on. Most phones stop the voice when it locks.</p></div>` : '<p class="anote">This browser can\'t read aloud. You can read them here.</p>'}
       ${items.map((x, k) => `<details class="amod" data-i="${k}"><summary><b>${e(x.title)}</b><span class="muted">${e(x.topic)}</span></summary>${x.text.map((z) => `<p>${t(z)}</p>`).join("")}</details>`).join("")}`;
     if (!S) return;
@@ -531,7 +484,7 @@
   const shorts = async (c, mod) => {
     const { items } = await D.api(`quick/${c}/videos${mod ? `?module=${encodeURIComponent(mod)}` : ""}`), here = items.filter((v) => v.reached || mod), later = items.filter((v) => !v.reached && !mod);
     const row = (v, k) => `<details class="amod" data-v="${k}"><summary><b>${e(v.title)}</b><span class="muted">${mins(v.secs)} · ${e(v.by)}</span></summary><div data-p></div><p class="fine"><a href="#/a/${c}/${v.lesson}/watch">Part of the lesson: ${e(v.from_lesson)}</a></p></details>`;
-    view().innerHTML = `${crumbs(["Quick study", "#/quick"], ["Short videos"])}<h1 class="page-title alt">Short videos</h1><p class="sub">The parts of the lectures that fit into a short break.</p>${here.map((v) => row(v, items.indexOf(v))).join("")}${later.length ? `<h2>From later lessons</h2>${later.map((v) => row(v, items.indexOf(v))).join("")}` : ""}`;
+    view().innerHTML = `${crumbs(["Practice", "#/quick/practice"], ["Short videos"])}<h1 class="page-title alt">Short videos</h1><p class="sub">The parts of the lectures that fit into a short break.</p>${here.map((v) => row(v, items.indexOf(v))).join("")}${later.length ? `<h2>From later lessons</h2>${later.map((v) => row(v, items.indexOf(v))).join("")}` : ""}`;
     $$("[data-v]").forEach((d) => d.addEventListener("toggle", () => { const p = $("[data-p]", d), v = items[+d.dataset.v]; p.innerHTML = d.open ? player({ ...v, look: [] }, c, v.lesson) : ""; flags(d); }));
   };
 
@@ -553,7 +506,7 @@
   };
 
   const describe = (ev) => {
-    if (ev.kind === "quick") return "Quick study";
+    if (ev.kind === "quick") return ev.ref.includes("/stop/") ? "Quick study: a stop on the path" : "Quick study";
     const [c, a, b] = ev.ref.split("/"), s = A && A.courses[c], n = s ? s.title : "Course", w = { boss: "Boss beaten", test: "Module test passed", stage: "Stage test passed", mastery: "Mastered a module", exam: "Exam passed", report: "Lab report handed in" }[a];
     if (w) return `${n}: ${w}`; if (a.includes("#")) return `${n}: ${a[0] === "h" ? "homework" : a[0] === "p" ? "project" : "lab"} task done`;
     return `${n}: ${(PARTS.find((p) => p[0] === b) || ["", "part"])[1]} done`;
@@ -564,7 +517,7 @@
     if (a === "courses") return coursesPage();
     if (a === "lessons") return lessonsPage(b === "topics" ? "topics" : "course");
     if (a === "program") return program(); if (a === "graduation") return graduation(); if (a === "record") return record();
-    if (a === "quick") return b ? session(b, c || null) : quickHome();
+    if (a === "quick") { try { return await quickPage(b, c || null); } catch (x) { if (/ 404$/.test(x.message)) return D.notFound(); throw x; } }
     if (a === "attempt") return attemptPage(+b);
     try {
       if (a === "course") return await coursePage(b, c); if (a === "a") return await lesson(b, c, d);
@@ -573,8 +526,8 @@
     } catch (x) { if (/ 404$/.test(x.message)) return D.notFound(); throw x; }
   };
   window.Academy = {
-    mount(d) { D = d; document.addEventListener("click", (ev) => { if (ev.target.closest("[data-all]")) openList(); }); document.addEventListener("keydown", (ev) => { if (keyFn) keyFn(ev); }); addEventListener("pagehide", () => { if (saver) saver(); }); },
+    mount(d) { D = d; window.Quick.mount(d); document.addEventListener("click", (ev) => { if (ev.target.closest("[data-all]")) openList(); }); document.addEventListener("keydown", (ev) => { if (keyFn) keyFn(ev); }); addEventListener("pagehide", () => { if (saver) saver(); }); },
     is: (h) => /^(courses|lessons|program|graduation|record|quick|attempt|course|a|hw|project|report|test)(\/|$)/.test(h), route, home, describe,
-    stop() { closeList(); clearInterval(clock); keyFn = null; if (saver) { saver(); saver = null; } },
+    stop() { window.Quick.stop(); closeList(); clearInterval(clock); keyFn = null; if (saver) { saver(); saver = null; } },
   };
 })();

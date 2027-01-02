@@ -67,6 +67,8 @@ jobs:
         run: python ../test-taught.py && python ../test-taught.py --topics
       - name: XP, levels, bosses and achievements work, and nothing pays twice
         run: python ../test-game.py
+      - name: Every quick study stop can be made and solved
+        run: python ../test-quick.py
 
   manifests:
     runs-on: ubuntu-latest

@@ -8,7 +8,7 @@ academy/programs/<id>.yaml            years, and the courses in each; a course w
 academy/courses/<id>/course.yaml      the syllabus: objectives, grading (weights add up to 100), plan
 academy/courses/<id>/NN-name.md       one module each, in order, with its lessons
 academy/courses/<id>/assignments.md   homework, lab reports, exams, final project
-academy/courses/<id>/quick.yaml       optional: scenarios and typed commands for quick study
+academy/courses/<id>/quick.yaml       optional: scenarios, typed commands and signs for quick study
 ```
 
 Code: `../academy.py` (loading, progress, grades, tests), `../quick.py` (quick study), `../lessonfile.py`
@@ -63,8 +63,14 @@ Only use what was taught up to that module: `test-taught.py` checks it. Test one
 several seeds, because the faults change with the seed.
 
 ## Quick study
-Words, pieces of commands, quiz questions, ideas and short videos come from the lessons by themselves. Questions
-missed in a quiz, test or exam come back too. Questions under `@exam` are never shown there.
+A path of short stops, made for a phone: `../quick.py` makes it, `../static/quick.js` shows it. Each lesson is cut into stops of 2 or 3
+of its small steps (explained first, then asked), with a check at the end, and each module ends with a mix. Nothing is locked.
+It all comes from the lessons by itself: words, pieces of commands (`code :: what it does`), commands to build from tiles, and quiz
+questions. The clearer a step's pieces are explained, the better its exercises, because the explanation is the question.
+Questions missed in a quiz, test or exam come back too. Questions under `@exam` are never shown there.
+
+`quick.yaml` is optional. It adds `scenarios` and `commands` to type, `signs` (what stands on a lesson's circle), and `no_build`
+(commands that are no good as tiles, because another order is just as right). `python test-quick.py --show` prints every exercise.
 
 ## The campus server
 `campus` (in `cluster/sandbox`) starts a container with systemd in the pod's own Docker. `campus reset` gives a clean
@@ -73,6 +79,7 @@ server and keeps the home folder. It can't mount disks or load kernel modules, a
 ## Before you push
 ```
 python3 test-taught.py                             nothing is asked before it's taught (needs no server, takes a second)
+python3 test-quick.py                              every quick study stop can be made and solved (a few seconds)
 python3 test-academy.py --course linux1            every step, lab, homework, exam and project, on a server of its own
 python3 test-academy.py --course linux1 final --seed 7     an exam with other values
 ```

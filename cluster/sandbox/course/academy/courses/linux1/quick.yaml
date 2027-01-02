@@ -1,4 +1,9 @@
 # Extra material for quick study on a phone. Cards, word pieces and questions come from the lessons by themselves.
+# signs: what stands on the circle of each lesson on the path. Up to 5 characters. Without one, it gets its number.
+signs: {streams: ">", pipes: "|", grep: "grep", regex: ".*", tables: "sort", sed: "sed", awk: "awk", find: "find", vim: "vim",
+  quoting: "' '", env: "$X", startup: "~/.", exitcodes: "$?", first: "#!", decisions: "if", robust: "set", debug: "-x", schedule: "* *"}
+# no_build: commands (how they begin) that are no good as tiles to put in order, because another order is just as right, or there's nothing to learn from it.
+no_build: ["comm here.txt", "echo ~", "printf", 'echo "nothing"', 'echo "port', "TZ=", "ln -sfn", "echo hello", "cp ", "test -f", "head -5", "head -2", "~/work/codes", "[[ -e /tmp/never", "bash ~/work/good", "bash ~/work/bad"]
 # scenarios: the first choice is the right one (they're mixed on the page). steps: how someone with experience goes on.
 scenarios:
   - {module: what, title: "The new server", setup: "You've just logged in to a server you've never seen. Nobody's there to ask.", q: "What do you look at first?", choices: ["Which distribution, which kernel and which user you are", "How to restart it, so you know it's clean", "Whether there's a newer version of everything to install"], why: "Looking changes nothing. A restart or an upgrade on an unknown server can stop something that people use.", steps: ["`cat /etc/os-release` tells you the distribution", "`uname -r` tells you the kernel", "`whoami` and `hostname` tell you who and where you are", "Write it down before you change anything"]}

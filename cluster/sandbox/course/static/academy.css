@@ -6,7 +6,7 @@
 .anote { border: 1px solid var(--line-2); border-radius: 8px; padding: 12px 14px; color: var(--ink-2); font-size: 15px; }
 .anote.ok { border-color: rgba(62, 207, 142, .4); color: var(--ink); }
 .alist { margin: 0 0 16px; padding-left: 20px; } .alist li { margin: 6px 0; }
-.alist code, .aq code, .qcard code, .amod code, .aask code, .hint code, .alessons code, .task h3 code, .arub code { font: .9em var(--mono); background: rgba(255, 255, 255, .06); border-radius: 4px; padding: 1px 5px; overflow-wrap: anywhere; }
+.alist code, .aq code, .amod code, .aask code, .hint code, .alessons code, .task h3 code, .arub code { font: .9em var(--mono); background: rgba(255, 255, 255, .06); border-radius: 4px; padding: 1px 5px; overflow-wrap: anywhere; }
 .alink { background: none; border: 0; padding: 0; color: var(--ink-3); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .alinks { list-style: none; padding: 0; margin: 0 0 16px; } .alinks li { padding: 10px 0; border-top: 1px solid var(--line); } .alinks small { color: var(--ink-2); font-size: 14.5px; }
 .anow { white-space: nowrap; }
@@ -82,14 +82,7 @@ body:has(.abar.only) .subnav { display: none; }
 /* home and quick study */
 .hprog { margin: 10px 0 18px; } .hprog > div:first-child { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; font-size: 15px; } .hprog a { color: var(--ink); text-decoration: none; }
 .acols { display: grid; gap: 0 36px; } @media (min-width: 760px) { .acols { grid-template-columns: 1fr 1fr; } } .acols h2 { margin-top: 26px; }
-.qmenu { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } @media (min-width: 760px) { .qmenu { grid-template-columns: repeat(4, 1fr); } }
-.qmenu a { display: grid; align-content: start; gap: 2px; min-height: 72px; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 8px; color: var(--ink); text-decoration: none; } .qmenu a:active { background: var(--panel-2); } .qmenu b { font-weight: 600; line-height: 1.35; } .qmenu small { color: var(--ink-3); font-size: 13.5px; line-height: 1.4; }
 .apick { display: grid; gap: 6px; margin: 16px 0; color: var(--ink-2); }
-.qtop { display: flex; align-items: center; gap: 14px; } .qtop a { padding: 10px 0; color: var(--ink-3); text-decoration: none; } .qtop .bar { flex: 1; margin: 0; } .qtop .mono { font-size: 13px; color: var(--ink-3); }
-.qcard { max-width: 640px; margin: 18px auto 0; font-size: 17px; } .qq { font-size: 19px; font-weight: 560; line-height: 1.45; } .qq p { margin: 10px 0; } .qh { margin: 6px 0 8px; } .qbig { font-size: 19px; }
-.qfront { font-size: 30px; font-weight: 640; line-height: 1.25; letter-spacing: -.02em; margin: 26px 0; } .qback { font-size: 20px; line-height: 1.5; margin: 18px 0; } .qcard .btn { min-height: 48px; }
-.qtwo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 22px; } .qcard .choice { min-height: 52px; } .qcmd { padding: 14px; background: #050506; border: 1px solid var(--line-2); border-radius: 8px; } .qcmd code { background: none; padding: 0; font-size: 16px; }
-.qtype { display: grid; gap: 12px; } .qafter { margin-top: 18px; padding-top: 14px; border-top: 2px solid var(--bad); } .qafter.ok { border-color: var(--ok); }
 .qlisten { padding: 16px 0; border: solid var(--line-2); border-width: 1px 0; margin-bottom: 20px; } .qlisten b { display: block; font-size: 20px; margin-bottom: 12px; }
 @media (max-width: 480px) { .ahero { flex-direction: column; align-items: stretch; } .aparts a { font-size: 14px; } .acourse .mono { display: none; } .agr summary { flex-wrap: wrap; } }
 @media (min-width: 1000px) { body.with-term .abox .open-term { display: none; } }

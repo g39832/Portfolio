@@ -194,7 +194,7 @@
   };
   /* Menu: every page on the site, on one screen, each with a line on what it's for. */
   const ABOUT = { career: "Your level, rank, skills and achievements", drills: "Five minutes, something's wrong, no terminal", bosses: "Real problems without steps. They raise your rank", courses: "Pick a course and see its lessons", lessons: "Search every lesson in every course", program: "Six stages, 236 hours", graduation: "When you can apply, and your projects", record: "Grades, and what you've mastered", videos: "Videos with practice after them",
-    labs: "Step by step in a real terminal", challenges: "Something's broken. Find it and fix it", quick: "Five minutes, good on a phone", feed: "Cards to scroll", reps: "One-tap questions", review: "Questions you missed in topic lessons",
+    labs: "Step by step in a real terminal", challenges: "Something's broken. Find it and fix it", quick: "A path of 3-minute stops, made for your phone", feed: "Cards to scroll", reps: "One-tap questions", review: "Questions you missed in topic lessons",
     roadmap: "Optional jobs for your own Pis", certs: "Free certificates worth having", event: "Quests over the winter break" };
   const menuPage = () => {
     setNav("menu"); lessonPage(false);

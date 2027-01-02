@@ -1,7 +1,11 @@
-"""Quick study: 2 to 15 minutes on a phone, drawn from the same lessons and kept on the same record as the courses.
+"""Quick study: a path of short stops on a phone, drawn from the same lessons and kept on the same record as the courses.
 
-Most items make themselves from a course's lessons: words (flashcards), pieces of commands, quiz questions,
-the idea of each lesson, and its short videos. course/academy/courses/<id>/quick.yaml adds scenarios and commands to type.
+The path (see `stops`) has the lessons of each module in order. A lesson is cut into stops of about 3 minutes: 2 or 3 of its
+small steps, each explained first and then asked with things you tap. Every lesson ends with a check, every module with a mix.
+Nothing is locked. What you got wrong comes back before the stop ends, and again on later days.
+
+Everything makes itself from a course's lessons: words, pieces of commands, whole commands to put together, and quiz questions.
+course/academy/courses/<id>/quick.yaml adds scenarios, commands to type, and the sign on each lesson's circle.
 A new course gets all of this by existing.
 
 What you know is a box per item. Right moves it up a box, and each box waits longer: a day, 3 days, a week, and so on.
@@ -9,7 +13,7 @@ Wrong puts it back to the start, and something you keep getting wrong also climb
 Questions you miss in a lesson quiz, test or exam join the queue by themselves (see `missed`).
 Exam questions that no lesson shows are never used here, so an exam stays an exam.
 """
-import hashlib, os, random, time
+import hashlib, os, random, re, time
 from datetime import date, datetime
 
 import yaml
@@ -21,14 +25,17 @@ KNOWN = 4                      # from this box on, you've remembered it for over
 SHORT = 11 * 60                # a video segment up to this long counts as short
 STREAK_AT = 5                  # this many answers make a day count for the streak
 XP_DAY = 10
-KINDS = ("card", "piece", "quiz", "command", "scenario", "idea")
-MODES = {                      # what a session is made of: (kinds, how many)
-    "five": (KINDS, 8), "review": (KINDS, 12), "cards": (("card",), 12), "quiz": (("quiz", "piece"), 6),
-    "commands": (("command", "piece"), 8), "scenarios": (("scenario",), 3), "ideas": (("idea",), 4), "daily": (("quiz", "command", "scenario"), 1),
+STOP_XP = 5                    # a finished stop, once
+STEPS = 3                      # so many small steps of a lesson go into one stop
+KINDS = ("card", "piece", "build", "quiz", "command", "scenario")
+MODES = {                      # what a round of practice is made of: (kinds, how many)
+    "review": (KINDS, 12), "cards": (("card",), 12), "quiz": (("quiz", "piece"), 8),
+    "commands": (("build", "command", "piece"), 10), "scenarios": (("scenario",), 4),
 }
 
 A.SCHEMA += """
 create table if not exists quick(course text, item text, box integer, due integer, right integer default 0, wrong integer default 0, at integer, primary key(course, item));
+create table if not exists quickstop(course text, stop text, at integer, times integer default 1, best real, primary key(course, stop));
 create table if not exists quicklog(at integer, course text, item text, ok integer, mode text);
 create index if not exists quicklog_at on quicklog(at);
 """
@@ -42,6 +49,44 @@ def _choices(right, wrong, seed):
     out = [right] + wrong
     random.Random(_h(seed)).shuffle(out)
     return out, out.index(right)
+
+
+def tokens(cmd):
+    """The command as tiles: cut at spaces, but never inside quotes or brackets."""
+    out, cur, quote, depth, i = [], "", "", 0, 0
+    while i < len(cmd):
+        ch = cmd[i]
+        if ch == "\\" and quote != "'" and i + 1 < len(cmd):
+            cur += cmd[i:i + 2]
+            i += 2
+            continue
+        if quote:
+            quote = "" if ch == quote else quote
+        elif ch in "'\"":
+            quote = ch
+        elif ch in "({":
+            depth += 1
+        elif ch in ")}":
+            depth -= 1
+        if ch == " " and not quote and depth <= 0:
+            out += [cur] if cur else []
+            cur = ""
+        else:
+            cur += ch
+        i += 1
+    return out + ([cur] if cur else [])
+
+
+CHORE = re.compile(r"^(cd|mkdir|rm|cat|ls|touch)\b")          # getting ready or looking: shown, but not worth putting together
+
+
+def _can_build(s, skip=()):
+    """A command to put together needs 3 to 8 tiles, and explanations that cover nearly all of it: they are the question."""
+    cmd, parts = s["run"], s.get("parts") or []
+    if "\n" in cmd or len(cmd) > 70 or CHORE.match(cmd) or cmd.startswith(tuple(skip)) or not 3 <= len(tokens(cmd)) <= 8:
+        return False
+    told = sum(len(str(p)) for p, _ in parts if str(p) in cmd)
+    return told >= .55 * len(cmd) and all(str(p) in cmd for p, _ in parts) and not any(t in str(m) for t in tokens(cmd) if len(t) > 6 for _, m in parts)
 
 
 def load():
@@ -62,7 +107,6 @@ def load():
             base = {"module": m["id"], "topic": m["title"]}
             for l in m["lessons"]:
                 b = base | {"lesson": l["id"], "from": l["title"]}
-                items[f"idea|{l['id']}"] = b | {"kind": "idea", "title": l["title"], "big": l["big"], "like": l["like"], "remember": l["remember"]}
                 for w, mean in l["words"]:
                     items[f"card|{l['id']}|{_h(w)}"] = b | {"kind": "card", "front": w, "back": mean}
                 seen = set()
@@ -77,6 +121,9 @@ def load():
                         ch, i = _choices(mean, wrong, cmd + piece)
                         items[f"piece|{l['id']}|{_h(cmd + piece)}"] = b | {"kind": "piece", "cmd": cmd, "piece": piece, "q": f"What does `{piece}` do here?",
                                                                          "choices": ch, "answer": i, "why": f"`{piece}`: {mean}"}
+                for s in l["steps"]:
+                    if s.get("run") and _can_build(s, extra.get("no_build") or ()):
+                        items.setdefault(f"build|{l['id']}|{_h(s['run'])}", b | {"kind": "build", "cmd": s["run"], "title": s["title"], "goal": [str(x) for _, x in s["parts"]]})
                 for q in l["quiz"]:
                     items[f"quiz|{l['id']}|{_h(q['q'])}"] = b | {"kind": "quiz"} | q
             last = m["lessons"][-1]
@@ -97,11 +144,289 @@ def load():
 ITEMS = load()
 
 
-def _public(cid, iid, row=None, ahead=False):
-    """What the page gets. Flashcards and ideas show their back at once: you mark those yourself."""
+def _near(cid, it, kind):
+    """Other items of this kind, the ones of the same lesson first."""
+    xs = [x for x in ITEMS[cid].values() if x["kind"] == kind and x is not it]
+    return [x for x in xs if x["lesson"] == it["lesson"]], [x for x in xs if x["module"] == it["module"] and x["lesson"] != it["lesson"]]
+
+
+def _pick(right, pools, n=3):
+    """The right answer and up to n others, taken from the first pools that have some. -> (choices, place of the right one)"""
+    out = []
+    for pool in pools:
+        pool = [x for x in dict.fromkeys(pool) if x != right and x not in out]
+        out += random.sample(pool, min(n - len(out), len(pool)))
+    out.append(right)
+    random.shuffle(out)
+    return out, out.index(right)
+
+
+def _shape(t):
+    """What kind of thing it is, roughly. Wrong answers should look as if they could be right."""
+    first = t[:1]
+    return ("-" if first == "-" else "q" if first in "'\"" else "$" if first == "$" or "=" in t.split(" ")[0] else "w" if first.isalnum() else "s", min(2, t.count(" ")))
+
+
+def _alike(piece, others, n=3):
+    """The n others that look most like it. Not the ones from getting ready, and nothing shortened with dots.
+    The same letters in another order are left out: -oE and -Eo are both right."""
+    xs = [o for o in dict.fromkeys(others) if sorted(o) != sorted(piece) and "..." not in o and not o.endswith(";") and not CHORE.match(o) and len(o) <= 32]
+    random.shuffle(xs)
+    a = _shape(piece)
+    return sorted(xs, key=lambda o: (_shape(o)[0] != a[0], abs(_shape(o)[1] - a[1]), abs(len(o) - len(piece)) > 8))[:n]
+
+
+def _tiles(cmd, pools):
+    """The command's own tiles and two that don't belong, mixed."""
+    own = tokens(cmd)
+    pool = [t for p in pools for c in p for t in tokens(c) if t not in own and len(t) <= 20 and t + ";" not in own]
+    pool = list(dict.fromkeys(pool))[:40]
+    extra = []
+    for like in random.sample(own, len(own)):
+        got = [x for x in _alike(like, [t for t in pool if t not in extra], 1) if _shape(x)[0] == _shape(like)[0]]
+        extra += got[: 2 - len(extra)]
+    out = own + extra
+    random.shuffle(out)
+    return {"tiles": out, "cmd": " ".join(own)}
+
+
+def _gap(cmd, piece, mean, others):
+    """The command with a hole in it. None if the explanation gives the answer away, or there's nothing to choose from."""
+    wrong = _alike(piece, [o for o in others if o not in cmd])
+    if cmd.count(piece) != 1 or piece in mean or len(piece) > 32 or len(wrong) < 2 or CHORE.match(piece):
+        return None
+    ch, i = _pick(piece, [wrong])
+    a, b = cmd.split(piece)
+    return {"form": "gap", "ask": mean, "before": a, "after": b, "choices": ch, "answer": i, "why": f"`{piece}`: {mean}"}
+
+
+def exercise(cid, iid, row=None):
+    """One item as something to answer. Words and pieces change their form from time to time, so you learn them and not the picture."""
     it = ITEMS[cid][iid]
-    out = {k: v for k, v in it.items() if k not in ("answer", "accept", "show", "why", "steps", "_mixed")}
-    return out | {"id": iid, "typed": "accept" in it, "box": row["box"] if row else 0, "new": not row, "struggling": bool(row and _hard(row)), "ahead": ahead}
+    base = {"id": iid, "lesson": it["lesson"], "from": it["from"], "hard": bool(row and _hard(row))}
+    k = it["kind"]
+    if k == "card":
+        same, rest = _near(cid, it, "card")
+        if it["front"].lower() not in it["back"].lower() and random.random() < .5:
+            ch, i = _pick(it["front"], [[x["front"] for x in same], [x["front"] for x in rest]])
+            return base | {"form": "pick", "label": "Which word is it?", "q": it["back"], "choices": ch, "answer": i, "why": f"**{it['front']}**: {it['back']}"}
+        ch, i = _pick(it["back"], [[x["back"] for x in same], [x["back"] for x in rest]])
+        return base | {"form": "pick", "label": "What does it mean?", "q": f"**{it['front']}**", "choices": ch, "answer": i, "why": f"**{it['front']}**: {it['back']}"}
+    if k == "piece":
+        mean = it["choices"][it["answer"]]
+        same, rest = _near(cid, it, "piece")
+        g = _gap(it["cmd"], it["piece"], mean, [x["piece"] for x in same]) if random.random() < .6 else None
+        return base | (g or {"form": "pick", "label": "Read the command", "q": it["q"], "code": it["cmd"], "choices": it["choices"], "answer": it["answer"], "why": it["why"]})
+    if k == "build":
+        same, rest = _near(cid, it, "build")
+        return base | {"form": "build", "title": it["title"], "goal": it["goal"]} | _tiles(it["cmd"], [[x["cmd"] for x in same], [x["cmd"] for x in rest]])
+    if "accept" in it:
+        return base | {"form": "type", "q": it["q"]}
+    return base | {"form": "pick", "label": "What would you do?" if k == "scenario" else "", "title": it.get("title"), "setup": it.get("setup"), "q": it["q"],
+                   "choices": it["choices"], "answer": it["answer"], "why": it["why"], "steps": it.get("steps")}
+
+
+def _match(cid, ids):
+    """Four words at once, to pair with what they mean."""
+    return {"form": "match", "pairs": [[ITEMS[cid][i]["front"], ITEMS[cid][i]["back"], i] for i in ids]}
+
+
+# ---------- the path ----------
+
+def _cut(steps):
+    """A lesson's small steps in stops of 2 or 3. Steps under one title stay together where that fits."""
+    groups = {}
+    for s in steps:
+        groups.setdefault(s["group"], []).append(s)
+    out = []
+    for g in groups.values():
+        n = -(-len(g) // STEPS)                                          # 4 is 2 + 2, and 7 is 3 + 2 + 2
+        cuts = [g[len(g) * i // n: len(g) * (i + 1) // n] for i in range(n)]
+        if out and len(cuts) == 1 and len(out[-1]) + len(g) <= STEPS:
+            out[-1] = out[-1] + g
+        else:
+            out += cuts
+    return out
+
+
+def _make_path():
+    out = {}
+    for cid, c in A.COURSES.items():
+        path = os.path.join(A.ROOT, "courses", cid, "quick.yaml")
+        signs = ((yaml.safe_load(open(path, encoding="utf-8")) if os.path.exists(path) else None) or {}).get("signs") or {}
+        for x in signs:
+            if (cid, x) not in A.LESSON:
+                A.PROBLEMS.append(f"{cid} quick.yaml: a sign for an unknown lesson {x}")
+        known, optional = (c["path"] or {}).get("known", []), (c["path"] or {}).get("optional", {})
+        stops, units = {}, []
+        for m in c["modules"]:
+            if m["id"] in known:
+                continue
+            unit = {"id": m["id"], "title": m["title"], "lessons": []}
+            for n, l in enumerate(m["lessons"], 1):
+                ids = []
+                for g in _cut([s for s in l["steps"] if s.get("run")]):
+                    i = f"{l['id']}.{_h(g[0]['title'] + g[0]['run'])}"
+                    stops[i] = {"kind": "steps", "lesson": l["id"], "module": m["id"], "title": g[0]["title"], "steps": g, "first": not ids}
+                    ids.append(i)
+                i = f"{l['id']}.check"
+                stops[i] = {"kind": "check", "lesson": l["id"], "module": m["id"], "title": "Check what stuck"}
+                unit["lessons"].append({"id": l["id"], "title": l["title"], "sign": str(signs.get(l["id"], n)), "optional": l["id"] in optional, "stops": ids + [i]})
+            i = f"mix.{m['id']}"
+            stops[i] = {"kind": "mix", "lesson": None, "module": m["id"], "title": f"Mix: {m['title']}"}
+            units.append(unit | {"mix": i})
+        out[cid] = {"stops": stops, "units": units}
+    return out
+
+
+PATH = _make_path()
+
+
+def _pages(text, size=380):
+    """Long explanations become several screens. Never cut inside a code block."""
+    out, fence = [], False
+    for p in (text or "").split("\n\n"):
+        if out and (fence or len(out[-1]) + len(p) <= size):
+            out[-1] += "\n\n" + p
+        else:
+            out.append(p)
+        fence ^= p.count("```") % 2 == 1
+    return [p for p in out if p.strip()]
+
+
+def _tap(cmd, parts):
+    """The command in pieces that can be tapped. None if fewer than two explained pieces are really in it."""
+    at = sorted((cmd.index(p), p, m) for p, m in parts if cmd.count(p) == 1 and p != cmd)
+    keep, end = [], 0
+    for i, p, m in at:
+        if i >= end:
+            keep.append((i, p, m))
+            end = i + len(p)
+    good = [(p, m) for _, p, m in keep if p not in m]
+    if len(keep) < 2 or not good:
+        return None
+    piece, mean = random.choice(good)
+    bits, pos = [], 0
+    for i, p, _ in keep:
+        bits += [[cmd[pos:i], 0]] if i > pos else []
+        bits.append([p, 1])
+        pos = i + len(p)
+    bits += [[cmd[pos:], 0]] if pos < len(cmd) else []
+    return {"form": "tap", "ask": mean, "bits": bits, "answer": piece, "why": f"`{piece}`: {mean}"}
+
+
+def _about_step(cid, l, s, earlier):
+    """What can be asked about one small step, the best first. `earlier`: pieces that were explained before this one."""
+    cmd, parts = s["run"], [(str(p), str(m)) for p, m in s.get("parts") or []]
+    base, out = {"lesson": l["id"], "from": l["title"]}, []
+    item = lambda kind, key: (lambda i: {"id": i} if i in ITEMS[cid] else {})(f"{kind}|{l['id']}|{_h(key)}")
+    if s.get("ask") and "choices" in s["ask"]:
+        q = s["ask"]
+        out.append(base | {"form": "pick", "q": q["q"], "choices": q["choices"], "answer": q["answer"], "why": q["why"]})
+    if all(p == cmd for p, _ in parts) and CHORE.match(cmd):
+        return out
+    b = f"build|{l['id']}|{_h(cmd)}"
+    if b in ITEMS[cid]:
+        out.append(exercise(cid, b))
+    t = _tap(cmd, parts)
+    if t:
+        out.append(base | item("piece", cmd + t["answer"]) | t)
+    for p, m in random.sample(parts, len(parts)):
+        g = p != cmd and not (t and t["answer"] == p) and _gap(cmd, p, m, [x for x, _ in parts + earlier])
+        if g:
+            out.append(base | item("piece", cmd + p) | g)
+            break
+    means = [m for x in l["steps"] for _, m in x.get("parts") or []]
+    for p, m in parts:                                                    # the plain form, for where nothing better fits
+        if not CHORE.match(p) and not (t and t["answer"] == p):
+            ch, i = _pick(m, [[x for _, x in earlier + parts], means])
+            whole = p == cmd
+            out.append(base | item("piece", cmd + p) | {"form": "pick", "label": "Read the command", "q": "What does this do?" if whole else f"What does `{p}` do here?" if p in cmd else f"What's the point here: `{p}`?", "code": cmd, "choices": ch, "answer": i, "why": f"`{p}`: {m}" if not whole else m[:1].upper() + m[1:]})
+            break
+    return out
+
+
+def _stop_cards(cid, sid):
+    st = PATH[cid]["stops"][sid]
+    if st["kind"] == "mix":
+        pool = [i for i, it in ITEMS[cid].items() if it["module"] == st["module"]]
+        take = lambda k, n: (lambda xs: random.sample(xs, min(n, len(xs))))([i for i in pool if ITEMS[cid][i]["kind"] == k])
+        ids = _mix(take("build", 3) + take("command", 3) + take("scenario", 2) + take("quiz", 2) + take("piece", 2), 12, ITEMS[cid])
+        return [exercise(cid, i) for i in ids]
+    l = A.LESSON[(cid, st["lesson"])][1]
+    if st["kind"] == "check":
+        words = [i for i, it in ITEMS[cid].items() if it["kind"] == "card" and it["lesson"] == l["id"]]
+        quiz = [i for i, it in ITEMS[cid].items() if it["kind"] == "quiz" and it["lesson"] == l["id"]]
+        out = [{"form": "say", "title": "Worth remembering", "list": l["remember"]}]
+        out += [_match(cid, random.sample(words, min(4, len(words))))] if len(words) >= 3 else []
+        return out + [exercise(cid, i) for i in quiz]
+    out, later = [], []
+    if st["first"]:
+        out.append({"form": "say", "title": l["title"], "text": l["big"], "like": l["like"]})
+    earlier, more = [], []
+    for s in l["steps"]:                                                  # what was explained before this stop
+        if s is st["steps"][0]:
+            break
+        earlier += [(str(p), str(m)) for p, m in s.get("parts") or []]
+    for s in st["steps"]:
+        pages = _pages(s["say"])
+        short = len(pages) == 1 and len(pages[0]) <= 260
+        out += [] if short else [{"form": "say", "title": s["title"] if n == 0 else "", "text": p} for n, p in enumerate(pages)]
+        see = "\n\n".join(p for p in (s.get("see") or "").split("\n\n") if not p.startswith("**Try it yourself"))
+        out.append({"form": "run", "title": s["title"] if short else "", "text": pages[0] if short else "", "cmd": s["run"], "parts": s.get("parts") or [], "see": see, "fails": bool(s.get("fails"))})
+        asks = _about_step(cid, l, s, earlier)
+        out += asks[:1]
+        later += asks[1:2]
+        more += asks[2:]
+        earlier += [(str(p), str(m)) for p, m in s.get("parts") or []]
+    asked = sum(c["form"] not in ("say", "run") for c in out) + len(later)
+    extra = more[: max(0, 4 - asked)]
+    if asked + len(extra) < 2:                                            # only getting ready in this one: ask about what came before, or about a word
+        now = [x["id"] for x in out + later + extra if x.get("id")]
+        mine = [i for i, it in ITEMS[cid].items() if it["lesson"] == l["id"] and i not in now]
+        was = [i for i in mine if ITEMS[cid][i]["kind"] == "piece" and ITEMS[cid][i]["piece"] in {p for p, _ in earlier}]
+        extra += [exercise(cid, i) for i in _pick(None, [was, [i for i in mine if ITEMS[cid][i]["kind"] == "card"]], 2)[0] if i]
+    return out + later + extra
+
+
+def stop(cid, sid):
+    st = PATH[cid]["stops"][sid]
+    u = next(u for u in PATH[cid]["units"] if u["id"] == st["module"])
+    return {"stop": sid, "title": st["title"], "lesson": st["lesson"], "lesson_title": A.LESSON[(cid, st["lesson"])][1]["title"] if st["lesson"] else u["title"], "cards": _stop_cards(cid, sid)}
+
+
+def act_stop(b):
+    """A stop is finished. right, of: how many were right at the first try."""
+    cid, sid, of = b["course"], b["stop"], max(0, int(b.get("of") or 0))
+    PATH[cid]["stops"][sid]
+    best = min(1, max(0, int(b.get("right") or 0)) / of) if of else 1
+    with A.Store() as d:
+        d.execute("insert into quickstop values(?,?,?,1,?) on conflict(course, stop) do update set at=excluded.at, times=times+1, best=max(best, excluded.best)", (cid, sid, int(time.time()), best))
+        parts, here = _reached(d, cid)
+        nxt = _next_stop(d, cid, here)
+    A._log("quick", f"{cid}/stop/{sid}", STOP_XP)
+    return {"next": nxt}
+
+
+def _next_stop(d, cid, here):
+    """On from the stop you finished last. Before the first one: the lesson you're on in the course."""
+    p = PATH[cid]
+    done = {r["stop"]: r["at"] for r in d.execute("select stop, at from quickstop where course=?", (cid,)) if r["stop"] in p["stops"]}
+    order = [s for u in p["units"] for s in [x for l in u["lessons"] if not l["optional"] for x in l["stops"]] + [u["mix"]]]
+    last = max((s for s in done if s in order), key=lambda s: (done[s], order.index(s)), default=None)
+    at = order.index(last) if last else next((i for i, s in enumerate(order) if here and p["stops"][s]["lesson"] == here), 0)
+    left = [s for s in order[at:] + order[:at] if s not in done]
+    if not left:
+        return None
+    st = p["stops"][left[0]]
+    return {"id": left[0], "title": st["title"], "lesson": st["lesson"], "module": st["module"], "lesson_title": A.LESSON[(cid, st["lesson"])][1]["title"] if st["lesson"] else ""}
+
+
+def path(d, cid, here):
+    done = {r["stop"] for r in d.execute("select stop from quickstop where course=?", (cid,))}
+    see = lambda ids: [{"id": i, "title": PATH[cid]["stops"][i]["title"], "done": i in done} for i in ids]
+    return {"next": _next_stop(d, cid, here), "units": [{"id": u["id"], "title": u["title"], "mix": see([u["mix"]])[0],
+            "lessons": [l | {"stops": see(l["stops"])} for l in u["lessons"]]} for u in PATH[cid]["units"]]}
 
 
 def _hard(r):
@@ -123,11 +448,11 @@ def _reached(d, cid):
 
 
 def _ok_new(it, parts, here):
-    """Is it time for this one? Ideas, words and pieces from the lesson you're on; questions once you've read it."""
+    """Is it time for this one? Words and pieces from the lesson you're on; questions once you've read it."""
     l = it["lesson"]
-    if it["kind"] in ("idea", "card"):
+    if it["kind"] == "card":
         return l in parts or l == here
-    if it["kind"] == "piece":
+    if it["kind"] in ("piece", "build"):
         return "start" in parts.get(l, ())
     if it["kind"] == "quiz":
         return bool({"read", "prove"} & parts.get(l, set()))
@@ -151,6 +476,7 @@ def _mix(ids, n, kinds_of):
 
 
 def session(cid, mode, module=None):
+    """A round of practice: what's due first, then new things from what you've reached."""
     kinds, n = MODES[mode]
     items, now = ITEMS[cid], int(time.time())
     if module and (cid, module) not in A.MODULE:
@@ -158,11 +484,7 @@ def session(cid, mode, module=None):
     with A.Store() as d:
         rows = _rows(d, cid)
         parts, here = _reached(d, cid)
-        done_daily = _daily_done(d, cid)
     pool = [i for i, it in items.items() if it["kind"] in kinds and (not module or it["module"] == module)]
-    if mode == "daily":
-        iid = daily(cid, parts, here)
-        return {"items": [] if done_daily or not iid else [_public(cid, iid, rows.get(iid), not _ok_new(items[iid], parts, here))], "mode": mode}
     due = sorted((i for i in pool if i in rows and rows[i]["due"] <= now), key=lambda i: (not _hard(rows[i]), rows[i]["box"], rows[i]["due"]))
     # A topic you picked yourself is open completely. Otherwise only what you've reached.
     new = [i for i in pool if i not in rows and (module or _ok_new(items[i], parts, here))]
@@ -171,27 +493,16 @@ def session(cid, mode, module=None):
     else:
         first = _mix(due, n - min(len(new), n // 2), items)
         out = first + _mix(new, n - len(first), items)
-        if len(out) < n and mode in ("commands", "scenarios", "quiz") and not module:
+        if len(out) < n and mode != "cards" and not module:
             # Near the start there's little to ask yet, so look a bit ahead, in the order of the course.
             out += [i for i in pool if i not in rows and i not in out][: n - len(out)]
         if len(out) < min(n, 4):
             rest = sorted((i for i in pool if i in rows and i not in out), key=lambda i: rows[i]["due"])
             out += rest[: n - len(out)]
-    if mode == "five":                                     # a new idea opens the session, before questions about it
-        out.sort(key=lambda i: items[i]["kind"] != "idea")
-    ahead = lambda i: i not in rows and not module and not _ok_new(items[i], parts, here)
-    return {"items": [_public(cid, i, rows.get(i), ahead(i)) for i in out], "mode": mode}
-
-
-def daily(cid, parts, here):
-    """One question per day, the same one all day."""
-    pool = [i for i, it in ITEMS[cid].items() if it["kind"] in MODES["daily"][0]]
-    open_ = [i for i in pool if _ok_new(ITEMS[cid][i], parts, here)] or [i for i in pool if ITEMS[cid][i]["module"] == ITEMS[cid][pool[0]]["module"]]
-    return min(open_, key=lambda i: _h(date.today().isoformat() + i)) if open_ else None
-
-
-def _daily_done(d, cid):
-    return bool(d.execute("select 1 from quicklog where course=? and mode='daily' and at>=?", (cid, _today())).fetchone())
+    words, cards = [i for i in out if items[i]["kind"] == "card"], []
+    if len(words) >= 5:                                    # many words: four of them at once, as pairs
+        cards, out = [_match(cid, words[:4])], [i for i in out if i not in words[:4]]
+    return {"cards": cards + [exercise(cid, i, rows.get(i)) for i in out], "mode": mode}
 
 
 def _store(d, cid, iid, ok, now):
@@ -226,22 +537,19 @@ A.MISSED = missed
 
 
 def act_answer(b):
+    """known: the page has checked it. Only a typed answer is checked here, because there are many good ones."""
     cid, iid, mode = b["course"], b["item"], b.get("mode", "")
     it, now = ITEMS[cid][iid], int(time.time())
-    if mode not in MODES:
+    if mode not in MODES and mode != "stop":
         raise ValueError(mode)
-    if it["kind"] in ("card", "idea"):
-        ok, out = bool(b["known"]), {}
-    else:
-        ok = A._mark(it, b.get("answer"))
-        out = {"answer": it.get("answer"), "show": it.get("show"), "why": it["why"], "steps": it.get("steps")}
+    ok = A._mark(it, b.get("answer")) if "accept" in it else bool(b["known"])
     with A.Store() as d:
         box, due = _store(d, cid, iid, ok, now)
         d.execute("insert into quicklog values(?,?,?,?,?)", (now, cid, iid, int(ok), mode))
         n = d.execute("select count(*) from quicklog where at>=?", (_today(),)).fetchone()[0]
     if n == STREAK_AT:
         A._log("quick", f"{cid}/{date.today().isoformat()}", XP_DAY)
-    return out | {"ok": ok, "box": box, "due": due, "today": n, "streak_now": n == STREAK_AT}
+    return {"ok": ok, "box": box, "due": due, "today": n} | ({"show": it["show"], "why": it["why"]} if "accept" in it else {})
 
 
 def listen(cid, module=None):
@@ -322,7 +630,7 @@ def overview(cid):
         parts, here = _reached(d, cid)
         n, ok = d.execute("select count(*), coalesce(sum(ok), 0) from quicklog where course=? and at>=?", (cid, day)).fetchone()
         week = d.execute("select date(at, 'unixepoch', 'localtime') d, count(*) n, sum(ok) ok from quicklog where course=? and at>=? group by d", (cid, day - 6 * 86400)).fetchall()
-        came, done = coming(d, cid), _daily_done(d, cid)
+        came, way = coming(d, cid), path(d, cid, here)
     due = [i for i, r in rows.items() if r["due"] <= now]
     new = [i for i, it in items.items() if i not in rows and _ok_new(it, parts, here)]
     mem = {}
@@ -334,27 +642,29 @@ def overview(cid):
         if _hard(r):
             hard.setdefault(items[i]["lesson"], []).append(i)
     hard = [{"lesson": l, "title": items[ids[0]]["from"], "module": items[ids[0]]["module"], "n": len(ids)} for l, ids in sorted(hard.items(), key=lambda x: -len(x[1]))[:3]]
-    # The one thing to suggest: what's fading first, then something new, then a scenario to think about.
+    # The one thing to suggest: what's fading first, then the next stop, then a scenario to think about.
     if len(due) >= 5:
         pick = {"mode": "review", "title": "Bring back what's fading", "about": f"{len(due)} things are due again."}
-    elif new:
-        pick = {"mode": "five", "title": A.LESSON[(cid, here)][1]["title"] if here else "Five minutes, mixed", "about": "One idea, a few words and some questions from where you are."}
+    elif way["next"]:
+        pick = {"mode": "next", "title": way["next"]["title"], "about": "The next stop on your path."}
     else:
-        pick = {"mode": "scenarios", "title": "What would you do?", "about": "Three short situations from real work."}
+        pick = {"mode": "scenarios", "title": "What would you do?", "about": "Short situations from real work."}
     later = sorted(r["due"] for r in rows.values() if r["due"] > now)
-    return {"due": len(due), "new": len(new), "today": n, "today_ok": ok, "daily_done": done, "week": [dict(r) for r in week], "memory": mem, "hard": hard,
+    return {"due": len(due), "new": len(new), "today": n, "today_ok": ok, "path": way, "week": [dict(r) for r in week], "memory": mem, "hard": hard,
             "suggest": pick, "next_due": later[0] if later else None, "coming": came, "streak_at": STREAK_AT}
 
 
 def get(path, q):
-    """GET /api/quick/<course>[/session?mode=&module= | /listen?module= | /videos?module=]"""
+    """GET /api/quick/<course>[/session?mode=&module= | /stop?id= | /listen?module= | /videos?module=]"""
     p = [x for x in path.split("/") if x]
     cid, module = p[0], (q.get("module") or [""])[0] or None
     ITEMS[cid]
     if len(p) == 1:
         return overview(cid)
     if p[1] == "session":
-        return session(cid, (q.get("mode") or ["five"])[0], module)
+        return session(cid, (q.get("mode") or ["review"])[0], module)
+    if p[1] == "stop":
+        return stop(cid, (q.get("id") or [""])[0])
     if p[1] == "listen":
         return listen(cid, module)
     if p[1] == "videos":
@@ -362,4 +672,4 @@ def get(path, q):
     raise KeyError(path)
 
 
-ACTIONS = {"quick-answer": act_answer}
+ACTIONS = {"quick-answer": act_answer, "quick-stop": act_stop}
