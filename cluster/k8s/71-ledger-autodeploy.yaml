@@ -1,0 +1,152 @@
+# Puts new versions of Campaign Ledger live by itself.
+#
+# GitHub (campaign-ledger repo, .github/workflows/pipeline.yml) publishes the image only after every test
+# passes. Every 10 minutes this job compares that image with the one running here. If there's a newer one it:
+#   1. waits if anyone has played or edited in the last hour (it looks again 10 minutes later)
+#   2. saves a copy of the campaign in /data/backups (before-update-...; the newest 10 are kept)
+#   3. restarts the app on the new version (about 30 seconds) and checks that it comes up
+#
+# Update right now, even if someone was just playing:  kubectl -n ledger rollout restart deployment ledger
+# Pause it (big game coming up):    kubectl -n ledger patch cronjob ledger-autodeploy -p '{"spec":{"suspend":true}}'
+# Turn it back on:                  kubectl -n ledger patch cronjob ledger-autodeploy -p '{"spec":{"suspend":false}}'
+# What it did last:                 kubectl -n ledger logs -l app=ledger-autodeploy --tail=20
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: ledger-autodeploy, namespace: ledger}
+---
+# Only what it needs: look at this namespace's pods, and restart this one app.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: ledger-autodeploy, namespace: ledger}
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [list]
+  - apiGroups: [apps]
+    resources: [deployments]
+    resourceNames: [ledger]
+    verbs: [patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: ledger-autodeploy, namespace: ledger}
+subjects: [{kind: ServiceAccount, name: ledger-autodeploy, namespace: ledger}]
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: ledger-autodeploy}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: ledger-autodeploy, namespace: ledger}
+data:
+  autodeploy.py: |
+    import glob, json, os, sqlite3, ssl, sys, time, urllib.request
+    from datetime import datetime, timedelta, timezone
+
+    IMAGE = "g39832/campaign-ledger"
+    QUIET_MINUTES = 60
+    DB = "/data/dnd_tracker.sqlite3"
+    SA = "/var/run/secrets/kubernetes.io/serviceaccount/"
+
+    def published():
+        """The digest of the newest image that passed every test."""
+        with urllib.request.urlopen(f"https://ghcr.io/token?scope=repository:{IMAGE}:pull", timeout=20) as r:
+            token = json.load(r)["token"]
+        req = urllib.request.Request(f"https://ghcr.io/v2/{IMAGE}/manifests/latest", method="HEAD", headers={
+            "Authorization": "Bearer " + token,
+            "Accept": "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return r.headers["Docker-Content-Digest"]
+
+    def kube(method, path, body=None):
+        req = urllib.request.Request("https://kubernetes.default.svc" + path, method=method,
+            data=json.dumps(body).encode() if body else None,
+            headers={"Authorization": "Bearer " + open(SA + "token").read(), "Content-Type": "application/strategic-merge-patch+json"})
+        with urllib.request.urlopen(req, timeout=20, context=ssl.create_default_context(cafile=SA + "ca.crt")) as r:
+            return json.load(r)
+
+    def running():
+        """[(digest, ready)] of the app's pods."""
+        out = []
+        for p in kube("GET", "/api/v1/namespaces/ledger/pods?labelSelector=app%3Dledger")["items"]:
+            if p["metadata"].get("deletionTimestamp"):
+                continue
+            for c in p["status"].get("containerStatuses", []):
+                out.append((c["imageID"].split("@")[-1], c["ready"]))
+        return out
+
+    new = published()
+    now = running()
+    if not new or not now:
+        sys.exit(f"Can't compare: published {new}, running {now}")
+    if all(d == new for d, _ in now):
+        print("Up to date:", new[:19])
+        sys.exit()
+
+    db = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
+    since = (datetime.now(timezone.utc) - timedelta(minutes=QUIET_MINUTES)).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+    for what, sql in {"a player was here": "SELECT MAX(last_seen) FROM players WHERE revoked = 0",
+                      "a fight changed": "SELECT MAX(updated_at) FROM encounters",
+                      "a map changed": "SELECT MAX(updated_at) FROM maps",
+                      "a character changed": "SELECT MAX(updated_at) FROM characters"}.items():
+        last = db.execute(sql).fetchone()[0]
+        if last and last > since:
+            print(f"New version {new[:19]} is ready, but {what} at {last}. Waiting for a quiet hour.")
+            sys.exit()
+
+    copy = "/data/backups/before-update-" + time.strftime("%Y%m%d-%H%M%S") + ".sqlite3"
+    dst = sqlite3.connect(copy)
+    db.backup(dst)
+    ok = dst.execute("PRAGMA integrity_check").fetchone()[0]
+    dst.close(); db.close()
+    if ok != "ok":
+        sys.exit(f"The safety copy isn't right ({ok}), so nothing was changed")
+    for old in sorted(glob.glob("/data/backups/before-update-*.sqlite3"))[:-10]:
+        os.remove(old)
+    print("Saved", copy)
+
+    kube("PATCH", "/apis/apps/v1/namespaces/ledger/deployments/ledger", {"spec": {"template": {"metadata": {
+        "annotations": {"kubectl.kubernetes.io/restartedAt": datetime.now(timezone.utc).isoformat()}}}}})
+    for _ in range(60):
+        time.sleep(5)
+        now = running()
+        if now and all(d == new and ready for d, ready in now):
+            print("Live:", new[:19])
+            sys.exit()
+    sys.exit(f"The new version {new[:19]} didn't come up within 5 minutes: {now}")
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: ledger-autodeploy, namespace: ledger}
+spec:
+  schedule: "*/10 * * * *"
+  timeZone: America/Chicago
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 480
+      template:
+        metadata:
+          labels: {app: ledger-autodeploy}
+        spec:
+          restartPolicy: Never
+          serviceAccountName: ledger-autodeploy
+          securityContext: {runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001}
+          containers:
+            - name: autodeploy
+              image: ghcr.io/g39832/campaign-ledger:latest   # only used for its Python
+              imagePullPolicy: IfNotPresent
+              command: [python, -u, /scripts/autodeploy.py]
+              volumeMounts:
+                - {name: data, mountPath: /data}
+                - {name: scripts, mountPath: /scripts}
+              resources:
+                requests: {cpu: 10m, memory: 32Mi}
+                limits: {memory: 128Mi}
+          volumes:
+            - name: data
+              persistentVolumeClaim: {claimName: ledger-data}
+            - name: scripts
+              configMap: {name: ledger-autodeploy}
