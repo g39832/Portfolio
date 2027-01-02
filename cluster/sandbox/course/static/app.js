@@ -357,7 +357,7 @@
         <span class="ahop">${[[all[idx - 1], "Previous"], [nextL, "Next"]].map(([y, w]) => y ? `<a href="#/l/${y.key}" title="${esc(y.l.title)}">${w}</a>` : `<span class="muted">${w}</span>`).join("")}</span></nav>
       <p class="fine amodname"><a href="#/t/${m.id}">${esc(m.title)}</a></p>
       ${window.Career.brief(key, l.title, l.minutes || 10, `${l.walk.at(-1).groups} small steps${hasQuiz ? ` and ${l.quiz.length} questions` : ""}`)}
-      <div class="row"><button type="button" class="btn ghost small open-term">Show terminal</button></div>
+      <div class="row"><button type="button" class="btn ghost small open-term">Show terminal</button><a class="btn ghost small" href="#/quick/@t-${m.id}/l/${l.id}">Quick version</a></div>
       <div class="steps"><span class="${read ? "on" : ""}">${read ? "✓" : "1"} Steps</span>${hasQuiz ? `<span class="${quizPassed ? "on" : ""}">${quizPassed ? "✓" : "2"} Quiz</span>` : ""}<span class="${tasksDone === l.tasks.length ? "on" : ""}">${tasksDone === l.tasks.length ? "✓ " : ""}${hasQuiz ? "Extra" : "Tasks"} ${tasksDone}/${l.tasks.length}</span></div>
 
       <section class="card idea" aria-label="The idea">

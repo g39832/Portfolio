@@ -70,7 +70,7 @@
     const row = (k, href, title, small, xp) => `<li><a href="${href}"><span class="kq">${mark(g.done[k])}<span><b>${e(title)}</b><small class="muted">${small}</small></span></span><span class="${g.done[k] ? "ayes" : "muted"}">${g.done[k] ? "Done" : `+${xp} XP`}</span></a></li>`;
     const isNew = !(S().progress.drills || {})[d.id];
     return `<h2>Today's quick missions <small class="muted">${n} of 3</small></h2><ul class="alessons ktoday">
-      ${row("recall", `#/quick/${q.suggest.mode}`, q.suggest.mode === "review" ? "Bring back what's fading" : "Remember and repeat", `${g.recall_of} quick study answers · about 5 min${g.recall && !g.done.recall ? ` · ${g.recall} done` : ""}`, g.xp.recall)}
+      ${row("recall", `#/quick/@${q.book}/${q.suggest.mode}`, q.suggest.mode === "review" ? "Bring back what's fading" : "Remember and repeat", `${g.recall_of} quick study answers · about 5 min${g.recall && !g.done.recall ? ` · ${g.recall} done` : ""}`, g.xp.recall)}
       ${row("drill", `#/drill/${d.id}`, d.title, `${e(skill(d.skill).name)} · about ${d.minutes} min`, g.xp.drill + (isNew ? C().drill_xp : 0))}
       ${row("hands", handsHref, "Get your hands on the server", "one new lab task · needs a terminal", g.xp.hands)}</ul>
       <p class="muted fine">${n === 3 ? "All three done. There are new ones tomorrow." : `All three together give ${g.all_xp} XP extra. They're optional, and a day off costs nothing.`}</p>`; };

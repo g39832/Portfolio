@@ -1,5 +1,6 @@
 /* Quick study: a path of short stops, and a full-screen player with things to tap. Data: course/quick.py (/api/quick...).
-   Pages: #/quick  #/quick/practice[/<module>]  #/quick/next  #/quick/s/<stop>  #/quick/<round>[/<module>].  academy.js routes here
+   There's a path for every topic. #/quick opens the one you used last; #/quick/@<path>/... is a certain one:
+   .../practice[/<module>]  .../next  .../s/<stop>  .../l/<lesson> (the path, with that lesson open)  .../<round>[/<module>].  academy.js routes here
    (Listen and Short videos are still in academy.js). */
 (() => {
   "use strict";
@@ -13,18 +14,31 @@
   const goto = (h) => { location.hash = h; };
   const ROUNDS = { review: "Review", cards: "Words", quiz: "Questions", commands: "Commands", scenarios: "What would you do?" };
 
-  const tabs = (now) => `<nav class="qtabs" aria-label="Quick study"><a href="#/quick" ${now === "path" ? 'aria-current="page"' : ""}>${svg('<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/>')}Path</a><a href="#/quick/practice" ${now === "practice" ? 'aria-current="page"' : ""}>${WEIGHT}Practice</a></nav>`;
+  let book = "linux1";                             // the path that's open
+  const at = (rest) => `#/quick/@${book}${rest ? "/" + rest : ""}`;
+  /* The full lesson a quick one was made from. */
+  const full = (c, l, read) => c.startsWith("t-") ? `#/l/${c.slice(2)}/${l}` : `#/a/${c.replace(/-basics$/, "")}/${l}${read ? "/read" : ""}`;
+  const tabs = (now) => `<nav class="qtabs" aria-label="Quick study"><a href="${at()}" ${now === "path" ? 'aria-current="page"' : ""}>${svg('<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/>')}Path</a><a href="${at("practice")}" ${now === "practice" ? 'aria-current="page"' : ""}>${WEIGHT}Practice</a></nav>`;
   const shell = (html, now) => { D.setNav("quick"); D.lessonPage(false); document.body.classList.add("qhome"); D.view.innerHTML = `<div class="qwrap">${html}</div>${tabs(now)}`; };
   const head = (q) => { const s = D.state().stats; return `<div class="qstat"><span><b>${s.streak}</b> day${s.streak === 1 ? "" : "s"} in a row</span><span><b>${q.today}</b> answered today</span><span><b>${s.xp}</b> XP</span></div>`; };
 
   // ---------- the path ----------
   const SWAY = [0, 1, 1.6, 1, 0, -1, -1.6, -1];
   const ring = (f) => `<svg class="qring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle class="on" cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="${Math.round(f * 100)} 100"/></svg>`;
-  const home = async (c) => {
+  const ABOUT = { course: "Your plan", basics: "What you know already", topic: "All topics" };
+  const pick = (q) => `<button type="button" class="qbook" data-books aria-haspopup="dialog"><span><small>Topic</small><b>${e(q.title)}</b></span><span class="qgo">Change</span></button>`;
+  const books = (q, tail) => $("[data-books]").addEventListener("click", () => {
+    const d = document.createElement("dialog"); d.className = "qsheet"; d.setAttribute("aria-labelledby", "qbooks-t");
+    d.innerHTML = `<h2 id="qbooks-t">Pick a topic</h2><p>Every lesson has a quick version. Your place in the full lessons stays where it is.</p>${Object.keys(ABOUT).map((k) => { const xs = q.books.filter((b) => b.kind === k);
+      return xs.length ? `<h3>${ABOUT[k]}</h3><ul class="qbooks">${xs.map((b) => `<li><a href="#/quick/@${b.id}${tail}" ${b.id === book ? 'aria-current="true"' : ""}><span><b>${e(b.title)}</b><small>${plural(b.lessons, "lesson")}${b.done ? ` · ${b.done} of ${b.of} stops done` : ""}${b.due ? ` · ${b.due} to bring back` : ""}</small></span>${b.done && b.done === b.of ? TICK : ""}</a></li>`).join("")}</ul>` : ""; }).join("")}`;
+    d.addEventListener("click", (ev) => { if (ev.target === d || ev.target.closest("a")) d.close(); }); d.addEventListener("close", () => d.remove());
+    document.body.append(d); d.showModal(); const on = $("[aria-current]", d); if (on) on.focus(); d.scrollTop = 0;
+  });
+  const home = async (c, open) => {
     const q = await D.api(`quick/${c}`), p = q.path, nx = p.next; let n = 0;
     const node = (id, title, sign, done, of, now, more) => `<li style="--x:${SWAY[n++ % SWAY.length]}"><button type="button" class="qnode ${done === of ? "done" : done ? "some" : ""} ${now ? "now" : ""}" data-node="${id}" ${now ? 'aria-current="step"' : ""} aria-label="${e(title)}, ${done} of ${of} stops done">${ring(done / of)}<span class="qdot" style="--n:${Math.max(2, sign.length)}">${done === of ? TICK : sign === "mix" ? WEIGHT : e(sign)}</span></button><span class="qname">${now ? "<em>You're here</em>" : ""}${e(title)}${more ? `<small>${more}</small>` : ""}</span></li>`;
-    shell(`${head(q)}
-      ${q.due >= 5 ? `<a class="qdue" href="#/quick/review"><span><b>${plural(q.due, "thing")} to bring back</b><small>A short round before you forget them.</small></span><span class="qgo">Review</span></a>` : ""}
+    shell(`${head(q)}${pick(q)}
+      ${q.due >= 5 ? `<a class="qdue" href="${at("review")}"><span><b>${plural(q.due, "thing")} to bring back</b><small>A short round before you forget them.</small></span><span class="qgo">Review</span></a>` : ""}
       ${p.units.map((u, i) => { const all = u.lessons.flatMap((l) => l.stops).concat(u.mix), done = all.filter((s) => s.done).length;
         return `<section class="qunit"><header><small>Unit ${i + 1} · ${done} of ${all.length} stops</small><h2>${e(u.title)}</h2></header><ol class="qpath">${u.lessons.map((l) => node(l.id, l.title, l.sign, l.stops.filter((s) => s.done).length, l.stops.length, nx && nx.lesson === l.id, l.optional ? "extra" : "")).join("")}${node(u.mix.id, "Everything mixed", "mix", +u.mix.done, 1, nx && nx.id === u.mix.id)}</ol></section>`; }).join("")}
       ${nx ? "" : '<p class="qend">You\'ve been everywhere on this path. Practice keeps it fresh.</p>'}`, "path");
@@ -32,13 +46,15 @@
       const u = p.units.find((x) => x.mix.id === id), l = p.units.flatMap((x) => x.lessons).find((x) => x.id === id), stops = u ? [u.mix] : l.stops;
       const go = (nx && stops.find((s) => s.id === nx.id)) || stops.find((s) => !s.done) || stops[0], fresh = !go.done;
       const d = document.createElement("dialog"); d.className = "qsheet"; d.setAttribute("aria-labelledby", "qsheet-t");
-      d.innerHTML = `<h2 id="qsheet-t">${e(u ? `Mix: ${u.title}` : l.title)}</h2>${u ? "<p>Commands, questions and situations from the whole unit. Different each time.</p>" : `<ol>${stops.map((s) => `<li><a href="#/quick/s/${s.id}" class="${s.done ? "done" : s === go ? "now" : ""}"><i>${s.done ? TICK : ""}</i>${e(s.title)}</a></li>`).join("")}</ol>`}
-        <a class="qmain" href="#/quick/s/${go.id}">${fresh ? (stops.some((s) => s.done) ? "Carry on" : "Start") : "Do it again"}</a>${u ? "" : `<a class="qalt" href="#/a/${c}/${id}">Open the full lesson with the terminal</a>`}`;
+      d.innerHTML = `<h2 id="qsheet-t">${e(u ? `Mix: ${u.title}` : l.title)}</h2>${u ? "<p>Commands, questions and situations from the whole unit. Different each time.</p>" : `<ol>${stops.map((s) => `<li><a href="${at("s/" + s.id)}" class="${s.done ? "done" : s === go ? "now" : ""}"><i>${s.done ? TICK : ""}</i>${e(s.title)}</a></li>`).join("")}</ol>`}
+        <a class="qmain" href="${at("s/" + go.id)}">${fresh ? (stops.some((s) => s.done) ? "Carry on" : "Start") : "Do it again"}</a>${u ? "" : `<a class="qalt" href="${full(c, id)}">Open the full lesson with the terminal</a>`}`;
       d.addEventListener("click", (ev) => { if (ev.target === d || ev.target.closest("a")) d.close(); }); d.addEventListener("close", () => d.remove());
       document.body.append(d); d.showModal();
     };
     $$("[data-node]").forEach((b) => b.addEventListener("click", () => sheet(b.dataset.node)));
-    const now = $(".qnode.now"); if (now) requestAnimationFrame(() => requestAnimationFrame(() => now.scrollIntoView({ block: "center" })));
+    books(q, "");
+    const mine = open && $(`[data-node="${CSS.escape(open)}"]`), now = mine || $(".qnode.now"); if (mine) sheet(open);
+    if (now) requestAnimationFrame(() => requestAnimationFrame(() => now.scrollIntoView({ block: "center" })));
   };
 
   // ---------- practice ----------
@@ -46,22 +62,24 @@
     const q = await D.api(`quick/${c}`), m = q.path.units, tail = mod ? "/" + mod : "";
     const mem = (u) => { const x = q.memory[u.id]; return `<li><div><b>${e(u.title)}</b><small>${x.known} of ${x.of} in long-term memory</small></div><div class="qmem"><i style="width:${100 * x.seen / x.of}%"></i><u style="width:${100 * x.known / x.of}%"></u></div></li>`; };
     const row = (href, a, b) => `<li><a href="${href}"><b>${a}</b><small>${b}</small></a></li>`;
-    shell(`${head(q)}<h1 class="qtitle">Practice</h1>
-      ${q.due ? `<a class="qdue" href="#/quick/review"><span><b>${plural(q.due, "thing")} to bring back</b><small>What you missed, and what's fading.</small></span><span class="qgo">Review</span></a>` : `<p class="qnone">Nothing is due right now. Things come back when you're about to forget them.</p>`}
-      <h2>Pick a round</h2><label class="qsel">From <select><option value="">what I've reached</option>${m.map((u) => `<option value="${u.id}" ${u.id === mod ? "selected" : ""}>${e(u.title)}</option>`).join("")}</select></label>
-      <ul class="qlist">${row("#/quick/commands" + tail, "Commands", "Build them, read them, type them")}${row("#/quick/cards" + tail, "Words", "What they mean")}${row("#/quick/quiz" + tail, "Questions", "From the lessons")}${row("#/quick/scenarios" + tail, "What would you do?", "Situations from real work")}</ul>
-      ${q.hard.length ? `<h2>Still hard for you</h2><ul class="qlist">${q.hard.map((h) => row(`#/a/${c}/${h.lesson}/read`, e(h.title), `${plural(h.n, "thing")} missed more than once. Read it again?`)).join("")}</ul>` : ""}
-      <h2>Without answering</h2><ul class="qlist">${row("#/quick/listen" + tail, "Listen", "The ideas, read aloud")}${row("#/quick/videos" + tail, "Short videos", "Under 11 minutes")}${row("#/feed", "Feed", "Cards to scroll, all of DevOps")}</ul>
+    shell(`${head(q)}${pick(q)}<h1 class="qtitle">Practice</h1>
+      ${q.due ? `<a class="qdue" href="${at("review")}"><span><b>${plural(q.due, "thing")} to bring back</b><small>What you missed, and what's fading.</small></span><span class="qgo">Review</span></a>` : `<p class="qnone">Nothing is due right now. Things come back when you're about to forget them.</p>`}
+      <h2>Pick a round</h2><label class="qsel" ${m.length < 2 ? "hidden" : ""}>From <select><option value="">what I've reached</option>${m.map((u) => `<option value="${u.id}" ${u.id === mod ? "selected" : ""}>${e(u.title)}</option>`).join("")}</select></label>
+      <ul class="qlist">${[["commands", "Commands", "Build them, read them"], ["cards", "Words", "What they mean"], ["quiz", "Questions", "From the lessons"], ["scenarios", "What would you do?", "Situations from real work"]].filter(([k]) => q.kinds[k]).map(([k, a, b]) => row(at(k + tail), a, b)).join("")}</ul>
+      ${q.hard.length ? `<h2>Still hard for you</h2><ul class="qlist">${q.hard.map((h) => row(full(c, h.lesson, true), e(h.title), `${plural(h.n, "thing")} missed more than once. Read it again?`)).join("")}</ul>` : ""}
+      <h2>Without answering</h2><ul class="qlist">${row(at("listen" + tail), "Listen", "The ideas, read aloud")}${c.startsWith("t-") ? "" : row(at("videos" + tail), "Short videos", "Under 11 minutes")}${row("#/feed", "Feed", "Cards to scroll, all of DevOps")}</ul>
       <h2>Other topics</h2><ul class="qlist">${row("#/reps", "Easy reps", "One tap each, while music's on")}${row("#/review", "Quiz review", "Missed in the topic lessons")}</ul>
       <h2>What's staying with you</h2><ul class="qmems">${m.map(mem).join("")}</ul>`, "practice");
-    $(".qsel select").addEventListener("change", (ev) => { history.replaceState(null, "", "#/quick/practice" + (ev.target.value ? "/" + ev.target.value : "")); const y = scrollY; practice(c, course, ev.target.value || null).then(() => scrollTo(0, y)); });
+    books(q, "/practice");
+    $(".qsel select").addEventListener("change", (ev) => { history.replaceState(null, "", at("practice") + (ev.target.value ? "/" + ev.target.value : "")); const y = scrollY; practice(c, course, ev.target.value || null).then(() => scrollTo(0, y)); });
   };
 
   // ---------- the player ----------
-  const find = (toks) => { // find takes its tests in any order, and options next to each other can be swapped
+  const find = (toks, pairs = []) => { // find takes its tests in any order, and options next to each other can be swapped
     const out = []; let run = [], inFind = false;
     const flush = () => { out.push(...run.sort().flat()); run = []; };
     toks.forEach((x) => { if (x === "find") inFind = true; if (/^(\||;|&&|\|\|)$/.test(x)) { flush(); inFind = false; }
+      const last = run[run.length - 1]; if (last && last.length === 1 && pairs.some(([a, b]) => a === last[0] && b === x)) { last.push(x); return; }
       if (x[0] === "-" && x.length > 1 && !/^-(delete|exec|print0?|printf)$/.test(x)) run.push([x]); else if (inFind && run.length && x[0] !== "-" && run[run.length - 1].length === 1) run[run.length - 1].push(x); else { flush(); out.push(x); } });
     flush(); return out.join(" ");
   };
@@ -98,7 +116,7 @@
       progress(); key = null; if (navigator.vibrate) navigator.vibrate(ok ? 12 : [30, 50, 30]);
       const why = (more && more.why) || k.why;
       main("Continue", next); foot.classList.add(ok ? "ok" : "bad");
-      foot.insertAdjacentHTML("afterbegin", `<div class="qsay" role="status"><b>${ok ? TICK + "Right" : CROSS + "Not quite"}</b>${more && more.show && !ok ? `<p>A good answer:</p><pre>${e(more.show)}</pre>` : ""}${why ? `<p>${t(why)}</p>` : ""}${k.steps ? `<details><summary>How it goes on from there</summary><ol>${k.steps.map((s) => `<li>${t(s)}</li>`).join("")}</ol></details>` : ""}${!ok && k.lesson ? `<a href="#/a/${c}/${k.lesson}/read">Read about it</a>` : ""}</div>`);
+      foot.insertAdjacentHTML("afterbegin", `<div class="qsay" role="status"><b>${ok ? TICK + "Right" : CROSS + "Not quite"}</b>${more && more.show && !ok ? `<p>A good answer:</p><pre>${e(more.show)}</pre>` : ""}${why ? `<p>${t(why)}</p>` : ""}${k.steps ? `<details><summary>How it goes on from there</summary><ol>${k.steps.map((s) => `<li>${t(s)}</li>`).join("")}</ol></details>` : ""}${!ok && k.lesson ? `<a href="${full(c, k.lesson, true)}">Read about it</a>` : ""}</div>`);
       $("[data-main]", foot).focus({ preventScroll: true });
     };
     const put = (k, label, inner) => { body.innerHTML = `<div class="qin">${label || k.again ? `<p class="qlabel">${k.again ? "Once more" : ""}${k.again && label ? " · " : ""}${label || ""}</p>` : ""}${inner}</div>`; body.scrollTop = 0; foot.className = "qp-foot"; foot.innerHTML = ""; key = null; };
@@ -137,7 +155,7 @@
         const tiles = mix(k.tiles), mine = [];
         put(k, "Build the command", `<h1>${e(k.title)}</h1>${k.goal.length > 1 ? `<ol class="qgoal">${k.goal.map((g) => `<li>${t(g)}</li>`).join("")}</ol>` : `<p class="qtext">${t(k.goal[0])}</p>`}<div class="qline" aria-label="Your command" aria-live="polite"></div><div class="qchips">${tiles.map((x, i) => `<button type="button" data-t="${i}">${e(x)}</button>`).join("")}</div>`);
         const line = $(".qline", body), bank = $$(".qchips button", body); let shut = false;
-        const b = main("Check", () => { shut = true; const ok = find(mine.map((i) => tiles[i])) === find(untile(k)); $$("button", line).concat(bank).forEach((x) => { x.disabled = true; }); line.classList.add(ok ? "right" : "wrong"); settle(k, ok, { show: k.cmd }); }, true);
+        const b = main("Check", () => { shut = true; const ok = find(mine.map((i) => tiles[i]), k.pairs) === find(untile(k), k.pairs); $$("button", line).concat(bank).forEach((x) => { x.disabled = true; }); line.classList.add(ok ? "right" : "wrong"); settle(k, ok, { show: k.cmd }); }, true);
         const paint = () => { line.innerHTML = mine.map((i) => `<button type="button" data-u="${i}" aria-label="Take back ${e(tiles[i])}">${e(tiles[i])}</button>`).join(""); bank.forEach((x, i) => { x.disabled = mine.includes(i); }); b.disabled = !mine.length; };
         bank.forEach((x, i) => x.addEventListener("click", () => { if (shut) return; mine.push(i); paint(); })); line.addEventListener("click", (ev) => { const x = ev.target.closest("[data-u]"); if (!x || shut) return; mine.splice(mine.indexOf(+x.dataset.u), 1); paint(); });
         key = (i) => { if (bank[i] && !bank[i].disabled) bank[i].click(); };
@@ -179,9 +197,9 @@
       const s = D.state().stats, xp = s.xp - before, acc = asked ? Math.round(100 * right / asked) : 100, links = [...new Map(missed.filter((m) => m.lesson).map((m) => [m.lesson, m])).values()];
       const num = (b, x) => `<div><b>${b}</b><small>${x}</small></div>`;
       body.innerHTML = `<div class="qin qfin"><span class="qbadge">${TICK}</span><h1>${o.stop ? "Stop done" : "Round done"}</h1><p class="qtext">${e(o.title)}</p><div class="qnums">${num(acc + "%", "first try")}${num(`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`, "time")}${xp > 0 ? num("+" + xp, "XP") : num(asked, "answers")}</div>
-        <p>${missed.length ? `${plural(missed.length, "miss").replace("misss", "misses")}. ${missed.length === 1 ? "It comes" : "They come"} back on another day.` : "No misses."}${s.streak > 1 ? ` ${s.streak} days in a row.` : ""}</p>${lost ? '<p class="qlost">Some answers didn\'t reach the server, so they won\'t come back for review.</p>' : ""}${links.length ? `<p class="qlinks">Read again: ${links.slice(0, 3).map((m) => `<a href="#/a/${c}/${m.lesson}/read">${e(m.from)}</a>`).join(", ")}</p>` : ""}</div>`;
+        <p>${missed.length ? `${plural(missed.length, "miss").replace("misss", "misses")}. ${missed.length === 1 ? "It comes" : "They come"} back on another day.` : "No misses."}${s.streak > 1 ? ` ${s.streak} days in a row.` : ""}</p>${lost ? '<p class="qlost">Some answers didn\'t reach the server, so they won\'t come back for review.</p>' : ""}${links.length ? `<p class="qlinks">Read again: ${links.slice(0, 3).map((m) => `<a href="${full(c, m.lesson, true)}">${e(m.from)}</a>`).join(", ")}</p>` : ""}</div>`;
       const n = r && r.next;
-      const b = main(o.stop ? (n ? "Next stop" : "Back to the path") : "Another round", () => o.stop ? goto(n ? `#/quick/s/${n.id}` : "#/quick") : o.more()); b.focus({ preventScroll: true });
+      const b = main(o.stop ? (n ? "Next stop" : "Back to the path") : "Another round", () => o.stop ? goto(at(n ? "s/" + n.id : "")) : o.more()); b.focus({ preventScroll: true });
       if (n) b.insertAdjacentHTML("afterend", `<p class="qthen">${e(n.title)}</p>`);
       if (!o.stop || n) { foot.insertAdjacentHTML("beforeend", '<button type="button" class="qalt" data-home>Done for now</button>'); $("[data-home]", foot).addEventListener("click", leave); }
     };
@@ -190,22 +208,24 @@
   const close = () => { if (P) { const p = P; P = null; p.off(); } };
   const wait = () => { D.view.innerHTML = '<p class="muted">One moment…</p>'; };
 
-  const stop = async (c, id) => { D.setNav("quick"); D.lessonPage(false); wait(); const s = await D.api(`quick/${c}/stop?id=${encodeURIComponent(id)}`); play(c, { cards: s.cards, stop: id, mode: "stop", title: s.title, back: "#/quick" }); };
+  const stop = async (c, id) => { D.setNav("quick"); D.lessonPage(false); wait(); const s = await D.api(`quick/${c}/stop?id=${encodeURIComponent(id)}`); play(c, { cards: s.cards, stop: id, mode: "stop", title: s.title, back: at() }); };
   const round = async (c, mode, mod) => {
     D.setNav("quick"); D.lessonPage(false); wait();
-    const r = await D.api(`quick/${c}/session?mode=${mode}${mod ? `&module=${encodeURIComponent(mod)}` : ""}`), back = "#/quick/practice" + (mod ? "/" + mod : "");
+    const r = await D.api(`quick/${c}/session?mode=${mode}${mod ? `&module=${encodeURIComponent(mod)}` : ""}`), back = at("practice") + (mod ? "/" + mod : "");
     if (r.cards.length) return play(c, { cards: r.cards, mode, title: ROUNDS[mode], back, more: () => { close(); round(c, mode, mod); } });
-    shell(`<h1 class="qtitle">${ROUNDS[mode]}</h1><p>${mode === "review" ? "Nothing is due right now. Things come back when you're about to forget them." : "Nothing here yet. Do a stop on the path, and this fills up."}</p><p><a class="qmain" href="#/quick/next">Go to the next stop</a></p>`, "practice");
+    shell(`<h1 class="qtitle">${ROUNDS[mode]}</h1><p>${mode === "review" ? "Nothing is due right now. Things come back when you're about to forget them." : "Nothing here yet. Do a stop on the path, and this fills up."}</p><p><a class="qmain" href="${at("next")}">Go to the next stop</a></p>`, "practice");
   };
   window.Quick = {
     mount(d) { D = d; },
     async route(c, course, a, b) {
+      book = c;
       if (!a || a === "path") return home(c);
+      if (a === "l") return home(c, b);
       if (a === "practice") return practice(c, course, b);
       if (a === "s") return stop(c, b);
       if (ROUNDS[a]) return round(c, a, b);
       const q = await D.api(`quick/${c}`), n = q.path.next;                     // next, and the names from before (five, ideas, daily)
-      location.replace(n ? `#/quick/s/${n.id}` : "#/quick");
+      location.replace(at(n ? "s/" + n.id : ""));
     },
     stop() { close(); document.body.classList.remove("qhome"); },
   };

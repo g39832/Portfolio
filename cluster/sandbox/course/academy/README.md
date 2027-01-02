@@ -24,7 +24,7 @@ exist. A stage counts when its test is passed. A saved GitHub link marks nothing
 ## The path through a course (`courses/<id>/path.yaml`)
 Which part of the course its stage asks for. Every lesson is in it unless it's under `optional`, with the reason. Also
 the homework, the bosses and the stage `test`, which takes goals from `stage.md` (or from an exam). Modules under `known` are what the
-student is fine with: folded away, never next, not in quick study, and the tests take them as known. "Next", the counts, and what's coming up
+student is fine with: folded away, never next, on a path of their own in quick study, and the tests take them as known. "Next", the counts, and what's coming up
 follow the path. The rest stays open and keeps paying XP. `test-taught.py` walks the path without the optional lessons, and
 `test-academy.py stage` does the stage test on a server.
 
@@ -65,6 +65,8 @@ several seeds, because the faults change with the seed.
 ## Quick study
 A path of short stops, made for a phone: `../quick.py` makes it, `../static/quick.js` shows it. Each lesson is cut into stops of 2 or 3
 of its small steps (explained first, then asked), with a check at the end, and each module ends with a mix. Nothing is locked.
+There's one for each course, one for the modules under `known` (`<course>-basics`), and one for each topic (`t-<module>`, from
+`../walks`). It keeps its own place: nothing done there marks a lesson or moves where you are in it, and `test-quick.py` checks that.
 It all comes from the lessons by itself: words, pieces of commands (`code :: what it does`), commands to build from tiles, and quiz
 questions. The clearer a step's pieces are explained, the better its exercises, because the explanation is the question.
 Questions missed in a quiz, test or exam come back too. Questions under `@exam` are never shown there.

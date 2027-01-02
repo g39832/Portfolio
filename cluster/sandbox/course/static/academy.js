@@ -258,6 +258,7 @@
       <p class="muted fine amodname">${e(m.title)}</p>
       ${opt ? `<p class="anote">Not part of your plan. ${e(opt)}</p>` : ""}
       ${window.Career.brief(key_(c, id), l.title, l.base, `${plural(l.lab.tasks.length, "lab task")}${l.watch.length ? ", videos extra" : ""}`)}
+      <p class="row"><a class="btn ghost small" href="#/quick/@${(co.path ? co.path.known || [] : []).includes(l.module) ? c + "-basics" : c}/l/${id}">Quick version</a></p>
       <nav class="aparts" aria-label="Parts of this lesson">${PARTS.map(([k, n]) => `<a href="#/a/${c}/${id}/${k}" ${k === part ? 'aria-current="step"' : ""} class="${have.includes(k) ? "done" : ""}">${n}${have.includes(k) ? "<span> done</span>" : ""}</a>`).join("")}</nav>
       <p class="muted fine aabout">Part ${i + 1} of 5: ${PART_ABOUT[part]} · ${part === "do" ? D.course().rates.lab * l.lab.tasks.length : D.course().rates[part === "prove" ? "quiz" : "part"]} XP</p><div id="apart"></div>`;
     const x = { c, id, l, st, co, m, have, box: $("#apart"), part, next: PARTS[i + 1] && PARTS[i + 1][0], after: all[all.findIndex((z) => z.id === id) + 1] };
@@ -459,8 +460,11 @@
   const coming = (c, q) => { const xs = q.coming.now.map((z) => [z, z.part && z.part[0] ? `${z.part[0]} of ${z.part[1]} done` : "ready for you"]).concat(q.coming.next.map((z) => [z, `after ${plural(z.left, "more lesson")}`])).slice(0, 4);
     return xs.length ? `<ul class="alessons">${xs.map(([z, s]) => `<li><a href="${hrefOf(c, z)}"><span><b>${e(z.title)}</b><small class="muted">${s}</small></span></a></li>`).join("")}</ul>` : '<p class="muted">Nothing left to hand in.</p>'; };
   // The path, the practice page and the player are in quick.js. Listen and Short videos are here, next to the lessons' video player.
-  const quickPage = async (a, b) => {
-    await load(); const c = current();
+  const quickPage = async (a, b, x) => {
+    await load(); let c;                           // which path: the one in the address, or the one you used last
+    if ((a || "")[0] === "@") { c = a.slice(1); a = b; b = x; } else if (a === "s") c = current(); else { try { c = localStorage.getItem("quickPath"); } catch (_) { /* private window */ } c = c || current(); }
+    const known = c === current() || (await D.api(`quick/${current()}`)).books.some((z) => z.id === c); if (!known) c = current();
+    try { localStorage.setItem("quickPath", c); } catch (_) { /* it's only a convenience */ }
     if (a === "listen") { page("quick"); return listen(c, b); } if (a === "videos") { page("quick"); return shorts(c, b); }
     return window.Quick.route(c, course, a, b);
   };
@@ -517,7 +521,7 @@
     if (a === "courses") return coursesPage();
     if (a === "lessons") return lessonsPage(b === "topics" ? "topics" : "course");
     if (a === "program") return program(); if (a === "graduation") return graduation(); if (a === "record") return record();
-    if (a === "quick") { try { return await quickPage(b, c || null); } catch (x) { if (/ 404$/.test(x.message)) return D.notFound(); throw x; } }
+    if (a === "quick") { try { return await quickPage(b, c || null, d || null); } catch (x) { if (/ 404$/.test(x.message)) return D.notFound(); throw x; } }
     if (a === "attempt") return attemptPage(+b);
     try {
       if (a === "course") return await coursePage(b, c); if (a === "a") return await lesson(b, c, d);

@@ -163,6 +163,7 @@ def load_walks(modules, problems):
 
 COURSE, PROBLEMS = load_course()
 LESSONS = {l["key"]: (m, l) for m in COURSE for l in m["lessons"]}
+quick.add_topics(COURSE)
 
 
 # ---------- watch-alongs (videos.yaml) ----------
